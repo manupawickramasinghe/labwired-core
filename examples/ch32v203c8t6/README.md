@@ -1,4 +1,4 @@
-# CH32V203C8T6 (LQFP48) GPIO blink, USART1, SPI2 DMA, timers, PWM, ADC and I2C
+# CH32V203C8T6 (LQFP48) GPIO blink, USART1, SPI2 DMA, timers, PWM, ADC, I2C, watchdog and CAN
 
 Demand position: WCH is the Tier C vendor bet in the onboarding target list;
 CH32V203 has no measured JetBrains survey rank. This round proves timer PWM
@@ -85,9 +85,48 @@ cargo run -q -p labwired-cli -- test \
 
 The smoke asserts `Hello from CH32V203` on the UART stream.
 
+## Independent watchdog
+
+`watchdog.c` starts the IWDG with a time-out of about 2 ms, feeds it for 1000
+rounds, prints `fed` and then hangs. The smoke asserts that `started` appears
+again after `fed`, so the watchdog restarted the chip. The committed
+`tests/fixtures/ch32v203c8t6-watchdog.elf` was built with
+riscv64-unknown-elf-gcc 13.2.0, sha256
+`3e2dd345e7262d9261fdd00c72d2544697f7d1f970b85ebb99066912c24edb6c`.
+
+```sh
+cargo run -q -p labwired-cli -- test \
+  --script examples/ch32v203c8t6/watchdog-smoke.yaml \
+  --output-dir out/boards/ch32v203c8t6/watchdog-smoke --no-uart-stdout
+```
+
+The reset does not set `RCC_RSTSCKR.IWDGRSTF`: the STM32F1 RCC model keeps the
+reset flags as plain storage.
+
+## CAN1, two nodes
+
+`can-network/test.yaml` runs ch32fun's `examples_v20x/canbus_network` the way
+its README says to: node `rx` as committed (TRANSMIT 0) and node `tx` as the
+same source with TRANSMIT 1, on one timed CAN bus. `rx` prints
+`FIFO: 1/3: 8 bytes from 0x0BADC0DE: FE 7A BE E5 C0 FF EE 45`.
+`can-network/test-wrong-bitrate.yaml` is the negative control: at twice the
+bit rate `rx` receives nothing and `tx` ends with TERR0.
+
+```sh
+for s in test test-wrong-bitrate; do
+  cargo run -q -p labwired-cli -- test \
+    --script examples/ch32v203c8t6/can-network/$s.yaml \
+    --output-dir out/boards/ch32v203c8t6/can-$s --no-uart-stdout
+done
+```
+
+The example's `BAUD_25kbps` assumes PCLK1 = 144 MHz, as on its own target, the
+CH32V208. On the CH32V203 ch32fun's SystemInit sets PPRE1 /2, so the bus runs at
+12.5 kbit/s, and the example prints that rate itself.
+
 ## ch32fun examples and local USART fixture
 
-`build-ch32fun-examples.sh` builds four unmodified ch32fun (cnlohr/ch32fun,
+`build-ch32fun-examples.sh` builds five unmodified ch32fun (cnlohr/ch32fun,
 MIT) examples for `TARGET_MCU=CH32V203` and local USART1 RX IRQ and SPI2 DMA fixtures into
 `ch32fun/`. ch32fun prints through
 the WCH-LinkE debug channel at 0xE0000380 by default, which the descriptor
@@ -280,8 +319,9 @@ conversions, calibration and the EOC interrupt (IRQ 34). The model has no
 V20x ADC PGA gain, TKey touch-key mode, dual-ADC modes, external-trigger
 conversions or ADC DMA smoke on this part. I2C1 polled and I2C2 event-interrupt
 master reads are exercised; the I2C error lines (IRQ 48/50), I2C1_EV (47),
-slave mode and the AFIO I2C1 remap to PB8/PB9 have no V203 smoke. The model
-has no CAN or USB, no PFIC interrupt nesting and no V4 priority
+slave mode and the AFIO I2C1 remap to PB8/PB9 have no V203 smoke. CAN1 is
+polled here; its interrupts are not wired. The model
+has no CAN2 or USB, no PFIC interrupt nesting and no V4 priority
 grouping. The RCC
 decodes PLLMUL with the STM32F1 table, so a PLLMUL setting of x18 reads as x16
 in the model; `cpu_hz` states the 144 MHz instead. No CH32V203 has been
