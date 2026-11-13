@@ -14,6 +14,22 @@ use crate::lab_tools;
 use crate::*;
 use wasm_bindgen::prelude::*;
 
+#[derive(serde::Deserialize)]
+pub(crate) struct InputSet {
+    pub(crate) channel: String,
+    pub(crate) value: f64,
+    #[serde(default)]
+    pub(crate) component: Option<String>,
+}
+pub(crate) fn parse_input_sets(sets: JsValue) -> Result<Vec<InputSet>, JsValue> {
+    serde_wasm_bindgen::from_value(sets).map_err(|error| JsValue::from_str(&error.to_string()))
+}
+pub(crate) fn input_set_refs(sets: &[InputSet]) -> Vec<(Option<&str>, &str, f64)> {
+    sets.iter()
+        .map(|set| (set.component.as_deref(), set.channel.as_str(), set.value))
+        .collect()
+}
+
 // Keep the native routing logic independent of JsValue so invalid requests can
 // be tested on the host without calling a wasm-only exception constructor.
 fn drive_adc_input(
@@ -273,23 +289,12 @@ impl WasmSimulator {
         self.record(lab_tools::Op::SetInputs(
             serde_wasm_bindgen::from_value(sets.clone()).unwrap_or(serde_json::Value::Null),
         ));
-        #[derive(serde::Deserialize)]
-        struct InputSet {
-            channel: String,
-            value: f64,
-            #[serde(default)]
-            component: Option<String>,
-        }
-        let sets: Vec<InputSet> =
-            serde_wasm_bindgen::from_value(sets).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let sets = parse_input_sets(sets)?;
         let machine = self
             .machine
             .as_mut()
             .ok_or_else(|| JsValue::from_str("simulator not initialized"))?;
-        let refs: Vec<(Option<&str>, &str, f64)> = sets
-            .iter()
-            .map(|s| (s.component.as_deref(), s.channel.as_str(), s.value))
-            .collect();
+        let refs = input_set_refs(&sets);
         machine
             .set_inputs(&refs)
             .map_err(|e| JsValue::from_str(&e.to_string()))
