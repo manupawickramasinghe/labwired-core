@@ -65,3 +65,21 @@ test('part names lose only their finish', () => {
   assert.equal(partName('USB1 USB-C 16-pin receptacle, steel'), 'USB1 USB-C 16-pin receptacle');
   assert.equal(partName('PCB FR4 black, pcb'), 'PCB FR4 black');
 });
+
+test('every board: its LEDs, its pins and its hints work, and nothing is guessed', () => {
+  assert.equal(models.length, 6);
+  for (const model of models) {
+    const board = new Board(model);
+    for (const part of Object.values(model.parts)) if (part.gpio !== undefined) assert.ok(board.gpios.includes(part.gpio), `${model.id} ${part.name}`);
+    for (const level of [null, 0, 1]) {
+      for (const gpio of board.gpios) board.setLevel(gpio, level);
+      for (const l of board.leds) {
+        const lit = l.on ? l.on === 'always' : l.kind !== 'ws2812' && Boolean(l.active) && level === (l.active === 'low' ? 0 : 1);
+        assert.equal(board.isLit(l), lit, `${model.id} ${l.name} at ${level}`);
+      }
+    }
+  }
+  const hints = (id) => new Board(models.find((m) => m.id === id)).hints.join(' ');
+  assert.equal(hints('esp32-c3-supermini'), 'The LED on GPIO8 lights when the pin is low.');
+  assert.match(hints('esp32-s3-supermini'), /GPIO48 stays dark here: it is not known.*RGB LED on GPIO48 needs data/);
+});
