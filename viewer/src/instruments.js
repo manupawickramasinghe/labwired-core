@@ -72,7 +72,7 @@ export class Instruments {
         this.meters.splice(this.meters.indexOf(meter), 1);
       } })),
       meter.output, ...this.#leads(unit, meter, () => this.draw()),
-      choice('Reading', Object.entries(MODES).map(([k, m]) => [k, m.label]), meter.mode, (v) => { meter.mode = v; this.draw(); }));
+      choice('Reading', Object.entries(MODES).filter(([, m]) => !m.hidden).map(([k, m]) => [k, m.label]), meter.mode, (v) => { meter.mode = v; this.draw(); }));
     this.meters.push(meter);
     this.where.meters.append(box);
     this.draw();
