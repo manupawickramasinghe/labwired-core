@@ -60,6 +60,7 @@ export const programs = [
     circuit: {
       buttons: [{ label: 'Press the wall button', signal: 'ui.button.pressed', seconds: 0.08 }],
       lamps: [{ label: 'Relay', gpio: 10 }, { label: 'Status LED', gpio: 7 }],
+      supply: { signal: 'ui.supply.drop', volts: 3.3 }, // the signal takes volts off the chip's supply
       hz: 50,
       heat: espurnaHeat,
       nodes: [
