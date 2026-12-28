@@ -34,7 +34,8 @@ jobs:
   # together with upstream's nightly comparison of both analog engines.
   ngspice-cli:
     name: ngspice through the CLI
-    runs-on: ubuntu-24.04
+    # as upstream: one comparison needs ngspice 43 or newer, and 24.04 has 42
+    runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
