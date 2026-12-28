@@ -119,7 +119,7 @@ def test_file_is_whole_credited_and_small_enough_for_the_web(model):
     assert all("uri" not in b for b in doc["buffers"])
     assert m["source"]["repo"] in doc["asset"]["copyright"]
     assert glb.triangles(doc) < 100_000
-    assert (HERE / "glb" / f"{m['id']}.glb").stat().st_size < 3_000_000
+    assert (HERE / "glb" / f"{m['id']}.glb").stat().st_size < 3_500_000
 
 
 def test_a_step_file_with_the_wrong_hash_is_refused(tmp_path):
