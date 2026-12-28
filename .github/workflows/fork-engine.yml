@@ -13,6 +13,9 @@ on:
       - 'Cargo.*'
       - 'viewer/build-engine.sh'
       - 'viewer/test-engine/**'
+      - 'viewer/projects/**'
+      - 'viewer/src/machine.js'
+      - 'viewer/src/waves.js'
       - 'viewer/src/plain.js'
       - '.github/workflows/fork-engine.yml'
   push:
