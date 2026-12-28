@@ -262,11 +262,9 @@ impl SystemBus {
         let Some(idx) = self.esp32c3_sensitive_idx else {
             return;
         };
-        for offset in reg::PMS_SPAN.step_by(4) {
-            if let Some(value) = self.cached_declarative_reset_u32(idx, offset) {
-                self.poke_sensitive(idx, offset, value);
-            }
-        }
+        // The whole block: the lock of the RTC memory lies outside `PMS_SPAN`,
+        // and ESP-IDF refuses to start while any lock is set.
+        self.reset_cached_declarative(idx);
         let mut pms: Box<Esp32C3Pms> = Box::default();
         self.refresh_pms_from_registers(&mut pms);
         self.esp32c3_pms_armed = pms.armed();

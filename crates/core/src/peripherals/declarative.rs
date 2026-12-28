@@ -87,13 +87,15 @@ pub struct GenericPeripheral {
 }
 
 impl GenericPeripheral {
-    /// The descriptor's reset value of the register that starts at `offset`.
-    pub(crate) fn reset_value_at(&self, offset: u64) -> Option<u32> {
-        self.descriptor
-            .registers
-            .iter()
-            .find(|reg| reg.address_offset == offset)
-            .map(|reg| reg.reset_value)
+    /// Put every register back to its reset value, as a reset of the chip does.
+    pub(crate) fn restore_reset_values(&self) {
+        let mut data = self.data.borrow_mut();
+        data.fill(0);
+        for reg in &self.descriptor.registers {
+            let start = reg.address_offset as usize;
+            let bytes = reg.size as usize / 8;
+            data[start..start + bytes].copy_from_slice(&reg.reset_value.to_le_bytes()[..bytes]);
+        }
     }
 
     /// Creates a new `GenericPeripheral` from a descriptor.
