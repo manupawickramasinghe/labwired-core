@@ -85,6 +85,12 @@
           <div id="channels"></div>
           <button type="button" id="add-channel">+ Channel</button>
         </details>
+        <details open id="temperature">
+          <summary>Temperature</summary>
+          <label class="pick" id="air-row"><span>Air, °C</span><input id="air" type="number" min="-40" max="85" step="1" value="25"></label>
+          <div id="heat"></div>
+          <p class="hint">Estimates from datasheets, for a part that goes on like this for a long time. The parts do not warm each other here, and nobody has measured this board. In a closed box the air is warmer than the room.</p>
+        </details>
       </section>
     </aside>
   </div>

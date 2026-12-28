@@ -3,6 +3,7 @@ import blinkElf from '../../examples/esp32c3-blinky/firmware/esp32c3_blinky.elf?
 import blinkSystem from '../../examples/esp32c3-blinky/system.yaml?raw';
 import dromUrl from '../../crates/core/roms/esp32c3/esp32c3_drom.bin?url';
 import iromUrl from '../../crates/core/roms/esp32c3/esp32c3_rom.bin?url';
+import { heat as espurnaHeat } from '../projects/espurna-v2/heat.js';
 import espurnaBoard from '../projects/espurna-v2/board.cir?raw';
 import espurnaPicture from '../projects/espurna-v2/picture.jpg';
 import espurnaFlash from '../projects/espurna-v2/firmware.bin?url';
@@ -60,6 +61,7 @@ export const programs = [
       buttons: [{ label: 'Press the wall button', signal: 'ui.button.pressed', seconds: 0.08 }],
       lamps: [{ label: 'Relay', gpio: 10 }, { label: 'Status LED', gpio: 7 }],
       hz: 50,
+      heat: espurnaHeat,
       nodes: [
         ['board.v(l)', 'Mains live'],
         ['board.v(nn)', 'Mains neutral'],

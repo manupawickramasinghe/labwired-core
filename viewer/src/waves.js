@@ -43,6 +43,7 @@ const mean = (v) => v.reduce((sum, x) => sum + x, 0) / v.length;
 export const MODES = {
   ac: { label: 'AC, RMS', read: (v) => { const m = mean(v); return Math.sqrt(mean(v.map((x) => (x - m) ** 2))); } },
   dc: { label: 'DC, average', read: mean },
+  rms: { hidden: true, read: (v) => Math.sqrt(mean(v.map((x) => x * x))) }, // steady part included: what heats a resistance
   pp: { label: 'Peak to peak', read: (v) => Math.max(...v) - Math.min(...v) },
 };
 
