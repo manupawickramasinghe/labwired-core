@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
-  await page.goto('/');
+  await page.goto('/#/blink');
   await expect(page.locator('html[data-ready=true]')).toBeAttached({ timeout: 40_000 });
 });
 test.afterEach(() => expect(problems).toEqual([]));
