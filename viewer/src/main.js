@@ -1,5 +1,6 @@
 import catalog from '../../models3d/models.json';
 import { Board } from './board.js';
+import { programs } from './programs.js';
 import { BoardScene } from './scene.js';
 import './style.css';
 
@@ -88,6 +89,92 @@ $('view').addEventListener('pointermove', (e) => {
 });
 $('view').addEventListener('pointerleave', () => ($('part').hidden = true));
 
-// The simulator and the tests drive the board through this.
+// ---- running a program ----
+const program = programs.find((p) => p.board === model.id);
+const worker = new Worker(new URL('./engine.worker.js', import.meta.url), { type: 'module' });
+const MAX_SERIAL = 20_000;
+let state = 'idle'; // idle -> loading -> running <-> paused; error
+
+function show(next) {
+  state = next;
+  $('run').textContent = { idle: 'Run', loading: 'Loading…', running: 'Pause', paused: 'Continue', error: 'Run' }[state];
+  $('run').disabled = state === 'loading';
+  $('restart').disabled = !['running', 'paused'].includes(state);
+  // while a program is loaded, it drives the pins
+  const byHand = ['idle', 'error'].includes(state);
+  for (const row of $('pins').children) row.disabled = !byHand;
+  $('pins-hint').textContent = byHand
+    ? 'Set a pin by hand, or run the program. The blue LED lights when GPIO8 is low.'
+    : 'The program drives the pins. Off means that nothing drives the pin.';
+}
+const allOff = () => board.gpios.forEach((gpio) => board.setLevel(gpio, null));
+const run = () => worker.postMessage({ type: 'run', cyclesPerSecond: $('speed').value === 'slow' ? program.slowMotion : program.clockHz });
+const clear = () => {
+  $('serial').textContent = '';
+  $('program-error').hidden = true;
+  allOff();
+};
+
+function fail(message) {
+  $('program-error').textContent = message;
+  $('program-error').hidden = false;
+  show('error');
+}
+
+worker.onmessage = ({ data }) => {
+  if (data.type === 'ready') {
+    show('running');
+    run();
+  } else if (data.type === 'error') {
+    fail(`The program could not run: ${data.message}`);
+  } else if (data.type === 'state' && ['running', 'paused'].includes(state)) {
+    for (const [gpio, level] of Object.entries(data.levels)) board.setLevel(Number(gpio), level);
+    $('time').textContent = `${((data.cycles / program.clockHz) * 1000).toFixed(2)} ms of chip time`;
+    if (data.text) {
+      const out = $('serial');
+      const atEnd = out.scrollTop + out.clientHeight >= out.scrollHeight - 4;
+      out.textContent = (out.textContent + data.text).slice(-MAX_SERIAL);
+      if (atEnd) out.scrollTop = out.scrollHeight;
+    }
+  }
+};
+worker.onerror = (e) => fail(`The program could not run: ${e.message}`);
+
+$('program-title').textContent = program.title;
+$('program-note').textContent = program.note;
+$('run').addEventListener('click', async () => {
+  if (state === 'running') {
+    worker.postMessage({ type: 'pause' });
+    show('paused');
+  } else if (state === 'paused') {
+    show('running');
+    run();
+  } else {
+    clear();
+    show('loading');
+    try {
+      const reply = await fetch(program.firmware);
+      if (!reply.ok) throw new Error(`the program file is missing (${reply.status})`);
+      worker.postMessage({
+        type: 'load',
+        engineUrl: new URL('engine/', document.baseURI).href,
+        gpios: board.gpios,
+        program: { system: program.system, chip: program.chip, firmware: new Uint8Array(await reply.arrayBuffer()) },
+      });
+    } catch (error) {
+      fail(error.message);
+    }
+  }
+});
+$('restart').addEventListener('click', () => {
+  worker.postMessage({ type: 'pause' });
+  show('loading');
+  clear();
+  worker.postMessage({ type: 'restart' });
+});
+$('speed').addEventListener('change', () => state === 'running' && run());
+show('idle');
+
+// The tests drive the board through this.
 window.labwiredViewer = { board, scene };
 document.documentElement.dataset.ready = 'true';
