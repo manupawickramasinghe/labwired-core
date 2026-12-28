@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>LabWired board viewer</title>
+  <link rel="icon" href="data:,">
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+  <main>
+    <canvas id="view" aria-label="3D view of the board. Drag to turn, scroll to zoom."></canvas>
+    <div id="labels" hidden></div>
+    <p id="status" role="status">Loading the board…</p>
+    <output id="part" hidden></output>
+    <div id="tools">
+      <label><input type="checkbox" id="show-labels" autocomplete="off"> Pin names</label>
+      <button type="button" id="reset">Reset view</button>
+    </div>
+  </main>
+  <aside>
+    <h1 id="title"></h1>
+    <p id="size"></p>
+    <h2>Pins</h2>
+    <p class="hint">Set a pin by hand. The blue LED lights when GPIO8 is low.</p>
+    <div id="pins"></div>
+    <p class="hint">3D model: <a id="credit"></a></p>
+  </aside>
+</body>
+</html>
