@@ -72,6 +72,7 @@ async function useBoard(id) {
     $('labels').append(tag);
     return { pin, tag };
   });
+  $('names').hidden = !labels.length;
   placeLabels();
   document.documentElement.dataset.ready = 'true';
 }
@@ -96,6 +97,7 @@ $('show-labels').addEventListener('change', (e) => {
   $('labels').hidden = !e.target.checked;
 });
 $('reset').addEventListener('click', () => scene.resetView());
+$('turn').addEventListener('click', () => scene.turnOver());
 
 $('view').addEventListener('pointermove', (e) => {
   const name = e.buttons ? null : scene.partAt(e.offsetX, e.offsetY);
@@ -105,7 +107,6 @@ $('view').addEventListener('pointermove', (e) => {
 $('view').addEventListener('pointerleave', () => ($('part').hidden = true));
 
 // ---- running a program ----
-let examples = []; // the programs for this board
 let program = {};
 const instruments = new Instruments({ meters: $('meters'), scope: $('scope'), channels: $('channels'), freeze: $('freeze'), time: $('scope-time'), more: $('add-channel') });
 $('add-voltmeter').addEventListener('click', () => instruments.addMeter('V'));
@@ -221,10 +222,9 @@ function choose(next) {
   worker.postMessage({ type: 'pause', id: ++runId });
   program = next;
   useBoard(program.board);
-  examples = programs.filter((p) => p.board === model.id);
   $('program-note').textContent = program.note;
-  const known = examples.includes(program);
-  $('choice').replaceChildren(...[...examples, ...(known ? [] : [program])].map((p) => element('option', { textContent: p.title, selected: p === program })));
+  const known = programs.includes(program);
+  $('choice').replaceChildren(...[...programs, ...(known ? [] : [program])].map((p) => element('option', { textContent: p.title, selected: p === program })));
   $('project-name').textContent = program.title;
   document.title = `${program.title} - LabWired`;
   buildCircuit();
@@ -235,7 +235,7 @@ function choose(next) {
 }
 
 $('choice').addEventListener('change', (e) => {
-  const next = examples[e.target.selectedIndex];
+  const next = programs[e.target.selectedIndex];
   if (next) location.hash = `#/${next.id}`;
 });
 $('run').addEventListener('click', async () => {
