@@ -59,15 +59,35 @@ export const programs = [
     circuit: {
       buttons: [{ label: 'Press the wall button', signal: 'ui.button.pressed', seconds: 0.08 }],
       lamps: [{ label: 'Relay', gpio: 10 }, { label: 'Status LED', gpio: 7 }],
+      hz: 50,
+      nodes: [
+        ['board.v(l)', 'Mains live'],
+        ['board.v(nn)', 'Mains neutral'],
+        ['board.v(lo)', 'Relay output'],
+        ['board.v(p)', 'Supply module, DC +'],
+        ['board.v(m)', 'Supply module, DC -'],
+        ['board.v(e)', 'Earth'],
+        ['board.v(v33)', '3.3 V rail'],
+        ['board.v(rly)', 'GPIO10, relay'],
+        ['board.v(btn)', 'GPIO6, button'],
+        ['board.v(ad)', 'GPIO3, V_SENSE'],
+        ['board.v(isns)', 'GPIO4, I_SENSE'],
+        ['board.v(ao)', 'Current sensor output'],
+        ['board.v(vref)', 'Voltage sensor reference'],
+        ['board.v(p1)', 'Voltage sensor input A'],
+        ['board.v(m1)', 'Voltage sensor input B'],
+        ['board.v(out)', 'Op amp output'],
+      ],
+      wires: [
+        ['board.i(VAM)', 'Heater'],
+        ['board.i(VL)', 'Mains, whole board'],
+      ],
+      // what is connected when the project opens
       meters: [
-        { label: 'Mains', show: 'board.v(l) - board.v(nn)', unit: 'V', digits: 1 },
-        { label: 'Heater', show: 'board.i(VAM)', unit: 'A', digits: 2 },
+        { unit: 'V', red: 'board.v(l)', black: 'board.v(nn)', mode: 'ac' },
+        { unit: 'A', red: 'board.i(VAM)', mode: 'ac' },
       ],
-      scope: [
-        { label: 'V_SENSE, GPIO3', show: 'board.v_sense', color: '#6cb2ff' },
-        { label: 'I_SENSE, GPIO4', show: 'board.i_sense', color: '#ffb454' },
-      ],
-      range: [0, 1],
+      scope: [{ red: 'board.v(ad)' }, { red: 'board.v(isns)' }],
     },
   },
 ];
