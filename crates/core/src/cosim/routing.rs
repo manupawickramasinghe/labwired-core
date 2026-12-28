@@ -1368,9 +1368,7 @@ impl SignalRouter {
             }
             let level = match *binding {
                 // a chip in reset drives none of its pins
-                ReadBinding::Output { .. }
-                    if bus.supply.is_held() || bus.reset_input.is_held() =>
-                {
+                ReadBinding::Output { .. } if bus.supply.is_held() || bus.reset_input.is_held() => {
                     Some(false)
                 }
                 ReadBinding::Output { peripheral, bit } => bus

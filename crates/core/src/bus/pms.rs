@@ -287,11 +287,7 @@ impl SystemBus {
             crate::power::SupplyResetCause::BrownOut => 15,
         };
         if let Some(word) = self.read_cached_declarative_u32(idx, RESET_STATE) {
-            self.poke_cached_declarative_u32(
-                idx,
-                RESET_STATE,
-                (word & !RESET_CAUSE_PROCPU) | code,
-            );
+            self.poke_cached_declarative_u32(idx, RESET_STATE, (word & !RESET_CAUSE_PROCPU) | code);
         }
     }
 
