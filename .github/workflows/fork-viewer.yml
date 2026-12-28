@@ -3,14 +3,15 @@ name: fork-viewer
 
 on:
   pull_request:
-    paths: ['viewer/**', 'models3d/**', '.github/workflows/fork-viewer.yml']
+    paths: ['viewer/**', 'models3d/**', 'examples/esp32c3-blinky/**', '.github/workflows/fork-viewer.yml']
   push:
     branches: [main]
-    paths: ['viewer/**', 'models3d/**', '.github/workflows/fork-viewer.yml']
+    paths: ['viewer/**', 'models3d/**', 'examples/esp32c3-blinky/**', '.github/workflows/fork-viewer.yml']
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read # to fetch the engine built by fork-engine
 
 concurrency:
   group: fork-viewer-${{ github.event.pull_request.number || github.ref }}
@@ -30,13 +31,25 @@ jobs:
           sparse-checkout: |
             viewer
             models3d
+            examples/esp32c3-blinky
+            configs/chips
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: viewer/package-lock.json
+      # Building the engine takes 9 minutes, so use the latest one that passed on main.
+      # Changes to the engine itself are tested by fork-engine.
+      - name: Fetch the simulator engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list -R "$GITHUB_REPOSITORY" -w fork-engine.yml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId')
+          test -n "$id" || { echo "::error::no engine built on main yet: run the fork-engine workflow"; exit 1; }
+          gh run download "$id" -R "$GITHUB_REPOSITORY" -n engine -D public/engine
       - run: npm ci
       - run: npm test
+      - run: npm run test:engine
       - run: npm run build
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run e2e
