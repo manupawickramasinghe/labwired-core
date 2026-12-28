@@ -25,6 +25,9 @@ export class BoardScene {
     const key = new THREE.DirectionalLight(0xffffff, 1.6);
     key.position.set(0.04, 0.09, 0.03);
     this.scene.add(key);
+    const under = new THREE.DirectionalLight(0xffffff, 1.2); // for the other side
+    under.position.set(0.04, -0.09, 0.03);
+    this.scene.add(under);
 
     this.camera = new THREE.PerspectiveCamera(32, 1, 0.001, 2);
     this.controls = new OrbitControls(this.camera, canvas);
@@ -51,14 +54,17 @@ export class BoardScene {
       const lens = meshes.find((m) => m.userData.name.startsWith(`${led.name}, led`));
       if (!lens) throw new Error(`the 3D model has no lens for "${led.name}"`);
       lens.material = lens.material.clone(); // lighting it must not change other parts
-      const at = new THREE.Box3().setFromObject(lens).getCenter(new THREE.Vector3());
+      const box = new THREE.Box3().setFromObject(lens);
+      const at = box.getCenter(new THREE.Vector3());
+      // parts are drawn with z up from their board: 1 on the upper side, -1 on the lower
+      const side = Math.sign(new THREE.Vector3().setFromMatrixColumn(lens.matrixWorld, 2).y) || 1;
       // light falling on the board: a flat disc just above it, so taller parts still hide it
-      const glow = new THREE.Mesh(new THREE.CircleGeometry(0.0042, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
+      const glow = new THREE.Mesh(new THREE.CircleGeometry(0.0042, 48).rotateX((side * -Math.PI) / 2), new THREE.MeshBasicMaterial({
         map: glowTexture(), color: led.color ?? '#ffffff', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false,
       }));
-      glow.position.set(at.x, board.model.board_mm[2] / 1000 + 0.00012, at.z);
+      glow.position.set(at.x, side > 0 ? board.model.board_mm[2] / 1000 + 0.00012 : box.max.y, at.z);
       const light = new THREE.PointLight(led.color ?? '#ffffff', 0.00006, 0.02, 2);
-      light.position.copy(at).y += 0.0009;
+      light.position.copy(at).y += side * 0.0009;
       this.#own.push(glow, light);
       this.scene.add(glow, light);
       this.#leds.set(led.key, { lens, glow, light, base: lens.material.color.clone(), color: new THREE.Color(led.color ?? '#ffffff') });
@@ -133,6 +139,15 @@ export class BoardScene {
     if (this.detail === detail) return;
     this.detail = detail;
     this.#resize();
+  }
+
+  /** Look at the other side, from the same distance */
+  turnOver() {
+    const from = this.camera.position.clone().sub(this.controls.target);
+    from.y = -from.y;
+    this.camera.position.copy(this.controls.target).add(from);
+    this.#lookAgain();
+    this.draw();
   }
 
   resetView() {
