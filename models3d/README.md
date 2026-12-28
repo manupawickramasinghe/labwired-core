@@ -12,6 +12,7 @@ Models of real boards and parts, made from CAD with real dimensions. The viewer 
 | `esp32-h2-supermini` | 18.00 x 23.50 x 1.00 mm | [esp32-unified-supermini-kicad](https://github.com/Zektopic/esp32-unified-supermini-kicad), drawn in FreeCAD from the maker's circuit diagram and board photos | MIT |
 | `esp32-c5-supermini` | 17.78 x 27.90 x 1.00 mm | [esp32-unified-supermini-kicad](https://github.com/Zektopic/esp32-unified-supermini-kicad), drawn in FreeCAD from the maker's dimension drawing and photos | MIT |
 | `esp32-s31-zero` | 18.00 x 28.00 x 1.60 mm | [esp32-unified-supermini-kicad](https://github.com/Zektopic/esp32-unified-supermini-kicad), drawn in FreeCAD from the maker's design files and photos | MIT |
+| `espurna-h-v2` | 50.00 x 43.20 x 1.51 mm | [espurna-board](https://github.com/Zektopic/espurna-board), drawn in KiCad, with the C3 SuperMini on its lower side | No licence file yet; KiCad part models CC-BY-SA 4.0 with the [KiCad exception](https://www.kicad.org/libraries/license/) |
 
 How each dimension was found, and how sure it is, is in that project's [verification record](https://github.com/Zektopic/esp32-unified-supermini-kicad/blob/main/docs/verification.md).
 
@@ -44,3 +45,13 @@ Pin positions in `models.json` are in millimetres, as in the KiCad footprint: x 
 1. Use a source that states its dimensions and whose licence allows it. No models drawn by eye, and none from Slabvolt or Velxio.
 2. End every part name in the CAD file with `, <finish>`, for example `U1 ESP32-C3FN4, ic`. The list is `FINISH` in `build.py`.
 3. Add an entry to `models.json`, run `build.py` and the tests, and add a preview picture.
+
+## Boards from KiCad
+
+A STEP file that KiCad exports works too. Set `"made_with": "KiCad"` in `models.json` and give:
+
+- `labels`: what each part is, by its reference, from the parts list. The build stops if a part is missing here.
+- `module`: the reference of a finished board that sits on this one and already has names and finishes, such as the SuperMini.
+- `gpios`: the chip's GPIOs, when the board has no header with pins.
+
+KiCad says nothing about how a surface looks, so `KICAD_COLOURS` in `build.py` picks a finish by colour. The build stops at a colour it does not know. Copper tracks and printing are only there if they were included in the export.

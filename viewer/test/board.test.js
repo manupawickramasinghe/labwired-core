@@ -67,9 +67,10 @@ test('part names lose only their finish', () => {
 });
 
 test('every board: its LEDs, its pins and its hints work, and nothing is guessed', () => {
-  assert.equal(models.length, 6);
+  assert.equal(models.length, 7);
   for (const model of models) {
     const board = new Board(model);
+    for (const gpio of model.gpios ?? []) assert.ok(board.gpios.includes(gpio), `${model.id} ${gpio}`);
     for (const part of Object.values(model.parts)) if (part.gpio !== undefined) assert.ok(board.gpios.includes(part.gpio), `${model.id} ${part.name}`);
     for (const level of [null, 0, 1]) {
       for (const gpio of board.gpios) board.setLevel(gpio, level);

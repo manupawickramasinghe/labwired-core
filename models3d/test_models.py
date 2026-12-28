@@ -26,6 +26,11 @@ def names(doc):
     return [n["name"] for n in doc["nodes"] if "mesh" in n]
 
 
+def is_bare_board(name):
+    """The board itself, not the one of a module that sits on it"""
+    return name.endswith(", pcb") and ": " not in name
+
+
 def size_mm(doc, keep):
     lo, hi = glb.bounds(doc, keep)
     return [(h - l) * 1000 for l, h in zip(lo, hi)]
@@ -46,14 +51,14 @@ def test_no_model_is_committed_without_an_entry():
 def test_bare_board_has_its_real_size_and_lies_flat(model):
     m, doc, _ = model
     width, length, thickness = m["board_mm"]
-    x, y, z = size_mm(doc, lambda n: n.endswith(", pcb"))
+    x, y, z = size_mm(doc, is_bare_board)
     # glTF: x is the width, y is up, z is the length. 0.02 mm is below the CAD tolerance.
     assert (x, y, z) == pytest.approx((width, thickness, length), abs=0.02)
 
 
 def test_board_rests_on_the_ground_plane(model):
     m, doc, _ = model
-    lo, hi = glb.bounds(doc, lambda n: n.endswith(", pcb"))
+    lo, hi = glb.bounds(doc, is_bare_board)
     assert lo[1] * 1000 == pytest.approx(0, abs=0.01)
     assert (lo[0] + hi[0]) * 1000 == pytest.approx(0, abs=0.02)
 
@@ -63,7 +68,7 @@ def test_usb_connector_points_to_minus_z(model):
     if "usb" not in m["parts"]:
         pytest.skip("no USB connector")
     usb_lo, _ = glb.bounds(doc, lambda n: n.startswith(m["parts"]["usb"]["name"]))
-    pcb_lo, _ = glb.bounds(doc, lambda n: n.endswith(", pcb"))
+    pcb_lo, _ = glb.bounds(doc, is_bare_board)
     assert usb_lo[2] < pcb_lo[2]  # it sticks out over the edge
 
 
@@ -76,7 +81,8 @@ def test_every_listed_part_exists_and_sits_on_the_board(model):
         lo, hi = glb.bounds(doc, own)
         cx, cz = (lo[0] + hi[0]) * 500, (lo[2] + hi[2]) * 500
         assert abs(cx) < width / 2 and abs(cz) < length / 2, key
-        assert hi[1] * 1000 > thickness, key
+        above, below = hi[1] * 1000 > thickness, lo[1] < 0
+        assert above or (below and m.get("made_with") == "KiCad"), key  # only that one has parts on both sides
 
 
 def test_led_lenses_can_be_lit_on_their_own(model):
@@ -95,6 +101,8 @@ def test_led_lenses_can_be_lit_on_their_own(model):
 
 def test_pins_lie_on_the_gold_pads(model):
     m, doc, _ = model
+    if not m["pins"]:
+        pytest.skip("no header")
     _, length, _ = m["board_mm"]
     lo, hi = glb.bounds(doc, lambda n: n == "Header pads top, gold")
     assert len({p["name"] for p in m["pins"]}) == len(m["pins"])
@@ -127,3 +135,19 @@ def test_a_step_file_with_the_wrong_hash_is_refused(tmp_path):
     (tmp_path / pathlib.PurePosixPath(source["path"]).name).write_bytes(b"not the file")
     with pytest.raises(SystemExit, match="SHA-256"):
         build.fetch(source, tmp_path)
+
+
+def test_a_kicad_board_has_every_part_of_its_parts_list_by_name(model):
+    m, doc, _ = model
+    if m.get("made_with") != "KiCad":
+        pytest.skip("not from KiCad")
+    found = {n.split(", ")[0].split(": ")[0] for n in names(doc)} - {"Board"}
+    assert found == {f"{ref} {label}" for ref, label in m["labels"].items()}
+
+
+def test_a_colour_that_is_not_known_is_refused():
+    doc = {"nodes": [{"name": "top", "children": [1]}, {"name": "R1", "mesh": 0}], "scenes": [{"nodes": [0]}],
+           "meshes": [{"primitives": [{"material": 0, "attributes": {}}]}],
+           "materials": [{"pbrMetallicRoughness": {"baseColorFactor": [0.3, 0.9, 0.9, 1]}}]}
+    with pytest.raises(SystemExit, match="R1 1k has the unknown colour"):
+        build.name_kicad_parts(doc, {"id": "x", "labels": {"R1": "1k"}})

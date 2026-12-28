@@ -247,6 +247,43 @@
         { "name": "IO59/RX", "gpio": 59, "at": [7.62, 4.13] },
         { "name": "IO58/TX", "gpio": 58, "at": [7.62, 1.59] }
       ]
+    },
+    {
+      "id": "espurna-h-v2",
+      "title": "ESPurna-H v2.0",
+      "made_with": "KiCad",
+      "source": {
+        "repo": "https://github.com/Zektopic/espurna-board",
+        "commit": "afb29e053ed6655c972d0bd08f117070b9fe6a68",
+        "path": "espurna-h/v2.0/fab/espurna-v2-esp32c3.step",
+        "sha256": "1ca6d4389d7d029178b397670a233273252e58234215e336cc878fe5f5e3a438",
+        "license": "No licence file yet. KiCad part models: CC-BY-SA 4.0 with the KiCad exception",
+        "credit": "Zektopic, drawn in KiCad. Most part models are from the KiCad libraries"
+      },
+      "board_mm": [50.0, 43.2, 1.51],
+      "module": "U5",
+      "gpios": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 21],
+      "parts": {
+        "led_power": { "name": "U5 ESP32-C3 SuperMini: CD1 PWR LED red", "color": "#ff3b20", "on": "always" },
+        "led_user": { "name": "U5 ESP32-C3 SuperMini: CD2 IO8 LED blue", "color": "#4da3ff", "gpio": 8, "active": "low" },
+        "button_boot": { "name": "U5 ESP32-C3 SuperMini: K1 BOOT button", "gpio": 9, "active": "low" },
+        "chip": { "name": "U5 ESP32-C3 SuperMini: U1 ESP32-C3FN4" },
+        "relay": { "name": "K1 SRD-05VDC-SL-C relay", "gpio": 10 },
+        "voltage_sensor": { "name": "U7 MCP6001 op amp", "gpio": 3 },
+        "current_sensor": { "name": "U2 ACS712-20A current sensor", "gpio": 4 },
+        "button_and_led": { "name": "J2 button and programming header", "gpio": 6 }
+      },
+      "pins": [],
+      "labels": {
+        "C1": "100p Y2", "C2": "100p Y2", "C3": "10u", "C4": "47u 10V", "C5": "22u 10V", "C6": "100n",
+        "C7": "10u", "C8": "27n C0G", "C9": "27n C0G", "C10": "1u", "C11": "100n", "C12": "10n",
+        "C13": "100n", "C14": "47n", "C15": "10n", "C18": "100n", "D1": "1N4148W", "D2": "BAV199DW",
+        "F1": "SF70E thermal fuse", "F2": "T1A 250V fuse", "J1": "mains terminal", "J2": "button and programming header", "K1": "SRD-05VDC-SL-C relay", "Q1": "AO3400A",
+        "Q2": "MMBT3904", "R1": "4.7M", "R2": "4.7M", "R3": "10k", "R4": "10k", "R5": "100k",
+        "R6": "100k", "R7": "24k", "R8": "10k", "R9": "43k", "R10": "10k", "R16": "1k",
+        "R17": "10k", "R18": "10k", "R19": "1k", "R20": "1k", "R21": "300", "RV1": "S10K300 varistor",
+        "U1": "HLK-PM01 supply module", "U2": "ACS712-20A current sensor", "U3": "AMS1117-3.3 regulator", "U5": "ESP32-C3 SuperMini", "U7": "MCP6001 op amp"
+      }
     }
   ]
 }

@@ -4,7 +4,7 @@ import { programs } from './programs.js';
 import { defaults, readSettings, saveSettings } from './settings.js';
 import './style.css';
 
-const pictures = import.meta.glob('../../models3d/preview/esp32-*.jpg', { query: '?url', import: 'default', eager: true });
+const pictures = import.meta.glob(['../../models3d/preview/*.jpg', '!**/all.jpg'], { query: '?url', import: 'default', eager: true });
 const pictureOf = (board) => pictures[`../../models3d/preview/${board}.jpg`];
 
 const $ = (id) => document.getElementById(id);

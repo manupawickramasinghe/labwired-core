@@ -31,7 +31,16 @@ FINISH = {
     "tin": (1.0, 0.38), "solder": (1.0, 0.42), "xtop": (1.0, 0.36), "silk": (0.0, 0.65), "mark": (0.0, 0.6),
     "ic": (0.0, 0.55), "black": (0.0, 0.5), "plunger": (0.0, 0.5), "white": (0.0, 0.45), "red": (0.0, 0.45),
     "blue": (0.0, 0.45), "cap": (0.0, 0.5), "res": (0.0, 0.4), "ceramic": (0.0, 0.5),
-    "ledr": (0.0, 0.2), "ledg": (0.0, 0.2), "ledb": (0.0, 0.2), "lens": (0.0, 0.2),
+    "green": (0.0, 0.5), "yellow": (0.0, 0.5), "ledr": (0.0, 0.2), "ledg": (0.0, 0.2), "ledb": (0.0, 0.2), "lens": (0.0, 0.2),
+}
+
+
+# KiCad's own part models say nothing about finish, but they use a fixed set of colours (linear RGB here).
+KICAD_COLOURS = {
+    (0.65, 0.64, 0.57): "tin", (0.52, 0.52, 0.54): "steel", (0.71, 0.50, 0.21): "gold", (0.02, 0.02, 0.02): "ic",
+    (0.44, 0.40, 0.32): "mark", (0.02, 0.13, 0.49): "blue", (0.09, 0.42, 0.17): "green", (0.78, 0.77, 0.63): "ceramic",
+    (0.85, 0.83, 0.75): "ceramic", (0.01, 0.01, 0.01): "res", (0.12, 0.06, 0.04): "cap", (0.66, 0.42, 0.01): "yellow",
+    (0.62, 0.15, 0.02): "yellow", (0.08, 0.20, 0.14): "pcb",
 }
 
 
@@ -60,6 +69,49 @@ def finish_of(name: str) -> str:
     return name.rsplit(", ", 1)[1] if ", " in name else ""
 
 
+def name_kicad_parts(doc: dict, model: dict) -> None:
+    """Give a board exported by KiCad the same shape as the others: meshes named "part, finish", one finish each,
+    with the middle of the bare board at the origin."""
+    nodes = doc["nodes"]
+    top = nodes[doc["scenes"][0]["nodes"][0]]
+
+    def colour(prim):
+        rgb = doc["materials"][prim["material"]]["pbrMetallicRoughness"]["baseColorFactor"][:3]
+        return tuple(round(c, 2) for c in rgb)
+
+    def visit(index, part):
+        node = nodes[index]
+        for child in list(node.get("children", ())):
+            visit(child, part)
+        if "mesh" not in node:
+            return
+        # the same mesh serves every resistor of a size, so make new ones: they only point at the same triangles
+        for prim in doc["meshes"][node.pop("mesh")]["primitives"]:
+            if colour(prim) not in KICAD_COLOURS:
+                sys.exit(f"{model['id']}: {part} has the unknown colour {colour(prim)}; add it to KICAD_COLOURS")
+            doc["meshes"].append({"primitives": [dict(prim)]})
+            nodes.append({"name": f"{part}, {KICAD_COLOURS[colour(prim)]}", "mesh": len(doc["meshes"]) - 1})
+            node.setdefault("children", []).append(len(nodes) - 1)
+
+    def prefix(index, text):
+        node = nodes[index]
+        if "mesh" in node:
+            node["name"] = f"{text}: {node['name']}"
+        for child in node.get("children", ()):
+            prefix(child, text)
+
+    for index in list(top["children"]):
+        ref = nodes[index]["name"]
+        if ref.startswith("=>"):
+            visit(index, "Board")
+        elif ref == model.get("module"):
+            prefix(index, f"{ref} {model['labels'][ref]}")  # a finished board of our own, already named
+        else:
+            visit(index, f"{ref} {model['labels'][ref]}")
+    lo, hi = glb.bounds(doc, lambda n: n == "Board, pcb")
+    top["translation"] = [-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]]
+
+
 def dress(doc: dict, model: dict) -> dict:
     """Name every mesh, lay the board flat, and give each surface its finish."""
     nodes = doc["nodes"]
@@ -68,8 +120,10 @@ def dress(doc: dict, model: dict) -> dict:
         for child in node.get("children", ()):
             if "mesh" in nodes[child] and nodes[child].get("name", "").isdigit():
                 nodes[child]["name"] = f"{node['name']}, pcb"
+    if model.get("made_with") == "KiCad":
+        name_kicad_parts(doc, model)
     for node in nodes:
-        if "mesh" in node and node["name"] == "Hole plating":
+        if "mesh" in node and node["name"].endswith("Hole plating"):
             node["name"] += ", gold"
 
     used = {}

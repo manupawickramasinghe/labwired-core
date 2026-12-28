@@ -49,7 +49,7 @@ export const programs = [
     summary: 'A real ESP-IDF program measures a simulated 230 V circuit and switches a heater.',
     tags: ['ESP32-C3', 'ESP-IDF', 'circuit', 'oscilloscope'],
     picture: espurnaPicture,
-    board: 'esp32-c3-supermini',
+    board: 'espurna-h-v2',
     note: 'A real ESP-IDF program measuring a simulated 230 V circuit. It starts in about 6 seconds, then prints a reading every 5. A simulation cannot show that a board is safe on mains.',
     system: withCircuit(espurnaSystem, './board.cir', espurnaBoard),
     chip: c3,

@@ -8,7 +8,7 @@ export class Board {
   constructor(model) {
     this.model = model;
     // some LEDs and buttons hang on a GPIO that is not on the header
-    for (const { gpio } of [...model.pins, ...Object.values(model.parts)]) if (gpio !== undefined) this.#levels.set(gpio, null);
+    for (const { gpio } of [...model.pins, ...Object.values(model.parts), ...(model.gpios ?? []).map((g) => ({ gpio: g }))]) if (gpio !== undefined) this.#levels.set(gpio, null);
   }
 
   get gpios() {
