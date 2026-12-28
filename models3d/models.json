@@ -1,0 +1,43 @@
+{
+  "models": [
+    {
+      "id": "esp32-c3-supermini",
+      "title": "ESP32-C3 SuperMini",
+      "source": {
+        "repo": "https://github.com/Zektopic/esp32-unified-supermini-kicad",
+        "commit": "f25c939ae0946fd48deb37f0cfc67c2e77d3a773",
+        "path": "3dmodels/ESP32-SuperMini.3dshapes/ESP32-C3-SuperMini.step",
+        "sha256": "b34386ecd1398e02090dd7819075ea7ad6382ef5f8f4c44861b239ce24984c84",
+        "license": "MIT",
+        "credit": "Zektopic, drawn in FreeCAD from the Nologo ESP32C3-SuperMini dimension drawing"
+      },
+      "board_mm": [17.93, 22.52, 1.0],
+      "parts": {
+        "led_power": { "name": "CD1 PWR LED red", "color": "#ff3b20", "on": "always" },
+        "led_user": { "name": "CD2 IO8 LED blue", "color": "#4da3ff", "gpio": 8, "active": "low" },
+        "button_boot": { "name": "K1 BOOT button", "gpio": 9, "active": "low" },
+        "button_reset": { "name": "K2 RST button" },
+        "chip": { "name": "U1 ESP32-C3FN4" },
+        "usb": { "name": "USB1 USB-C 16-pin receptacle" }
+      },
+      "pins": [
+        { "name": "IO5", "gpio": 5, "at": [-7.62, 1.55] },
+        { "name": "IO6", "gpio": 6, "at": [-7.62, 4.09] },
+        { "name": "IO7", "gpio": 7, "at": [-7.62, 6.63] },
+        { "name": "IO8", "gpio": 8, "at": [-7.62, 9.17] },
+        { "name": "IO9", "gpio": 9, "at": [-7.62, 11.71] },
+        { "name": "IO10", "gpio": 10, "at": [-7.62, 14.25] },
+        { "name": "IO20/RX", "gpio": 20, "at": [-7.62, 16.79] },
+        { "name": "IO21/TX", "gpio": 21, "at": [-7.62, 19.33] },
+        { "name": "IO0", "gpio": 0, "at": [7.62, 19.33] },
+        { "name": "IO1", "gpio": 1, "at": [7.62, 16.79] },
+        { "name": "IO2", "gpio": 2, "at": [7.62, 14.25] },
+        { "name": "IO3", "gpio": 3, "at": [7.62, 11.71] },
+        { "name": "IO4", "gpio": 4, "at": [7.62, 9.17] },
+        { "name": "3V3", "at": [7.62, 6.63] },
+        { "name": "GND", "at": [7.62, 4.09] },
+        { "name": "5V", "at": [7.62, 1.55] }
+      ]
+    }
+  ]
+}
