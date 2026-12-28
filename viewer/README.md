@@ -16,13 +16,29 @@ Drag to turn the board, scroll to zoom, point at a part to see its name.
 
 **Run** starts a real ESP32-C3 program in LabWired's simulator, inside the page. Its serial output appears as it is sent, and its pins drive the LEDs. *Slow motion* makes fast programs visible. Without a program running, you can set the pins by hand.
 
+## Running your own program
+
+Press **Open file…** or drop the file on the page. It never leaves your browser.
+
+| Made with | Open this file |
+|---|---|
+| Arduino IDE (ESP32 core 3) | Sketch > Export Compiled Binary, then the file ending in `.merged.bin` |
+| ESP-IDF | Run `idf.py merge-bin`, then `build/merged-binary.bin` |
+| No operating system | The `.elf` file |
+
+It has to be built for the ESP32-C3. ESP-IDF and Arduino programs start from Espressif's own boot ROM, which takes about a quarter of a second of chip time, or some seconds here.
+
+Only the chip is simulated so far. A pin that nothing drives reads low, so a button that needs an outside pull-up looks pressed, and the analog inputs give fixed values.
+
 | File | Job |
 |---|---|
 | `src/board.js` | What the board does: pin levels in, lit LEDs out. No drawing |
 | `src/scene.js` | Draws the board with [three.js](https://threejs.org). Told which LEDs are lit |
 | `src/machine.js` | One simulated chip: run it, then see what it printed and which pins changed |
 | `src/engine.worker.js` | Runs the chip off the page's own thread, at the chosen speed |
-| `src/programs.js` | The programs that come with the viewer |
+| `src/programs.js` | The example, and programs that people open |
+| `src/firmware.js` | Tells what kind of file it is, or what to do instead |
+| `src/serial.js` | Removes terminal colour codes from the serial text |
 | `src/main.js` | Joins them and fills the page |
 
 ## The simulator engine

@@ -1,6 +1,7 @@
 import catalog from '../../models3d/models.json';
 import { Board } from './board.js';
-import { programs } from './programs.js';
+import { openProgram, programs } from './programs.js';
+import { SerialText } from './serial.js';
 import { BoardScene } from './scene.js';
 import './style.css';
 
@@ -90,7 +91,10 @@ $('view').addEventListener('pointermove', (e) => {
 $('view').addEventListener('pointerleave', () => ($('part').hidden = true));
 
 // ---- running a program ----
-const program = programs.find((p) => p.board === model.id);
+const example = programs.find((p) => p.board === model.id);
+let program = example;
+let serial = new SerialText();
+let runId = 0;
 const worker = new Worker(new URL('./engine.worker.js', import.meta.url), { type: 'module' });
 const MAX_SERIAL = 20_000;
 let state = 'idle'; // idle -> loading -> running <-> paused; error
@@ -111,6 +115,7 @@ const allOff = () => board.gpios.forEach((gpio) => board.setLevel(gpio, null));
 const run = () => worker.postMessage({ type: 'run', cyclesPerSecond: $('speed').value === 'slow' ? program.slowMotion : program.clockHz });
 const clear = () => {
   $('serial').textContent = '';
+  serial = new SerialText();
   $('program-error').hidden = true;
   allOff();
 };
@@ -122,6 +127,7 @@ function fail(message) {
 }
 
 worker.onmessage = ({ data }) => {
+  if (data.id !== runId) return; // from a program that was replaced
   if (data.type === 'ready') {
     show('running');
     run();
@@ -129,19 +135,50 @@ worker.onmessage = ({ data }) => {
     fail(`The program could not run: ${data.message}`);
   } else if (data.type === 'state' && ['running', 'paused'].includes(state)) {
     for (const [gpio, level] of Object.entries(data.levels)) board.setLevel(Number(gpio), level);
-    $('time').textContent = `${((data.cycles / program.clockHz) * 1000).toFixed(2)} ms of chip time`;
+    const ms = (data.cycles / program.clockHz) * 1000;
+    $('time').textContent = ms < 100 ? `${ms.toFixed(2)} ms of chip time` : `${(ms / 1000).toFixed(2)} s of chip time`;
     if (data.text) {
       const out = $('serial');
       const atEnd = out.scrollTop + out.clientHeight >= out.scrollHeight - 4;
-      out.textContent = (out.textContent + data.text).slice(-MAX_SERIAL);
+      out.textContent = (out.textContent + serial.clean(data.text)).slice(-MAX_SERIAL);
       if (atEnd) out.scrollTop = out.scrollHeight;
     }
   }
 };
 worker.onerror = (e) => fail(`The program could not run: ${e.message}`);
 
-$('program-title').textContent = program.title;
-$('program-note').textContent = program.note;
+function choose(next) {
+  worker.postMessage({ type: 'pause', id: ++runId });
+  program = next;
+  $('program-title').textContent = program.title;
+  $('program-note').textContent = program.note;
+  $('example').hidden = program === example;
+  $('speed').value = program.startFast ? 'full' : 'slow';
+  $('time').textContent = 'Not started';
+  show('idle');
+  clear();
+}
+
+async function open(file) {
+  try {
+    if (!file) return;
+    choose(openProgram(file.name, new Uint8Array(await file.arrayBuffer())));
+  } catch (error) {
+    $('program-error').textContent = `${file.name}: ${error.message}`;
+    $('program-error').hidden = false;
+  }
+}
+$('open').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', async (e) => {
+  await open(e.target.files[0]);
+  e.target.value = ''; // so that the same file can be opened again after a new build
+});
+$('example').addEventListener('click', () => choose(example));
+addEventListener('dragover', (e) => e.preventDefault());
+addEventListener('drop', (e) => {
+  e.preventDefault();
+  open(e.dataTransfer.files[0]);
+});
 $('run').addEventListener('click', async () => {
   if (state === 'running') {
     worker.postMessage({ type: 'pause' });
@@ -153,13 +190,15 @@ $('run').addEventListener('click', async () => {
     clear();
     show('loading');
     try {
-      const reply = await fetch(program.firmware);
-      if (!reply.ok) throw new Error(`the program file is missing (${reply.status})`);
+      const chosen = program;
+      const parts = await chosen.parts();
+      if (chosen !== program || state !== 'loading') return; // another file was opened meanwhile
       worker.postMessage({
         type: 'load',
+        id: ++runId,
         engineUrl: new URL('engine/', document.baseURI).href,
         gpios: board.gpios,
-        program: { system: program.system, chip: program.chip, firmware: new Uint8Array(await reply.arrayBuffer()) },
+        program: { system: program.system, chip: program.chip, ...parts },
       });
     } catch (error) {
       fail(error.message);
@@ -170,10 +209,10 @@ $('restart').addEventListener('click', () => {
   worker.postMessage({ type: 'pause' });
   show('loading');
   clear();
-  worker.postMessage({ type: 'restart' });
+  worker.postMessage({ type: 'restart', id: ++runId });
 });
 $('speed').addEventListener('change', () => state === 'running' && run());
-show('idle');
+choose(example);
 
 // The tests drive the board through this.
 window.labwiredViewer = { board, scene };

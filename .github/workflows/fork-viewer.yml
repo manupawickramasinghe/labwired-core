@@ -33,6 +33,8 @@ jobs:
             models3d
             examples/esp32c3-blinky
             configs/chips
+            crates/core/roms/esp32c3
+            crates/wasm/tests/fixtures
       - uses: actions/setup-node@v4
         with:
           node-version: 24

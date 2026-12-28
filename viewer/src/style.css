@@ -38,3 +38,5 @@ a { color: var(--accent); }
 #time { margin: 10px 0 6px; font-variant-numeric: tabular-nums; }
 #serial { margin: 0 0 8px; height: 132px; overflow: auto; background: #10151a; color: #d5e6d8; border-radius: 6px; padding: 8px 10px; font: 13px/1.45 ui-monospace, monospace; white-space: pre-wrap; }
 #program-error { color: light-dark(#b3261e, #ff9d94); margin: 0 0 8px; }
+.link { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+#program h2 { overflow-wrap: anywhere; }
