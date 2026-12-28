@@ -42,6 +42,12 @@ C
 expect 'probe.v = ' docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL -v "$circuit:/work:ro" "$image" \
   cosim-step ./system.yaml --steps 17000
 
+echo "== the viewer starts with a plain docker run, without any other option"
+box=$(docker run -d -p 127.0.0.1::8080 "$image"); trap 'rm -rf "$circuit"; docker rm -f "$box" > /dev/null' EXIT
+at=$(docker port "$box" 8080/tcp | head -n 1)
+for _ in 1 2 3 4 5 6 7 8 9 10; do curl -fs -o /dev/null "http://$at/healthz" && break; sleep 1; done
+curl -fsS -o /dev/null "http://$at/" || { docker logs "$box"; echo "FAILED: no page"; exit 1; }
+
 echo "== a failing command fails"
 if run test --script no-such-file.yaml >/dev/null 2>&1; then echo "it did not"; exit 1; fi
 echo "ALL PASS"
