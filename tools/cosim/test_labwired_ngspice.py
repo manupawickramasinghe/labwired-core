@@ -264,3 +264,60 @@ def test_isolated_host_ignores_a_poisoned_working_directory(tmp_path):
     assert not marker.exists()
     exposed = run()
     assert exposed.returncode != 0 and marker.exists()
+
+
+# --- missed boundaries -------------------------------------------------------
+
+# A diode and a capacitor on a 310 Hz sine. With ngspice-42's default `minbreak`
+# (5e-5 of the .tran maximum step, so 1 ns here) the solver lands about 1 ns
+# before step 16941, treats that boundary as reached and runs on to the .tran end.
+MISS_NETLIST = textwrap.dedent(
+    """
+    * near miss
+    V1 a 0 SIN(0 10 310)
+    Vgpio g 0 0
+    R1 a b 1k
+    D1 b 0 DX
+    C1 b 0 10n
+    .model DX D(IS=1e-12)
+    .tran 20u 4 0 20u
+    .end
+    """
+).lstrip()
+
+
+def _step_past_the_miss(netlist, steps=17_000):
+    c = lw.BridgeCircuit(_bridge_spec(None, node="b", netlist_text=netlist, step_ns=20_000))
+    for k in range(1, steps):
+        c.exchange({"time_ns": k * 20_000, "dt_ns": 20_000, "inputs": {"gpio": False}})
+    return c
+
+
+def test_bridge_does_not_miss_a_boundary_the_solver_lands_just_short_of():
+    c = _step_past_the_miss(MISS_NETLIST)
+    assert math.isclose(c._vector_last("time"), 16_999 * 20e-6, rel_tol=1e-12)
+
+
+def test_bridge_stops_at_once_when_a_deck_makes_it_miss_a_boundary():
+    # The deck's own option wins, so the miss is back. It must end at the next
+    # solver step with a message that names the cause, not run to the .tran end.
+    netlist = MISS_NETLIST.replace(".tran", ".options minbreak=1n\n.tran")
+    try:
+        _step_past_the_miss(netlist)
+    except lw.NgSpiceError as e:
+        assert "requested 0.33882 s" in str(e) and "minbreak" in str(e), e
+        stopped_at = float(str(e).split("stopped at ")[1].split(" s;")[0])
+        assert stopped_at < 0.33882 + 40e-6, e
+    else:
+        raise AssertionError("expected NgSpiceError")
+
+
+def test_bridge_adds_minbreak_only_when_the_deck_sets_none():
+    added = lw._with_min_break(["* t", "R1 a 0 1", ".end"])
+    assert added == ["* t", "R1 a 0 1", ".options minbreak=1e-12", ".end"]
+    assert lw._with_min_break(["* t", "R1 a 0 1"])[-1] == ".options minbreak=1e-12"
+    for own in (["* t", ".OPTIONS reltol=1e-3 MinBreak = 2p", ".end"],
+                ["* t", ".option reltol=1e-3", "+ minbreak=2p", ".end"]):
+        assert lw._with_min_break(own) == own
+    commented = ["* t", "* .options minbreak=2p", ".end"]
+    assert lw._with_min_break(commented) != commented

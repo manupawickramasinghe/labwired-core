@@ -103,6 +103,11 @@ the same input sequence always produces the same voltages.
   and `.lib` lines; check each library's licence before bundling it.
 - One circuit per wrapper process (libngspice is process-global). A second
   circuit is a second `cosim_models` entry.
+- `adapter: ngspice` adds `.options minbreak=1e-12` to a deck that sets no
+  `minbreak`. ngspice's own default (5e-5 of the `.tran` maximum step) can make
+  it treat a step end time as reached when it is still up to that far away, and
+  run past it. If a deck sets its own value and a step is missed, the run stops
+  at the next solver point with an error that names both times.
 
 Worked example: [`examples/cosim-spice-rc`](../examples/cosim-spice-rc/README.md)
 (GPIO into a 10 kΩ / 100 nF low-pass, τ = 1 ms). Requires `libngspice0`
