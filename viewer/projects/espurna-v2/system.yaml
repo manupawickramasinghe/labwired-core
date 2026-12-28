@@ -10,16 +10,18 @@ cosim_models:
     inputs:
       relay: board.gpio.gpio10
       press: ui.button.pressed
+      drop: ui.supply.drop
     outputs:
       v_sense: board.analog.gpio3_volts
       i_sense: board.analog.gpio4_volts
       button: board.gpio_in.gpio6
+      v33: board.power.vdd_volts
     config:
       netlist: ./board.cir
       vdd: 3.3
       substeps: 1
       integration: trap
-      sources: { relay: VRLY }
-      probes: { v_sense: v(ad), i_sense: v(isns), button: v(btn) }
+      sources: { relay: VRLY, drop: VDROP }
+      probes: { v_sense: v(ad), i_sense: v(isns), button: v(btn), v33: v(v33) }
       # everything the instruments can be pointed at
       trace: ["v(l)", "v(nn)", "v(lo)", "v(p)", "v(m)", "v(e)", "v(v33)", "v(rly)", "v(btn)", "v(ad)", "v(isns)", "v(ao)", "v(vref)", "v(p1)", "v(m1)", "v(out)", "i(VAM)", "i(VL)"]

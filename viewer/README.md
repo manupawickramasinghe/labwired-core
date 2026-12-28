@@ -40,6 +40,10 @@ For your own files, only the chip is simulated so far. A pin that nothing drives
 
 ![Instruments on the ESPurna circuit](docs/instruments.jpg)
 
+**Supply.** Set the 3.3 V rail yourself, or let it dip to 2.2 V for 5 ms. Below about 2.51 V, the level that ESP-IDF sets by default, the chip is held in reset and its pins let go, so the relay drops out. When the voltage is back, the chip starts again from its boot ROM.
+
+![The chip held in reset](docs/supply.jpg)
+
 **Temperature.** For four parts of the ESPurna board, the page works out the power from the running circuit and the datasheets, and from that the temperature the part settles at. Set the air temperature yourself. The figures and their sources are in [heat.js](projects/espurna-v2/heat.js). They are estimates: "or more" means that a cause of heat has no figure, or that the figure is for a board that cools better. The parts don't warm each other. Tick *Heat* above the board to see the temperatures as colours; parts without a figure stay grey.
 
 ![Heat view](docs/heat.jpg)
@@ -55,6 +59,7 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/programs.js` | The example, and programs that people open |
 | `src/firmware.js` | Tells what kind of file it is, or what to do instead |
 | `src/instruments.js` | The panel with the meters and the oscilloscope |
+| `src/supply.js` | What the supply does to the chip, in words |
 | `src/heat.js` | Where part temperatures settle, from their power |
 | `src/waves.js` | The circuit's last 100 ms, and what a meter and a scope show for it |
 | `src/serial.js` | Removes terminal colour codes from the serial text |

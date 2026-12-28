@@ -1,9 +1,13 @@
 // What a board does, without any drawing: pin levels in, lit LEDs out.
 // Pins start as null: nothing drives them yet.
 
+const LED_VOLTS = 1.8; // about what a red LED needs to light at all
+
 export class Board {
   #levels = new Map();
   #listeners = new Set();
+  /** Volts on the board's 3.3 V rail */
+  supply = 3.3;
 
   constructor(model) {
     this.model = model;
@@ -40,6 +44,7 @@ export class Board {
   }
 
   isLit(led) {
+    if (this.supply < LED_VOLTS) return false;
     if (led.on) return led.on === 'always';
     // an RGB LED listens to data, not to a level; and an LED stays dark if nobody knows which level lights it
     if (led.kind === 'ws2812' || !led.active) return false;

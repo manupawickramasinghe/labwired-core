@@ -17,7 +17,9 @@ Cy M 0 1n
 Rg 0 E 100MEG
 Cg 0 E 30p
 .model DM D(IS=1e-9 N=1.8 BV=1000 CJO=10p)
-VCC V33 0 3.3
+* 3.3 V supply. "drop" comes from the page and takes that many volts off
+VCC V33 VLOW 3.3
+VDROP 0 VLOW dc 0
 * voltage sensor
 CA L P1 100p
 CB Nn M1 100p
