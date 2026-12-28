@@ -13,6 +13,7 @@ on:
       - 'Cargo.*'
       - 'viewer/build-engine.sh'
       - 'viewer/test-engine/**'
+      - 'viewer/src/plain.js'
       - '.github/workflows/fork-engine.yml'
   push:
     branches: [main]
@@ -47,10 +48,10 @@ jobs:
           node-version: 24
       - name: Build
         run: viewer/build-engine.sh
-      - name: Boot a real program in it
-        run: node --test viewer/test-engine/*.test.js
       - uses: actions/upload-artifact@v4
         with:
           name: engine
           path: viewer/engine
           if-no-files-found: error
+      - name: Boot a real program in it
+        run: node --test viewer/test-engine/*.test.js
