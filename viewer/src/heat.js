@@ -8,7 +8,7 @@ const times = (a, k) => [a[0] * k, a[1] * k];
 function watts(cause, waves, level) {
   if (cause.gpio !== undefined && level(cause.gpio) !== 1) return [0, 0];
   if (cause.wire) {
-    const amps = waves.samples.length ? reading(waves, { red: cause.wire, mode: 'rms' }) : null;
+    const amps = waves?.samples.length ? reading(waves, { red: cause.wire, mode: 'rms' }) : null;
     return amps === null ? null : times(cause.ohms, amps * amps);
   }
   return cause.watts;
@@ -33,3 +33,17 @@ const span = ([low, high], digits) => (low.toFixed(digits) === high.toFixed(digi
 
 export const powerText = (w) => (w ? (w[1] < 1 ? `${span(times(w, 1000), 0)} mW` : `${span(w, 2)} W`) : '–');
 export const degreesText = (part, c) => (c ? `${part.atLeast ? `${c[0].toFixed(0)} °C or more` : `${span(c, 0)} °C`}` : part.perWatt ? '–' : 'not known');
+
+// Dark to bright, so that it also reads without seeing colours: 20, 40, 60, 80 and 100 °C
+export const SCALE = { low: 20, high: 100, colours: ['#2b1a6b', '#8c2981', '#de4968', '#fe9f6d', '#fcfdbf'] };
+
+/** The colour of a temperature. A range takes its warm end */
+export function heatColour(celsius) {
+  if (!celsius) return null;
+  const { low, high, colours } = SCALE;
+  const at = Math.min(1, Math.max(0, (celsius[1] - low) / (high - low))) * (colours.length - 1);
+  const i = Math.min(Math.floor(at), colours.length - 2);
+  const parts = (c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16));
+  const [a, b] = [parts(colours[i]), parts(colours[i + 1])];
+  return `#${a.map((v, k) => Math.round(v + (b[k] - v) * (at - i)).toString(16).padStart(2, '0')).join('')}`;
+}
