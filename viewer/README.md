@@ -26,4 +26,10 @@ labwiredViewer.board.setLevel(8, 0); // GPIO8 low: the blue LED lights
 | `src/scene.js` | Draws the board with [three.js](https://threejs.org). Told which LEDs are lit |
 | `src/main.js` | Joins the two and fills the page |
 
+## The simulator engine
+
+The engine is LabWired's Rust simulator, built for the browser. The viewer does not use it yet.
+
+`./build-engine.sh` puts it in `viewer/engine`. The build needs several GB of memory, so you can also download the `engine` file from a green [fork-engine](https://github.com/manupawickramasinghe/labwired-core/actions/workflows/fork-engine.yml) run and unpack it there. `npm run test:engine` boots a real ESP32-C3 program in it.
+
 Boards come from [`models3d`](../models3d/README.md).
