@@ -30,7 +30,8 @@ FINISH = {
     "pcb": (0.0, 0.45), "gold": (1.0, 0.28), "pin": (1.0, 0.28), "brass": (1.0, 0.35), "steel": (1.0, 0.33),
     "tin": (1.0, 0.38), "solder": (1.0, 0.42), "xtop": (1.0, 0.36), "silk": (0.0, 0.65), "mark": (0.0, 0.6),
     "ic": (0.0, 0.55), "black": (0.0, 0.5), "plunger": (0.0, 0.5), "white": (0.0, 0.45), "red": (0.0, 0.45),
-    "cap": (0.0, 0.5), "res": (0.0, 0.4), "ceramic": (0.0, 0.5), "ledr": (0.0, 0.2), "ledb": (0.0, 0.2),
+    "blue": (0.0, 0.45), "cap": (0.0, 0.5), "res": (0.0, 0.4), "ceramic": (0.0, 0.5),
+    "ledr": (0.0, 0.2), "ledg": (0.0, 0.2), "ledb": (0.0, 0.2), "lens": (0.0, 0.2),
 }
 
 
@@ -94,6 +95,18 @@ def dress(doc: dict, model: dict) -> dict:
         material["name"] = finish
         pbr = material["pbrMetallicRoughness"]
         pbr["metallicFactor"], pbr["roughnessFactor"] = FINISH[finish]
+
+    # The viewer lights an LED through its material, so no other part may share it.
+    for key, part in model["parts"].items():
+        if not key.startswith("led_"):
+            continue
+        lens = [n["mesh"] for n in nodes if "mesh" in n and n["name"].startswith(part["name"] + ", led")]
+        rest = {p["material"] for n in nodes if "mesh" in n and n["mesh"] not in lens
+                for p in doc["meshes"][n["mesh"]]["primitives"]}
+        for prim in (p for mesh in lens for p in doc["meshes"][mesh]["primitives"]):
+            if prim["material"] in rest:
+                doc["materials"].append(json.loads(json.dumps(doc["materials"][prim["material"]])))
+                prim["material"] = len(doc["materials"]) - 1
 
     # CAD is z up, glTF is y up: turn the whole board by -90 degrees about x.
     # Result: x right, y up from the board, -z towards the USB connector.
