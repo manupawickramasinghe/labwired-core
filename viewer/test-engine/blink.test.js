@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { WasmSimulator, initSync } from '../engine/labwired_wasm.js';
+import { WasmSimulator, initSync } from '../public/engine/labwired_wasm.js';
 import { plain } from '../src/plain.js';
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url));
-initSync({ module: read('viewer/engine/labwired_wasm_bg.wasm') });
+initSync({ module: read('viewer/public/engine/labwired_wasm_bg.wasm') });
 
 const start = () => WasmSimulator.new_from_config(
   read('examples/esp32c3-blinky/system.yaml').toString(),

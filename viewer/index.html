@@ -22,8 +22,20 @@
   <aside>
     <h1 id="title"></h1>
     <p id="size"></p>
+    <section id="program">
+      <h2>Program: <span id="program-title"></span></h2>
+      <div class="row">
+        <button type="button" id="run" class="main">Run</button>
+        <button type="button" id="restart" disabled>Restart</button>
+        <label>Speed <select id="speed" autocomplete="off"><option value="slow">Slow motion</option><option value="full">As fast as possible</option></select></label>
+      </div>
+      <p id="time" class="hint">Not started</p>
+      <pre id="serial" tabindex="0" aria-label="Serial output"></pre>
+      <p id="program-error" role="alert" hidden></p>
+      <p id="program-note" class="hint"></p>
+    </section>
     <h2>Pins</h2>
-    <p class="hint">Set a pin by hand. The blue LED lights when GPIO8 is low.</p>
+    <p class="hint" id="pins-hint">Set a pin by hand, or run the program. The blue LED lights when GPIO8 is low.</p>
     <div id="pins"></div>
     <p class="hint">3D model: <a id="credit"></a></p>
   </aside>

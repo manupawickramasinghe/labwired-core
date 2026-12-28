@@ -1,0 +1,67 @@
+// Runs the simulator off the page's own thread, so the 3D view stays smooth.
+import { Machine } from './machine.js';
+
+const TICK_MS = 16;
+const WORK_MS = 12; // leave time to hear "pause"
+
+let engine, machine, program, gpios, speed, timer, last;
+
+async function load(message) {
+  const url = new URL('labwired_wasm.js', message.engineUrl).href;
+  try {
+    engine ??= await import(/* @vite-ignore */ url).then(async (e) => (await e.default(), e));
+  } catch (error) {
+    throw new Error(`the simulator is not installed (${error.message}). See viewer/README.md`);
+  }
+  ({ program, gpios } = message);
+  restart();
+}
+
+function restart() {
+  machine?.free();
+  machine = undefined;
+  machine = new Machine(engine.WasmSimulator, program, gpios);
+  postMessage({ type: 'ready' });
+}
+
+function tick() {
+  const now = performance.now();
+  // never try to catch up after the tab was asleep
+  let budget = Math.round((speed * Math.min(now - last, 100)) / 1000);
+  last = now;
+  let text = '';
+  const levels = {};
+  while (budget > 0 && performance.now() - now < WORK_MS) {
+    const part = Math.min(budget, 20_000);
+    const seen = machine.step(part);
+    budget -= part;
+    text += seen.text;
+    Object.assign(levels, seen.levels);
+  }
+  postMessage({ type: 'state', cycles: machine.cycles, text, levels });
+}
+
+function pause() {
+  clearInterval(timer);
+  timer = undefined;
+}
+
+const guarded = (work) => async (...args) => {
+  try {
+    await work(...args);
+  } catch (error) {
+    pause();
+    postMessage({ type: 'error', message: error.message ?? String(error) });
+  }
+};
+
+onmessage = guarded(async ({ data }) => {
+  if (data.type === 'load') await load(data);
+  if (data.type === 'restart') restart();
+  if (data.type === 'pause') pause();
+  if (data.type === 'run') {
+    speed = data.cyclesPerSecond;
+    last = performance.now();
+    timer ??= setInterval(guarded(tick), TICK_MS);
+  }
+});
