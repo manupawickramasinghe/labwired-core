@@ -312,6 +312,17 @@ impl SystemBus {
             .peek_u32_raw(offset)
     }
 
+    /// Put every register of a declarative peripheral back to its reset value.
+    pub(crate) fn reset_cached_declarative(&self, idx: usize) {
+        if let Some(generic) = self.peripherals.get(idx).and_then(|p| {
+            p.dev.as_any().and_then(|a| {
+                a.downcast_ref::<crate::peripherals::declarative::GenericPeripheral>()
+            })
+        }) {
+            generic.restore_reset_values();
+        }
+    }
+
     /// Store `value` into a declarative peripheral's backing word at `offset`
     /// for a hardware-side status latch (see `GenericPeripheral::poke_u32_raw`).
     /// No-op when `idx` is not a declarative peripheral.

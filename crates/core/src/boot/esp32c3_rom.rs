@@ -631,7 +631,10 @@ pub fn build_rom_boot_machine<C: crate::Cpu, F: FnOnce(crate::cpu::RiscV) -> C>(
         let _ = bus.write_u32(0x6000_8848, hi);
     }
     let mut cpu = crate::system::riscv::configure_riscv(&mut bus);
-    cpu.set_pc(0x4000_0000);
+    cpu.set_pc(IROM_BASE);
+    // Every later reset of the whole chip (supply, reset pin) starts in the
+    // mask ROM too, not at address 0.
+    cpu.reset_vector = IROM_BASE;
     // Disable the internal CLINT timer: the C3 has no standard MTIP — its
     // 31 interrupt lines (incl. line 7) are ESP matrix lines, so a
     // self-pending MTIP would collide. mtimecmp=MAX keeps mip bit7 clear.

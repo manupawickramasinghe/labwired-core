@@ -2726,6 +2726,12 @@ impl RiscV {
 impl Cpu for RiscV {
     fn reset(&mut self, _bus: &mut dyn Bus) -> SimResult<()> {
         self.waiting_for_interrupt = false;
+        // RISC-V privileged spec, "Reset": MIE and MPRV are cleared and the pc
+        // goes to the reset vector. The rest is undefined, but an interrupt
+        // enabled by the previous run must not fire before its handler is set
+        // up again.
+        self.mstatus &= !(1 << 3 | 1 << 17);
+        self.mie = 0;
         self.pc = self.reset_vector;
         self.invalidate_fetch_window();
         Ok(())
