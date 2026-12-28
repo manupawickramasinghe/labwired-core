@@ -41,12 +41,16 @@ test('each board opens from its card with its own pins, names and 3D model', asy
 test('changing boards many times does not pile up memory on the graphics card', async ({ page }) => {
   await page.goto(`/#/board/${models[0].id}`);
   await ready(page);
-  const memory = () => page.evaluate(() => ({ ...window.labwiredViewer.scene.renderer.info.memory }));
+  const memory = () => page.evaluate(() => {
+    const { scene } = window.labwiredViewer;
+    scene.renderer.render(scene.scene, scene.camera); // a slow machine may not have drawn this board yet
+    return { ...scene.renderer.info.memory };
+  });
   const visit = async (id) => {
     await page.evaluate((h) => (location.hash = h), `#/board/${id}`);
     await expect(page.locator('#title')).toHaveText(models.find((m) => m.id === id).title);
     await ready(page);
-    await page.waitForTimeout(150); // one drawing
+    await memory(); // drawn at least once
   };
   await visit(models[1].id);
   const first = await memory();
