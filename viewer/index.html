@@ -71,15 +71,19 @@
         <details open>
           <summary>Controls</summary>
           <div id="circuit-buttons" class="row"></div>
+          <dl id="lamps"></dl>
         </details>
         <details open>
           <summary>Meters</summary>
-          <dl id="meters"></dl>
+          <div id="meters"></div>
+          <div class="row"><button type="button" id="add-voltmeter">+ Voltmeter</button><button type="button" id="add-ammeter">+ Ammeter</button></div>
         </details>
         <details open>
           <summary>Oscilloscope</summary>
-          <canvas id="scope" aria-label="Voltages at the analog pins over the last 40 milliseconds"></canvas>
-          <p id="scope-key" class="hint"></p>
+          <canvas id="scope" aria-label="Oscilloscope screen"></canvas>
+          <div class="row"><label class="pick" id="scope-time"></label><button type="button" id="freeze" aria-pressed="false">Freeze</button></div>
+          <div id="channels"></div>
+          <button type="button" id="add-channel">+ Channel</button>
         </details>
       </section>
     </aside>

@@ -34,7 +34,11 @@ For your own files, only the chip is simulated so far. A pin that nothing drives
 
 ## Circuits
 
-**ESPurna v2** in the program list runs firmware and circuit together: the solver and the chip advance side by side, 20 µs at a time. The page shows the mains voltage and heater current from the circuit, the relay, and the waves at the two analog pins. The firmware prints what *it* measures, so you can compare. See [its folder](projects/espurna-v2/README.md).
+**ESPurna v2** in the program list runs firmware and circuit together: the solver and the chip advance side by side, 20 µs at a time. The firmware prints what *it* measures, and the instruments show what the circuit does, so you can compare. See [its folder](projects/espurna-v2/README.md).
+
+**Instruments.** Add as many voltmeters and ammeters as you like. A voltmeter has a red and a black lead to put on any two points, and reads AC (RMS), DC (average) or peak to peak. The oscilloscope has up to four channels, each with its own scale, 1 to 10 ms per division, and a freeze button. The meters are ideal: they don't load the circuit.
+
+![Instruments on the ESPurna circuit](docs/instruments.jpg)
 
 A press of the wall button lasts 80 ms on the chip's clock, however long you click, because the chip runs slower than life.
 
@@ -46,7 +50,8 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/engine.worker.js` | Runs the chip off the page's own thread, at the chosen speed |
 | `src/programs.js` | The example, and programs that people open |
 | `src/firmware.js` | Tells what kind of file it is, or what to do instead |
-| `src/waves.js` | The circuit's last 40 ms: meter readings and the scope |
+| `src/instruments.js` | The panel with the meters and the oscilloscope |
+| `src/waves.js` | The circuit's last 100 ms, and what a meter and a scope show for it |
 | `src/serial.js` | Removes terminal colour codes from the serial text |
 | `src/start.js` | The start page, settings and panels. Loads the rest when a project is opened |
 | `src/settings.js` | Choices kept on the device |

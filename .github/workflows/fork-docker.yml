@@ -24,7 +24,8 @@ permissions:
 
 concurrency:
   group: fork-docker-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # On main, let a running build finish: its result is published or used by other jobs.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   image:

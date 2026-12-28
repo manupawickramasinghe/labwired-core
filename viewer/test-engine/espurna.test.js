@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { WasmSimulator, initSync } from '../public/engine/labwired_wasm.js';
 import { Machine } from '../src/machine.js';
-import { Waves } from '../src/waves.js';
+import { Waves, reading } from '../src/waves.js';
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url));
 initSync({ module: read('viewer/public/engine/labwired_wasm_bg.wasm') });
@@ -39,8 +39,8 @@ test('the firmware reads 230 V, then 4 A and 916 W once a button press closes th
   run(0.46);
   assert.match(text, /espurna-test adc=calibrated/);
   assert.equal(levels[10], 0, 'the relay is off at start');
-  assert.ok(waves.rms('board.i(VAM)') < 0.001);
-  near(waves.rms('board.v(l) - board.v(nn)'), 230, 0.5);
+  assert.ok(reading(waves, { red: 'board.i(VAM)', mode: 'ac' }) < 0.001);
+  near(reading(waves, { red: 'board.v(l)', black: 'board.v(nn)', mode: 'ac' }), 230, 0.5);
 
   m.set('ui.button.pressed', 1);
   run(0.08);
@@ -48,7 +48,7 @@ test('the firmware reads 230 V, then 4 A and 916 W once a button press closes th
   assert.equal(levels[10], 1, 'the press closed the relay');
   assert.equal(levels[7], 1, 'and lit the status LED');
   run(0.36);
-  near(waves.rms('board.i(VAM)'), 4, 0.5);
+  near(reading(waves, { red: 'board.i(VAM)', mode: 'ac' }), 4, 0.5);
 
   const [before, during, after] = readings(text);
   near(before.v, 230, 1);

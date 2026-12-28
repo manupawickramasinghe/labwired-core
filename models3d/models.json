@@ -38,6 +38,215 @@
         { "name": "GND", "at": [7.62, 4.09] },
         { "name": "5V", "at": [7.62, 1.55] }
       ]
+    },
+    {
+      "id": "esp32-s3-supermini",
+      "title": "ESP32-S3 SuperMini",
+      "source": {
+        "repo": "https://github.com/Zektopic/esp32-unified-supermini-kicad",
+        "commit": "f25c939ae0946fd48deb37f0cfc67c2e77d3a773",
+        "path": "3dmodels/ESP32-SuperMini.3dshapes/ESP32-S3-SuperMini.step",
+        "sha256": "48ec2ff229745a37a69bb93f95349c552572930ecc6d12af4e014eac59388b40",
+        "license": "MIT",
+        "credit": "Zektopic, drawn in FreeCAD from the Nologo ESP32-S3 SuperMini dimension drawing and photos"
+      },
+      "board_mm": [18.0, 23.5, 1.0],
+      "parts": {
+        "led_charge": { "name": "PD4 BAT LED blue", "color": "#4da3ff", "on": "never" },
+        "led_user": { "name": "LED1 IO48 LED red", "color": "#ff3b20", "gpio": 48 },
+        "led_rgb": { "name": "LE1 WS2812 RGB LED", "kind": "ws2812", "gpio": 48 },
+        "button_boot": { "name": "K1 BOOT button" },
+        "button_reset": { "name": "K2 RESET button" },
+        "chip": { "name": "U1 ESP32-S3FH4R2" },
+        "usb": { "name": "USB1 USB-C 16-pin receptacle" }
+      },
+      "pins": [
+        { "name": "IO43/TX", "gpio": 43, "at": [-7.73, 1.59] },
+        { "name": "IO44/RX", "gpio": 44, "at": [-7.73, 4.13] },
+        { "name": "IO1", "gpio": 1, "at": [-7.73, 6.67] },
+        { "name": "IO2", "gpio": 2, "at": [-7.73, 9.21] },
+        { "name": "IO3", "gpio": 3, "at": [-7.73, 11.75] },
+        { "name": "IO4", "gpio": 4, "at": [-7.73, 14.29] },
+        { "name": "IO5", "gpio": 5, "at": [-7.73, 16.83] },
+        { "name": "IO6", "gpio": 6, "at": [-7.73, 19.37] },
+        { "name": "IO7", "gpio": 7, "at": [-7.73, 21.91] },
+        { "name": "IO8", "gpio": 8, "at": [7.73, 21.91] },
+        { "name": "IO9", "gpio": 9, "at": [7.73, 19.37] },
+        { "name": "IO10", "gpio": 10, "at": [7.73, 16.83] },
+        { "name": "IO11", "gpio": 11, "at": [7.73, 14.29] },
+        { "name": "IO12", "gpio": 12, "at": [7.73, 11.75] },
+        { "name": "IO13", "gpio": 13, "at": [7.73, 9.21] },
+        { "name": "3V3", "at": [7.73, 6.67] },
+        { "name": "GND", "at": [7.73, 4.13] },
+        { "name": "5V", "at": [7.73, 1.59] }
+      ]
+    },
+    {
+      "id": "esp32-c6-supermini",
+      "title": "ESP32-C6 SuperMini",
+      "source": {
+        "repo": "https://github.com/Zektopic/esp32-unified-supermini-kicad",
+        "commit": "f25c939ae0946fd48deb37f0cfc67c2e77d3a773",
+        "path": "3dmodels/ESP32-SuperMini.3dshapes/ESP32-C6-SuperMini.step",
+        "sha256": "62ce9d2b93177fa90e523dd30b6d2824ab1b3db4f75f33f1861d97119a827a39",
+        "license": "MIT",
+        "credit": "Zektopic, drawn in FreeCAD from the Nologo ESP32-C6 SuperMini dimension drawing and photos"
+      },
+      "board_mm": [18.0, 26.04, 1.0],
+      "parts": {
+        "led_charge": { "name": "PD4 BAT LED green", "color": "#3ddc5a", "on": "never" },
+        "led_user": { "name": "PD2 IO15 LED blue", "color": "#4da3ff", "gpio": 15 },
+        "led_rgb": { "name": "LED1 WS2812 RGB LED", "kind": "ws2812", "gpio": 8 },
+        "button_boot": { "name": "BOOT button", "gpio": 9 },
+        "button_reset": { "name": "RST button" },
+        "chip": { "name": "U1 ESP32-C6FH4" },
+        "usb": { "name": "USB1 USB-C 16-pin receptacle" }
+      },
+      "pins": [
+        { "name": "IO16/TX", "gpio": 16, "at": [-7.73, 1.59] },
+        { "name": "IO17/RX", "gpio": 17, "at": [-7.73, 4.13] },
+        { "name": "IO0", "gpio": 0, "at": [-7.73, 6.67] },
+        { "name": "IO1", "gpio": 1, "at": [-7.73, 9.21] },
+        { "name": "IO2", "gpio": 2, "at": [-7.73, 11.75] },
+        { "name": "IO3", "gpio": 3, "at": [-7.73, 14.29] },
+        { "name": "IO4", "gpio": 4, "at": [-7.73, 16.83] },
+        { "name": "IO5", "gpio": 5, "at": [-7.73, 19.37] },
+        { "name": "IO6", "gpio": 6, "at": [-7.73, 21.91] },
+        { "name": "IO7", "gpio": 7, "at": [-7.73, 24.45] },
+        { "name": "IO8", "gpio": 8, "at": [7.73, 24.45] },
+        { "name": "IO9", "gpio": 9, "at": [7.73, 21.91] },
+        { "name": "IO14", "gpio": 14, "at": [7.73, 19.37] },
+        { "name": "IO15", "gpio": 15, "at": [7.73, 16.83] },
+        { "name": "IO18", "gpio": 18, "at": [7.73, 14.29] },
+        { "name": "IO19", "gpio": 19, "at": [7.73, 11.75] },
+        { "name": "IO20", "gpio": 20, "at": [7.73, 9.21] },
+        { "name": "3V3", "at": [7.73, 6.67] },
+        { "name": "GND", "at": [7.73, 4.13] },
+        { "name": "5V", "at": [7.73, 1.59] }
+      ]
+    },
+    {
+      "id": "esp32-h2-supermini",
+      "title": "ESP32-H2 SuperMini",
+      "source": {
+        "repo": "https://github.com/Zektopic/esp32-unified-supermini-kicad",
+        "commit": "f25c939ae0946fd48deb37f0cfc67c2e77d3a773",
+        "path": "3dmodels/ESP32-SuperMini.3dshapes/ESP32-H2-SuperMini.step",
+        "sha256": "1a1fb07cb9ded2b5badf8033bc6c6c65ed7cfc8019ca9b045a19473096ff3316",
+        "license": "MIT",
+        "credit": "Zektopic, drawn in FreeCAD from the Nologo / Tenstar Robot ESP32-H2 SuperMini circuit diagram and board photos"
+      },
+      "board_mm": [18.0, 23.5, 1.0],
+      "parts": {
+        "led_charge": { "name": "PD4 BAT LED green", "color": "#3ddc5a", "on": "never" },
+        "led_user": { "name": "PD2 IO13 LED blue", "color": "#4da3ff", "gpio": 13 },
+        "led_rgb": { "name": "LED1 WS2812 RGB LED", "kind": "ws2812", "gpio": 8 },
+        "button_boot": { "name": "BOOT button", "gpio": 9 },
+        "button_reset": { "name": "RST button" },
+        "chip": { "name": "U1 ESP32-H2FH4" },
+        "usb": { "name": "USB1 USB-C 16-pin receptacle" }
+      },
+      "pins": [
+        { "name": "IO24/TX", "gpio": 24, "at": [-7.73, 1.59] },
+        { "name": "IO23/RX", "gpio": 23, "at": [-7.73, 4.13] },
+        { "name": "IO0", "gpio": 0, "at": [-7.73, 6.67] },
+        { "name": "IO1", "gpio": 1, "at": [-7.73, 9.21] },
+        { "name": "IO2", "gpio": 2, "at": [-7.73, 11.75] },
+        { "name": "IO3", "gpio": 3, "at": [-7.73, 14.29] },
+        { "name": "IO4", "gpio": 4, "at": [-7.73, 16.83] },
+        { "name": "IO5", "gpio": 5, "at": [-7.73, 19.37] },
+        { "name": "IO8", "gpio": 8, "at": [-7.73, 21.91] },
+        { "name": "IO9", "gpio": 9, "at": [7.73, 21.91] },
+        { "name": "IO10", "gpio": 10, "at": [7.73, 19.37] },
+        { "name": "IO11", "gpio": 11, "at": [7.73, 16.83] },
+        { "name": "IO12", "gpio": 12, "at": [7.73, 14.29] },
+        { "name": "IO13", "gpio": 13, "at": [7.73, 11.75] },
+        { "name": "IO14", "gpio": 14, "at": [7.73, 9.21] },
+        { "name": "3V3", "at": [7.73, 6.67] },
+        { "name": "GND", "at": [7.73, 4.13] },
+        { "name": "5V", "at": [7.73, 1.59] }
+      ]
+    },
+    {
+      "id": "esp32-c5-supermini",
+      "title": "ESP32-C5 SuperMini",
+      "source": {
+        "repo": "https://github.com/Zektopic/esp32-unified-supermini-kicad",
+        "commit": "f25c939ae0946fd48deb37f0cfc67c2e77d3a773",
+        "path": "3dmodels/ESP32-SuperMini.3dshapes/ESP32-C5-SuperMini.step",
+        "sha256": "c7fb86c745c4c7a9c0fbb4654e041785fb18b607ca4cd26ae935b5b3ebfcb508",
+        "license": "MIT",
+        "credit": "Zektopic, drawn in FreeCAD from the NiceMCU ESP32-C5_MINI_V1.0 dimension drawing and photos"
+      },
+      "board_mm": [17.78, 27.9, 1.0],
+      "parts": {
+        "led_power": { "name": "PW LED", "color": "#ff3b20", "on": "always" },
+        "led_user": { "name": "IO23 LED blue", "color": "#4da3ff", "gpio": 23, "active": "low" },
+        "button_boot": { "name": "BOOT button" },
+        "button_reset": { "name": "RST button" },
+        "chip": { "name": "U1 ESP32-C5HF4" },
+        "usb": { "name": "USB1 USB-C 16-pin receptacle" }
+      },
+      "pins": [
+        { "name": "IO5", "gpio": 5, "at": [-7.62, 1.49] },
+        { "name": "IO6", "gpio": 6, "at": [-7.62, 4.03] },
+        { "name": "IO7", "gpio": 7, "at": [-7.62, 6.57] },
+        { "name": "IO8", "gpio": 8, "at": [-7.62, 9.11] },
+        { "name": "IO9", "gpio": 9, "at": [-7.62, 11.65] },
+        { "name": "IO10", "gpio": 10, "at": [-7.62, 14.19] },
+        { "name": "IO12/RXD", "gpio": 12, "at": [-7.62, 16.73] },
+        { "name": "IO11/TXD", "gpio": 11, "at": [-7.62, 19.27] },
+        { "name": "IO15", "gpio": 15, "at": [-7.62, 21.81] },
+        { "name": "IO0", "gpio": 0, "at": [7.62, 21.81] },
+        { "name": "IO1", "gpio": 1, "at": [7.62, 19.27] },
+        { "name": "IO2", "gpio": 2, "at": [7.62, 16.73] },
+        { "name": "IO3", "gpio": 3, "at": [7.62, 14.19] },
+        { "name": "IO4", "gpio": 4, "at": [7.62, 11.65] },
+        { "name": "RST", "at": [7.62, 9.11] },
+        { "name": "3V3", "at": [7.62, 6.57] },
+        { "name": "GND", "at": [7.62, 4.03] },
+        { "name": "5V", "at": [7.62, 1.49] }
+      ]
+    },
+    {
+      "id": "esp32-s31-zero",
+      "title": "ESP32-S31-Zero",
+      "source": {
+        "repo": "https://github.com/Zektopic/esp32-unified-supermini-kicad",
+        "commit": "f25c939ae0946fd48deb37f0cfc67c2e77d3a773",
+        "path": "3dmodels/ESP32-SuperMini.3dshapes/ESP32-S31-Zero.step",
+        "sha256": "cc9139db2a9df8ac6d5b1ce73c96b8ad1affb5c9448131ac2f3162c9809fd559",
+        "license": "MIT",
+        "credit": "Zektopic, drawn in FreeCAD from the Waveshare ESP32-S31-Zero design files and photos"
+      },
+      "board_mm": [18.0, 28.0, 1.6],
+      "parts": {
+        "led_rgb": { "name": "LED1 WS2812B-1010 RGB LED", "kind": "ws2812", "gpio": 60 },
+        "button_boot": { "name": "S1 BOOT button", "gpio": 61 },
+        "button_reset": { "name": "S2 RESET button" },
+        "chip": { "name": "U2 ESP32-S31NRV32" },
+        "usb": { "name": "USB1 USB-C 16-pin receptacle" }
+      },
+      "pins": [
+        { "name": "5V", "at": [-7.62, 1.59] },
+        { "name": "GND", "at": [-7.62, 4.13] },
+        { "name": "3V3", "at": [-7.62, 6.67] },
+        { "name": "IO0", "gpio": 0, "at": [-7.62, 9.21] },
+        { "name": "IO1", "gpio": 1, "at": [-7.62, 11.75] },
+        { "name": "IO2", "gpio": 2, "at": [-7.62, 14.29] },
+        { "name": "IO3", "gpio": 3, "at": [-7.62, 16.83] },
+        { "name": "IO4", "gpio": 4, "at": [-7.62, 19.37] },
+        { "name": "IO5", "gpio": 5, "at": [-7.62, 21.91] },
+        { "name": "IO6", "gpio": 6, "at": [7.62, 21.91] },
+        { "name": "IO46", "gpio": 46, "at": [7.62, 19.37] },
+        { "name": "IO47", "gpio": 47, "at": [7.62, 16.83] },
+        { "name": "IO48", "gpio": 48, "at": [7.62, 14.29] },
+        { "name": "IO49", "gpio": 49, "at": [7.62, 11.75] },
+        { "name": "IO50", "gpio": 50, "at": [7.62, 9.21] },
+        { "name": "IO51", "gpio": 51, "at": [7.62, 6.67] },
+        { "name": "IO59/RX", "gpio": 59, "at": [7.62, 4.13] },
+        { "name": "IO58/TX", "gpio": 58, "at": [7.62, 1.59] }
+      ]
     }
   ]
 }

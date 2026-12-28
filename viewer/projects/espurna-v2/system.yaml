@@ -21,4 +21,5 @@ cosim_models:
       integration: trap
       sources: { relay: VRLY }
       probes: { v_sense: v(ad), i_sense: v(isns), button: v(btn) }
-      trace: ["v(l)", "v(nn)", "i(VAM)"]
+      # everything the instruments can be pointed at
+      trace: ["v(l)", "v(nn)", "v(lo)", "v(p)", "v(m)", "v(e)", "v(v33)", "v(rly)", "v(btn)", "v(ad)", "v(isns)", "v(ao)", "v(vref)", "v(p1)", "v(m1)", "v(out)", "i(VAM)", "i(VL)"]

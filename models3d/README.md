@@ -2,11 +2,16 @@
 
 Models of real boards and parts, made from CAD with real dimensions. The viewer loads the `.glb` files in [`glb/`](glb).
 
-![ESP32-C3 SuperMini](preview/esp32-c3-supermini.jpg)
+![The six boards](preview/all.jpg)
 
 | Model | Size of the bare board | Source | Licence |
 |---|---|---|---|
 | `esp32-c3-supermini` | 17.93 x 22.52 x 1.00 mm | [esp32-unified-supermini-kicad](https://github.com/Zektopic/esp32-unified-supermini-kicad), drawn in FreeCAD from the maker's dimension drawing | MIT |
+| `esp32-s3-supermini` | 18.00 x 23.50 x 1.00 mm | [esp32-unified-supermini-kicad](https://github.com/Zektopic/esp32-unified-supermini-kicad), drawn in FreeCAD from the maker's dimension drawing and photos | MIT |
+| `esp32-c6-supermini` | 18.00 x 26.04 x 1.00 mm | [esp32-unified-supermini-kicad](https://github.com/Zektopic/esp32-unified-supermini-kicad), drawn in FreeCAD from the maker's dimension drawing and photos | MIT |
+| `esp32-h2-supermini` | 18.00 x 23.50 x 1.00 mm | [esp32-unified-supermini-kicad](https://github.com/Zektopic/esp32-unified-supermini-kicad), drawn in FreeCAD from the maker's circuit diagram and board photos | MIT |
+| `esp32-c5-supermini` | 17.78 x 27.90 x 1.00 mm | [esp32-unified-supermini-kicad](https://github.com/Zektopic/esp32-unified-supermini-kicad), drawn in FreeCAD from the maker's dimension drawing and photos | MIT |
+| `esp32-s31-zero` | 18.00 x 28.00 x 1.60 mm | [esp32-unified-supermini-kicad](https://github.com/Zektopic/esp32-unified-supermini-kicad), drawn in FreeCAD from the maker's design files and photos | MIT |
 
 How each dimension was found, and how sure it is, is in that project's [verification record](https://github.com/Zektopic/esp32-unified-supermini-kicad/blob/main/docs/verification.md).
 
