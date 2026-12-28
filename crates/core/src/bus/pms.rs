@@ -254,6 +254,23 @@ impl SystemBus {
         self.poke_cached_declarative_u32(idx, offset, value);
     }
 
+    /// A reset of the whole ESP32-C3: every permission register returns to its
+    /// power-on value, and the locks and any latched violation are gone. The
+    /// mask ROM and the bootloader write to memory that a running application
+    /// had protected. No-op on a bus without a C3 `SENSITIVE` block.
+    pub(crate) fn reset_esp32c3_pms(&mut self) {
+        let Some(idx) = self.esp32c3_sensitive_idx else {
+            return;
+        };
+        // The whole block: the lock of the RTC memory lies outside `PMS_SPAN`,
+        // and ESP-IDF refuses to start while any lock is set.
+        self.reset_cached_declarative(idx);
+        let mut pms: Box<Esp32C3Pms> = Box::default();
+        self.refresh_pms_from_registers(&mut pms);
+        self.esp32c3_pms_armed = pms.armed();
+        self.esp32c3_pms = Some(pms);
+    }
+
     /// Number of ESP32-C3 PMS violations detected on this bus since reset.
     /// `0` on every bus without a C3 `SENSITIVE` block. This is the
     /// engine-visible counter tests and the inspect wall read; the *content*
