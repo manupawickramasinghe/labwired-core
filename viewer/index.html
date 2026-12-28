@@ -27,12 +27,15 @@
       <div class="row">
         <button type="button" id="run" class="main">Run</button>
         <button type="button" id="restart" disabled>Restart</button>
+        <button type="button" id="open">Open file…</button>
+        <input type="file" id="file" accept=".bin,.elf" hidden aria-label="Program file">
         <label>Speed <select id="speed" autocomplete="off"><option value="slow">Slow motion</option><option value="full">As fast as possible</option></select></label>
       </div>
       <p id="time" class="hint">Not started</p>
       <pre id="serial" tabindex="0" aria-label="Serial output"></pre>
       <p id="program-error" role="alert" hidden></p>
       <p id="program-note" class="hint"></p>
+      <button type="button" id="example" class="link" hidden>Back to the example</button>
     </section>
     <h2>Pins</h2>
     <p class="hint" id="pins-hint">Set a pin by hand, or run the program. The blue LED lights when GPIO8 is low.</p>
