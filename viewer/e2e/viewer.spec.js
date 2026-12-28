@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
-  await page.goto('/');
+  await page.goto('/#/blink');
   await expect(page.locator('html[data-ready=true]')).toBeAttached({ timeout: 40_000 });
 });
 test.afterEach(() => expect(problems).toEqual([]));
@@ -64,6 +64,16 @@ test('pin names appear next to their pads', async ({ page }) => {
   const [io5, v5, io0] = [await box('IO5'), await box('5V'), await box('IO0')];
   expect(io5.x).toBeLessThan(v5.x); // opposite edges
   expect(v5.y).toBeLessThan(io0.y); // USB end is further away
+});
+
+test('pin names are in place the moment they show', async ({ page }) => {
+  // read them before the browser can draw another frame
+  const places = await page.evaluate(() => {
+    document.getElementById('show-labels').click();
+    return [...document.querySelectorAll('.tag')].map((t) => t.style.transform);
+  });
+  expect(new Set(places).size).toBe(16);
+  expect(places).not.toContain('');
 });
 
 test('pin names keep to the outside when the board is turned around', async ({ page }) => {

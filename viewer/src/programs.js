@@ -3,6 +3,10 @@ import blinkElf from '../../examples/esp32c3-blinky/firmware/esp32c3_blinky.elf?
 import blinkSystem from '../../examples/esp32c3-blinky/system.yaml?raw';
 import dromUrl from '../../crates/core/roms/esp32c3/esp32c3_drom.bin?url';
 import iromUrl from '../../crates/core/roms/esp32c3/esp32c3_rom.bin?url';
+import espurnaBoard from '../projects/espurna-v2/board.cir?raw';
+import espurnaPicture from '../projects/espurna-v2/picture.jpg';
+import espurnaFlash from '../projects/espurna-v2/firmware.bin?url';
+import espurnaSystem from '../projects/espurna-v2/system.yaml?raw';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
 import { identify } from './firmware.js';
 
@@ -12,9 +16,24 @@ async function get(url) {
   return new Uint8Array(await reply.arrayBuffer());
 }
 
+/** An ESP-IDF or Arduino program starts from the chip's own boot ROM */
+const fromFlash = async (flash) => ({
+  blobs: { esp32c3_flash: flash, esp32c3_irom: await get(iromUrl), esp32c3_drom: await get(dromUrl) },
+});
+
+/** The page has no files for the simulator to open, so put the circuit into the description itself */
+const withCircuit = (system, file, circuit) => {
+  const line = `netlist: ${file}`;
+  if (!system.includes(line)) throw new Error(`the project does not use ${file}`);
+  return system.replace(line, () => `netlist_text: ${JSON.stringify(circuit)}`);
+};
+
 export const programs = [
   {
+    id: 'blink',
     title: 'Blink',
+    summary: 'The smallest program: the blue LED on the board blinks, in slow motion.',
+    tags: ['ESP32-C3', 'LED'],
     board: 'esp32-c3-supermini',
     note: 'This program prints LED ON when it sets GPIO8 high. On this board the blue LED lights when GPIO8 is low, so the light and the text are opposite, as on the real board.',
     system: blinkSystem,
@@ -22,6 +41,34 @@ export const programs = [
     parts: async () => ({ firmware: await get(blinkElf) }),
     clockHz: 160_000_000,
     slowMotion: 200_000, // cycles a second: about one blink a second
+  },
+  {
+    id: 'espurna-v2',
+    title: 'ESPurna v2: mains meter and relay',
+    summary: 'A real ESP-IDF program measures a simulated 230 V circuit and switches a heater.',
+    tags: ['ESP32-C3', 'ESP-IDF', 'circuit', 'oscilloscope'],
+    picture: espurnaPicture,
+    board: 'esp32-c3-supermini',
+    note: 'A real ESP-IDF program measuring a simulated 230 V circuit. It starts in about 6 seconds, then prints a reading every 5. A simulation cannot show that a board is safe on mains.',
+    system: withCircuit(espurnaSystem, './board.cir', espurnaBoard),
+    chip: c3,
+    clockHz: 160_000_000,
+    slowMotion: 2_000_000,
+    startFast: true,
+    parts: async () => fromFlash(await get(espurnaFlash)),
+    circuit: {
+      buttons: [{ label: 'Press the wall button', signal: 'ui.button.pressed', seconds: 0.08 }],
+      lamps: [{ label: 'Relay', gpio: 10 }, { label: 'Status LED', gpio: 7 }],
+      meters: [
+        { label: 'Mains', show: 'board.v(l) - board.v(nn)', unit: 'V', digits: 1 },
+        { label: 'Heater', show: 'board.i(VAM)', unit: 'A', digits: 2 },
+      ],
+      scope: [
+        { label: 'V_SENSE, GPIO3', show: 'board.v_sense', color: '#6cb2ff' },
+        { label: 'I_SENSE, GPIO4', show: 'board.i_sense', color: '#ffb454' },
+      ],
+      range: [0, 1],
+    },
   },
 ];
 
@@ -36,8 +83,6 @@ export function openProgram(name, bytes) {
     clockHz: 160_000_000,
     slowMotion: 200_000,
     startFast: true, // an operating system takes a while to start
-    parts: async () => (kind === 'elf' ? { firmware: bytes } : {
-      blobs: { esp32c3_flash: bytes, esp32c3_irom: await get(iromUrl), esp32c3_drom: await get(dromUrl) },
-    }),
+    parts: async () => (kind === 'elf' ? { firmware: bytes } : fromFlash(bytes)),
   };
 }

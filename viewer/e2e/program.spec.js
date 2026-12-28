@@ -32,7 +32,7 @@ test('the program blinks the real LED: lit when GPIO8 is low, dark when it is hi
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
-  await page.goto('/');
+  await page.goto('/#/blink');
   await ready(page);
   const dark = await blue(page);
   await page.getByRole('button', { name: 'Run' }).click();
@@ -47,7 +47,7 @@ test('the program blinks the real LED: lit when GPIO8 is low, dark when it is hi
 });
 
 test('pause stops the chip, and restart begins again', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/blink');
   await ready(page);
   await page.getByRole('button', { name: 'Run' }).click();
   await expect.poll(async () => (await serial(page)).split('\n').length, { timeout: 30_000 }).toBeGreaterThan(5);
@@ -63,7 +63,7 @@ test('pause stops the chip, and restart begins again', async ({ page }) => {
 });
 
 test('pins cannot be set by hand while the program drives them', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/blink');
   await ready(page);
   const low = page.locator('fieldset[data-pin="IO8"]').getByLabel('Low');
   await expect(low).toBeEnabled();
@@ -73,7 +73,7 @@ test('pins cannot be set by hand while the program drives them', async ({ page }
 
 test('without the simulator the page says so, and still works by hand', async ({ page }) => {
   await page.route('**/engine/*.js', (route) => route.fulfill({ status: 404, body: '' }));
-  await page.goto('/');
+  await page.goto('/#/blink');
   await ready(page);
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(page.locator('#program-error')).toContainText('the simulator is not installed', { timeout: 15_000 });

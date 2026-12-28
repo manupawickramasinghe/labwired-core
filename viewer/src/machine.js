@@ -7,6 +7,7 @@ export class Machine {
   #sim;
   #gpios;
   #cursor = 0;
+  #waveCursor = 0;
   #decoder = new TextDecoder();
   cycles = 0;
 
@@ -20,6 +21,23 @@ export class Machine {
     const watched = plain(this.#sim.watch_logic_signals(gpios.map((pin) => ({ kind: 'gpio', peripheral: 'gpio', pin }))));
     const bad = watched?.find((w) => w.error);
     if (!watched || bad) throw new Error(bad?.error ?? 'the simulator cannot watch these pins');
+  }
+
+  /** Names of the circuit's waveforms; empty without a circuit */
+  get waveforms() {
+    return plain(this.#sim.analog_channels()).map((c) => c.name);
+  }
+
+  /** Tell the circuit something from outside, such as a pressed button */
+  set(signal, value) {
+    this.#sim.set_cosim_signal(signal, value);
+  }
+
+  /** Waveform samples since the last call: [{ t: seconds, values }] */
+  waves() {
+    const seen = plain(this.#sim.analog_trace_snapshot(this.#waveCursor));
+    this.#waveCursor = seen.next_cursor;
+    return seen.samples.map((s) => ({ t: s.time_ns / 1e9, values: s.values }));
   }
 
   /** Run about `cycles` clock cycles. -> { text, levels: { gpio: 0 | 1 | null } } with only the pins that changed */

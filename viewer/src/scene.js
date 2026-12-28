@@ -102,6 +102,13 @@ export class BoardScene {
     return hit ? partName(hit.object.userData.name) : null;
   }
 
+  /** 'full', or 'light' for slow devices */
+  setDetail(detail) {
+    if (this.detail === detail) return;
+    this.detail = detail;
+    this.#resize();
+  }
+
   resetView() {
     this.camera.position.copy(this.home);
     this.#lookAgain();
@@ -139,7 +146,7 @@ export class BoardScene {
   #resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (!w || !h) return;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.detail === 'light' ? Math.min(devicePixelRatio, 1) * 0.6 : Math.min(devicePixelRatio, 2));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.fov = w < h ? 44 : 32; // a tall phone screen needs a wider view

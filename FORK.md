@@ -16,15 +16,18 @@ Each row is one or more small pull requests, tested before they are opened.
 
 | Step | What | Status |
 |---|---|---|
-| 1 | Fork CI and this page | This pull request |
-| 2 | ngspice: no missed time steps | Next |
-| 3 | 3D models: a repeatable STEP to GLB pipeline, starting with the ESP32-C3 SuperMini | Planned |
-| 4 | 3D viewer that loads those models | Planned |
-| 5 | Viewer runs firmware through the WebAssembly engine: serial output, pins, LEDs | Planned |
-| 6 | One Docker image with the command line, ngspice and the viewer | Planned |
-| 7 | Real board and circuit together: the ESPurna v2 example with checks on volts, amps and watts | Planned |
-| 8 | Chip gaps: STM32F1 Standby wake-up, ESP8266 pins driving a circuit, STM32L452, STM32F105 | Planned |
-| 9 | Speed: ESP32-C3 ROM boot, and solving the circuit when a pin is read | Planned |
+| 1 | Fork CI, and no publishing of upstream's site from here | Done: [#1](https://github.com/manupawickramasinghe/labwired-core/pull/1), [#5](https://github.com/manupawickramasinghe/labwired-core/pull/5) |
+| 2 | ngspice: no missed time steps | Done: [#2](https://github.com/manupawickramasinghe/labwired-core/pull/2) |
+| 3 | 3D models from CAD, starting with the ESP32-C3 SuperMini | Done: [#3](https://github.com/manupawickramasinghe/labwired-core/pull/3) |
+| 4 | 3D board viewer | Done: [#4](https://github.com/manupawickramasinghe/labwired-core/pull/4) |
+| 5 | Firmware in the viewer, including your own | Done: [#6](https://github.com/manupawickramasinghe/labwired-core/pull/6), [#7](https://github.com/manupawickramasinghe/labwired-core/pull/7), [#8](https://github.com/manupawickramasinghe/labwired-core/pull/8) |
+| 6 | One Docker image with the viewer, the command line and ngspice | In progress: [#9](https://github.com/manupawickramasinghe/labwired-core/pull/9) |
+| 7 | Firmware and circuit together in the viewer: the ESPurna v2 board | In progress: [#10](https://github.com/manupawickramasinghe/labwired-core/pull/10) |
+| 8 | More boards in 3D: S3, C6, H2, C5 and S31-Zero | In progress |
+| 9 | First release | Next |
+| 10 | Power supply, real pins, noise, your own circuits, copper, heat and radio | Planned, see [fork/PHYSICS.md](fork/PHYSICS.md) |
+| 11 | Chip gaps: STM32F1 Standby wake-up, ESP8266 pins driving a circuit, STM32L452, STM32F105 | Planned |
+| 12 | Speed: ESP32-C3 ROM boot, and solving the circuit when a pin is read | Planned |
 
 ## 3D models
 

@@ -1,0 +1,24 @@
+# The ESP32-C3 and the board around it.
+name: espurna-v2
+chip: esp32c3
+cpu_hz: 160_000_000
+external_devices: []
+cosim_models:
+  - id: board
+    adapter: analog
+    step_ns: 20000
+    inputs:
+      relay: board.gpio.gpio10
+      press: ui.button.pressed
+    outputs:
+      v_sense: board.analog.gpio3_volts
+      i_sense: board.analog.gpio4_volts
+      button: board.gpio_in.gpio6
+    config:
+      netlist: ./board.cir
+      vdd: 3.3
+      substeps: 1
+      integration: trap
+      sources: { relay: VRLY }
+      probes: { v_sense: v(ad), i_sense: v(isns), button: v(btn) }
+      trace: ["v(l)", "v(nn)", "i(VAM)"]

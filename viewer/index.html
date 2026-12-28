@@ -3,44 +3,95 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <title>LabWired board viewer</title>
+  <meta name="description" content="Run real ESP32 firmware on an accurate 3D board, together with its circuit. Free and open source, in your browser.">
+  <title>LabWired: run real firmware on a 3D board</title>
   <link rel="icon" href="data:,">
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/start.js"></script>
 </head>
-<body>
-  <main>
-    <canvas id="view" aria-label="3D view of the board. Drag to turn, scroll to zoom."></canvas>
-    <div id="labels" hidden></div>
-    <p id="status" role="status">Loading the board…</p>
-    <output id="part" hidden></output>
-    <div id="tools">
-      <label><input type="checkbox" id="show-labels" autocomplete="off"> Pin names</label>
-      <button type="button" id="reset">Reset view</button>
+<body data-page="start">
+  <header id="bar">
+    <a id="home" href="#/">LabWired <small>open fork</small></a>
+    <div id="bench-bar">
+      <strong id="project-name"></strong>
+      <button type="button" id="run" class="main">Run</button>
+      <button type="button" id="restart" disabled>Restart</button>
+      <select id="speed" aria-label="Speed" autocomplete="off"><option value="slow">Slow motion</option><option value="full">Full speed</option></select>
+      <span id="time">Not started</span>
+      <span class="gap"></span>
+      <button type="button" class="toggle" data-panel="project" aria-controls="project">Project</button>
+      <button type="button" class="toggle" data-panel="serial-panel" aria-controls="serial-panel">Serial</button>
+      <button type="button" class="toggle" data-panel="instruments" aria-controls="instruments">Instruments</button>
     </div>
+    <button type="button" id="settings-open">Settings</button>
+  </header>
+
+  <main id="start">
+    <h1>Run real firmware on a real board, in your browser</h1>
+    <p id="lead">The chip, the board and its circuit are simulated together on this device. Nothing is uploaded, and you need no account.</p>
+    <p id="start-error" role="alert" hidden></p>
+    <div id="cards"></div>
+    <h2>Boards</h2>
+    <div id="boards"></div>
+    <p class="hint">Free and open source. <a href="https://github.com/manupawickramasinghe/labwired-core">Source code</a>, <a href="https://github.com/manupawickramasinghe/labwired-core/blob/main/FORK.md">plan</a>. A simulation cannot show that a board is safe on mains voltage.</p>
   </main>
-  <aside>
-    <h1 id="title"></h1>
-    <p id="size"></p>
-    <section id="program">
-      <h2>Program: <span id="program-title"></span></h2>
-      <div class="row">
-        <button type="button" id="run" class="main">Run</button>
-        <button type="button" id="restart" disabled>Restart</button>
-        <button type="button" id="open">Open file…</button>
-        <input type="file" id="file" accept=".bin,.elf" hidden aria-label="Program file">
-        <label>Speed <select id="speed" autocomplete="off"><option value="slow">Slow motion</option><option value="full">As fast as possible</option></select></label>
-      </div>
-      <p id="time" class="hint">Not started</p>
-      <pre id="serial" tabindex="0" aria-label="Serial output"></pre>
+  <input type="file" id="file" accept=".bin,.elf" hidden aria-label="Program file">
+
+  <div id="bench">
+    <aside id="project" aria-label="Project">
+      <h1 id="title"></h1>
+      <p id="size" class="hint"></p>
+      <h2><label for="choice">Program</label></h2>
+      <select id="choice" autocomplete="off"></select>
+      <button type="button" id="open">Open file…</button>
       <p id="program-error" role="alert" hidden></p>
       <p id="program-note" class="hint"></p>
-      <button type="button" id="example" class="link" hidden>Back to the example</button>
+      <details open>
+        <summary>Pins</summary>
+        <p class="hint" id="pins-hint"></p>
+        <div id="pins"></div>
+      </details>
+      <p class="hint">3D model: <a id="credit"></a></p>
+    </aside>
+    <div id="stage">
+      <canvas id="view" aria-label="3D view of the board. Drag to turn, scroll to zoom."></canvas>
+      <div id="labels" hidden></div>
+      <p id="status" role="status">Loading the board…</p>
+      <output id="part" hidden></output>
+      <div id="tools">
+        <label><input type="checkbox" id="show-labels" autocomplete="off"> Pin names</label>
+        <button type="button" id="reset">Reset view</button>
+      </div>
+    </div>
+    <section id="serial-panel" aria-label="Serial output">
+      <pre id="serial" tabindex="0" aria-label="Serial output"></pre>
     </section>
-    <h2>Pins</h2>
-    <p class="hint" id="pins-hint">Set a pin by hand, or run the program. The blue LED lights when GPIO8 is low.</p>
-    <div id="pins"></div>
-    <p class="hint">3D model: <a id="credit"></a></p>
-  </aside>
+    <aside id="instruments" aria-label="Instruments">
+      <p id="no-circuit" class="hint">This project has no circuit to measure. Try <a href="#/espurna-v2">ESPurna v2</a>.</p>
+      <section id="circuit" hidden>
+        <details open>
+          <summary>Controls</summary>
+          <div id="circuit-buttons" class="row"></div>
+        </details>
+        <details open>
+          <summary>Meters</summary>
+          <dl id="meters"></dl>
+        </details>
+        <details open>
+          <summary>Oscilloscope</summary>
+          <canvas id="scope" aria-label="Voltages at the analog pins over the last 40 milliseconds"></canvas>
+          <p id="scope-key" class="hint"></p>
+        </details>
+      </section>
+    </aside>
+  </div>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form method="dialog">
+      <h2 id="settings-title">Settings</h2>
+      <label>Appearance <select id="set-theme" autocomplete="off"><option value="auto">Same as the device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+      <label>3D detail <select id="set-detail" autocomplete="off"><option value="full">Full</option><option value="light">Lower, for slow devices</option></select></label>
+      <div class="row"><button type="button" id="set-reset">Restore defaults</button><button class="main">Done</button></div>
+    </form>
+  </dialog>
 </body>
 </html>

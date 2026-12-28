@@ -14,6 +14,8 @@ npx playwright install chromium && npm run build && npm run e2e   # the page its
 
 Drag to turn the board, scroll to zoom, point at a part to see its name.
 
+The start page lists the projects. Each has its own address, such as `#/espurna-v2`. In the workbench, *Project*, *Serial* and *Instruments* fold away to give the board more room, and *Settings* has the appearance and the 3D detail.
+
 **Run** starts a real ESP32-C3 program in LabWired's simulator, inside the page. Its serial output appears as it is sent, and its pins drive the LEDs. *Slow motion* makes fast programs visible. Without a program running, you can set the pins by hand.
 
 ## Running your own program
@@ -28,7 +30,13 @@ Press **Open file…** or drop the file on the page. It never leaves your browse
 
 It has to be built for the ESP32-C3. ESP-IDF and Arduino programs start from Espressif's own boot ROM, which takes about a quarter of a second of chip time, or some seconds here.
 
-Only the chip is simulated so far. A pin that nothing drives reads low, so a button that needs an outside pull-up looks pressed, and the analog inputs give fixed values.
+For your own files, only the chip is simulated so far. A pin that nothing drives reads low, so a button that needs an outside pull-up looks pressed, and the analog inputs give fixed values.
+
+## Circuits
+
+**ESPurna v2** in the program list runs firmware and circuit together: the solver and the chip advance side by side, 20 µs at a time. The page shows the mains voltage and heater current from the circuit, the relay, and the waves at the two analog pins. The firmware prints what *it* measures, so you can compare. See [its folder](projects/espurna-v2/README.md).
+
+A press of the wall button lasts 80 ms on the chip's clock, however long you click, because the chip runs slower than life.
 
 | File | Job |
 |---|---|
@@ -38,8 +46,11 @@ Only the chip is simulated so far. A pin that nothing drives reads low, so a but
 | `src/engine.worker.js` | Runs the chip off the page's own thread, at the chosen speed |
 | `src/programs.js` | The example, and programs that people open |
 | `src/firmware.js` | Tells what kind of file it is, or what to do instead |
+| `src/waves.js` | The circuit's last 40 ms: meter readings and the scope |
 | `src/serial.js` | Removes terminal colour codes from the serial text |
-| `src/main.js` | Joins them and fills the page |
+| `src/start.js` | The start page, settings and panels. Loads the rest when a project is opened |
+| `src/settings.js` | Choices kept on the device |
+| `src/main.js` | The workbench: joins the board, the program and the instruments |
 
 ## The simulator engine
 
