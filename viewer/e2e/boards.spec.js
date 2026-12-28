@@ -20,7 +20,7 @@ test('each board opens from its card with its own pins, names and 3D model', asy
     await page.locator('#boards').getByRole('link', { name: model.title }).click();
     await expect(page.locator('#title')).toHaveText(model.title);
     await ready(page);
-    const gpios = new Set([...model.pins, ...Object.values(model.parts)].map((p) => p.gpio).filter((g) => g !== undefined));
+    const gpios = new Set([...model.pins, ...Object.values(model.parts)].map((p) => p.gpio).concat(model.gpios).filter((g) => g !== undefined));
     await expect(page.locator('#pins fieldset')).toHaveCount(gpios.size);
     await expect(page.locator('#labels .tag')).toHaveCount(model.pins.length);
     await expect(page.locator('#run')).toBeDisabled();
@@ -67,4 +67,36 @@ test('the last board asked for wins, however fast they are chosen, and a program
   expect(await page.evaluate(() => window.labwiredViewer.scene.board.model.id)).toBe('esp32-c3-supermini');
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(page.locator('#serial')).toContainText('LED ON', { timeout: 30_000 });
+});
+
+test('the ESPurna project runs on its own board, whose LEDs shine from the lower side', async ({ page }) => {
+  await page.goto('/#/espurna-v2');
+  await ready(page);
+  await expect(page.locator('#title')).toHaveText('ESPurna-H v2.0');
+  await expect(page.locator('#names')).toBeHidden(); // it has no header
+  await expect(page.locator('fieldset', { hasText: 'GPIO10' })).toContainText('K1 SRD-05VDC-SL-C relay');
+
+  // light around the blue LED, from below: brighter once GPIO8 is low
+  await page.getByRole('button', { name: 'Turn over' }).click();
+  const blue = () => page.evaluate(async () => {
+    const { scene } = window.labwiredViewer;
+    scene.draw();
+    await new Promise((done) => (scene.onDraw = done));
+    const { x, y } = scene.ledOnScreen('led_user');
+    const c = Object.assign(document.createElement('canvas'), { width: 61, height: 61 });
+    const g = c.getContext('2d');
+    const k = scene.canvas.width / scene.canvas.clientWidth;
+    scene.renderer.render(scene.scene, scene.camera); // the picture is only there right after drawing
+    g.drawImage(scene.canvas, x * k - 30, y * k - 30, 61, 61, 0, 0, 61, 61);
+    const d = g.getImageData(0, 0, 61, 61).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += d[i + 2];
+    return sum / 61 / 61;
+  });
+  const dark = await blue();
+  await page.evaluate(() => window.labwiredViewer.board.setLevel(8, 0));
+  expect(await blue()).toBeGreaterThan(dark + 8);
+
+  await page.getByRole('button', { name: 'Turn over' }).click(); // and back
+  expect(await page.evaluate(() => window.labwiredViewer.scene.camera.position.y)).toBeGreaterThan(0);
 });
