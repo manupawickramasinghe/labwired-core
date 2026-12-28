@@ -1,0 +1,81 @@
+# One image with the viewer, the labwired command and ngspice. Built and tested
+# on pull requests, and published from main as ghcr.io/<owner>/labwired:edge.
+name: fork-docker
+
+on:
+  pull_request:
+    paths: ['docker/**', 'compose.yaml', '.github/workflows/fork-docker.yml']
+  push:
+    branches: [main]
+    paths:
+      - 'docker/**'
+      - 'compose.yaml'
+      - '.github/workflows/fork-docker.yml'
+      - 'viewer/**'
+      - 'models3d/**'
+      - 'crates/**'
+      - 'configs/**'
+      - 'tools/cosim/**'
+      - 'Cargo.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-docker-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: Docker image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write # used only on main, below
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/labwired
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          load: true
+          tags: labwired:test
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Test the command line and ngspice
+        run: docker/test.sh labwired:test
+      - name: Start the viewer the way people will
+        run: |
+          docker tag labwired:test "$IMAGE:edge"
+          docker compose up -d --no-build --pull never --wait
+          docker images labwired:test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test the page in a real browser
+        working-directory: viewer
+        env:
+          BASE_URL: http://127.0.0.1:8080
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps --only-shell chromium
+          npm run e2e
+      - name: Publish
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag labwired:test "$IMAGE:sha-${GITHUB_SHA::9}"
+          docker push "$IMAGE:edge"
+          docker push "$IMAGE:sha-${GITHUB_SHA::9}"
