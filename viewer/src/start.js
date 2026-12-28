@@ -1,0 +1,104 @@
+// The start page, the settings, and the way from one project to another. The 3D part loads when it is needed.
+import catalog from '../../models3d/models.json';
+import boardPicture from '../../models3d/preview/esp32-c3-supermini.jpg';
+import { programs } from './programs.js';
+import { defaults, readSettings, saveSettings } from './settings.js';
+import './style.css';
+
+const $ = (id) => document.getElementById(id);
+const store = (() => { try { return localStorage; } catch { return undefined; } })();
+let settings = readSettings(store);
+let bench; // the module with the board, once loaded
+let ownFile;
+
+const make = (tag, properties, ...children) => {
+  const e = Object.assign(document.createElement(tag), properties);
+  e.append(...children);
+  return e;
+};
+
+// ---- start page ----
+const card = ({ href, onclick, picture, title, text, tags = [] }) => make(href ? 'a' : 'button', { className: 'card', ...(href ? { href } : { type: 'button', onclick }) },
+  picture ? make('img', { src: picture, alt: '', loading: 'lazy' }) : make('span', { className: 'plus', textContent: '+' }),
+  make('strong', { textContent: title }), make('span', { textContent: text }),
+  make('span', { className: 'tags' }, ...tags.map((t) => make('i', { textContent: t }))));
+
+$('cards').append(
+  ...programs.map((p) => card({ href: `#/${p.id}`, picture: p.picture ?? boardPicture, title: p.title, text: p.summary, tags: p.tags })),
+  card({ onclick: () => $('file').click(), title: 'Your own firmware', text: 'Open an ESP32-C3 program from Arduino or ESP-IDF, or drop it here. It stays on this device.', tags: ['.bin', '.elf'] }),
+);
+$('boards').append(...catalog.models.map((m) => make('span', { className: 'board' }, make('strong', { textContent: m.title }), ` ${m.board_mm[0]} × ${m.board_mm[1]} mm`)));
+
+// ---- which page ----
+async function show() {
+  const id = location.hash.replace(/^#\/?/, '');
+  const known = programs.some((p) => p.id === id);
+  if (!known && !(id === 'own' && ownFile)) {
+    if (id) history.replaceState(null, '', '#/');
+    document.body.dataset.page = 'start';
+    document.title = 'LabWired: run real firmware on a 3D board';
+    bench?.leave();
+    return;
+  }
+  document.body.dataset.page = 'bench';
+  bench ??= await import('./main.js');
+  bench.apply(settings);
+  if (known) bench.chooseById(id);
+  else bench.chooseFile(ownFile);
+}
+addEventListener('hashchange', show);
+
+async function open(file) {
+  if (!file) return;
+  const { openProgram } = await import('./programs.js');
+  const place = document.body.dataset.page === 'bench' ? $('program-error') : $('start-error');
+  try {
+    ownFile = openProgram(file.name, new Uint8Array(await file.arrayBuffer()));
+  } catch (error) {
+    place.textContent = `${file.name}: ${error.message}`;
+    place.hidden = false;
+    return;
+  }
+  place.hidden = true;
+  if (location.hash === '#/own') show();
+  else location.hash = '#/own';
+}
+$('open').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', async (e) => {
+  await open(e.target.files[0]);
+  e.target.value = ''; // so that the same file can be opened again after a new build
+});
+addEventListener('dragover', (e) => e.preventDefault());
+addEventListener('drop', (e) => {
+  e.preventDefault();
+  open(e.dataTransfer.files[0]);
+});
+
+// ---- settings and panels ----
+const toggles = [...document.querySelectorAll('.toggle')];
+function use(next) {
+  settings = next;
+  saveSettings(store, settings);
+  document.documentElement.dataset.theme = settings.theme;
+  $('set-theme').value = settings.theme;
+  $('set-detail').value = settings.detail;
+  for (const button of toggles) {
+    const open = !settings.closed.includes(button.dataset.panel);
+    button.setAttribute('aria-expanded', open);
+    $(button.dataset.panel).hidden = !open;
+  }
+  bench?.apply(settings);
+}
+for (const button of toggles) {
+  button.addEventListener('click', () => {
+    const { panel } = button.dataset;
+    const { closed } = settings;
+    use({ ...settings, closed: closed.includes(panel) ? closed.filter((c) => c !== panel) : [...closed, panel] });
+  });
+}
+$('settings-open').addEventListener('click', () => $('settings').showModal());
+$('set-theme').addEventListener('change', (e) => use({ ...settings, theme: e.target.value }));
+$('set-detail').addEventListener('change', (e) => use({ ...settings, detail: e.target.value }));
+$('set-reset').addEventListener('click', () => use(defaults()));
+use(settings);
+show();
