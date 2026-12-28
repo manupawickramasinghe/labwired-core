@@ -1,0 +1,19 @@
+# docker compose up -d    then open http://localhost:8080
+# LAN=0.0.0.0 docker compose up -d    also lets other devices on your network open it
+services:
+  labwired:
+    image: ghcr.io/manupawickramasinghe/labwired:edge
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    ports:
+      - "${LAN:-127.0.0.1}:${PORT:-8080}:8080"
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
