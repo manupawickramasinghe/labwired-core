@@ -10,6 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test test/*.test.js",
+    "test:engine": "node --test test-engine/*.test.js",
     "e2e": "playwright test"
   },
   "dependencies": { "three": "0.188.0" },
