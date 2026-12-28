@@ -1226,6 +1226,25 @@ impl PinPort for Esp32c3Gpio {
 }
 
 impl Peripheral for Esp32c3Gpio {
+    /// Every pad stops driving, and the block returns to its power-on
+    /// registers. What the outside holds on the pads stays.
+    fn on_supply_lost(&mut self) {
+        self.mutate_pads(|g| {
+            g.with_own_drive_edges(ENABLE, |g| g.write_word(ENABLE, 0));
+            g.with_own_drive_edges(OUT, |g| g.write_word(OUT, 0));
+            g.bt_select = 0;
+            g.sdio_select = 0;
+            g.status = 0;
+            g.pin_cfg = [0; MAX_PIN_COUNT];
+            g.out_sel = [SIG_GPIO_OUT; MAX_PIN_COUNT];
+            g.in_sel = [0; INPUT_SIGNAL_COUNT];
+            for pin in 0..g.pin_count {
+                g.notify_pad_source(pin);
+            }
+            g.after_matrix_write();
+        });
+    }
+
     fn runtime_snapshot(&self) -> Vec<u8> {
         self.capture_runtime_state()
     }
@@ -1681,6 +1700,21 @@ chip: "../chips/esp32c3.yaml"
         assert_eq!(gpio.read_gpio_input(4), Some(false), "injected low wins");
         assert!(gpio.set_gpio_input(4, true));
         assert_eq!(gpio.read_gpio_input(4), Some(true), "injected high wins");
+    }
+
+    #[test]
+    fn a_driven_pad_lets_go_when_the_supply_is_lost() {
+        let mut gpio = Esp32c3Gpio::new();
+        let power_on = gpio.capture_runtime_state();
+        gpio.write_u32(ENABLE_W1TS, 1 << 10).unwrap();
+        gpio.write_u32(OUT_W1TS, 1 << 10).unwrap();
+        assert_eq!(gpio.read_gpio_output(10), Some(true));
+        assert_ne!(gpio.capture_runtime_state(), power_on);
+
+        gpio.on_supply_lost();
+        assert_eq!(gpio.read_gpio_output(10), Some(false));
+        assert_eq!(gpio.read_u32(ENABLE).unwrap(), 0);
+        assert_eq!(gpio.capture_runtime_state(), power_on);
     }
 
     #[test]

@@ -1,0 +1,48 @@
+# The simulator's own Rust tests. Upstream runs these at night in its own
+# repository, and `fast-gate` only runs the linter, so without this file no
+# Rust test would run in this fork.
+name: fork-rust
+
+on:
+  pull_request:
+    paths: ['crates/**', 'configs/**', 'Cargo.*', '.github/workflows/fork-rust.yml']
+  push:
+    branches: [main]
+    paths: ['crates/**', 'configs/**', 'Cargo.*', '.github/workflows/fork-rust.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-rust-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Rust unit tests
+            test: cargo test --locked --lib
+          - name: Rust browser engine tests
+            test: cargo test --locked -p labwired-wasm --lib
+          # real firmware on about 50 chips, and rules that every chip and board must keep
+          - name: Rust firmware and chip tests
+            test: scripts/ci/cargo-test-nonvacuous.sh --locked -p labwired-core --test gates
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # some tests read the history
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: thumbv7em-none-eabi # some tests build their own firmware
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: fork-rust-${{ strategy.job-index }}
+      - name: Test
+        run: ${{ matrix.test }}

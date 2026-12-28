@@ -303,22 +303,20 @@ impl SystemBus {
         (bus_tick_entries, legacy_tick_entries)
     }
 
+    fn cached_declarative(
+        &self,
+        idx: usize,
+    ) -> Option<&crate::peripherals::declarative::GenericPeripheral> {
+        self.peripherals.get(idx)?.dev.as_any()?.downcast_ref()
+    }
+
     pub(crate) fn read_cached_declarative_u32(&self, idx: usize, offset: u64) -> Option<u32> {
-        self.peripherals
-            .get(idx)?
-            .dev
-            .as_any()?
-            .downcast_ref::<crate::peripherals::declarative::GenericPeripheral>()?
-            .peek_u32_raw(offset)
+        self.cached_declarative(idx)?.peek_u32_raw(offset)
     }
 
     /// Put every register of a declarative peripheral back to its reset value.
     pub(crate) fn reset_cached_declarative(&self, idx: usize) {
-        if let Some(generic) = self.peripherals.get(idx).and_then(|p| {
-            p.dev.as_any().and_then(|a| {
-                a.downcast_ref::<crate::peripherals::declarative::GenericPeripheral>()
-            })
-        }) {
+        if let Some(generic) = self.cached_declarative(idx) {
             generic.restore_reset_values();
         }
     }
@@ -327,11 +325,7 @@ impl SystemBus {
     /// for a hardware-side status latch (see `GenericPeripheral::poke_u32_raw`).
     /// No-op when `idx` is not a declarative peripheral.
     pub(crate) fn poke_cached_declarative_u32(&self, idx: usize, offset: u64, value: u32) {
-        if let Some(generic) = self.peripherals.get(idx).and_then(|p| {
-            p.dev.as_any().and_then(|a| {
-                a.downcast_ref::<crate::peripherals::declarative::GenericPeripheral>()
-            })
-        }) {
+        if let Some(generic) = self.cached_declarative(idx) {
             generic.poke_u32_raw(offset, value);
         }
     }
