@@ -10,10 +10,7 @@ initSync({ module: read('viewer/public/engine/labwired_wasm_bg.wasm') });
 
 /** Runs ESP-IDF's hello world for 0.62 s. The supply falls to `volts` for 5 ms, 0.3 s after the start. */
 function helloWithDip(volts) {
-  // the ESP32-C3's description has no supply limits yet, so this test brings its own
-  const chip = read('configs/chips/esp32c3.yaml').toString()
-    .replace(/^io_voltage_v: 3\.3$/m, 'io_voltage_v: 3.3\nsupply_monitor:\n  por_rising_v: 2.6\n  pdr_falling_v: 2.5');
-  assert.match(chip, /^supply_monitor:/m);
+  const chip = read('configs/chips/esp32c3.yaml').toString();
   const netlist = `V1 vdd 0 PWL(0 3.3 0.30 3.3 0.301 ${volts} 0.305 ${volts} 0.306 3.3)\nR1 vdd 0 1k`;
   const system = JSON.stringify({
     name: 'dip', chip: 'esp32c3', cpu_hz: 160_000_000, external_devices: [],
@@ -41,9 +38,10 @@ test('a dip to 2.8 V, above the limit, changes nothing', () => {
   assert.equal(supply.power_on_resets, 1);
 });
 
-test('a dip to 2.2 V restarts the program from the boot ROM', () => {
+test('a dip to 2.2 V restarts the program from the boot ROM, which knows why', () => {
   const { hellos, supply, text } = helloWithDip(2.2);
   assert.equal(hellos, 2, text.slice(-600));
   assert.equal(supply.held_in_reset, false);
-  assert.equal(supply.power_on_resets, 2);
+  assert.deepEqual([supply.power_on_resets, supply.brown_out_resets], [1, 1]);
+  assert.match(text, /rst:0x1 \(POWERON\)[^]*rst:0xf \(BROWNOUT_RST\)/);
 });
