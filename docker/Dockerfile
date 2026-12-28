@@ -1,0 +1,46 @@
+# syntax=docker/dockerfile:1
+# Everything in one image: the board viewer, the labwired command, and ngspice.
+#   docker compose up            the viewer on http://localhost:8080
+#   docker run --rm IMAGE test --script my-test.yaml    the command line
+# Building it needs about 8 GB of memory. The published image needs none of that.
+
+FROM rust:1.95-slim-bookworm AS rust
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates pkg-config libssl-dev python3 git \
+ && rm -rf /var/lib/apt/lists/*
+RUN rustup target add wasm32-unknown-unknown \
+ && curl -fsSL --retry 5 https://github.com/rustwasm/wasm-pack/releases/download/v0.13.1/wasm-pack-v0.13.1-x86_64-unknown-linux-musl.tar.gz \
+  | tar xz -C /usr/local/bin --strip-components=1 --wildcards '*/wasm-pack'
+WORKDIR /src
+COPY . .
+
+FROM rust AS cli
+RUN cargo build --locked --release -p labwired-cli && strip -o /labwired target/release/labwired
+
+FROM rust AS engine
+RUN viewer/build-engine.sh
+
+FROM node:24-slim AS viewer
+WORKDIR /src
+COPY viewer viewer
+COPY models3d models3d
+COPY configs/chips configs/chips
+COPY examples/esp32c3-blinky examples/esp32c3-blinky
+COPY crates/core/roms/esp32c3 crates/core/roms/esp32c3
+COPY --from=engine /src/viewer/public viewer/public
+RUN cd viewer && npm ci --no-audit --no-fund && npm run build \
+ && find dist -type f \( -name '*.wasm' -o -name '*.js' -o -name '*.css' -o -name '*.glb' -o -name '*.bin' \) -exec gzip -9k {} +
+
+FROM ubuntu:24.04
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libngspice0 nginx-light python3 \
+ && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled
+COPY docker/nginx.conf /etc/nginx/nginx.conf
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint
+COPY --from=cli /labwired /usr/local/bin/labwired
+COPY --from=viewer /src/viewer/dist /srv/viewer
+COPY LICENSE /usr/share/doc/labwired/LICENSE
+RUN labwired --version && nginx -t
+USER nobody
+WORKDIR /work
+EXPOSE 8080
+ENTRYPOINT ["entrypoint"]
+CMD ["viewer"]
