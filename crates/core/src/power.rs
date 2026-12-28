@@ -83,6 +83,7 @@ pub struct SupplySupervisor {
     /// been up), so the next release is a power-on reset.
     lost_power: bool,
     pending_release: Option<SupplyResetCause>,
+    pending_loss: bool,
     power_on_resets: u32,
     brown_out_resets: u32,
     last_cause: Option<SupplyResetCause>,
@@ -148,6 +149,7 @@ impl SupplySupervisor {
                 .is_some_and(|level| volts < level.falling_v);
             if volts < monitor.pdr_falling_v || below_bor {
                 self.held = true;
+                self.pending_loss = true;
             }
         } else if volts >= monitor.release_v() {
             let cause = if self.lost_power {
@@ -164,6 +166,12 @@ impl SupplySupervisor {
                 SupplyResetCause::BrownOut => self.brown_out_resets += 1,
             }
         }
+    }
+
+    /// Whether a running core has lost its supply since the last call: take it
+    /// once, and let the pins go.
+    pub fn take_loss(&mut self) -> bool {
+        std::mem::take(&mut self.pending_loss)
     }
 
     /// The release the machine has not acted on yet: take it once, reset the
@@ -239,6 +247,19 @@ mod tests {
         assert!(!supply.is_held());
         assert_eq!(supply.take_release(), Some(SupplyResetCause::PowerOn));
         assert_eq!(supply.take_release(), None, "taken once");
+    }
+
+    #[test]
+    fn a_loss_is_reported_once_and_only_for_a_running_core() {
+        let mut supply = f401(false);
+        supply.attach();
+        supply.set_vdd(1.0);
+        assert!(!supply.take_loss(), "it never ran");
+        supply.set_vdd(3.3);
+        supply.set_vdd(1.0);
+        supply.set_vdd(0.5);
+        assert!(supply.take_loss());
+        assert!(!supply.take_loss(), "taken once");
     }
 
     #[test]

@@ -1628,6 +1628,13 @@ pub trait Peripheral: std::fmt::Debug + Send {
     /// register has nothing to record.
     fn on_supply_reset(&mut self, _cause: crate::power::SupplyResetCause) {}
 
+    /// The supply supervisor just put the core into reset ([`crate::power`]):
+    /// the chip has too little voltage to run. Pins let go now, not when the
+    /// supply comes back, so a pin block returns to its power-on registers.
+    ///
+    /// Default: nothing.
+    fn on_supply_lost(&mut self) {}
+
     /// The node this peripheral belongs to was reset through its reset pin
     /// or `SYSRESETREQ` (a world's scripted node reset). A peripheral that
     /// must return to its reset state for the restarted firmware to behave
