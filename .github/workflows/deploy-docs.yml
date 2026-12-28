@@ -28,6 +28,8 @@ concurrency:
 
 jobs:
   deploy:
+    # Upstream's site and catalog are published by upstream, not by forks (see FORK.md)
+    if: github.repository == 'w1ne/labwired-core'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
