@@ -33,6 +33,11 @@ export class Machine {
     this.#sim.set_cosim_signal(signal, value);
   }
 
+  /** { routed, vdd_volts, held_in_reset, brown_out_resets, power_on_resets, reset_volts, ... }; routed is false without a circuit that feeds the chip */
+  supply() {
+    return plain(this.#sim.supply_status());
+  }
+
   /** Waveform samples since the last call: [{ t: seconds, values }] */
   waves() {
     const seen = plain(this.#sim.analog_trace_snapshot(this.#waveCursor));

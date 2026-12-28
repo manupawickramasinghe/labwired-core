@@ -76,6 +76,12 @@
           <div id="circuit-buttons" class="row"></div>
           <dl id="lamps"></dl>
         </details>
+        <details open id="supply">
+          <summary>Supply</summary>
+          <label id="rail"><span>3.3 V rail</span><input id="volts" type="range" min="0" max="3.6" step="0.05" value="3.3"><output id="volts-now">3.30 V</output></label>
+          <div class="row"><button type="button" id="dip">Dip to 2.2 V for 5 ms</button><button type="button" id="volts-reset">Back to 3.3 V</button></div>
+          <p id="chip-state" role="status">–</p>
+        </details>
         <details open>
           <summary>Meters</summary>
           <div id="meters"></div>

@@ -4,6 +4,7 @@ import { programs } from './programs.js';
 import { SerialText } from './serial.js';
 import { SCALE, degreesText, heatColour, heatOf, powerText } from './heat.js';
 import { Instruments } from './instruments.js';
+import { supplyText } from './supply.js';
 import { BoardScene } from './scene.js';
 
 const files = import.meta.glob('../../models3d/glb/*.glb', { query: '?url', import: 'default', eager: true });
@@ -124,7 +125,7 @@ function show(next) {
   $('run').textContent = { idle: 'Run', loading: 'Loading…', running: 'Pause', paused: 'Continue', error: 'Run' }[state];
   $('run').disabled = state === 'loading' || !program.parts;
   $('restart').disabled = !['running', 'paused'].includes(state);
-  for (const button of $('circuit-buttons').children) button.disabled = state !== 'running';
+  for (const button of [...$('circuit-buttons').children, $('dip')]) button.disabled = state !== 'running';
   // while a program is loaded, it drives the pins
   const byHand = ['idle', 'error'].includes(state);
   for (const row of $('pins').children) row.disabled = !byHand;
@@ -160,6 +161,7 @@ worker.onmessage = ({ data }) => {
     const ms = (data.cycles / program.clockHz) * 1000;
     $('time').textContent = ms < 100 ? `${ms.toFixed(2)} ms of chip time` : `${(ms / 1000).toFixed(2)} s of chip time`;
     showCircuit(data);
+    showSupply(data.supply);
     if (data.text) {
       const out = $('serial');
       const atEnd = out.scrollTop + out.clientHeight >= out.scrollHeight - 4;
@@ -186,12 +188,38 @@ function buildCircuit() {
     onclick: () => worker.postMessage({ type: 'press', signal, cycles: seconds * program.clockHz }),
   })));
   instruments.open(circuit);
+  $('supply').hidden = !circuit.supply;
+  setVolts(circuit.supply?.volts ?? 3.3);
+  $('chip-state').textContent = '–';
   $('temperature').hidden = !circuit.heat;
   $('heat').replaceChildren(...(circuit.heat ?? []).map(({ name, note }) => element('details', { className: 'part-heat' },
     element('summary', {}, element('b', { textContent: name }), element('span', { className: 'degrees', textContent: '–' }), element('span', { className: 'watts', textContent: '–' })),
     element('p', { className: 'hint', textContent: note }))));
   $('lamps').replaceChildren(...circuit.lamps.map(({ label }) => element('div', {}, element('dt', { textContent: label }), element('dd', { textContent: '–' }))));
 }
+// ---- the chip's supply ----
+const dropped = () => (program.circuit?.supply ? { [program.circuit.supply.signal]: program.circuit.supply.volts - $('volts').valueAsNumber } : {});
+function setVolts(volts) {
+  $('volts').value = volts;
+  $('volts-now').textContent = `${$('volts').valueAsNumber.toFixed(2)} V`;
+  for (const [signal, value] of Object.entries(dropped())) worker.postMessage({ type: 'set', signal, value });
+}
+$('volts').addEventListener('input', () => setVolts($('volts').valueAsNumber));
+$('volts-reset').addEventListener('click', () => setVolts(program.circuit.supply.volts));
+$('dip').addEventListener('click', () => {
+  const { signal, volts } = program.circuit.supply;
+  worker.postMessage({ type: 'press', signal, value: volts - 2.2, cycles: 0.005 * program.clockHz });
+});
+function showSupply(supply) {
+  if (!supply.routed || supply.vdd_volts == null) return;
+  board.supply = supply.vdd_volts;
+  const text = supplyText(supply);
+  if ($('chip-state').textContent !== text) {
+    $('chip-state').textContent = text;
+    board.leds.forEach((led) => scene.board === board && scene.setLed(led.key, board.isLit(led)));
+  }
+}
+
 const REFRESH_MS = 66;
 let refresh;
 /** The chip reports 60 times a second. Reading and drawing 15 times is enough, and leaves a phone time to breathe */
@@ -271,6 +299,7 @@ $('run').addEventListener('click', async () => {
         id: ++runId,
         engineUrl: new URL('engine/', document.baseURI).href,
         gpios: board.gpios,
+        values: dropped(),
         program: { system: program.system, chip: program.chip, ...parts },
       });
     } catch (error) {

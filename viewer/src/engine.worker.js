@@ -6,6 +6,7 @@ const WORK_MS = 12; // leave time to hear "pause"
 
 let engine, machine, program, gpios, speed, timer, last;
 let held = []; // [{ signal, until }]: pressed buttons, and the cycle at which each is let go
+let values = {}; // what the page set for good, such as the supply; it lasts through a restart
 let id; // of the run that the page asked for last; replies carry it, so the page can ignore late ones
 
 async function load(message) {
@@ -16,7 +17,7 @@ async function load(message) {
     throw new Error(`the simulator is not installed (${error.message}). See viewer/README.md`);
   }
   if (message.id !== id) return; // another program was asked for meanwhile
-  ({ program, gpios } = message);
+  ({ program, gpios, values } = message);
   restart();
 }
 
@@ -25,6 +26,7 @@ function restart() {
   machine = undefined;
   held = [];
   machine = new Machine(engine.WasmSimulator, program, gpios);
+  for (const [signal, value] of Object.entries(values)) machine.set(signal, value);
   postMessage({ type: 'ready', id, waveforms: machine.waveforms });
 }
 
@@ -41,10 +43,10 @@ function tick() {
     budget -= part;
     text += seen.text;
     Object.assign(levels, seen.levels);
-    for (const { signal } of held.filter((h) => h.until <= machine.cycles)) machine.set(signal, 0);
+    for (const { signal } of held.filter((h) => h.until <= machine.cycles)) machine.set(signal, values[signal] ?? 0);
     held = held.filter((h) => h.until > machine.cycles);
   }
-  postMessage({ type: 'state', id, cycles: machine.cycles, text, levels, waves: machine.waves(), held: held.map((h) => h.signal) });
+  postMessage({ type: 'state', id, cycles: machine.cycles, text, levels, waves: machine.waves(), held: held.map((h) => h.signal), supply: machine.supply() });
 }
 
 function pause() {
@@ -67,8 +69,12 @@ onmessage = guarded(async ({ data }) => {
   if (data.type === 'restart') restart();
   if (data.type === 'pause') pause();
   if (data.type === 'press' && machine) {
-    machine.set(data.signal, 1);
+    machine.set(data.signal, data.value ?? 1);
     held = [...held.filter((h) => h.signal !== data.signal), { signal: data.signal, until: machine.cycles + data.cycles }];
+  }
+  if (data.type === 'set') {
+    values[data.signal] = data.value;
+    if (!held.some((h) => h.signal === data.signal)) machine?.set(data.signal, data.value);
   }
   if (data.type === 'run') {
     speed = data.cyclesPerSecond;

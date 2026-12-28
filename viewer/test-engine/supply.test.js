@@ -7,21 +7,11 @@ import { WasmSimulator, initSync } from '../public/engine/labwired_wasm.js';
 import { Machine } from '../src/machine.js';
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url));
-const replaced = (text, from, to) => {
-  assert.ok(text.includes(from), from);
-  return text.replace(from, () => to);
-};
 initSync({ module: read('viewer/public/engine/labwired_wasm_bg.wasm') });
 
 test('the relay drops out when the supply falls to 2.2 V, and stays off after the restart', () => {
-  // the project's own circuit, with a source that takes `drop` volts off the 3.3 V rail
-  const circuit = replaced(read('viewer/projects/espurna-v2/board.cir').toString(), 'VCC V33 0 3.3', 'VCC V33 VLOW 3.3\nVDROP 0 VLOW dc 0');
-  let system = read('viewer/projects/espurna-v2/system.yaml').toString();
-  system = replaced(system, 'netlist: ./board.cir', `netlist_text: ${JSON.stringify(circuit)}`);
-  system = replaced(system, 'press: ui.button.pressed', 'press: ui.button.pressed\n      drop: ui.supply.drop');
-  system = replaced(system, '{ relay: VRLY }', '{ relay: VRLY, drop: VDROP }');
-  system = replaced(system, 'button: board.gpio_in.gpio6', 'button: board.gpio_in.gpio6\n      v33: board.power.vdd_volts');
-  system = replaced(system, 'button: v(btn) }', 'button: v(btn), v33: v(v33) }');
+  const system = read('viewer/projects/espurna-v2/system.yaml').toString()
+    .replace('netlist: ./board.cir', () => `netlist_text: ${JSON.stringify(read('viewer/projects/espurna-v2/board.cir').toString())}`);
   const machine = new Machine(WasmSimulator, {
     system,
     chip: read('configs/chips/esp32c3.yaml').toString(),
@@ -50,6 +40,7 @@ test('the relay drops out when the supply falls to 2.2 V, and stays off after th
 
   machine.set('ui.supply.drop', 1.1);
   run(1); // the circuit takes a step or two to pass it on
+  assert.equal(machine.supply().held_in_reset, true);
   assert.ok(run(25) < 0.001, 'no current while the chip has too little voltage');
   assert.notEqual(levels[10], 1, 'the pin is let go');
   assert.notEqual(levels[7], 1);
