@@ -1,0 +1,41 @@
+# 3D models
+
+Models of real boards and parts, made from CAD with real dimensions. The viewer loads the `.glb` files in [`glb/`](glb).
+
+![ESP32-C3 SuperMini](preview/esp32-c3-supermini.jpg)
+
+| Model | Size of the bare board | Source | Licence |
+|---|---|---|---|
+| `esp32-c3-supermini` | 17.93 x 22.52 x 1.00 mm | [esp32-unified-supermini-kicad](https://github.com/Zektopic/esp32-unified-supermini-kicad), drawn in FreeCAD from the maker's dimension drawing | MIT |
+
+How each dimension was found, and how sure it is, is in that project's [verification record](https://github.com/Zektopic/esp32-unified-supermini-kicad/blob/main/docs/verification.md).
+
+## How it works
+
+`models.json` lists each model: where its STEP file comes from (commit and SHA-256), its real size, its pins, and the parts that do something, such as "the blue LED is on GPIO8 and lights when the pin is low".
+
+`build.py` turns the STEP file into a `.glb`:
+
+1. Checks the STEP file against its SHA-256.
+2. Converts it, keeping every part as its own named object.
+3. Lays the board flat. CAD points z up, the web points y up.
+4. Gives each surface its finish. STEP stores colours but not materials, so gold, steel and solder get metal settings here. Colours are never changed.
+
+```sh
+pip install -r models3d/requirements.txt
+python3 models3d/build.py           # build
+python3 models3d/build.py --check   # are the committed files up to date?
+python3 -m pytest models3d          # check sizes, parts, pins and materials
+```
+
+## Axes and units
+
+Metres. The origin is the middle of the board on its underside. x points right, y points up from the board, and the USB connector points to -z.
+
+Pin positions in `models.json` are in millimetres, as in the KiCad footprint: x from the middle, y down from the USB edge.
+
+## Adding a model
+
+1. Use a source that states its dimensions and whose licence allows it. No models drawn by eye, and none from Slabvolt or Velxio.
+2. End every part name in the CAD file with `, <finish>`, for example `U1 ESP32-C3FN4, ic`. The list is `FINISH` in `build.py`.
+3. Add an entry to `models.json`, run `build.py` and the tests, and add a preview picture.

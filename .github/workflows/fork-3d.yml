@@ -1,0 +1,36 @@
+# 3D models: sizes, parts, pins and materials, and whether the committed .glb
+# files still match their CAD source.
+name: fork-3d
+
+on:
+  pull_request:
+    paths: ['models3d/**', '.github/workflows/fork-3d.yml']
+  push:
+    branches: [main]
+    paths: ['models3d/**', '.github/workflows/fork-3d.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-3d-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  models:
+    name: 3D models
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: models3d
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pytest -r models3d/requirements.txt
+      - name: Check the committed models
+        run: python3 -m pytest -v models3d
+      - name: Rebuild from the CAD source and compare
+        run: python3 models3d/build.py --check
