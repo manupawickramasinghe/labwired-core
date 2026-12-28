@@ -29,3 +29,27 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libngspice0 python3-pytest
       - name: Test
         run: /usr/bin/python3 -m pytest -v tools/cosim/test_labwired_ngspice.py
+
+  # The host script is compiled into the CLI, so test it through the CLI too,
+  # together with upstream's nightly comparison of both analog engines.
+  ngspice-cli:
+    name: ngspice through the CLI
+    # as upstream: one comparison needs ngspice 43 or newer, and 24.04 has 42
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: fork-ngspice-cli
+      - name: Install ngspice
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ngspice libngspice0
+      - name: Test
+        env:
+          LABWIRED_REQUIRE_NGSPICE: "1"
+        run: >
+          scripts/ci/cargo-test-nonvacuous.sh --locked -p labwired-cli
+          --test ngspice_missed_boundary --test analog_decks_vs_ngspice
+          --test analog_models_on_ngspice --test analog_vs_ngspice_differential
+          -- --nocapture

@@ -38,6 +38,8 @@ Slabvolt and Velxio have good ideas, but both are AGPL-3.0 and this project is M
 
 Tests run on GitHub's own runners, which are free for public repositories. Self-hosted runners are deliberately not used: on a public repository, a stranger's pull request could run commands on the machine behind them. GitHub [advises against it](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners).
 
+Two of upstream's workflows publish on every change to `main`: its documentation site (`deploy-docs`) and its model catalog (`publish-model-catalog`). They are limited to upstream's own repository, so this fork does not publish LabWired's site under its name.
+
 ## Taking changes from upstream
 
 ```sh

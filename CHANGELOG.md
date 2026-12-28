@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `adapter: ngspice` no longer runs past a co-simulation step when an ngspice
+  time point lands just short of it. This showed up as
+  "co-sim exchange deadline exceeded" after 20 s, at a time that depended on
+  the circuit and its step size.
+
 ## [0.28.0] - 2026-12-26
 
 See the [release notes](docs/releases/v0.28.0.md) for installation and migration.

@@ -305,6 +305,23 @@ def _netlist_lines(netlist: str) -> list:
     return [line.rstrip("\r") for line in netlist.splitlines()]
 
 
+# ngspice drops a breakpoint that is closer than `minbreak` to the current time,
+# as if it had been reached. The default is 5e-5 of the .tran maximum step: 1 ns
+# for a 20 us step. A solver step that happens to end 0.9 ns before a boundary
+# then sails past it (measured on ngspice-42), and `stop when time = t` never
+# matches. 1 ps is far above a double's resolution at any .tran end time used
+# here (1e-13 s at 1000 s).
+_MIN_BREAK_CARD = ".options minbreak=1e-12"
+
+
+def _with_min_break(lines: list) -> list:
+    """Add `minbreak` before `.end`, unless the deck chooses its own."""
+    if any("minbreak" in line.lower() for line in lines if not line.lstrip().startswith("*")):
+        return lines
+    end = next((i for i, line in enumerate(lines) if line.strip().lower() == ".end"), len(lines))
+    return lines[:end] + [_MIN_BREAK_CARD] + lines[end:]
+
+
 def _check_bridge_netlist(model_id: str, netlist: str) -> None:
     """Refuse what core refuses: control blocks and included files."""
     for line in netlist.splitlines():
@@ -340,7 +357,7 @@ class BridgeCircuit:
             with open(spec["netlist_path"], encoding="utf-8") as f:
                 netlist = f.read()
         _check_bridge_netlist(self.model_id, netlist)
-        lines = _netlist_lines(netlist)
+        lines = _with_min_break(_netlist_lines(netlist))
         arr = (ctypes.c_char_p * (len(lines) + 1))(*[line.encode() for line in lines], None)
         self._error = None
         rc = self._lib.ngSpice_Circ(arr)
@@ -478,6 +495,10 @@ class BridgeCircuit:
             if not self._lib.ngSpice_SetBkpt(t):
                 raise NgSpiceError(self._fail(f"breakpoint at {t!r} s was refused"))
             self._cmd(f"stop when time = {t:.17g}")
+            # If the boundary is missed all the same, stop at the next solver
+            # step: without this the run goes on to the .tran end time, which
+            # looks like a hang and ends in the caller's exchange deadline.
+            self._cmd(f"stop when time > {t:.17g}")
             self._cmd("resume" if self._started else "run")
             self._started = True
             solver_t = self._vector_last("time")
@@ -485,7 +506,8 @@ class BridgeCircuit:
             if solver_t is None or abs(solver_t - t) > tolerance:
                 raise NgSpiceError(
                     f"ngspice model '{self.model_id}' stopped at {solver_t} s; requested {t} s "
-                    f"(tolerance {tolerance} s)"
+                    f"(tolerance {tolerance} s). If it ran past the boundary, set a smaller "
+                    "`.options minbreak` in the netlist, or remove it to use 1e-12"
                 )
 
         outputs: Dict[str, object] = {}
