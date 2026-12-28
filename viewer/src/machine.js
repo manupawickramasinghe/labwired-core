@@ -10,9 +10,12 @@ export class Machine {
   #decoder = new TextDecoder();
   cycles = 0;
 
-  /** program: { system, chip, firmware } as text, text and bytes. gpios: the pins to watch */
+  /**
+   * program: { system, chip } as text, and either { firmware } with an .elf file, or { blobs } with a flash
+   * image and the chip's boot ROM. gpios: the pins to watch
+   */
   constructor(WasmSimulator, program, gpios) {
-    this.#sim = WasmSimulator.new_from_config(program.system, program.chip, program.firmware, {});
+    this.#sim = WasmSimulator.new_from_config(program.system, program.chip, program.firmware ?? new Uint8Array(), program.blobs ?? {});
     this.#gpios = gpios;
     const watched = plain(this.#sim.watch_logic_signals(gpios.map((pin) => ({ kind: 'gpio', peripheral: 'gpio', pin }))));
     const bad = watched?.find((w) => w.error);

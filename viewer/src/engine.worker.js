@@ -5,6 +5,7 @@ const TICK_MS = 16;
 const WORK_MS = 12; // leave time to hear "pause"
 
 let engine, machine, program, gpios, speed, timer, last;
+let id; // of the run that the page asked for last; replies carry it, so the page can ignore late ones
 
 async function load(message) {
   const url = new URL('labwired_wasm.js', message.engineUrl).href;
@@ -13,6 +14,7 @@ async function load(message) {
   } catch (error) {
     throw new Error(`the simulator is not installed (${error.message}). See viewer/README.md`);
   }
+  if (message.id !== id) return; // another program was asked for meanwhile
   ({ program, gpios } = message);
   restart();
 }
@@ -21,7 +23,7 @@ function restart() {
   machine?.free();
   machine = undefined;
   machine = new Machine(engine.WasmSimulator, program, gpios);
-  postMessage({ type: 'ready' });
+  postMessage({ type: 'ready', id });
 }
 
 function tick() {
@@ -38,7 +40,7 @@ function tick() {
     text += seen.text;
     Object.assign(levels, seen.levels);
   }
-  postMessage({ type: 'state', cycles: machine.cycles, text, levels });
+  postMessage({ type: 'state', id, cycles: machine.cycles, text, levels });
 }
 
 function pause() {
@@ -51,11 +53,12 @@ const guarded = (work) => async (...args) => {
     await work(...args);
   } catch (error) {
     pause();
-    postMessage({ type: 'error', message: error.message ?? String(error) });
+    postMessage({ type: 'error', id, message: error.message ?? String(error) });
   }
 };
 
 onmessage = guarded(async ({ data }) => {
+  if (data.id !== undefined) id = data.id;
   if (data.type === 'load') await load(data);
   if (data.type === 'restart') restart();
   if (data.type === 'pause') pause();
