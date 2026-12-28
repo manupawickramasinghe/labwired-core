@@ -1,9 +1,11 @@
 // The start page, the settings, and the way from one project to another. The 3D part loads when it is needed.
 import catalog from '../../models3d/models.json';
-import boardPicture from '../../models3d/preview/esp32-c3-supermini.jpg';
 import { programs } from './programs.js';
 import { defaults, readSettings, saveSettings } from './settings.js';
 import './style.css';
+
+const pictures = import.meta.glob('../../models3d/preview/esp32-*.jpg', { query: '?url', import: 'default', eager: true });
+const pictureOf = (board) => pictures[`../../models3d/preview/${board}.jpg`];
 
 const $ = (id) => document.getElementById(id);
 const store = (() => { try { return localStorage; } catch { return undefined; } })();
@@ -24,16 +26,20 @@ const card = ({ href, onclick, picture, title, text, tags = [] }) => make(href ?
   make('span', { className: 'tags' }, ...tags.map((t) => make('i', { textContent: t }))));
 
 $('cards').append(
-  ...programs.map((p) => card({ href: `#/${p.id}`, picture: p.picture ?? boardPicture, title: p.title, text: p.summary, tags: p.tags })),
+  ...programs.map((p) => card({ href: `#/${p.id}`, picture: p.picture ?? pictureOf(p.board), title: p.title, text: p.summary, tags: p.tags })),
   card({ onclick: () => $('file').click(), title: 'Your own firmware', text: 'Open an ESP32-C3 program from Arduino or ESP-IDF, or drop it here. It stays on this device.', tags: ['.bin', '.elf'] }),
 );
-$('boards').append(...catalog.models.map((m) => make('span', { className: 'board' }, make('strong', { textContent: m.title }), ` ${m.board_mm[0]} × ${m.board_mm[1]} mm`)));
+$('boards').append(...catalog.models.map((m) => card({
+  href: `#/board/${m.id}`, picture: pictureOf(m.id), title: m.title, text: `${m.board_mm[0]} × ${m.board_mm[1]} mm`,
+  tags: [programs.some((p) => p.board === m.id) ? 'runs programs' : '3D and pins'],
+})));
 
 // ---- which page ----
 async function show() {
   const id = location.hash.replace(/^#\/?/, '');
   const known = programs.some((p) => p.id === id);
-  if (!known && !(id === 'own' && ownFile)) {
+  const boardId = catalog.models.find((m) => id === `board/${m.id}`)?.id;
+  if (!known && !boardId && !(id === 'own' && ownFile)) {
     if (id) history.replaceState(null, '', '#/');
     document.body.dataset.page = 'start';
     document.title = 'LabWired: run real firmware on a 3D board';
@@ -44,6 +50,7 @@ async function show() {
   bench ??= await import('./main.js');
   bench.apply(settings);
   if (known) bench.chooseById(id);
+  else if (boardId) bench.chooseBoard(boardId);
   else bench.chooseFile(ownFile);
 }
 addEventListener('hashchange', show);

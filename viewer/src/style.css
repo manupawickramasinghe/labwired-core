@@ -44,7 +44,7 @@ h1 { font-size: 19px; margin: 0; } h2 { font-size: 15px; margin: 18px 0 6px; }
 .card strong { font-size: 16px; } .card > span:not(.plus, .tags) { color: var(--dim); }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 6px; }
 .tags i { font-style: normal; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); }
-#boards { display: flex; flex-wrap: wrap; gap: 10px; } .board { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; color: var(--dim); } .board strong { color: var(--text); }
+#boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; } #boards .card { padding: 0 12px 12px; } #boards img { width: calc(100% + 24px); margin: 0 -12px 6px; aspect-ratio: 1; background: #3b434d; }
 
 /* workbench */
 #bench { min-height: 0; display: grid; grid-template: "project stage instruments" minmax(0, 1fr) "project serial instruments" auto / auto minmax(0, 1fr) auto; }

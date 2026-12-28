@@ -97,6 +97,7 @@ export function openProgram(name, bytes) {
   const kind = identify(bytes);
   return {
     title: name,
+    board: 'esp32-c3-supermini', // identify() refuses programs for other chips
     note: 'Your file stays on this device. Only the chip is simulated: a pin that nothing drives reads low, so a button that relies on an outside pull-up looks pressed.',
     system: 'name: opened-file\nchip: esp32c3\nexternal_devices: []\n',
     chip: c3,
