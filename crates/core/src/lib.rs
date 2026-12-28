@@ -2555,11 +2555,17 @@ impl<C: Cpu> Machine<C> {
     /// through its reset vector (what `SYSRESETREQ` does) and let each
     /// peripheral record the reset cause.
     fn apply_supply_release(&mut self) -> SimResult<()> {
+        if self.bus.supply.take_loss() {
+            for peripheral in &mut self.bus.peripherals {
+                peripheral.dev.on_supply_lost();
+            }
+        }
         let Some(cause) = self.bus.supply.take_release() else {
             return Ok(());
         };
         self.reset()?;
         self.bus.reset_esp32c3_pms();
+        self.bus.set_esp32c3_reset_cause(cause);
         self.cpu.on_supply_reset(cause);
         for peripheral in &mut self.bus.peripherals {
             peripheral.dev.on_supply_reset(cause);

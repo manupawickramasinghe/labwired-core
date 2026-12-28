@@ -145,6 +145,11 @@ struct IoMuxSnapshot {
 }
 
 impl Peripheral for Esp32c3IoMux {
+    /// Back to the power-on pulls and pad functions.
+    fn on_supply_lost(&mut self) {
+        self.apply_runtime_state(Self::new().runtime_state());
+    }
+
     // Inert walk: IO_MUX is a register bank whose pad controls take effect at
     // the MMIO write. It has no time-based state, IRQ, DMA, or event output.
     fn needs_legacy_walk(&self) -> bool {
