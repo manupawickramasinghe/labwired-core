@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { WasmSimulator, initSync } from '../engine/labwired_wasm.js';
+import { plain } from '../src/plain.js';
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url));
 initSync({ module: read('viewer/engine/labwired_wasm_bg.wasm') });
@@ -17,14 +18,19 @@ const start = () => WasmSimulator.new_from_config(
 
 /** Runs `cycles`, and returns the serial text and every change of GPIO8. */
 function run(sim, cycles) {
-  const [watched] = sim.watch_logic_signals([{ kind: 'gpio', peripheral: 'gpio', pin: 8 }]);
+  const [watched, unknown] = plain(sim.watch_logic_signals([
+    { kind: 'gpio', peripheral: 'gpio', pin: 8 },
+    { kind: 'gpio', peripheral: 'no such thing', pin: 0 },
+  ]));
+  assert.equal(watched.pin, 8);
   assert.equal(watched.error, undefined);
+  assert.match(unknown.error, /no such thing/); // so a missing error means something
   let text = '';
   const states = [];
   for (let cursor = 0, done = 0; done < cycles;) {
     done += sim.step_batch(50_000);
     text += Buffer.from(sim.drain_uart_output()).toString();
-    const seen = sim.read_logic_states(cursor);
+    const seen = plain(sim.read_logic_states(cursor));
     assert.equal(seen.dropped, 0);
     cursor = seen.cursor;
     states.push(...seen.edges.map((e) => ({ cycle: e.cycle, state: e.state })));
