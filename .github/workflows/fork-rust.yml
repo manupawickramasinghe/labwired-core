@@ -39,6 +39,8 @@ jobs:
         with:
           fetch-depth: 0 # some tests read the history
       - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: thumbv7em-none-eabi # some tests build their own firmware
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: fork-rust-${{ strategy.job-index }}
