@@ -72,11 +72,11 @@ test('a file can be dropped on the page', async ({ page }) => {
   await expect(page.locator('#program-title')).toHaveText('dropped.elf');
 });
 
-test('nothing from the file leaves the browser', async ({ page }) => {
+test('nothing from the file leaves the browser', async ({ page, baseURL }) => {
   const sent = [];
   page.on('request', (r) => sent.push([r.method(), new URL(r.url()).origin]));
   await open(page, HELLO);
   await run(page);
   await expect(page.locator('#serial')).toContainText('ESP-ROM', { timeout: 40_000 });
-  expect(sent.filter(([method, origin]) => method !== 'GET' || origin !== 'http://127.0.0.1:4173')).toEqual([]);
+  expect(sent.filter(([method, origin]) => method !== 'GET' || origin !== new URL(baseURL).origin)).toEqual([]);
 });
