@@ -2,7 +2,7 @@ import catalog from '../../models3d/models.json';
 import { Board } from './board.js';
 import { programs } from './programs.js';
 import { SerialText } from './serial.js';
-import { degreesText, heatOf, powerText } from './heat.js';
+import { SCALE, degreesText, heatColour, heatOf, powerText } from './heat.js';
 import { Instruments } from './instruments.js';
 import { BoardScene } from './scene.js';
 
@@ -72,6 +72,7 @@ async function useBoard(id) {
     $('labels').append(tag);
     return { pin, tag };
   });
+  if (program.circuit) drawHeat(program.circuit);
   $('names').hidden = !labels.length;
   placeLabels();
   document.documentElement.dataset.ready = 'true';
@@ -172,8 +173,11 @@ worker.onerror = (e) => fail(`The program could not run: ${e.message}`);
 // ---- the circuit around the chip ----
 function buildCircuit() {
   const { circuit } = program;
+  $('heat-toggle').hidden = !circuit?.heat;
+  $('heat-key').hidden = !circuit?.heat || !$('show-heat').checked;
   $('circuit').hidden = !circuit;
   $('no-circuit').hidden = Boolean(circuit);
+  if (!circuit?.heat && scene.board === board) scene.setHeat(null);
   if (!circuit) return;
   $('circuit-buttons').replaceChildren(...circuit.buttons.map(({ label, signal, seconds }) => element('button', {
     type: 'button',
@@ -203,14 +207,24 @@ function showCircuit({ waves: samples, held }) {
 let heldNow = [];
 function drawHeat(circuit) {
   const air = $('air').valueAsNumber;
+  const colours = {};
   circuit.heat?.forEach((part, i) => {
     const { watts, celsius } = heatOf(part, instruments.waves, (gpio) => board.level(gpio), air);
+    const known = Number.isFinite(air) ? heatColour(celsius) : null;
+    if (known) colours[part.ref] = known;
     const row = $('heat').children[i];
     row.querySelector('.watts').textContent = powerText(watts);
     row.querySelector('.degrees').textContent = degreesText(part, Number.isFinite(air) ? celsius : null);
+    row.style.setProperty('--heat', known ?? 'transparent');
   });
+  if (scene.board === board) scene.setHeat($('show-heat').checked && circuit.heat ? colours : null);
 }
-$('air').addEventListener('input', () => program.circuit && instruments.waves && drawHeat(program.circuit));
+$('scale').style.background = `linear-gradient(to right, ${SCALE.colours.join(', ')})`;
+$('show-heat').addEventListener('change', () => {
+  $('heat-key').hidden = !$('show-heat').checked;
+  if (program.circuit) drawHeat(program.circuit);
+});
+$('air').addEventListener('input', () => program.circuit && drawHeat(program.circuit));
 function drawCircuit(circuit, held) {
   instruments.draw();
   drawHeat(circuit);

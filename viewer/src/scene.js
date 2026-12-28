@@ -7,6 +7,9 @@ import { partName, pinPosition } from './board.js';
 
 export class BoardScene {
   #leds = new Map();
+  #heat = null; // colours by part while the heat view is on
+  #plain = new Map(); // each mesh's own material meanwhile
+  #painted = []; // the materials of the heat view
   #own = []; // glows and lights that belong to the board on show
   #pointer = new THREE.Vector2();
   #ray = new THREE.Raycaster();
@@ -67,7 +70,7 @@ export class BoardScene {
       light.position.copy(at).y += side * 0.0009;
       this.#own.push(glow, light);
       this.scene.add(glow, light);
-      this.#leds.set(led.key, { lens, glow, light, base: lens.material.color.clone(), color: new THREE.Color(led.color ?? '#ffffff') });
+      this.#leds.set(led.key, { lens, material: lens.material, lit: false, glow, light, base: lens.material.color.clone(), color: new THREE.Color(led.color ?? '#ffffff') });
     }
 
     const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
@@ -84,6 +87,7 @@ export class BoardScene {
   /** Take the board away, and give its memory on the graphics card back */
   #clear() {
     if (!this.model) return;
+    this.setHeat(null);
     for (const mesh of this.#meshes()) {
       mesh.geometry.dispose();
       mesh.material.dispose();
@@ -100,11 +104,42 @@ export class BoardScene {
   }
 
   setLed(key, lit) {
-    const { lens, glow, light, base, color } = this.#leds.get(key);
-    lens.material.color.copy(lit ? color : base);
-    lens.material.emissive.copy(lit ? color : new THREE.Color(0));
-    lens.material.emissiveIntensity = lit ? 2.2 : 0;
-    glow.visible = light.visible = lit;
+    const led = this.#leds.get(key);
+    const { material, glow, light, base, color } = led;
+    led.lit = lit;
+    material.color.copy(lit ? color : base);
+    material.emissive.copy(lit ? color : new THREE.Color(0));
+    material.emissiveIntensity = lit ? 2.2 : 0;
+    glow.visible = light.visible = lit && !this.#heat; // the heat view shows heat only
+    this.draw();
+  }
+
+  /**
+   * Show parts by temperature instead of as they look. colours: { 'K1': '#rrggbb' } by reference; every other
+   * part is grey. null goes back to normal.
+   */
+  setHeat(colours) {
+    if (!this.model || JSON.stringify(colours) === JSON.stringify(this.#heat)) return;
+    for (const [mesh, material] of this.#plain) mesh.material = material;
+    this.#plain.clear();
+    for (const material of this.#painted) material.dispose();
+    this.#painted = [];
+    this.#heat = colours;
+    if (colours) {
+      const paint = (color, emissive) => {
+        // mostly its own light, so that the colour can be compared with the scale; a little shade keeps the shape
+        const material = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(emissive === '#000000' ? 1 : 0.22), emissive, emissiveIntensity: 0.8, roughness: 0.9, toneMapped: false });
+        this.#painted.push(material);
+        return material;
+      };
+      const grey = paint('#59616b', '#000000');
+      const own = Object.entries(colours).map(([ref, colour]) => [`${ref} `, paint(colour, colour)]);
+      for (const mesh of this.#meshes()) {
+        this.#plain.set(mesh, mesh.material);
+        mesh.material = own.find(([start]) => mesh.userData.name.startsWith(start))?.[1] ?? grey;
+      }
+    }
+    for (const [key, { lit }] of this.#leds) this.setLed(key, lit);
     this.draw();
   }
 

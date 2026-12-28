@@ -100,3 +100,50 @@ test('the ESPurna project runs on its own board, whose LEDs shine from the lower
   await page.getByRole('button', { name: 'Turn over' }).click(); // and back
   expect(await page.evaluate(() => window.labwiredViewer.scene.camera.position.y)).toBeGreaterThan(0);
 });
+
+test('the heat view colours the parts with a known temperature, follows it, and goes away again', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/#/blink');
+  await ready(page);
+  await expect(page.getByLabel('Heat')).toBeHidden(); // nothing to show there
+  await page.evaluate(() => (location.hash = '#/espurna-v2'));
+  await expect(page.locator('#title')).toHaveText('ESPurna-H v2.0');
+  await ready(page);
+  const colour = (part) => page.evaluate((start) => {
+    let found;
+    window.labwiredViewer.scene.model.traverse((o) => { if (o.isMesh && o.userData.name.startsWith(start)) found ??= '#' + o.material.color.getHexString(); });
+    return found;
+  }, part);
+  const before = await Promise.all(['K1 ', 'U1 ', 'U5 '].map(colour));
+  await page.getByLabel('Heat', { exact: true }).check();
+  await expect(page.locator('#heat-key')).toBeVisible();
+  const grey = await colour('U1 '); // the supply module is not worked out
+  expect(await colour('U5 ')).toBe(grey); // and Espressif gives no figure for the chip
+  const cool = await colour('K1 ');
+  expect(cool).not.toBe(grey);
+
+  await page.getByRole('button', { name: 'Run' }).click();
+  await expect(page.locator('#serial')).toContainText('relay=0', { timeout: 40_000 });
+  await page.getByRole('button', { name: 'Press the wall button' }).click();
+  await expect.poll(() => colour('K1 '), { timeout: 20_000 }).not.toBe(cool);
+  expect(await colour('U1 ')).toBe(grey);
+  // the relay on the screen has the colour of the scale at 50 °C, near enough to compare by eye
+  const off = await page.evaluate(() => {
+    const { scene } = window.labwiredViewer;
+    const top = document.querySelector('.part-heat').style.getPropertyValue('--heat');
+    scene.resetView();
+    scene.renderer.render(scene.scene, scene.camera);
+    const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d');
+    const at = scene.project([-0.0059, 0.0172, 0.0135]); // the middle of the relay's lid
+    const k = scene.canvas.width / scene.canvas.clientWidth;
+    g.drawImage(scene.canvas, at.x * k, at.y * k, 1, 1, 0, 0, 1, 1);
+    const seen = [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    return { part: scene.partAt(at.x, at.y), seen, want: [1, 3, 5].map((i) => parseInt(top.slice(i, i + 2), 16)) };
+  });
+  expect(off.part).toBe('K1 SRD-05VDC-SL-C relay');
+  for (const i of [0, 1, 2]) expect(Math.abs(off.seen[i] - off.want[i]), JSON.stringify(off)).toBeLessThan(40);
+
+  await page.getByLabel('Heat', { exact: true }).uncheck();
+  await expect(page.locator('#heat-key')).toBeHidden();
+  expect(await Promise.all(['K1 ', 'U1 ', 'U5 '].map(colour))).toEqual(before);
+});

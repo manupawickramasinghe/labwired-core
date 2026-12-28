@@ -40,7 +40,9 @@ For your own files, only the chip is simulated so far. A pin that nothing drives
 
 ![Instruments on the ESPurna circuit](docs/instruments.jpg)
 
-**Temperature.** For four parts of the ESPurna board, the page works out the power from the running circuit and the datasheets, and from that the temperature the part settles at. Set the air temperature yourself. The figures and their sources are in [heat.js](projects/espurna-v2/heat.js). They are estimates: "or more" means that a cause of heat has no figure, or that the figure is for a board that cools better. The parts don't warm each other.
+**Temperature.** For four parts of the ESPurna board, the page works out the power from the running circuit and the datasheets, and from that the temperature the part settles at. Set the air temperature yourself. The figures and their sources are in [heat.js](projects/espurna-v2/heat.js). They are estimates: "or more" means that a cause of heat has no figure, or that the figure is for a board that cools better. The parts don't warm each other. Tick *Heat* above the board to see the temperatures as colours; parts without a figure stay grey.
+
+![Heat view](docs/heat.jpg)
 
 A press of the wall button lasts 80 ms on the chip's clock, however long you click, because the chip runs slower than life.
 
