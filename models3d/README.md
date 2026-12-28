@@ -2,7 +2,7 @@
 
 Models of real boards and parts, made from CAD with real dimensions. The viewer loads the `.glb` files in [`glb/`](glb).
 
-![ESP32-C3 SuperMini](preview/esp32-c3-supermini.jpg)
+![The six boards](preview/all.jpg)
 
 | Model | Size of the bare board | Source | Licence |
 |---|---|---|---|
