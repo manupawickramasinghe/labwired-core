@@ -3,6 +3,9 @@ import blinkElf from '../../examples/esp32c3-blinky/firmware/esp32c3_blinky.elf?
 import blinkSystem from '../../examples/esp32c3-blinky/system.yaml?raw';
 import dromUrl from '../../crates/core/roms/esp32c3/esp32c3_drom.bin?url';
 import iromUrl from '../../crates/core/roms/esp32c3/esp32c3_rom.bin?url';
+import espurnaBoard from '../projects/espurna-v2/board.cir?raw';
+import espurnaFlash from '../projects/espurna-v2/firmware.bin?url';
+import espurnaSystem from '../projects/espurna-v2/system.yaml?raw';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
 import { identify } from './firmware.js';
 
@@ -11,6 +14,18 @@ async function get(url) {
   if (!reply.ok) throw new Error(`a file is missing from this page (${reply.status})`);
   return new Uint8Array(await reply.arrayBuffer());
 }
+
+/** An ESP-IDF or Arduino program starts from the chip's own boot ROM */
+const fromFlash = async (flash) => ({
+  blobs: { esp32c3_flash: flash, esp32c3_irom: await get(iromUrl), esp32c3_drom: await get(dromUrl) },
+});
+
+/** The page has no files for the simulator to open, so put the circuit into the description itself */
+const withCircuit = (system, file, circuit) => {
+  const line = `netlist: ${file}`;
+  if (!system.includes(line)) throw new Error(`the project does not use ${file}`);
+  return system.replace(line, () => `netlist_text: ${JSON.stringify(circuit)}`);
+};
 
 export const programs = [
   {
@@ -22,6 +37,30 @@ export const programs = [
     parts: async () => ({ firmware: await get(blinkElf) }),
     clockHz: 160_000_000,
     slowMotion: 200_000, // cycles a second: about one blink a second
+  },
+  {
+    title: 'ESPurna v2: mains meter and relay',
+    board: 'esp32-c3-supermini',
+    note: 'A real ESP-IDF program measuring a simulated 230 V circuit. It starts in about 6 seconds, then prints a reading every 5. A simulation cannot show that a board is safe on mains.',
+    system: withCircuit(espurnaSystem, './board.cir', espurnaBoard),
+    chip: c3,
+    clockHz: 160_000_000,
+    slowMotion: 2_000_000,
+    startFast: true,
+    parts: async () => fromFlash(await get(espurnaFlash)),
+    circuit: {
+      buttons: [{ label: 'Press the wall button', signal: 'ui.button.pressed', seconds: 0.08 }],
+      lamps: [{ label: 'Relay', gpio: 10 }, { label: 'Status LED', gpio: 7 }],
+      meters: [
+        { label: 'Mains', show: 'board.v(l) - board.v(nn)', unit: 'V', digits: 1 },
+        { label: 'Heater', show: 'board.i(VAM)', unit: 'A', digits: 2 },
+      ],
+      scope: [
+        { label: 'V_SENSE, GPIO3', show: 'board.v_sense', color: '#6cb2ff' },
+        { label: 'I_SENSE, GPIO4', show: 'board.i_sense', color: '#ffb454' },
+      ],
+      range: [0, 1],
+    },
   },
 ];
 
@@ -36,8 +75,6 @@ export function openProgram(name, bytes) {
     clockHz: 160_000_000,
     slowMotion: 200_000,
     startFast: true, // an operating system takes a while to start
-    parts: async () => (kind === 'elf' ? { firmware: bytes } : {
-      blobs: { esp32c3_flash: bytes, esp32c3_irom: await get(iromUrl), esp32c3_drom: await get(dromUrl) },
-    }),
+    parts: async () => (kind === 'elf' ? { firmware: bytes } : fromFlash(bytes)),
   };
 }
