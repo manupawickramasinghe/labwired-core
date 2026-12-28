@@ -80,6 +80,10 @@ summary { font-weight: 600; cursor: pointer; padding: 2px 0 6px; }
 #scope-time { flex: 1; } #scope-time span { width: auto; } #freeze { padding: 3px 10px; font-size: 13px; }
 .channel { display: flex; align-items: center; gap: 6px; border-left: 4px solid var(--key); padding-left: 8px; margin: 6px 0; } .channel .pick { flex: 1; min-width: 0; margin: 0; } .channel .pick span { display: none; } /* the colour says which one it is */
 .per { font-size: 12px; color: var(--dim); white-space: nowrap; min-width: 62px; text-align: right; }
+#air { width: 72px; padding: 3px 6px; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.part-heat { border-top: 1px solid var(--line); padding: 8px 0; margin: 0; } .part-heat summary { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-weight: 400; font-size: 13px; cursor: pointer; }
+.part-heat summary::before, .part-heat summary::marker { content: none; } .part-heat b { grid-column: 1 / -1; color: var(--dim); font-weight: 600; } .part-heat b::after { content: " ⓘ"; font-weight: 400; }
+.degrees { font: 600 17px/1.3 ui-monospace, monospace; } .watts { color: var(--dim); align-self: end; }
 #circuit-buttons [aria-pressed=true], #freeze[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
 
 /* settings */

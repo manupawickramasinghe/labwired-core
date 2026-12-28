@@ -2,6 +2,7 @@ import catalog from '../../models3d/models.json';
 import { Board } from './board.js';
 import { programs } from './programs.js';
 import { SerialText } from './serial.js';
+import { degreesText, heatOf, powerText } from './heat.js';
 import { Instruments } from './instruments.js';
 import { BoardScene } from './scene.js';
 
@@ -180,6 +181,10 @@ function buildCircuit() {
     onclick: () => worker.postMessage({ type: 'press', signal, cycles: seconds * program.clockHz }),
   })));
   instruments.open(circuit);
+  $('temperature').hidden = !circuit.heat;
+  $('heat').replaceChildren(...(circuit.heat ?? []).map(({ name, note }) => element('details', { className: 'part-heat' },
+    element('summary', {}, element('b', { textContent: name }), element('span', { className: 'degrees', textContent: '–' }), element('span', { className: 'watts', textContent: '–' })),
+    element('p', { className: 'hint', textContent: note }))));
   $('lamps').replaceChildren(...circuit.lamps.map(({ label }) => element('div', {}, element('dt', { textContent: label }), element('dd', { textContent: '–' }))));
 }
 const REFRESH_MS = 66;
@@ -195,8 +200,19 @@ function showCircuit({ waves: samples, held }) {
   }, REFRESH_MS);
 }
 let heldNow = [];
+function drawHeat(circuit) {
+  const air = $('air').valueAsNumber;
+  circuit.heat?.forEach((part, i) => {
+    const { watts, celsius } = heatOf(part, instruments.waves, (gpio) => board.level(gpio), air);
+    const row = $('heat').children[i];
+    row.querySelector('.watts').textContent = powerText(watts);
+    row.querySelector('.degrees').textContent = degreesText(part, Number.isFinite(air) ? celsius : null);
+  });
+}
+$('air').addEventListener('input', () => program.circuit && instruments.waves && drawHeat(program.circuit));
 function drawCircuit(circuit, held) {
   instruments.draw();
+  drawHeat(circuit);
   circuit.lamps.forEach(({ gpio }, i) => ($('lamps').children[i].lastChild.textContent = board.level(gpio) === 1 ? 'On' : 'Off'));
   circuit.buttons.forEach(({ signal }, i) => $('circuit-buttons').children[i].setAttribute('aria-pressed', held.includes(signal)));
 }
