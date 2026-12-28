@@ -38,7 +38,8 @@ COPY docker/entrypoint.sh /usr/local/bin/entrypoint
 COPY --from=cli /labwired /usr/local/bin/labwired
 COPY --from=viewer /src/viewer/dist /srv/viewer
 COPY LICENSE /usr/share/doc/labwired/LICENSE
-RUN labwired --version && nginx -t
+# "nginx -t" leaves files of root in /tmp, which would keep the ordinary user from starting it
+RUN labwired --version && nginx -t && rm -rf /tmp/*
 USER nobody
 WORKDIR /work
 EXPOSE 8080

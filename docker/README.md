@@ -9,7 +9,9 @@ curl -O https://raw.githubusercontent.com/manupawickramasinghe/labwired-core/mai
 docker compose up -d
 ```
 
-Open <http://localhost:8080>. It starts by itself after a restart of the computer.
+Or only to try it, without a file: `docker run --rm -p 8080:8080 ghcr.io/manupawickramasinghe/labwired:edge`. Stop that with Ctrl+C.
+
+Open <http://localhost:8080>. With `compose.yaml` it starts by itself after a restart of the computer.
 
 To open it from other devices on your network, start it with `LAN=0.0.0.0 docker compose up -d`, then use this computer's address, such as `http://192.168.1.9:8080`. `PORT=9000` picks another port.
 
