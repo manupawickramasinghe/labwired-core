@@ -1,0 +1,40 @@
+// One simulated chip: run it for a while, then see what it printed and what its pins do.
+import { plain } from './plain.js';
+
+const LEVEL = { 0: 0, 1: 1 }; // "z" (not driven) and "x" (two drivers disagree) have no level
+
+export class Machine {
+  #sim;
+  #gpios;
+  #cursor = 0;
+  #decoder = new TextDecoder();
+  cycles = 0;
+
+  /** program: { system, chip, firmware } as text, text and bytes. gpios: the pins to watch */
+  constructor(WasmSimulator, program, gpios) {
+    this.#sim = WasmSimulator.new_from_config(program.system, program.chip, program.firmware, {});
+    this.#gpios = gpios;
+    const watched = plain(this.#sim.watch_logic_signals(gpios.map((pin) => ({ kind: 'gpio', peripheral: 'gpio', pin }))));
+    const bad = watched?.find((w) => w.error);
+    if (!watched || bad) throw new Error(bad?.error ?? 'the simulator cannot watch these pins');
+  }
+
+  /** Run about `cycles` clock cycles. -> { text, levels: { gpio: 0 | 1 | null } } with only the pins that changed */
+  step(cycles) {
+    for (let left = cycles; left > 0;) {
+      const done = this.#sim.step_batch(Math.min(left, 50_000));
+      if (!done) throw new Error('the program stopped');
+      left -= done;
+      this.cycles += done;
+    }
+    const seen = plain(this.#sim.read_logic_states(this.#cursor));
+    this.#cursor = seen.cursor;
+    const levels = {};
+    for (const edge of seen.edges) levels[this.#gpios[edge.ch]] = LEVEL[edge.state] ?? null;
+    return { text: this.#decoder.decode(this.#sim.drain_uart_output(), { stream: true }), levels };
+  }
+
+  free() {
+    this.#sim.free();
+  }
+}
