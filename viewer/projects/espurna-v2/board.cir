@@ -1,0 +1,69 @@
+* ESPurna-H v2.0: 230 V mains, voltage sensor, relay, a 920 W heater, and the ACS712 current sensor.
+* From the circuit and docs/voltage-sense-sim.py in https://github.com/Zektopic/espurna-board (commit afb29e05).
+* Node 0 is the board's own ground. "E" is earth. AD = V_SENSE (GPIO3), ISNS = I_SENSE (GPIO4),
+* RLY = GPIO10, BTN = GPIO6. The relay is an ideal contact and the ACS712 has no noise.
+* This is a simulation. It says nothing about the board being safe on 230 V.
+* mains, 0.1 ohm neutral to earth
+VL L Nn SIN(0 325.269119 50)
+Rn Nn E 0.1
+* supply module: bridge, bulk capacitor, load, Y capacitor to the low side
+D1 L P DM
+D2 Nn P DM
+D3 M L DM
+D4 M Nn DM
+Cbulk P M 4.7u IC=300
+Rload P M 90k
+Cy M 0 1n
+Rg 0 E 100MEG
+Cg 0 E 30p
+.model DM D(IS=1e-9 N=1.8 BV=1000 CJO=10p)
+VCC V33 0 3.3
+* voltage sensor
+CA L P1 100p
+CB Nn M1 100p
+C2A P1 0 27n
+R2A P1 VREF 4.7e6
+R1 V33 VREF 100k
+R2 VREF 0 100k
+CR VREF 0 1u
+C2B M1 OUT 27n
+R2B M1 OUT 4.7e6
+.model BAV D(IS=3e-12 N=1.6 BV=85 IBV=1u CJO=2p RS=1)
+DPa P1 V33 BAV
+DPb 0 P1 BAV
+DMa M1 V33 BAV
+DMb 0 M1 BAV
+RIa P1 IP 10k
+RIb M1 IM 10k
+CIa IP 0 6p
+CIb IM 0 6p
+G1 0 X IP IM 1m
+RX X 0 100MEG
+CX X 0 159p
+EO O2 0 X 0 1
+RO O2 OUT 300
+VCH CH 0 3.22
+DCH X CH DCL
+VCL CL 0 0.08
+DCL1 CL X DCL
+.model DCL D(IS=1e-15 N=0.1)
+RF OUT AD 24k
+RFB AD 0 10k
+CF AD 0 10n
+* relay contact and a resistive load that draws 4.0 A
+SRLY L LO RLY 0 RELAY
+.model RELAY SW(VT=1.65 VH=0.2 RON=0.01 ROFF=1e9)
+VAM LO LA 0
+RHEAT LA Nn 57.500000
+* ACS712-20A: 2.5 V - 0.1 V/A, then R9, R10, C15
+VQ AQ 0 2.5
+HACS AO AQ VAM -0.1
+R9 AO ISNS 43k
+R10 ISNS 0 10k
+C15 ISNS 0 10n
+* wall button to ground, with its 10 k pull-up. "press" comes from the page
+RPU V33 BTN 10k
+SBTN BTN 0 press ron=1 roff=1e9
+* the relay pin, driven by the firmware
+VRLY RLY 0 dc 0
+.end

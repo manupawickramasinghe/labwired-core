@@ -2,6 +2,7 @@ import catalog from '../../models3d/models.json';
 import { Board } from './board.js';
 import { openProgram, programs } from './programs.js';
 import { SerialText } from './serial.js';
+import { Waves, drawScope } from './waves.js';
 import { BoardScene } from './scene.js';
 import './style.css';
 
@@ -92,8 +93,9 @@ $('view').addEventListener('pointermove', (e) => {
 $('view').addEventListener('pointerleave', () => ($('part').hidden = true));
 
 // ---- running a program ----
-const example = programs.find((p) => p.board === model.id);
-let program = example;
+const examples = programs.filter((p) => p.board === model.id);
+let program = examples[0];
+let waves;
 let serial = new SerialText();
 let runId = 0;
 const worker = new Worker(new URL('./engine.worker.js', import.meta.url), { type: 'module' });
@@ -105,6 +107,7 @@ function show(next) {
   $('run').textContent = { idle: 'Run', loading: 'Loading…', running: 'Pause', paused: 'Continue', error: 'Run' }[state];
   $('run').disabled = state === 'loading';
   $('restart').disabled = !['running', 'paused'].includes(state);
+  for (const button of $('circuit-buttons').children) button.disabled = state !== 'running';
   // while a program is loaded, it drives the pins
   const byHand = ['idle', 'error'].includes(state);
   for (const row of $('pins').children) row.disabled = !byHand;
@@ -130,6 +133,7 @@ function fail(message) {
 worker.onmessage = ({ data }) => {
   if (data.id !== runId) return; // from a program that was replaced
   if (data.type === 'ready') {
+    waves = new Waves(data.waveforms);
     show('running');
     run();
   } else if (data.type === 'error') {
@@ -138,6 +142,7 @@ worker.onmessage = ({ data }) => {
     for (const [gpio, level] of Object.entries(data.levels)) board.setLevel(Number(gpio), level);
     const ms = (data.cycles / program.clockHz) * 1000;
     $('time').textContent = ms < 100 ? `${ms.toFixed(2)} ms of chip time` : `${(ms / 1000).toFixed(2)} s of chip time`;
+    showCircuit(data);
     if (data.text) {
       const out = $('serial');
       const atEnd = out.scrollTop + out.clientHeight >= out.scrollHeight - 4;
@@ -148,12 +153,58 @@ worker.onmessage = ({ data }) => {
 };
 worker.onerror = (e) => fail(`The program could not run: ${e.message}`);
 
+// ---- the circuit around the chip ----
+const element = (tag, properties, ...children) => {
+  const e = Object.assign(document.createElement(tag), properties);
+  e.append(...children);
+  return e;
+};
+function buildCircuit() {
+  const { circuit } = program;
+  $('circuit').hidden = !circuit;
+  if (!circuit) return;
+  $('circuit-buttons').replaceChildren(...circuit.buttons.map(({ label, signal, seconds }) => element('button', {
+    type: 'button',
+    textContent: label,
+    // held for a time on the chip's clock: a click is over too soon for a chip that runs slower than life
+    onclick: () => worker.postMessage({ type: 'press', signal, cycles: seconds * program.clockHz }),
+  })));
+  $('meters').replaceChildren(...[...circuit.meters, ...circuit.lamps].map(({ label }) => element('div', {}, element('dt', { textContent: label }), element('dd', { textContent: '–' }))));
+  $('scope-key').replaceChildren(...circuit.scope.map(({ label, color }) => element('span', { className: 'key', textContent: label, style: `--key: ${color}` })), ` 0 to ${circuit.range[1]} V, last 40 ms`);
+}
+const REFRESH_MS = 66;
+let refresh;
+/** The chip reports 60 times a second. Reading and drawing 15 times is enough, and leaves a phone time to breathe */
+function showCircuit({ waves: samples, held }) {
+  if (!program.circuit) return;
+  waves.add(samples);
+  heldNow = held;
+  refresh ??= setTimeout(() => {
+    refresh = undefined;
+    if (program.circuit && waves.channels.length) drawCircuit(program.circuit, heldNow);
+  }, REFRESH_MS);
+}
+let heldNow = [];
+function drawCircuit(circuit, held) {
+  drawScope($('scope'), waves, circuit.scope, circuit.range);
+  const values = [
+    ...circuit.meters.map(({ show, unit, digits }) => {
+      const rms = waves.rms(show);
+      return rms === null ? '–' : `${rms.toFixed(digits)} ${unit}`;
+    }),
+    ...circuit.lamps.map(({ gpio }) => (board.level(gpio) === 1 ? 'On' : 'Off')),
+  ];
+  values.forEach((text, i) => ($('meters').children[i].lastChild.textContent = text));
+  circuit.buttons.forEach(({ signal }, i) => $('circuit-buttons').children[i].setAttribute('aria-pressed', held.includes(signal)));
+}
+
 function choose(next) {
   worker.postMessage({ type: 'pause', id: ++runId });
   program = next;
-  $('program-title').textContent = program.title;
   $('program-note').textContent = program.note;
-  $('example').hidden = program === example;
+  const known = examples.includes(program);
+  $('choice').replaceChildren(...[...examples, ...(known ? [] : [program])].map((p) => element('option', { textContent: p.title, selected: p === program })));
+  buildCircuit();
   $('speed').value = program.startFast ? 'full' : 'slow';
   $('time').textContent = 'Not started';
   show('idle');
@@ -174,7 +225,7 @@ $('file').addEventListener('change', async (e) => {
   await open(e.target.files[0]);
   e.target.value = ''; // so that the same file can be opened again after a new build
 });
-$('example').addEventListener('click', () => choose(example));
+$('choice').addEventListener('change', (e) => choose(examples[e.target.selectedIndex] ?? program));
 addEventListener('dragover', (e) => e.preventDefault());
 addEventListener('drop', (e) => {
   e.preventDefault();
@@ -213,7 +264,7 @@ $('restart').addEventListener('click', () => {
   worker.postMessage({ type: 'restart', id: ++runId });
 });
 $('speed').addEventListener('change', () => state === 'running' && run());
-choose(example);
+choose(examples[0]);
 
 // The tests drive the board through this.
 window.labwiredViewer = { board, scene };

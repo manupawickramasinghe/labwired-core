@@ -23,7 +23,8 @@
     <h1 id="title"></h1>
     <p id="size"></p>
     <section id="program">
-      <h2>Program: <span id="program-title"></span></h2>
+      <h2><label for="choice">Program</label></h2>
+      <select id="choice" autocomplete="off"></select>
       <div class="row">
         <button type="button" id="run" class="main">Run</button>
         <button type="button" id="restart" disabled>Restart</button>
@@ -35,7 +36,13 @@
       <pre id="serial" tabindex="0" aria-label="Serial output"></pre>
       <p id="program-error" role="alert" hidden></p>
       <p id="program-note" class="hint"></p>
-      <button type="button" id="example" class="link" hidden>Back to the example</button>
+    </section>
+    <section id="circuit" hidden>
+      <h2>Circuit</h2>
+      <div id="circuit-buttons" class="row"></div>
+      <dl id="meters"></dl>
+      <canvas id="scope" aria-label="Voltages at the analog pins over the last 40 milliseconds"></canvas>
+      <p id="scope-key" class="hint"></p>
     </section>
     <h2>Pins</h2>
     <p class="hint" id="pins-hint">Set a pin by hand, or run the program. The blue LED lights when GPIO8 is low.</p>
