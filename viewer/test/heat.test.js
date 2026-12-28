@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { heat } from '../projects/espurna-v2/heat.js';
-import { degreesText, heatOf, powerText } from '../src/heat.js';
+import { SCALE, degreesText, heatColour, heatOf, powerText } from '../src/heat.js';
 import { Waves } from '../src/waves.js';
 
 const amps = (rms, steady = 0) => {
@@ -51,4 +52,21 @@ test('text for power and temperature', () => {
   assert.equal(powerText(null), '–');
   assert.equal(degreesText({ perWatt: [1, 1], atLeast: true }, [50.2, 50.2]), '50 °C or more');
   assert.equal(degreesText({ perWatt: [1, 2] }, [28.5, 34.2]), '29 to 34 °C');
+});
+
+test('colours run from dark to bright, stop at the ends, and take the warm end of a range', () => {
+  assert.equal(heatColour(null), null);
+  assert.equal(heatColour([20, 20]), SCALE.colours[0]);
+  assert.equal(heatColour([-10, 5]), SCALE.colours[0]);
+  assert.equal(heatColour([60, 60]), SCALE.colours[2]);
+  assert.equal(heatColour([25, 60]), SCALE.colours[2]);
+  assert.equal(heatColour([300, 400]), SCALE.colours[4]);
+  const light = (c) => [1, 3, 5].reduce((sum, k, i) => sum + parseInt(c.slice(k, k + 2), 16) * [0.2126, 0.7152, 0.0722][i], 0);
+  for (let t = 21; t <= 100; t++) assert.ok(light(heatColour([t, t])) > light(heatColour([t - 1, t - 1])), `${t} °C is not brighter than ${t - 1}`);
+});
+
+test('every part with heat figures is on the 3D board', () => {
+  const { models } = JSON.parse(readFileSync(new URL('../../models3d/models.json', import.meta.url)));
+  const { labels } = models.find((m) => m.id === 'espurna-h-v2');
+  for (const p of heat) assert.ok(labels[p.ref] && p.name.startsWith(`${p.ref} `), p.name);
 });
