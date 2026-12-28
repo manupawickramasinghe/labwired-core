@@ -267,7 +267,7 @@ impl SystemBus {
                 self.poke_sensitive(idx, offset, value);
             }
         }
-        let mut pms = Esp32C3Pms::default();
+        let mut pms: Box<Esp32C3Pms> = Box::default();
         self.refresh_pms_from_registers(&mut pms);
         self.esp32c3_pms_armed = pms.armed();
         self.esp32c3_pms = Some(pms);
