@@ -41,7 +41,8 @@ jobs:
           cache: npm
           cache-dependency-path: viewer/package-lock.json
       # Building the engine takes 9 minutes, so use the latest one that passed on main.
-      # Changes to the engine itself are tested by fork-engine.
+      # The engine's own tests run in fork-engine, with the engine built from the
+      # same commit: here a change to the engine could never pass.
       - name: Fetch the simulator engine
         env:
           GH_TOKEN: ${{ github.token }}
@@ -51,7 +52,6 @@ jobs:
           gh run download "$id" -R "$GITHUB_REPOSITORY" -n engine -D public/engine
       - run: npm ci
       - run: npm test
-      - run: npm run test:engine
       - run: npm run build
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run e2e
