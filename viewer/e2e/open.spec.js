@@ -7,7 +7,7 @@ const HELLO = path('crates/wasm/tests/fixtures/esp32c3-hello-world-flash.bin');
 const BLINK = path('examples/esp32c3-blinky/firmware/esp32c3_blinky.elf');
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/blink');
   await expect(page.locator('html[data-ready=true]')).toBeAttached({ timeout: 40_000 });
 });
 const open = (page, file) => page.locator('#file').setInputFiles(file);

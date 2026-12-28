@@ -14,6 +14,8 @@ npx playwright install chromium && npm run build && npm run e2e   # the page its
 
 Drag to turn the board, scroll to zoom, point at a part to see its name.
 
+The start page lists the projects. Each has its own address, such as `#/espurna-v2`. In the workbench, *Project*, *Serial* and *Instruments* fold away to give the board more room, and *Settings* has the appearance and the 3D detail.
+
 **Run** starts a real ESP32-C3 program in LabWired's simulator, inside the page. Its serial output appears as it is sent, and its pins drive the LEDs. *Slow motion* makes fast programs visible. Without a program running, you can set the pins by hand.
 
 ## Running your own program
@@ -46,7 +48,9 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/firmware.js` | Tells what kind of file it is, or what to do instead |
 | `src/waves.js` | The circuit's last 40 ms: meter readings and the scope |
 | `src/serial.js` | Removes terminal colour codes from the serial text |
-| `src/main.js` | Joins them and fills the page |
+| `src/start.js` | The start page, settings and panels. Loads the rest when a project is opened |
+| `src/settings.js` | Choices kept on the device |
+| `src/main.js` | The workbench: joins the board, the program and the instruments |
 
 ## The simulator engine
 

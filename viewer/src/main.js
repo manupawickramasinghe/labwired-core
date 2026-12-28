@@ -1,10 +1,9 @@
 import catalog from '../../models3d/models.json';
 import { Board } from './board.js';
-import { openProgram, programs } from './programs.js';
+import { programs } from './programs.js';
 import { SerialText } from './serial.js';
 import { Waves, drawScope } from './waves.js';
 import { BoardScene } from './scene.js';
-import './style.css';
 
 const files = import.meta.glob('../../models3d/glb/*.glb', { query: '?url', import: 'default', eager: true });
 const $ = (id) => document.getElementById(id);
@@ -162,6 +161,7 @@ const element = (tag, properties, ...children) => {
 function buildCircuit() {
   const { circuit } = program;
   $('circuit').hidden = !circuit;
+  $('no-circuit').hidden = Boolean(circuit);
   if (!circuit) return;
   $('circuit-buttons').replaceChildren(...circuit.buttons.map(({ label, signal, seconds }) => element('button', {
     type: 'button',
@@ -204,6 +204,8 @@ function choose(next) {
   $('program-note').textContent = program.note;
   const known = examples.includes(program);
   $('choice').replaceChildren(...[...examples, ...(known ? [] : [program])].map((p) => element('option', { textContent: p.title, selected: p === program })));
+  $('project-name').textContent = program.title;
+  document.title = `${program.title} - LabWired`;
   buildCircuit();
   $('speed').value = program.startFast ? 'full' : 'slow';
   $('time').textContent = 'Not started';
@@ -211,25 +213,9 @@ function choose(next) {
   clear();
 }
 
-async function open(file) {
-  try {
-    if (!file) return;
-    choose(openProgram(file.name, new Uint8Array(await file.arrayBuffer())));
-  } catch (error) {
-    $('program-error').textContent = `${file.name}: ${error.message}`;
-    $('program-error').hidden = false;
-  }
-}
-$('open').addEventListener('click', () => $('file').click());
-$('file').addEventListener('change', async (e) => {
-  await open(e.target.files[0]);
-  e.target.value = ''; // so that the same file can be opened again after a new build
-});
-$('choice').addEventListener('change', (e) => choose(examples[e.target.selectedIndex] ?? program));
-addEventListener('dragover', (e) => e.preventDefault());
-addEventListener('drop', (e) => {
-  e.preventDefault();
-  open(e.dataTransfer.files[0]);
+$('choice').addEventListener('change', (e) => {
+  const next = examples[e.target.selectedIndex];
+  if (next) location.hash = `#/${next.id}`;
 });
 $('run').addEventListener('click', async () => {
   if (state === 'running') {
@@ -265,6 +251,23 @@ $('restart').addEventListener('click', () => {
 });
 $('speed').addEventListener('change', () => state === 'running' && run());
 choose(examples[0]);
+
+// ---- used by the start page and the settings ----
+export function chooseById(id) {
+  if (program.id !== id) choose(examples.find((p) => p.id === id));
+  scene.draw();
+}
+export function chooseFile(opened) {
+  if (program !== opened) choose(opened);
+  scene.draw();
+}
+/** Back to the start page: stop, but keep the project as it is */
+export function leave() {
+  if (state === 'running') $('run').click();
+}
+export function apply(settings) {
+  scene.setDetail(settings.detail);
+}
 
 // The tests drive the board through this.
 window.labwiredViewer = { board, scene };

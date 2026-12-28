@@ -4,6 +4,7 @@ import blinkSystem from '../../examples/esp32c3-blinky/system.yaml?raw';
 import dromUrl from '../../crates/core/roms/esp32c3/esp32c3_drom.bin?url';
 import iromUrl from '../../crates/core/roms/esp32c3/esp32c3_rom.bin?url';
 import espurnaBoard from '../projects/espurna-v2/board.cir?raw';
+import espurnaPicture from '../projects/espurna-v2/picture.jpg';
 import espurnaFlash from '../projects/espurna-v2/firmware.bin?url';
 import espurnaSystem from '../projects/espurna-v2/system.yaml?raw';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
@@ -29,7 +30,10 @@ const withCircuit = (system, file, circuit) => {
 
 export const programs = [
   {
+    id: 'blink',
     title: 'Blink',
+    summary: 'The smallest program: the blue LED on the board blinks, in slow motion.',
+    tags: ['ESP32-C3', 'LED'],
     board: 'esp32-c3-supermini',
     note: 'This program prints LED ON when it sets GPIO8 high. On this board the blue LED lights when GPIO8 is low, so the light and the text are opposite, as on the real board.',
     system: blinkSystem,
@@ -39,7 +43,11 @@ export const programs = [
     slowMotion: 200_000, // cycles a second: about one blink a second
   },
   {
+    id: 'espurna-v2',
     title: 'ESPurna v2: mains meter and relay',
+    summary: 'A real ESP-IDF program measures a simulated 230 V circuit and switches a heater.',
+    tags: ['ESP32-C3', 'ESP-IDF', 'circuit', 'oscilloscope'],
+    picture: espurnaPicture,
     board: 'esp32-c3-supermini',
     note: 'A real ESP-IDF program measuring a simulated 230 V circuit. It starts in about 6 seconds, then prints a reading every 5. A simulation cannot show that a board is safe on mains.',
     system: withCircuit(espurnaSystem, './board.cir', espurnaBoard),

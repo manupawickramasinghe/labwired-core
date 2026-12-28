@@ -6,7 +6,7 @@ test('the ESPurna board measures the mains, and its wall button switches the hea
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
-  await page.goto('/');
+  await page.goto('/#/blink');
   await expect(page.locator('html[data-ready=true]')).toBeAttached({ timeout: 40_000 });
   await expect(page.locator('#circuit')).toBeHidden(); // the blink example has none
   await page.locator('#choice').selectOption('ESPurna v2: mains meter and relay');
