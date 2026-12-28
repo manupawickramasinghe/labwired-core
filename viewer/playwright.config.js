@@ -9,6 +9,7 @@ export default defineConfig({
   workers: 1,
   reporter: [['list']],
   use: {
+    actionTimeout: 15_000,
     baseURL: server,
     viewport: { width: 1280, height: 800 },
     // no graphics card needed: draw in software

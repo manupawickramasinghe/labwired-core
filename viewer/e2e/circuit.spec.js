@@ -12,20 +12,21 @@ test('the ESPurna board measures the mains, and its wall button switches the hea
   await page.locator('#choice').selectOption('ESPurna v2: mains meter and relay');
   const button = page.getByRole('button', { name: 'Press the wall button' });
   await expect(button).toBeDisabled();
-  const meter = (label) => page.locator('#meters div', { has: page.locator('dt', { hasText: label }) }).locator('dd');
+  const meter = (name) => page.getByLabel(`${name} reading`);
+  const lamp = (label) => page.locator('#lamps div', { has: page.locator('dt', { hasText: label }) }).locator('dd');
 
   await page.getByRole('button', { name: 'Run' }).click();
-  await expect(meter('Mains')).toHaveText(/^(229\.[5-9]|230\.\d) V$/, { timeout: 30_000 });
+  await expect(meter('Voltmeter 1')).toHaveText(/^(229\.[5-9]|230\.\d) V$/, { timeout: 30_000 });
   await expect(page.locator('#serial')).toContainText(/V=2(29|30)\.\d+ I=0\.0\d+ P=\S+ relay=0 /, { timeout: 40_000 });
-  await expect(meter('Relay')).toHaveText('Off');
-  await expect(meter('Heater')).toHaveText('0.00 A');
+  await expect(lamp('Relay')).toHaveText('Off');
+  await expect(meter('Ammeter 1')).toHaveText('0.00 A');
 
   await button.click();
   await expect(button).toHaveAttribute('aria-pressed', 'true');
-  await expect(meter('Relay')).toHaveText('On', { timeout: 15_000 });
-  await expect(meter('Status LED')).toHaveText('On');
+  await expect(lamp('Relay')).toHaveText('On', { timeout: 15_000 });
+  await expect(lamp('Status LED')).toHaveText('On');
   await expect(button).toHaveAttribute('aria-pressed', 'false', { timeout: 15_000 }); // let go by itself
-  await expect(meter('Heater')).toHaveText(/^(3\.9[89]|4\.0[01]) A$/, { timeout: 15_000 });
+  await expect(meter('Ammeter 1')).toHaveText(/^(3\.9[89]|4\.0[01])\d A$/, { timeout: 15_000 });
 
   // both waves are on the scope
   const colours = await page.evaluate(() => {
