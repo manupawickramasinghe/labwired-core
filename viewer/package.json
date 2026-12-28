@@ -1,0 +1,17 @@
+{
+  "name": "labwired-viewer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test test/*.test.js",
+    "e2e": "playwright test"
+  },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": { "@playwright/test": "1.66.1", "vite": "8.4.6" }
+}
