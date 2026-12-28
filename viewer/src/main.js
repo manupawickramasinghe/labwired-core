@@ -8,62 +8,74 @@ import { BoardScene } from './scene.js';
 const files = import.meta.glob('../../models3d/glb/*.glb', { query: '?url', import: 'default', eager: true });
 const $ = (id) => document.getElementById(id);
 
-const model = catalog.models[0];
-const board = new Board(model);
+const element = (tag, properties, ...children) => {
+  const e = Object.assign(document.createElement(tag), properties);
+  e.append(...children);
+  return e;
+};
 const levels = [['Off', null], ['Low', 0], ['High', 1]];
-
-$('title').textContent = model.title;
-$('size').textContent = `${model.board_mm[0]} × ${model.board_mm[1]} mm`;
-$('credit').textContent = `${model.source.credit} (${model.source.license})`;
-$('credit').href = model.source.repo;
-
-for (const gpio of board.gpios) {
-  const pin = model.pins.find((p) => p.gpio === gpio);
-  const users = Object.values(model.parts).filter((p) => p.gpio === gpio).map((p) => p.name);
-  const row = document.createElement('fieldset');
-  row.className = 'pin';
-  const legend = document.createElement('legend');
-  legend.textContent = `GPIO${gpio}`;
-  row.append(legend);
-  if (users.length) row.append(Object.assign(document.createElement('span'), { className: 'use', textContent: users.join(', ') }));
-  const set = Object.assign(document.createElement('span'), { className: 'levels' });
-  for (const [text, level] of levels) {
-    const label = document.createElement('label');
-    const input = Object.assign(document.createElement('input'), { type: 'radio', name: `gpio${gpio}`, checked: level === null });
-    input.addEventListener('change', () => board.setLevel(gpio, level));
-    label.append(input, text);
-    set.append(label);
-  }
-  row.append(set);
-  row.dataset.pin = pin.name;
-  $('pins').append(row);
-}
-
+let model;
+let board;
+let labels = [];
 let scene;
 try {
   scene = new BoardScene($('view'));
-  await scene.load(board, files[`../../models3d/glb/${model.id}.glb`]);
 } catch (error) {
   $('status').textContent = `The 3D view could not start: ${error.message}`;
   throw error;
 }
-$('status').remove();
 
-const showLeds = () => board.leds.forEach((led) => scene.setLed(led.key, board.isLit(led)));
-board.onChange((gpio, level) => {
+/** One line of the pin list: what is on the pin, and a choice of levels */
+function pinRow(gpio) {
+  const users = Object.values(model.parts).filter((p) => p.gpio === gpio).map((p) => p.name);
+  const row = element('fieldset', { className: 'pin' },
+    element('legend', { textContent: `GPIO${gpio}` }),
+    ...(users.length ? [element('span', { className: 'use', textContent: users.join(', ') })] : []),
+    element('span', { className: 'levels' }, ...levels.map(([text, level]) => element('label', {},
+      element('input', { type: 'radio', name: `gpio${gpio}`, checked: level === null, onchange: () => board.setLevel(gpio, level) }), text))));
+  row.dataset.pin = model.pins.find((p) => p.gpio === gpio)?.name ?? `GPIO${gpio}`;
+  return row;
+}
+
+/** Put another board on the bench: its pins, its names and its 3D model */
+async function useBoard(id) {
+  if (model?.id === id) return;
+  document.documentElement.dataset.ready = 'false';
+  model = catalog.models.find((m) => m.id === id);
+  const next = (board = new Board(model));
+  $('title').textContent = model.title;
+  $('size').textContent = `${model.board_mm[0]} × ${model.board_mm[1]} mm`;
+  $('credit').textContent = `${model.source.credit} (${model.source.license})`;
+  $('credit').href = model.source.repo;
+  $('pins').replaceChildren(...board.gpios.map(pinRow));
+  $('labels').replaceChildren();
+  labels = [];
+  // a program may start to drive pins before its 3D board is there
+  const showLeds = () => scene.board === next && next.leds.forEach((led) => scene.setLed(led.key, next.isLit(led)));
+  next.onChange((gpio, level) => {
+    showLeds();
+    if (board === next) document.getElementsByName(`gpio${gpio}`)[levels.findIndex(([, l]) => l === level)].checked = true;
+  });
+  $('status').textContent = 'Loading the 3D board…';
+  $('status').hidden = false;
+  try {
+    if (!(await scene.load(next, files[`../../models3d/glb/${id}.glb`]))) return;
+  } catch (error) {
+    if (board === next) $('status').textContent = `The 3D model could not be loaded: ${error.message}`;
+    return;
+  }
+  $('status').hidden = true;
   showLeds();
-  const index = levels.findIndex(([, l]) => l === level);
-  document.getElementsByName(`gpio${gpio}`)[index].checked = true;
-});
-showLeds();
-
-const labels = model.pins.map((pin) => {
-  const tag = Object.assign(document.createElement('span'), { className: 'tag', textContent: pin.name });
-  $('labels').append(tag);
-  return { pin, tag };
-});
+  labels = model.pins.map((pin) => {
+    const tag = element('span', { className: 'tag', textContent: pin.name });
+    $('labels').append(tag);
+    return { pin, tag };
+  });
+  placeLabels();
+  document.documentElement.dataset.ready = 'true';
+}
 function placeLabels() {
-  if (!$('show-labels').checked) return;
+  if (!$('show-labels').checked || !labels.length) return;
   // names stand outside the board, whichever way it is turned
   const placed = labels.map(({ pin, tag }) => ({ pin, tag, ...scene.pinOnScreen(pin) }));
   const middle = (side) => {
@@ -92,8 +104,8 @@ $('view').addEventListener('pointermove', (e) => {
 $('view').addEventListener('pointerleave', () => ($('part').hidden = true));
 
 // ---- running a program ----
-const examples = programs.filter((p) => p.board === model.id);
-let program = examples[0];
+let examples = []; // the programs for this board
+let program = {};
 const instruments = new Instruments({ meters: $('meters'), scope: $('scope'), channels: $('channels'), freeze: $('freeze'), time: $('scope-time'), more: $('add-channel') });
 $('add-voltmeter').addEventListener('click', () => instruments.addMeter('V'));
 $('add-ammeter').addEventListener('click', () => instruments.addMeter('A'));
@@ -107,14 +119,14 @@ let state = 'idle'; // idle -> loading -> running <-> paused; error
 function show(next) {
   state = next;
   $('run').textContent = { idle: 'Run', loading: 'Loading…', running: 'Pause', paused: 'Continue', error: 'Run' }[state];
-  $('run').disabled = state === 'loading';
+  $('run').disabled = state === 'loading' || !program.parts;
   $('restart').disabled = !['running', 'paused'].includes(state);
   for (const button of $('circuit-buttons').children) button.disabled = state !== 'running';
   // while a program is loaded, it drives the pins
   const byHand = ['idle', 'error'].includes(state);
   for (const row of $('pins').children) row.disabled = !byHand;
   $('pins-hint').textContent = byHand
-    ? 'Set a pin by hand, or run the program. The blue LED lights when GPIO8 is low.'
+    ? ['Set a pin by hand.', ...board.hints].join(' ')
     : 'The program drives the pins. Off means that nothing drives the pin.';
 }
 const allOff = () => board.gpios.forEach((gpio) => board.setLevel(gpio, null));
@@ -156,11 +168,6 @@ worker.onmessage = ({ data }) => {
 worker.onerror = (e) => fail(`The program could not run: ${e.message}`);
 
 // ---- the circuit around the chip ----
-const element = (tag, properties, ...children) => {
-  const e = Object.assign(document.createElement(tag), properties);
-  e.append(...children);
-  return e;
-};
 function buildCircuit() {
   const { circuit } = program;
   $('circuit').hidden = !circuit;
@@ -197,6 +204,8 @@ function drawCircuit(circuit, held) {
 function choose(next) {
   worker.postMessage({ type: 'pause', id: ++runId });
   program = next;
+  useBoard(program.board);
+  examples = programs.filter((p) => p.board === model.id);
   $('program-note').textContent = program.note;
   const known = examples.includes(program);
   $('choice').replaceChildren(...[...examples, ...(known ? [] : [program])].map((p) => element('option', { textContent: p.title, selected: p === program })));
@@ -246,11 +255,17 @@ $('restart').addEventListener('click', () => {
   worker.postMessage({ type: 'restart', id: ++runId });
 });
 $('speed').addEventListener('change', () => state === 'running' && run());
-choose(examples[0]);
 
 // ---- used by the start page and the settings ----
 export function chooseById(id) {
-  if (program.id !== id) choose(examples.find((p) => p.id === id));
+  if (program.id !== id) choose(programs.find((p) => p.id === id));
+  scene.draw();
+}
+/** A board without a program: to look at, and to set pins by hand */
+export function chooseBoard(id) {
+  const { title } = catalog.models.find((m) => m.id === id);
+  const own = programs.some((p) => p.board === id);
+  if (program.id !== `board/${id}`) choose({ id: `board/${id}`, title: own ? 'No program' : title, board: id, note: own ? 'Choose a program above, or open your own.' : 'Programs run on the ESP32-C3 for now. On this board you can look around and set pins by hand.' });
   scene.draw();
 }
 export function chooseFile(opened) {
@@ -266,5 +281,4 @@ export function apply(settings) {
 }
 
 // The tests drive the board through this.
-window.labwiredViewer = { board, scene };
-document.documentElement.dataset.ready = 'true';
+window.labwiredViewer = { get board() { return board; }, scene };

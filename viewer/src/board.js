@@ -7,7 +7,8 @@ export class Board {
 
   constructor(model) {
     this.model = model;
-    for (const pin of model.pins) if (pin.gpio !== undefined) this.#levels.set(pin.gpio, null);
+    // some LEDs and buttons hang on a GPIO that is not on the header
+    for (const { gpio } of [...model.pins, ...Object.values(model.parts)]) if (gpio !== undefined) this.#levels.set(gpio, null);
   }
 
   get gpios() {
@@ -39,8 +40,19 @@ export class Board {
   }
 
   isLit(led) {
-    if (led.on === 'always') return true;
+    if (led.on) return led.on === 'always';
+    // an RGB LED listens to data, not to a level; and an LED stays dark if nobody knows which level lights it
+    if (led.kind === 'ws2812' || !led.active) return false;
     return this.level(led.gpio) === (led.active === 'low' ? 0 : 1);
+  }
+
+  /** What to expect of the LEDs when setting pins by hand */
+  get hints() {
+    return this.leds.filter((led) => led.gpio !== undefined).map((led) => {
+      if (led.kind === 'ws2812') return `The RGB LED on GPIO${led.gpio} needs data from a program.`;
+      if (!led.active) return `The LED on GPIO${led.gpio} stays dark here: it is not known whether high or low lights it.`;
+      return `The LED on GPIO${led.gpio} lights when the pin is ${led.active}.`;
+    });
   }
 }
 

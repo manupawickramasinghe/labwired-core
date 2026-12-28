@@ -7,9 +7,11 @@ import { partName, pinPosition } from './board.js';
 
 export class BoardScene {
   #leds = new Map();
+  #own = []; // glows and lights that belong to the board on show
   #pointer = new THREE.Vector2();
   #ray = new THREE.Raycaster();
   #queued = false;
+  #turn = 0;
 
   constructor(canvas) {
     this.canvas = canvas;
@@ -33,9 +35,13 @@ export class BoardScene {
     new ResizeObserver(() => this.#resize()).observe(canvas);
   }
 
+  /** Show this board in place of the one before. -> false if another was asked for before it had loaded */
   async load(board, url) {
-    this.board = board;
+    const turn = (this.#turn += 1);
     const { scene: model } = await new GLTFLoader().loadAsync(url);
+    if (turn !== this.#turn) return false; // another board was chosen meanwhile
+    this.#clear();
+    this.board = board;
     this.model = model;
     this.scene.add(model);
     model.updateMatrixWorld(true);
@@ -48,13 +54,14 @@ export class BoardScene {
       const at = new THREE.Box3().setFromObject(lens).getCenter(new THREE.Vector3());
       // light falling on the board: a flat disc just above it, so taller parts still hide it
       const glow = new THREE.Mesh(new THREE.CircleGeometry(0.0042, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
-        map: glowTexture(), color: led.color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false,
+        map: glowTexture(), color: led.color ?? '#ffffff', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false,
       }));
       glow.position.set(at.x, board.model.board_mm[2] / 1000 + 0.00012, at.z);
-      const light = new THREE.PointLight(led.color, 0.00006, 0.02, 2);
+      const light = new THREE.PointLight(led.color ?? '#ffffff', 0.00006, 0.02, 2);
       light.position.copy(at).y += 0.0009;
+      this.#own.push(glow, light);
       this.scene.add(glow, light);
-      this.#leds.set(led.key, { lens, glow, light, base: lens.material.color.clone(), color: new THREE.Color(led.color) });
+      this.#leds.set(led.key, { lens, glow, light, base: lens.material.color.clone(), color: new THREE.Color(led.color ?? '#ffffff') });
     }
 
     const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
@@ -65,6 +72,25 @@ export class BoardScene {
     this.#lookAgain();
     this.home = this.camera.position.clone();
     this.#resize();
+    return true;
+  }
+
+  /** Take the board away, and give its memory on the graphics card back */
+  #clear() {
+    if (!this.model) return;
+    for (const mesh of this.#meshes()) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+    for (const thing of this.#own) {
+      thing.geometry?.dispose();
+      thing.material?.dispose();
+      thing.dispose?.();
+    }
+    this.scene.remove(this.model, ...this.#own);
+    this.#own = [];
+    this.#leds.clear();
+    this.model = null;
   }
 
   setLed(key, lit) {
