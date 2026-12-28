@@ -97,3 +97,55 @@ test('fits a phone', async ({ page }) => {
   const { x, y } = await page.evaluate(() => window.labwiredViewer.scene.ledOnScreen('led_user'));
   expect(x > 0 && x < 390 && y > 0 && y < 464).toBe(true);
 });
+
+test('positions are right at once after the view is reset', async ({ page }) => {
+  const { now, later } = await page.evaluate(async () => {
+    const { scene } = window.labwiredViewer;
+    scene.camera.position.set(0.03, 0.03, 0.03);
+    scene.controls.update();
+    scene.renderer.render(scene.scene, scene.camera);
+    scene.resetView();
+    const now = scene.ledOnScreen('led_user');
+    await new Promise((r) => setTimeout(r, 200));
+    return { now, later: scene.ledOnScreen('led_user') };
+  });
+  expect(now.x).toBeCloseTo(later.x, 1);
+  expect(now.y).toBeCloseTo(later.y, 1);
+});
+
+test('a pin behind the camera is not shown', async ({ page }) => {
+  const seen = await page.evaluate(() => {
+    const { scene } = window.labwiredViewer;
+    scene.camera.position.set(0, 0.004, 0.002);
+    scene.camera.lookAt(0, 0.003, -0.02);
+    scene.camera.updateMatrixWorld();
+    return [scene.project([0.001, 0.001, 0.03]).front, scene.project([0.001, 0.001, -0.02]).front];
+  });
+  expect(seen).toEqual([false, true]);
+});
+
+test('a board without LEDs works, and LEDs may share a material with other parts', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { board, scene } = window.labwiredViewer;
+    const url = performance.getEntriesByType('resource').find((r) => r.name.endsWith('.glb')).name;
+    const fresh = async (parts) => {
+      const canvas = Object.assign(document.createElement('canvas'), { style: 'width:400px;height:400px;display:block' });
+      document.body.append(canvas);
+      const other = new scene.constructor(canvas);
+      await other.load(new board.constructor({ ...board.model, parts }), url);
+      return other;
+    };
+    const plain = await fresh({});
+    const lens = (s, name) => { let m; s.model.traverse((o) => { if (o.userData.name === name) m = o; }); return m; };
+    const lit = await fresh(board.model.parts);
+    const ledMaterial = lens(lit, 'CD2 IO8 LED blue, ledb').material;
+    let shared = 0;
+    const original = lens(scene, 'CD2 IO8 LED blue, ledb').material;
+    lit.setLed('led_user', true);
+    lit.model.traverse((o) => { if (o.isMesh && o.material === ledMaterial) shared++; });
+    return { part: plain.partAt(200, 200), shared, untouched: original !== ledMaterial };
+  });
+  expect(result.part).toBeTruthy();
+  expect(result.shared).toBe(1);
+  expect(result.untouched).toBe(true);
+});
