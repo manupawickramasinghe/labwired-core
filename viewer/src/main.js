@@ -62,7 +62,7 @@ const labels = model.pins.map((pin) => {
   $('labels').append(tag);
   return { pin, tag };
 });
-scene.onDraw = () => {
+function placeLabels() {
   if (!$('show-labels').checked) return;
   // names stand outside the board, whichever way it is turned
   const placed = labels.map(({ pin, tag }) => ({ pin, tag, ...scene.pinOnScreen(pin) }));
@@ -76,10 +76,11 @@ scene.onDraw = () => {
     tag.style.transform = `translate(${x + (left ? -18 : 18)}px, ${y}px) translate(${left ? '-100%' : '0'}, -50%)`;
     tag.hidden = !front;
   }
-};
+}
+scene.onDraw = placeLabels;
 $('show-labels').addEventListener('change', (e) => {
+  placeLabels(); // before they show, or they flash in the corner for a moment
   $('labels').hidden = !e.target.checked;
-  scene.draw();
 });
 $('reset').addEventListener('click', () => scene.resetView());
 
