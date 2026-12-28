@@ -271,6 +271,30 @@ impl SystemBus {
         self.esp32c3_pms = Some(pms);
     }
 
+    /// Record why the ESP32-C3 restarts, where its boot ROM reads it: `rst:0x1
+    /// (POWERON)` or `rst:0xf (BROWNOUT_RST)`. No-op on other chips.
+    pub(crate) fn set_esp32c3_reset_cause(&mut self, cause: crate::power::SupplyResetCause) {
+        const RESET_STATE: u64 = 0x38;
+        const RESET_CAUSE_PROCPU: u32 = 0x3f;
+        if self.esp32c3_sensitive_idx.is_none() {
+            return;
+        }
+        let Some(idx) = self.peripherals.iter().position(|p| p.name == "rtc_cntl") else {
+            return;
+        };
+        let code = match cause {
+            crate::power::SupplyResetCause::PowerOn => 1,
+            crate::power::SupplyResetCause::BrownOut => 15,
+        };
+        if let Some(word) = self.read_cached_declarative_u32(idx, RESET_STATE) {
+            self.poke_cached_declarative_u32(
+                idx,
+                RESET_STATE,
+                (word & !RESET_CAUSE_PROCPU) | code,
+            );
+        }
+    }
+
     /// Number of ESP32-C3 PMS violations detected on this bus since reset.
     /// `0` on every bus without a C3 `SENSITIVE` block. This is the
     /// engine-visible counter tests and the inspect wall read; the *content*
