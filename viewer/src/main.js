@@ -2,7 +2,7 @@ import catalog from '../../models3d/models.json';
 import { Board } from './board.js';
 import { programs } from './programs.js';
 import { SerialText } from './serial.js';
-import { Waves, drawScope } from './waves.js';
+import { Instruments } from './instruments.js';
 import { BoardScene } from './scene.js';
 
 const files = import.meta.glob('../../models3d/glb/*.glb', { query: '?url', import: 'default', eager: true });
@@ -94,7 +94,10 @@ $('view').addEventListener('pointerleave', () => ($('part').hidden = true));
 // ---- running a program ----
 const examples = programs.filter((p) => p.board === model.id);
 let program = examples[0];
-let waves;
+const instruments = new Instruments({ meters: $('meters'), scope: $('scope'), channels: $('channels'), freeze: $('freeze'), time: $('scope-time'), more: $('add-channel') });
+$('add-voltmeter').addEventListener('click', () => instruments.addMeter('V'));
+$('add-ammeter').addEventListener('click', () => instruments.addMeter('A'));
+$('add-channel').addEventListener('click', () => instruments.addTrace());
 let serial = new SerialText();
 let runId = 0;
 const worker = new Worker(new URL('./engine.worker.js', import.meta.url), { type: 'module' });
@@ -132,7 +135,7 @@ function fail(message) {
 worker.onmessage = ({ data }) => {
   if (data.id !== runId) return; // from a program that was replaced
   if (data.type === 'ready') {
-    waves = new Waves(data.waveforms);
+    if (program.circuit) instruments.start(data.waveforms);
     show('running');
     run();
   } else if (data.type === 'error') {
@@ -169,32 +172,25 @@ function buildCircuit() {
     // held for a time on the chip's clock: a click is over too soon for a chip that runs slower than life
     onclick: () => worker.postMessage({ type: 'press', signal, cycles: seconds * program.clockHz }),
   })));
-  $('meters').replaceChildren(...[...circuit.meters, ...circuit.lamps].map(({ label }) => element('div', {}, element('dt', { textContent: label }), element('dd', { textContent: '–' }))));
-  $('scope-key').replaceChildren(...circuit.scope.map(({ label, color }) => element('span', { className: 'key', textContent: label, style: `--key: ${color}` })), ` 0 to ${circuit.range[1]} V, last 40 ms`);
+  instruments.open(circuit);
+  $('lamps').replaceChildren(...circuit.lamps.map(({ label }) => element('div', {}, element('dt', { textContent: label }), element('dd', { textContent: '–' }))));
 }
 const REFRESH_MS = 66;
 let refresh;
 /** The chip reports 60 times a second. Reading and drawing 15 times is enough, and leaves a phone time to breathe */
 function showCircuit({ waves: samples, held }) {
   if (!program.circuit) return;
-  waves.add(samples);
+  instruments.add(samples);
   heldNow = held;
   refresh ??= setTimeout(() => {
     refresh = undefined;
-    if (program.circuit && waves.channels.length) drawCircuit(program.circuit, heldNow);
+    if (program.circuit) drawCircuit(program.circuit, heldNow);
   }, REFRESH_MS);
 }
 let heldNow = [];
 function drawCircuit(circuit, held) {
-  drawScope($('scope'), waves, circuit.scope, circuit.range);
-  const values = [
-    ...circuit.meters.map(({ show, unit, digits }) => {
-      const rms = waves.rms(show);
-      return rms === null ? '–' : `${rms.toFixed(digits)} ${unit}`;
-    }),
-    ...circuit.lamps.map(({ gpio }) => (board.level(gpio) === 1 ? 'On' : 'Off')),
-  ];
-  values.forEach((text, i) => ($('meters').children[i].lastChild.textContent = text));
+  instruments.draw();
+  circuit.lamps.forEach(({ gpio }, i) => ($('lamps').children[i].lastChild.textContent = board.level(gpio) === 1 ? 'On' : 'Off'));
   circuit.buttons.forEach(({ signal }, i) => $('circuit-buttons').children[i].setAttribute('aria-pressed', held.includes(signal)));
 }
 
