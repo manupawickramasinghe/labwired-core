@@ -1,0 +1,56 @@
+# The simulator built for the browser, and a real ESP32-C3 program run in it.
+name: fork-engine
+
+on:
+  pull_request:
+    paths: &engine
+      - 'crates/core/**'
+      - 'crates/config/**'
+      - 'crates/loader/**'
+      - 'crates/gdbstub/**'
+      - 'crates/wasm/**'
+      - 'configs/**'
+      - 'Cargo.*'
+      - 'viewer/build-engine.sh'
+      - 'viewer/test-engine/**'
+      - '.github/workflows/fork-engine.yml'
+  push:
+    branches: [main]
+    paths: *engine
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-engine-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: browser engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: fork-engine
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack@0.13.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build
+        run: viewer/build-engine.sh
+      - name: Boot a real program in it
+        run: node --test viewer/test-engine/*.test.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine
+          path: viewer/engine
+          if-no-files-found: error
