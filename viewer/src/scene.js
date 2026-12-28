@@ -39,10 +39,12 @@ export class BoardScene {
     this.model = model;
     this.scene.add(model);
     model.updateMatrixWorld(true);
+    const meshes = this.#meshes();
 
     for (const led of board.leds) {
-      const lens = this.#meshes().find((m) => m.userData.name.startsWith(`${led.name}, led`));
+      const lens = meshes.find((m) => m.userData.name.startsWith(`${led.name}, led`));
       if (!lens) throw new Error(`the 3D model has no lens for "${led.name}"`);
+      lens.material = lens.material.clone(); // lighting it must not change other parts
       const at = new THREE.Box3().setFromObject(lens).getCenter(new THREE.Vector3());
       // light falling on the board: a flat disc just above it, so taller parts still hide it
       const glow = new THREE.Mesh(new THREE.CircleGeometry(0.0042, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
@@ -57,8 +59,10 @@ export class BoardScene {
 
     const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
     this.controls.target.set(0, 0.001, 0);
+    this.controls.maxDistance = Math.max(0.2, size.length() * 5);
+    this.camera.far = this.controls.maxDistance * 2;
     this.camera.position.set(0.55, 1.25, 0.85).normalize().multiplyScalar(size.length() * 2.15);
-    this.controls.update();
+    this.#lookAgain();
     this.home = this.camera.position.clone();
     this.#resize();
   }
@@ -75,8 +79,9 @@ export class BoardScene {
   /** Where a pin or LED is on the canvas, in CSS pixels. `front` is false when it faces away. */
   project([x, y, z]) {
     const p = new THREE.Vector3(x, y, z);
-    const front = this.camera.position.y > y;
+    const above = this.camera.position.y > y;
     p.project(this.camera);
+    const front = above && Math.abs(p.z) <= 1; // outside that it is behind the camera
     return { x: ((p.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - p.y) / 2) * this.canvas.clientHeight, front };
   }
 
@@ -99,7 +104,7 @@ export class BoardScene {
 
   resetView() {
     this.camera.position.copy(this.home);
-    this.controls.update();
+    this.#lookAgain();
     this.draw();
   }
 
@@ -112,6 +117,12 @@ export class BoardScene {
       this.renderer.render(this.scene, this.camera);
       this.onDraw?.();
     });
+  }
+
+  /** Move the camera now, not at the next frame, so that project() and partAt() are right at once */
+  #lookAgain() {
+    this.controls.update();
+    this.camera.updateMatrixWorld();
   }
 
   #meshes() {
