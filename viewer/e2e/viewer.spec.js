@@ -66,6 +66,16 @@ test('pin names appear next to their pads', async ({ page }) => {
   expect(v5.y).toBeLessThan(io0.y); // USB end is further away
 });
 
+test('pin names are in place the moment they show', async ({ page }) => {
+  // read them before the browser can draw another frame
+  const places = await page.evaluate(() => {
+    document.getElementById('show-labels').click();
+    return [...document.querySelectorAll('.tag')].map((t) => t.style.transform);
+  });
+  expect(new Set(places).size).toBe(16);
+  expect(places).not.toContain('');
+});
+
 test('pin names keep to the outside when the board is turned around', async ({ page }) => {
   await page.getByLabel('Pin names').check();
   await page.evaluate(() => {
