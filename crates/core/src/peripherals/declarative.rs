@@ -87,6 +87,15 @@ pub struct GenericPeripheral {
 }
 
 impl GenericPeripheral {
+    /// The descriptor's reset value of the register that starts at `offset`.
+    pub(crate) fn reset_value_at(&self, offset: u64) -> Option<u32> {
+        self.descriptor
+            .registers
+            .iter()
+            .find(|reg| reg.address_offset == offset)
+            .map(|reg| reg.reset_value)
+    }
+
     /// Creates a new `GenericPeripheral` from a descriptor.
     ///
     /// The backing memory is automatically sized to accommodate the highest register offset,

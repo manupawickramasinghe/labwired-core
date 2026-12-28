@@ -312,6 +312,16 @@ impl SystemBus {
             .peek_u32_raw(offset)
     }
 
+    /// The power-on value of a declarative peripheral's register at `offset`.
+    pub(crate) fn cached_declarative_reset_u32(&self, idx: usize, offset: u64) -> Option<u32> {
+        self.peripherals
+            .get(idx)?
+            .dev
+            .as_any()?
+            .downcast_ref::<crate::peripherals::declarative::GenericPeripheral>()?
+            .reset_value_at(offset)
+    }
+
     /// Store `value` into a declarative peripheral's backing word at `offset`
     /// for a hardware-side status latch (see `GenericPeripheral::poke_u32_raw`).
     /// No-op when `idx` is not a declarative peripheral.
