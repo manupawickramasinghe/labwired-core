@@ -17,6 +17,7 @@ on:
       - 'configs/**'
       - 'tools/cosim/**'
       - 'Cargo.*'
+      - 'fork/releases/**' # a release needs the image of its own commit
   workflow_dispatch:
 
 permissions:

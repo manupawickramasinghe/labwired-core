@@ -1,0 +1,58 @@
+# A release of this fork. Push a tag such as fork-v0.1.0 on a commit of main whose image fork-docker has
+# published: that same, already tested image gets the version number. Nothing is built again.
+# Tags are named fork-v*, because upstream's own release workflows start on v*.
+name: fork-release
+
+on:
+  push:
+    tags: ['fork-v[0-9]+.[0-9]+.[0-9]+']
+  pull_request: # a rehearsal with the newest image: everything but publishing
+    paths: ['.github/workflows/fork-release.yml', 'fork/releases/**']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/labwired
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Find the version, its notes and its image
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version=${GITHUB_REF_NAME#fork-v}; from=$IMAGE:sha-${GITHUB_SHA::9}
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::this commit is not on main"; exit 1; }
+          else
+            version=$(ls fork/releases | sed -n 's/\.md$//p' | sort -V | tail -n 1); from=$IMAGE:edge
+          fi
+          test -s "fork/releases/$version.md" || { echo "::error::write fork/releases/$version.md first"; exit 1; }
+          docker pull -q "$from" || { echo "::error::no image $from: let fork-docker finish on this commit first"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"; echo "FROM=$from" >> "$GITHUB_ENV"
+      - name: Test the image once more
+        run: docker/test.sh "$FROM"
+      - name: Take the viewer out of the image
+        run: |
+          box=$(docker create "$FROM")
+          docker cp "$box:/srv/viewer" "labwired-viewer-$VERSION"; docker rm "$box" > /dev/null
+          test -s "labwired-viewer-$VERSION/index.html" && test -s "labwired-viewer-$VERSION/engine/labwired_wasm_bg.wasm"
+          find "labwired-viewer-$VERSION" -name '*.gz' -delete # only our own web server uses these
+          cp LICENSE "labwired-viewer-$VERSION/"
+          zip -qr "labwired-viewer-$VERSION.zip" "labwired-viewer-$VERSION"
+          sha256sum "labwired-viewer-$VERSION.zip" | tee "labwired-viewer-$VERSION.zip.sha256"
+      - name: Publish
+        if: github.ref_type == 'tag'
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$IMAGE:$VERSION" -t "$IMAGE:latest" "$FROM"
+          gh release create "$GITHUB_REF_NAME" --title "LabWired open fork $VERSION" --notes-file "fork/releases/$VERSION.md" \
+            "labwired-viewer-$VERSION.zip" "labwired-viewer-$VERSION.zip.sha256"

@@ -21,11 +21,11 @@ Each row is one or more small pull requests, tested before they are opened.
 | 3 | 3D models from CAD, starting with the ESP32-C3 SuperMini | Done: [#3](https://github.com/manupawickramasinghe/labwired-core/pull/3) |
 | 4 | 3D board viewer | Done: [#4](https://github.com/manupawickramasinghe/labwired-core/pull/4) |
 | 5 | Firmware in the viewer, including your own | Done: [#6](https://github.com/manupawickramasinghe/labwired-core/pull/6), [#7](https://github.com/manupawickramasinghe/labwired-core/pull/7), [#8](https://github.com/manupawickramasinghe/labwired-core/pull/8) |
-| 6 | One Docker image with the viewer, the command line and ngspice | In progress: [#9](https://github.com/manupawickramasinghe/labwired-core/pull/9) |
-| 7 | Firmware and circuit together in the viewer: the ESPurna v2 board | In progress: [#10](https://github.com/manupawickramasinghe/labwired-core/pull/10) |
-| 8 | More boards in 3D: S3, C6, H2, C5 and S31-Zero | In progress |
-| 9 | First release | Next |
-| 10 | Power supply, real pins, noise, your own circuits, copper, heat and radio | Planned, see [fork/PHYSICS.md](fork/PHYSICS.md) |
+| 6 | One Docker image with the viewer, the command line and ngspice | Done: [#9](https://github.com/manupawickramasinghe/labwired-core/pull/9), [#15](https://github.com/manupawickramasinghe/labwired-core/pull/15), [#23](https://github.com/manupawickramasinghe/labwired-core/pull/23) |
+| 7 | Firmware and circuit together in the viewer: the ESPurna v2 board, with instruments, temperatures and its own 3D model | Done: [#10](https://github.com/manupawickramasinghe/labwired-core/pull/10), [#16](https://github.com/manupawickramasinghe/labwired-core/pull/16), [#19](https://github.com/manupawickramasinghe/labwired-core/pull/19), [#20](https://github.com/manupawickramasinghe/labwired-core/pull/20), [#21](https://github.com/manupawickramasinghe/labwired-core/pull/21) |
+| 8 | More boards in 3D: S3, C6, H2, C5 and S31-Zero, and a start page to choose from | Done: [#14](https://github.com/manupawickramasinghe/labwired-core/pull/14), [#17](https://github.com/manupawickramasinghe/labwired-core/pull/17), [#18](https://github.com/manupawickramasinghe/labwired-core/pull/18) |
+| 9 | First release: [notes](fork/releases/0.1.0.md) | In progress |
+| 10 | The physics around the chip. Done so far: supply dips and brown-out, [#13](https://github.com/manupawickramasinghe/labwired-core/pull/13), [#22](https://github.com/manupawickramasinghe/labwired-core/pull/22), [#24](https://github.com/manupawickramasinghe/labwired-core/pull/24). Planned: real pins, noise, your own circuits, copper, heat spreading and radio | In progress, see [fork/PHYSICS.md](fork/PHYSICS.md) |
 | 11 | Chip gaps: STM32F1 Standby wake-up, ESP8266 pins driving a circuit, STM32L452, STM32F105 | Planned |
 | 12 | Speed: ESP32-C3 ROM boot, and solving the circuit when a pin is read | Planned |
 
@@ -53,3 +53,11 @@ git merge upstream/main
 ```
 
 Open that branch as a pull request, so CI runs before it is merged. To keep merges easy, new work goes in its own files and folders where it can.
+
+## Releases
+
+1. Write what is new in `fork/releases/<version>.md` and merge it. The pull request rehearses the release with the newest image.
+2. Wait until `fork-docker` has published the image of that commit on `main`.
+3. Push the tag: `git tag fork-v0.1.0 <commit> && git push origin fork-v0.1.0`.
+
+`fork-release` then gives that same, already tested image its version number and `latest`, and attaches the viewer as a zip file. Tags start with `fork-v`, because upstream's own release workflows start on `v*` and publish to upstream's places.
