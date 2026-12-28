@@ -5,6 +5,7 @@ const TICK_MS = 16;
 const WORK_MS = 12; // leave time to hear "pause"
 
 let engine, machine, program, gpios, speed, timer, last;
+let held = []; // [{ signal, until }]: pressed buttons, and the cycle at which each is let go
 let id; // of the run that the page asked for last; replies carry it, so the page can ignore late ones
 
 async function load(message) {
@@ -22,8 +23,9 @@ async function load(message) {
 function restart() {
   machine?.free();
   machine = undefined;
+  held = [];
   machine = new Machine(engine.WasmSimulator, program, gpios);
-  postMessage({ type: 'ready', id });
+  postMessage({ type: 'ready', id, waveforms: machine.waveforms });
 }
 
 function tick() {
@@ -39,8 +41,10 @@ function tick() {
     budget -= part;
     text += seen.text;
     Object.assign(levels, seen.levels);
+    for (const { signal } of held.filter((h) => h.until <= machine.cycles)) machine.set(signal, 0);
+    held = held.filter((h) => h.until > machine.cycles);
   }
-  postMessage({ type: 'state', id, cycles: machine.cycles, text, levels });
+  postMessage({ type: 'state', id, cycles: machine.cycles, text, levels, waves: machine.waves(), held: held.map((h) => h.signal) });
 }
 
 function pause() {
@@ -62,6 +66,10 @@ onmessage = guarded(async ({ data }) => {
   if (data.type === 'load') await load(data);
   if (data.type === 'restart') restart();
   if (data.type === 'pause') pause();
+  if (data.type === 'press' && machine) {
+    machine.set(data.signal, 1);
+    held = [...held.filter((h) => h.signal !== data.signal), { signal: data.signal, until: machine.cycles + data.cycles }];
+  }
   if (data.type === 'run') {
     speed = data.cyclesPerSecond;
     last = performance.now();
