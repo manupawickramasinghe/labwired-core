@@ -125,7 +125,9 @@ test('the heat view of an own board: an estimate, and grey where nothing is know
   const row = page.locator('.part-heat').filter({ hasText: 'R1 100' });
   await expect(row.locator('.watts')).toHaveText('109 mW', { timeout: 40_000 }); // 3.3 V squared / 100 ohm
   await expect(row.locator('.degrees')).toHaveText('42 to 62 °C'); // 25 + 0.1089 x 157 to 340
-  await expect(page.locator('.part-heat')).toHaveCount(1); // the capacitor is not listed; Blink has no supply that is followed
+  // the chip draws its current from the board's supply: 3.3 V x 28 mA. The capacitor is not listed
+  await expect(page.locator('.part-heat').filter({ hasText: 'U1' }).locator('.watts')).toHaveText('92 mW');
+  await expect(page.locator('.part-heat')).toHaveCount(2);
   const colours = await page.evaluate(() => {
     const seen = {};
     window.labwiredViewer.scene.model.traverse((o) => { if (/^(R1|C1)/.test(o.userData.name ?? '')) seen[o.userData.name] = o.material.emissive.getHexString(); });
