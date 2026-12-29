@@ -1,6 +1,6 @@
 // The start page, the settings, and the way from one project to another. The 3D part loads when it is needed.
 import catalog from '../../models3d/models.json';
-import { programs } from './programs.js';
+import { isCircuit, newCircuit, openProject, programs } from './programs.js';
 import { defaults, readSettings, saveSettings } from './settings.js';
 import './style.css';
 
@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 const store = (() => { try { return localStorage; } catch { return undefined; } })();
 let settings = readSettings(store);
 let bench; // the module with the board, once loaded
-let ownFile;
+let own; // the project from the visitor's files
 
 const make = (tag, properties, ...children) => {
   const e = Object.assign(document.createElement(tag), properties);
@@ -27,6 +27,7 @@ const card = ({ href, onclick, picture, title, text, tags = [] }) => make(href ?
 
 $('cards').append(
   ...programs.map((p) => card({ href: `#/${p.id}`, picture: p.picture ?? pictureOf(p.board), title: p.title, text: p.summary, tags: p.tags })),
+  card({ onclick: () => useOwn({ circuit: newCircuit, ...own?.files }, !own?.files.circuit), title: 'Your own circuit', text: 'Write it as a SPICE circuit, or open one. The pins of the chip connect by name, and every wire can be measured.', tags: ['.cir', 'instruments'] }),
   card({ onclick: () => $('file').click(), title: 'Your own firmware', text: 'Open an ESP32-C3 program from Arduino or ESP-IDF, or drop it here. It stays on this device.', tags: ['.bin', '.elf'] }),
 );
 $('boards').append(...catalog.models.map((m) => card({
@@ -39,7 +40,7 @@ async function show() {
   const id = location.hash.replace(/^#\/?/, '');
   const known = programs.some((p) => p.id === id);
   const boardId = catalog.models.find((m) => id === `board/${m.id}`)?.id;
-  if (!known && !boardId && !(id === 'own' && ownFile)) {
+  if (!known && !boardId && !(id === 'own' && own)) {
     if (id) history.replaceState(null, '', '#/');
     document.body.dataset.page = 'start';
     document.title = 'LabWired: run real firmware on a 3D board';
@@ -51,34 +52,73 @@ async function show() {
   bench.apply(settings);
   if (known) bench.chooseById(id);
   else if (boardId) bench.chooseBoard(boardId);
-  else bench.chooseFile(ownFile);
+  else bench.chooseFile(own);
 }
 addEventListener('hashchange', show);
 
-async function open(file) {
-  if (!file) return;
-  const { openProgram } = await import('./programs.js');
-  const place = document.body.dataset.page === 'bench' ? $('program-error') : $('start-error');
-  try {
-    ownFile = openProgram(file.name, new Uint8Array(await file.arrayBuffer()));
-  } catch (error) {
-    place.textContent = `${file.name}: ${error.message}`;
-    place.hidden = false;
-    return;
-  }
-  place.hidden = true;
+/** Show a project made from the visitor's files. Throws if the files cannot be used */
+function useOwn(files, edit = false) {
+  own = openProject(files);
+  $('program-error').hidden = $('start-error').hidden = true;
+  if (edit) editCircuit();
   if (location.hash === '#/own') show();
   else location.hash = '#/own';
 }
+
+async function open(list) {
+  if (!list.length) return;
+  const place = document.body.dataset.page === 'bench' ? $('program-error') : $('start-error');
+  // a new program keeps the circuit that is open, and the other way round
+  const files = location.hash === '#/own' && own ? { ...own.files } : {};
+  let name;
+  try {
+    for (const file of list) {
+      name = file.name;
+      if (isCircuit(name)) files.circuit = { name, text: await file.text() };
+      else files.firmware = { name, bytes: new Uint8Array(await file.arrayBuffer()) };
+      openProject(files); // so that the message names the right file
+    }
+    useOwn(files);
+  } catch (error) {
+    place.textContent = `${name}: ${error.message}`;
+    place.hidden = false;
+  }
+}
+
+// ---- the circuit as text ----
+function editCircuit() {
+  const { name, text } = own.files.circuit ?? newCircuit;
+  $('circuit-name').textContent = name;
+  $('circuit-text').value = text;
+  $('circuit-error').hidden = true;
+  $('circuit-editor').showModal();
+}
+$('edit-circuit').addEventListener('click', editCircuit);
+$('add-circuit').addEventListener('click', () => useOwn({ ...(location.hash === '#/own' ? own?.files : {}), circuit: newCircuit }, true));
+$('circuit-use').addEventListener('click', () => {
+  try {
+    useOwn({ ...own.files, circuit: { name: $('circuit-name').textContent, text: $('circuit-text').value } });
+    $('circuit-editor').close();
+  } catch (error) {
+    $('circuit-error').textContent = error.message;
+    $('circuit-error').hidden = false;
+  }
+});
+$('circuit-save').addEventListener('click', () => {
+  const href = URL.createObjectURL(new Blob([$('circuit-text').value], { type: 'text/plain' }));
+  make('a', { href, download: $('circuit-name').textContent }).click();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+});
+$('circuit-cancel').addEventListener('click', () => $('circuit-editor').close());
 $('open').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', async (e) => {
-  await open(e.target.files[0]);
+  await open([...e.target.files]);
   e.target.value = ''; // so that the same file can be opened again after a new build
 });
 addEventListener('dragover', (e) => e.preventDefault());
 addEventListener('drop', (e) => {
   e.preventDefault();
-  open(e.dataTransfer.files[0]);
+  open([...e.dataTransfer.files]);
 });
 
 // ---- settings and panels ----

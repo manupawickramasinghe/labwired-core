@@ -34,7 +34,7 @@
     <div id="boards"></div>
     <p class="hint">Free and open source. <a href="https://github.com/manupawickramasinghe/labwired-core">Source code</a>, <a href="https://github.com/manupawickramasinghe/labwired-core/blob/main/FORK.md">plan</a>. A simulation cannot show that a board is safe on mains voltage.</p>
   </main>
-  <input type="file" id="file" accept=".bin,.elf" hidden aria-label="Program file">
+  <input type="file" id="file" accept=".bin,.elf,.cir,.ckt,.net,.sp,.spi,.spice" multiple hidden aria-label="Program or circuit file">
 
   <div id="bench">
     <aside id="project" aria-label="Project">
@@ -42,7 +42,7 @@
       <p id="size" class="hint"></p>
       <h2><label for="choice">Program</label></h2>
       <select id="choice" autocomplete="off"></select>
-      <button type="button" id="open">Open file…</button>
+      <div class="row"><button type="button" id="open">Open file…</button><button type="button" id="edit-circuit" hidden>Edit circuit</button></div>
       <p id="program-error" role="alert" hidden></p>
       <p id="program-note" class="hint"></p>
       <details open>
@@ -69,17 +69,17 @@
       <pre id="serial" tabindex="0" aria-label="Serial output"></pre>
     </section>
     <aside id="instruments" aria-label="Instruments">
-      <p id="no-circuit" class="hint">This project has no circuit to measure. Try <a href="#/espurna-v2">ESPurna v2</a>.</p>
+      <p id="no-circuit" class="hint">This project has no circuit to measure. Try <a href="#/espurna-v2">ESPurna v2</a>, or <button type="button" id="add-circuit" class="link">add your own circuit</button>.</p>
       <section id="circuit" hidden>
-        <details open>
+        <details open id="controls">
           <summary>Controls</summary>
           <div id="circuit-buttons" class="row"></div>
           <dl id="lamps"></dl>
         </details>
         <details open id="supply">
           <summary>Supply</summary>
-          <label id="rail"><span>3.3 V rail</span><input id="volts" type="range" min="0" max="3.6" step="0.05" value="3.3"><output id="volts-now">3.30 V</output></label>
-          <div class="row"><button type="button" id="dip">Dip to 2.2 V for 5 ms</button><button type="button" id="volts-reset">Back to 3.3 V</button></div>
+          <div id="supply-tools"><label id="rail"><span>3.3 V rail</span><input id="volts" type="range" min="0" max="3.6" step="0.05" value="3.3"><output id="volts-now">3.30 V</output></label>
+          <div class="row"><button type="button" id="dip">Dip to 2.2 V for 5 ms</button><button type="button" id="volts-reset">Back to 3.3 V</button></div></div>
           <p id="chip-state" role="status">–</p>
         </details>
         <details open>
@@ -103,6 +103,14 @@
       </section>
     </aside>
   </div>
+
+  <dialog id="circuit-editor" aria-labelledby="circuit-name">
+    <h2 id="circuit-name"></h2>
+    <p class="hint">A SPICE circuit, one part a line. A node called <code>GPIO0</code> to <code>GPIO21</code> is that pin of the chip, <code>3V3</code> is its supply and <code>0</code> is ground. A 0 V source in a wire measures its current: <code>V2 a b 0</code>.</p>
+    <textarea id="circuit-text" spellcheck="false" autocapitalize="off" aria-label="Circuit"></textarea>
+    <p id="circuit-error" role="alert" hidden></p>
+    <div class="row"><button type="button" id="circuit-save">Save to a file</button><button type="button" id="circuit-cancel">Cancel</button><button type="button" id="circuit-use" class="main">Use this circuit</button></div>
+  </dialog>
 
   <dialog id="settings" aria-labelledby="settings-title">
     <form method="dialog">

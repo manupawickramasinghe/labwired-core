@@ -1,0 +1,85 @@
+// Opening, changing and saving your own circuit.
+import { readFileSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+
+const BLINK = new URL('../../examples/esp32c3-blinky/firmware/esp32c3_blinky.elf', import.meta.url).pathname;
+const divider = { name: 'divider.cir', mimeType: '', buffer: Buffer.from('My divider\nV1 in 0 5\nR1 in GPIO3 10k\nR2 GPIO3 0 10k\nSload GPIO3 0 heavy_load ron=10k roff=1g\n.tran 10u\n.end\n') };
+const reads = (page, name) => page.getByLabel(`${name} reading`);
+const ready = (page) => expect(page.locator('html[data-ready=true]')).toBeAttached({ timeout: 40_000 });
+
+test('start with the example, change it, and see the difference', async ({ page }) => {
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: /Your own circuit/ }).click();
+  const text = page.getByLabel('Circuit', { exact: true });
+  await expect(text).toHaveValue(/R1 3V3 led 330/);
+  await page.getByRole('button', { name: 'Use this circuit' }).click();
+  await ready(page);
+  await expect(page.locator('#project-name')).toHaveText('my-circuit.cir');
+  await expect(page.locator('#program-note')).toContainText('runs the Blink example');
+  await page.getByRole('button', { name: 'Run' }).click();
+  await expect(page.locator('#serial')).toContainText('LED ON', { timeout: 30_000 });
+  const meter = page.getByRole('region', { name: 'Voltmeter 1' });
+  await meter.getByLabel('Red lead').selectOption('3V3');
+  await expect(reads(page, 'Voltmeter 1')).toHaveText('3.300 V', { timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Press BOOT' })).toBeEnabled();
+
+  // a mistake keeps the editor open, with the reason
+  await page.getByRole('button', { name: 'Edit circuit' }).click();
+  await text.fill('* pin GPIO8 = nothing\nR1 a b 1k');
+  await page.getByRole('button', { name: 'Use this circuit' }).click();
+  await expect(page.locator('#circuit-error')).toContainText('no part is connected to "nothing"');
+  await text.fill('V1 3V3 0 3.0\nR1 GPIO8 0 1k');
+  await page.getByRole('button', { name: 'Use this circuit' }).click();
+  await expect(page.locator('#circuit-editor')).toBeHidden();
+  await page.getByRole('button', { name: 'Run' }).click();
+  await meter.getByLabel('Red lead').selectOption('3V3');
+  await expect(reads(page, 'Voltmeter 1')).toHaveText('3.000 V', { timeout: 20_000 });
+  expect(problems).toEqual([]);
+});
+
+test('a circuit file and a program can be opened together, and each replaced alone', async ({ page }) => {
+  await page.goto('/#/blink');
+  await ready(page);
+  const file = page.locator('#file');
+  await file.setInputFiles([divider, { name: 'mine.elf', mimeType: '', buffer: readFileSync(BLINK) }]);
+  await expect(page.locator('#project-name')).toHaveText('mine.elf + divider.cir');
+  await page.locator('#speed').selectOption('slow');
+  await page.getByRole('button', { name: 'Run' }).click();
+  // 5 V through two equal resistors
+  await expect(reads(page, 'Voltmeter 1')).toHaveText('2.500 V', { timeout: 30_000 });
+  const load = page.getByRole('button', { name: 'heavy_load' });
+  await load.click(); // a switch that stays on
+  await expect(load).toHaveAttribute('aria-pressed', 'true');
+  await expect(reads(page, 'Voltmeter 1')).toHaveText('1.667 V', { timeout: 20_000 });
+  await load.click();
+  await expect(reads(page, 'Voltmeter 1')).toHaveText('2.500 V', { timeout: 20_000 });
+
+  await file.setInputFiles({ ...divider, name: 'other.cir', buffer: Buffer.from('V1 GPIO3 0 1.2\nR1 GPIO3 0 1k\n') });
+  await expect(page.locator('#project-name')).toHaveText('mine.elf + other.cir');
+});
+
+test('what the simulator does not know is said with its line, and a bad file changes nothing', async ({ page }) => {
+  await page.goto('/#/blink');
+  await ready(page);
+  const file = page.locator('#file');
+  await file.setInputFiles({ name: 'empty.cir', mimeType: '', buffer: Buffer.from('nothing here') });
+  await expect(page.locator('#program-error')).toContainText('empty.cir: There are no parts in this circuit');
+  await expect(page.locator('#project-name')).toHaveText('Blink');
+  await file.setInputFiles({ name: 'big.cir', mimeType: '', buffer: Buffer.from('* big\nR1 GPIO8 0 1k\n.include parts.lib\n') });
+  await page.getByRole('button', { name: 'Run' }).click();
+  await expect(page.locator('#program-error')).toHaveText('Line 3: ".include parts.lib" cannot be simulated in the browser. The command line can, with ngspice.', { timeout: 30_000 });
+});
+
+test('the circuit can be saved', async ({ page }) => {
+  await page.goto('/#/blink');
+  await ready(page);
+  await page.locator('#file').setInputFiles(divider);
+  await page.getByRole('button', { name: 'Edit circuit' }).click();
+  const waiting = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save to a file' }).click();
+  const saved = await waiting;
+  expect(saved.suggestedFilename()).toBe('divider.cir');
+  expect(readFileSync(await saved.path(), 'utf8')).toBe(divider.buffer.toString());
+});
