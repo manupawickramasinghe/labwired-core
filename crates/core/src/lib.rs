@@ -319,6 +319,18 @@ struct Esp32DeepSleepBoot {
     app_sp: u32,
 }
 
+/// How a bare ELF started, for [`Machine::capture_elf_boot`].
+#[derive(Debug, Clone)]
+struct ElfBoot {
+    /// All of `bus.ram`: the image's data, and the ROM's own `.data` if a
+    /// fast boot has put it there.
+    ram: Vec<u8>,
+    /// The image's segments in other RAM windows, such as IRAM.
+    segments: Vec<memory::Segment>,
+    pc: u32,
+    sp: u32,
+}
+
 /// Classic ESP32 internal SRAM: DRAM `0x3FFA_E000..0x4000_0000` and IRAM
 /// `0x4007_0000..0x400C_0000` (ESP32 TRM §3.1.3). RTC memory
 /// (`0x3FF8_0000`, `0x400C_0000`, `0x5000_0000`) and the flash cache windows
@@ -476,6 +488,9 @@ pub struct Machine<C: Cpu> {
     /// deep-sleep wake-up. `None` until a runner captures it; a deep sleep
     /// that ends without it halts both cores.
     esp32_deep_sleep_boot: Option<Esp32DeepSleepBoot>,
+    /// How a bare ELF started, for the next start after a loss of supply.
+    /// `None` when the chip starts from its own reset vector.
+    elf_boot: Option<ElfBoot>,
     /// Cached bus index of the FLASH peripheral (H5 layout). Resolved once at
     /// construction; `step()` drains pending FLASH ops (sector erase,
     /// bank-swap+reset) at clean instruction boundaries without walking the
@@ -1385,6 +1400,7 @@ impl<C: Cpu> Machine<C> {
             rtc_cntl_index,
             esp32_sram_segments: Vec::new(),
             esp32_deep_sleep_boot: None,
+            elf_boot: None,
             flash_index,
             simctl_index,
             scb_index,
@@ -2484,6 +2500,60 @@ impl<C: Cpu> Machine<C> {
         });
     }
 
+    /// Record how a bare ELF starts, so that it starts the same way when its
+    /// supply returns.
+    ///
+    /// Such a program has no ROM and no bootloader that load it: the builder
+    /// put it into memory and set PC and SP, and the CPU's own reset vector
+    /// leads nowhere. The builder calls this once its set-up is done. A no-op
+    /// on a chip whose supply cannot be routed.
+    pub fn capture_elf_boot(&mut self, image: &memory::ProgramImage, sp: u32) {
+        if !self.bus.supply.has_monitor() {
+            return;
+        }
+        let in_window = |mem: &memory::LinearMemory, start: u64| {
+            (mem.base_addr..mem.base_addr + mem.data.len() as u64).contains(&start)
+        };
+        let segments = image
+            .segments
+            .iter()
+            .filter(|s| {
+                // Flash keeps its contents without a supply.
+                !in_window(&self.bus.flash, s.start_addr) && !in_window(&self.bus.ram, s.start_addr)
+            })
+            .cloned()
+            .collect();
+        self.elf_boot = Some(ElfBoot {
+            ram: self.bus.ram.data.clone(),
+            segments,
+            pc: image.entry_point as u32,
+            sp,
+        });
+    }
+
+    /// Load the bare ELF again and enter it as at the first start. Without a
+    /// captured start the core stays at its reset vector.
+    fn restart_elf(&mut self) {
+        let Some(boot) = self.elf_boot.take() else {
+            return;
+        };
+        self.bus.ram.data.copy_from_slice(&boot.ram);
+        for segment in &boot.segments {
+            if !self
+                .bus
+                .extra_mem
+                .iter_mut()
+                .any(|m| m.load_from_segment(segment))
+            {
+                tracing::warn!("no memory window to load {:#x} again", segment.start_addr);
+            }
+        }
+        self.cpu.invalidate_code_caches();
+        self.cpu.set_sp(boot.sp);
+        self.cpu.set_pc(boot.pc);
+        self.elf_boot = Some(boot);
+    }
+
     /// Reboot the app after a deep sleep: what the ROM and the bootloader do
     /// on silicon. RTC_CNTL, RTC slow memory and RTC fast memory are not
     /// touched, so the reset cause, the wake-up cause and `RTC_DATA_ATTR`
@@ -2565,6 +2635,7 @@ impl<C: Cpu> Machine<C> {
             return Ok(());
         };
         self.reset()?;
+        self.restart_elf();
         self.bus.reset_esp32c3_pms();
         self.cpu.on_supply_reset(cause);
         for peripheral in &mut self.bus.peripherals {

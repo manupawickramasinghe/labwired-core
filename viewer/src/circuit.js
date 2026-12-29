@@ -140,11 +140,8 @@ const chipParts = (rail) => [
   `Slw_send lw_chip 0 lw_send ron=${ohms(AMPS.send)} roff=1e12`,
 ];
 
-/**
- * -> { system, circuit }: a description for the simulator, and one for the instruments.
- * restarts: the program can start again after the chip had no power. Otherwise the chip does not follow its supply
- */
-export function connectCircuit(text, { restarts = true } = {}) {
+/** -> { system, circuit }: a description for the simulator, and one for the instruments */
+export function connectCircuit(text) {
   const { lines, nodes, wires, pins, supply, controls, step, hz } = readCircuit(text);
   const rail = supply ?? 'lw_rail';
   const inputs = {};
@@ -168,7 +165,7 @@ export function connectCircuit(text, { restarts = true } = {}) {
   }
   // like SPICE's own GMIN: a node that hangs in the air has a voltage too
   nodes.forEach((node, i) => parts.push(`Rlw_leak${i} ${node} 0 1e12`));
-  const fed = Boolean(supply) && supply !== '0' && restarts;
+  const fed = Boolean(supply) && supply !== '0';
   if (fed) {
     outputs.lw_vdd = 'board.power.vdd_volts';
     probes.lw_vdd = `v(${supply})`;

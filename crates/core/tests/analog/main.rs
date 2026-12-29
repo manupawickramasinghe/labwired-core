@@ -104,6 +104,7 @@ mod power_routing;
 mod rain_sensor_analog;
 mod shared_supply_domains;
 mod sound_sensor_analog;
+mod supply_elf_restart;
 mod supply_supervisor;
 mod telemetry_contract;
 mod world_analog;

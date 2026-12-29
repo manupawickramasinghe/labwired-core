@@ -60,9 +60,6 @@ test('a circuit without a supply node gets a steady 3.3 V for the pins, and does
   assert.match(m.config.netlist_text, /^Vlw_rail lw_rail 0 3.3$/m);
   assert.equal(m.outputs.lw_vdd, undefined);
   assert.equal(connectCircuit('R1 GPIO3 0 1k\n').circuit.supply, undefined);
-  const { system, circuit } = connectCircuit('V1 3V3 0 3.3\nR1 GPIO3 0 1k\n', { restarts: false });
-  assert.ok(!system.includes('vdd_volts'), 'a program that cannot start again is not switched off');
-  assert.equal(circuit.supply, undefined);
 });
 
 test('nodes of every kind of part are found, and models are not taken for nodes', () => {
@@ -90,10 +87,9 @@ test('the chip is a load on its supply, and only if the circuit feeds it', () =>
   assert.match(fed.system, /Slw_run lw_chip 0 3V3 0 vt=2.51 vh=0.05 ron=117.9 roff=3300000/);
   assert.deepEqual(fed.circuit.wires[0], ['board.i(Vlw_chip)', 'The chip']);
   assert.equal(fed.circuit.buttons.at(-1).signal, 'ui.lw_send.on');
-  for (const other of [connectCircuit('R1 GPIO3 0 1k\n'), connectCircuit('V1 3V3 0 3.3\nR1 GPIO3 0 1k\n', { restarts: false })]) {
-    assert.ok(!other.system.includes('lw_chip'));
-    assert.deepEqual(other.circuit.buttons, []);
-  }
+  const other = connectCircuit('R1 GPIO3 0 1k\n');
+  assert.ok(!other.system.includes('lw_chip'));
+  assert.deepEqual(other.circuit.buttons, []);
 });
 
 test('the supply and every connected pin are watched for too much voltage, also in a large circuit', () => {

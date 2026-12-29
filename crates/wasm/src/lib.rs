@@ -1185,6 +1185,7 @@ impl WasmSimulator {
         let sp_top = (chip.ram.base + chip.ram.size) as u32;
         machine.cpu.set_sp(sp_top & !0xF);
         machine.cpu.set_pc(program_image.entry_point as u32);
+        machine.capture_elf_boot(program_image, sp_top & !0xF);
 
         let board_io = manifest.board_io.clone();
 

@@ -91,7 +91,7 @@ Limits:
 
 - The parts are [those of LabWired's own solver](../crates/core/src/analog/netlist.rs). `.subckt` and `.include` need ngspice, which only the command line has. The page says which line is the problem.
 - At most 128 unknowns: nodes, plus voltage sources and coils.
-- A program from a bare `.elf` file keeps running when the supply is too low, because it has no start-up code to begin again with.
+- When the supply returns, a program from a bare `.elf` file is loaded and started again by the simulator. On a real chip such a program needs a boot loader for that. Settings of the chip's timers and other units survive the restart here, unlike on a real chip.
 
 ## Circuits
 
