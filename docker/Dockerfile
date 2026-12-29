@@ -23,7 +23,10 @@ FROM node:24-slim AS viewer
 WORKDIR /src
 COPY viewer viewer
 COPY models3d models3d
+# every file outside viewer/ that the page is made of: viewer/test/docker.test.js compares this list
 COPY configs/chips configs/chips
+COPY configs/devices configs/devices
+COPY tests/fixtures/stm32f103-blinky.elf tests/fixtures/stm32f401-blinky.elf tests/fixtures/ch32v203c8t6-blink.elf tests/fixtures/ch32v003f4p6-blink.elf tests/fixtures/
 COPY examples/esp32c3-blinky examples/esp32c3-blinky
 COPY crates/core/roms/esp32c3 crates/core/roms/esp32c3
 COPY --from=engine /src/viewer/public viewer/public
