@@ -40,6 +40,7 @@ writeFileSync(join(root, 'board.kicad_pcb'), `(kicad_pcb (version 20260206) (gen
   ${part('R3', '330', { 1: 'LED', 2: 'GND' }, '0 30')} ${part('U7', 'XYZ1234', { 1: 'LED', 2: 'GND' }, '0 40')} ${part('J1', 'plug', { 1: 'MID', 2: 'GND' }, '0 50')}
   (segment (start 2 10) (end 4 0) (width 0.2) (layer "F.Cu") (net "MID")) (segment (start 2 10) (end 0 20) (width 0.2) (layer "F.Cu") (net "MID")))`);
 copyFileSync(here('../../examples/esp32c3-blinky/firmware/esp32c3_blinky.elf'), join(root, 'blink.elf'));
+writeFileSync(join(root, 'mains.kicad_pcb'), `(kicad_pcb (version 20260206) (layers (0 "F.Cu" signal) (2 "B.Cu" signal)) (setup) ${part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3' }, '0 0')} ${part('J1', 'mains', { 1: 'LINE', 2: 'GND' }, '0 10')} ${part('R1', '1M', { 1: 'LINE', 2: 'GND' }, '0 20')})`);
 writeFileSync(join(root, 'button.cir'), '* button\nV1 3V3 0 3.3\nS1 GPIO9 0 press_BOOT ron=0.05 roff=1e9\nS2 3V3 lamp lamp_on ron=1 roff=1e9\nR1 lamp 0 1k\nR2 five GPIO3 100\nV5 five 0 dc 0\n.tran 10u\n');
 
 test('a board is opened, run, measured and probed', async () => {
@@ -79,6 +80,18 @@ test('check says pass, fail and not checked', async () => {
   assert.equal(result, 'fail');
   assert.deepEqual(tests.map((t) => t.result), ['pass', 'pass', 'fail', 'not checked', 'not checked']);
   assert.match(tests[3].why, /U7/);
+});
+
+test('a probe on mains says that it is mains, and run tells only what is new', async () => {
+  await use('open_project', { board: 'mains.kicad_pcb', add: 'VMAINS LINE 0 SIN(0 325.27 50)' });
+  await use('run', { ms: 21 });
+  const { volts, volts_ac: ac } = await use('probe', { ref: 'R1', pad: '1' });
+  near(volts, 0, 1.5);
+  near(ac, 230, 0.5);
+  const say = async () => (await ask('tools/call', { name: 'run', arguments: { ms: 5 } })).result.content[0].text;
+  assert.doesNotMatch(await say(), /BOOT/, 'that was in the first answer');
+  await use('restart');
+  assert.match(await say(), /BOOT/);
 });
 
 test('buttons and switches, a restart, and a bad file that does not harm the open project', async () => {

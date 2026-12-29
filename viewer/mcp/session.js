@@ -113,6 +113,7 @@ export class Session {
     this.#serial = new SerialText();
     this.#text = '';
     this.#dropped = 0;
+    this.told = 0; // how much of the text run() has shown
     for (const [signal, value] of this.#on) machine.set(signal, value);
     machine.measure([...this.#sensors.values()]);
   }
@@ -306,7 +307,7 @@ export class Session {
     return lost.sort((x, y) => (y.watts ?? -1) - (x.watts ?? -1) || y.ohms - x.ohms);
   }
 
-  /** What a probe on a pad shows. amps: RMS into that pin, null if the simulator cannot tell */
+  /** What a probe on a pad shows. volts: the average, volts_ac: RMS without it, or mains would read 0 V. amps: RMS into that pin, null if the simulator cannot tell */
   probe(ref, pad) {
     this.#needsProject();
     const { parts, made, left } = this.project;
@@ -316,13 +317,14 @@ export class Session {
     const own = part.pads.find((p) => p.number.toLowerCase() === String(pad).toLowerCase());
     if (!own) throw known(`pad of ${part.ref} called`, pad, [...new Set(part.pads.map((p) => p.number))]);
     const node = made.nodes[own.net] ?? null;
-    const found = { ref: part.ref, pad: own.number, name: own.name, net: own.net || null, node, missing: node ? this.missingAt(node) : [], volts: null, amps: null, why: null };
+    const found = { ref: part.ref, pad: own.number, name: own.name, net: own.net || null, node, missing: node ? this.missingAt(node) : [], volts: null, volts_ac: null, amps: null, why: null };
     if (!own.net) return { ...found, why: 'This pad is not connected.' };
     const gone = left.find((l) => l.ref === part.ref);
-    if (node === '0') found.volts = 0;
+    if (node === '0') found.volts = found.volts_ac = 0;
     else {
       try {
         found.volts = this.measure({ red: node });
+        found.volts_ac = this.measure({ red: node, mode: 'ac' });
       } catch (error) {
         return { ...found, why: error.message };
       }

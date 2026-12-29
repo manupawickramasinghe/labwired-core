@@ -5,6 +5,7 @@ import { KEPT_SECONDS } from './session.js';
 
 const MOST_MS = 60_000;
 const MOST_TEXT = 20_000;
+const MOST_NEW = 1500; // characters that run shows by itself
 const MOST_POINTS = 500;
 const MODES = ['dc', 'ac', 'rms', 'pp', 'min', 'max'];
 
@@ -102,11 +103,13 @@ const statusText = (s) => [
   ...s.warnings.map((w) => `TOO MUCH VOLTAGE ON THE CHIP: ${w}`),
 ];
 const ran = (session, ms, wanted) => {
-  const { text: said } = session.serial(Math.max(0, session.serial().next - 2000));
+  const { text: all, next } = session.serial(session.told);
+  session.told = next;
+  const said = all.slice(-MOST_NEW);
   const now = status(session);
   return say([
     ...(ms < wanted - 0.01 ? [`Stopped after ${round(ms)} of ${wanted} ms, because it took too long. Call run again to go on.`] : []),
-    ...statusText(now), said ? `Last words of the program:\n${said}` : 'The program has printed nothing.',
+    ...statusText(now), said ? `The program printed${said.length < all.length ? `, among other things (${all.length} characters, see read_serial)` : ''}:\n${said}` : 'The program printed nothing new.',
   ], { ran_ms: round(ms), ...now });
 };
 const time = (what) => number(`${what}, in ms of the chip's time`, { exclusiveMinimum: 0, maximum: MOST_MS });
@@ -186,14 +189,14 @@ export const toolsFor = (session) => [
   },
   {
     name: 'probe',
-    description: 'Touch a pad of the board, as with a multimeter: its net, its average voltage to ground, and the RMS current into that pad if the simulator can tell.',
+    description: 'Touch a pad of the board, as with a multimeter: its net, its voltage to ground (DC average, and AC as RMS), and the RMS current into that pad if the simulator can tell.',
     inputSchema: schema({ ref: text('Part, such as U1'), pad: text('Number of the pad, such as 3') }, ['ref', 'pad']),
     handler: ({ ref, pad }) => {
       const p = session.probe(ref, pad);
       return say([
-        `${p.ref} pad ${p.pad}${p.name ? ` (${p.name})` : ''}: ${p.net ? `net ${p.net}` : 'no net'}${p.volts === null ? '' : `, ${withUnit(p.volts, 'V')}`}${p.amps === null ? '' : `, ${withUnit(p.amps, 'A')} RMS`}.`,
+        `${p.ref} pad ${p.pad}${p.name ? ` (${p.name})` : ''}: ${p.net ? `net ${p.net}` : 'no net'}${p.volts === null ? '' : `, ${withUnit(p.volts, 'V')} DC, ${withUnit(p.volts_ac, 'V')} AC`}${p.amps === null ? '' : `, ${withUnit(p.amps, 'A')} RMS`}.`,
         p.why, p.missing.length && `Careful: ${p.missing.join(', ')} on this net is not simulated.`,
-      ], { ...p, volts: round(p.volts), amps: round(p.amps) });
+      ], { ...p, volts: round(p.volts), volts_ac: round(p.volts_ac), amps: round(p.amps) });
     },
   },
   {
