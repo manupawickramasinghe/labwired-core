@@ -36,6 +36,13 @@ test('an ESP-IDF .elf is refused, because it needs its bootloader', () => {
   assert.throws(() => identify(app), /\.elf file/);
 });
 
+test('of a Zephyr program, the .bin can start and the .elf cannot', () => {
+  const marked = (bytes, words) => { bytes.set(new TextEncoder().encode(words), bytes.length - 100); return bytes; };
+  for (const words of ['ESP Simple boot', '*** Booting Zephyr OS']) assert.throws(() => identify(marked(blink(), words)), /Zephyr.*Open zephyr\.bin instead/);
+  assert.equal(identify(marked(hello().slice(0, 0x7000), 'ESP Simple boot')), 'flash');
+  assert.throws(() => identify(marked(hello().slice(0, 0x7000), 'something else')), /only part of the program/);
+});
+
 test('other files are refused without crashing', () => {
   for (const bytes of [new Uint8Array(), new Uint8Array([0xe9]), new TextEncoder().encode('hello world, not a program')]) {
     assert.throws(() => identify(bytes), /not an ESP32-C3 program/);

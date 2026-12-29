@@ -1,16 +1,25 @@
 // Turns the parts of a KiCad board into a SPICE circuit. A part that is not known for certain is left out and listed.
 
+import { isC3, isNamedTwice, namesOf, pinByName, pinByNumber } from './kicad-chip.js';
+
 const SCALES = { f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, µ: 1e-6, μ: 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9 };
 
-/** "4k7", "100n C0G", "4.7M" or "10 µF" as a number, else null. Here M is mega, unlike in SPICE */
+// sizes of parts, which people also write in front of the value or in its place: "0402 100n", "1206"
+const SIZE = /^(0\d+|1206|1210|1812|2010|2512)$/;
+
+/** "4k7", "100n C0G", "4.7M", "0.1uf", "10k_1%" or "10 µF" as a number, else null. Here M is mega, unlike in SPICE */
 export function readValue(text) {
-  const said = text.trim().replace(/^(\d+),(\d)/, '$1.$2');
-  const end = String.raw`(?:[FHΩΩ]|R|[oO]hms?)?(?=$|[\s/;@(])`;
-  const inside = new RegExp(String.raw`^(\d+)([fpnuµμmkKMGR])(\d+)${end}`).exec(said);
-  const [, digits, scale] = inside
-    ? [, `${inside[1]}.${inside[3]}`, inside[2]]
+  const said = text.trim().replace(/^(\d+),(\d)/, '$1.$2')
+    .replace(/^([\d.]+\s*)([UNP])(?=([FH]?|\d\d?)(?![A-Z\d]))/i, (_, digits, scale) => digits + scale.toLowerCase()); // 10UF and 4U7, not 1N4148
+  const end = String.raw`([FHfhΩΩ]|R|[oO]hms?)?(?=$|[\s/;@(_,±])`;
+  const inside = new RegExp(String.raw`^(\d+)([fpnuµμmkKMGR])(\d{1,3})${end}`).exec(said);
+  const [whole, digits, scale = '', unit = ''] = inside
+    ? [inside[0], `${inside[1]}.${inside[3]}`, inside[2], inside[4]]
     : new RegExp(String.raw`^(\d+\.?\d*|\.\d+)\s*([fpnuµμmkKMG])?${end}`).exec(said) ?? [];
-  return digits === undefined ? null : Number((Number(digits) * (SCALES[scale] ?? 1)).toPrecision(12));
+  if (digits === undefined) return null;
+  if (/[kKMG]/.test(scale) && /[fh]/i.test(unit)) return null; // no part has a thousand farad
+  if (!scale && !unit && (SIZE.test(digits) || /[_,]/.test(said[whole.length]))) return null;
+  return Number((Number(digits) * (SCALES[scale] ?? 1)).toPrecision(12));
 }
 
 const MODELS = {
@@ -78,6 +87,14 @@ const mosfet = (model) => withPins('mosfet', ({ g, s, d }, add) => {
 });
 const regulator = (kind, model) => withPins(kind, (p, add) => void add('X', '', p.in, p.out, p.gnd, model));
 
+const reference = (part) => /^[A-Z]*/i.exec(part.ref)[0].toUpperCase();
+/** Is this part an LED? By its reference, or a diode that says so */
+export const isLed = (part) => reference(part) === 'LED' || (reference(part) === 'D' && /LED/i.test(`${part.value} ${part.footprint}`));
+/** Is this part a push button? */
+export const isButton = (part) => reference(part) === 'SW';
+/** With more pads than two, such as an RGB LED or one with a chip inside, only named pins tell what is what */
+const led = (part, add) => (part.pads.length > 2 && !part.pads.some((p) => PINS.diode.a.slice(1).includes(p.name?.toUpperCase())) ? UNKNOWN_PINS : diode('LED')(part, add));
+
 /** [what the value or part number says, how to build it]. The first that fits wins; then the letters of the reference */
 const KNOWN = [
   [/AMS1117-3\.3/i, regulator('ams1117', 'AMS1117-3.3')], // these three models are built into the simulator
@@ -129,8 +146,8 @@ const LETTERS = {
   L: simple('L', 1e-18),
   FB: (part, add) => (between(part) ? void add('R', '', between(part), 0.1) : UNKNOWN_PINS),
   F: (part, add) => (between(part) ? void add('R', '', between(part), 0.05) : UNKNOWN_PINS),
-  LED: diode('LED'),
-  D: (part, add) => (/LED/i.test(`${part.value} ${part.footprint}`) ? diode('LED')(part, add) : 'type of diode not known'),
+  LED: led,
+  D: (part, add) => (isLed(part) ? led(part, add) : 'type of diode not known'),
   SW: (part, add) => {
     const nodes = [...new Set(part.pads.map((p) => p.node).filter(Boolean))];
     if (nodes.length !== 2) return UNKNOWN_PINS;
@@ -140,34 +157,42 @@ const LETTERS = {
   J: () => 'connector: add what is plugged in here',
 };
 Object.assign(LETTERS, { MOV: LETTERS.RV, P: LETTERS.J, CN: LETTERS.J });
+/** A connector: what is plugged in there is outside the board, and nothing joins its pins */
+export const isPlug = (ref) => LETTERS[/^[A-Z]*/i.exec(ref)[0].toUpperCase()] === LETTERS.J;
+/** What each part joins without the board's copper, see terminalsOf() in copper-net.js. left: from circuitFromBoard() */
+export const joinsOf = (parts, left) => ({
+  ...Object.fromEntries(parts.map(({ ref }) => [ref, isPlug(ref) ? 'pin' : 'net'])),
+  ...Object.fromEntries(left.map(({ ref, fitted }) => [ref, fitted ? 'pin' : 'none'])),
+});
 const NOT_A_PART = /^(TP|H|MH|FID|G|LOGO)\d*$/i;
 
 // ---- the chip ----
-const C3 = /ESP32-?C3/i;
 const OTHER_CHIP = /ESP-?(01|07|12)|ESP8266|ESP32|STM32|RP2040|RP2350|NRF5|ATMEGA|ATTINY/i;
-const SUPERMINI = ['5V', 'GND', '3V3', 'GPIO4', 'GPIO3', 'GPIO2', 'GPIO1', 'GPIO0', 'GPIO5', 'GPIO6', 'GPIO7', 'GPIO8', 'GPIO9', 'GPIO10', 'GPIO20', 'GPIO21'];
 
-/** 'GPIO10', '3V3', 'GND' or undefined: from the pin's name, else the name KiCad gives an unused pin, else the known board */
+/** 'GPIO10', '3V3', 'EN', 'GND' or undefined: from the pin's name, else the name KiCad gives an unused pin, else the number of the pad */
 function chipPin(chip, pad) {
-  for (const said of [pad.name, /^unconnected-\((.*)-Pad/.exec(pad.net)?.[1].slice(chip.ref.length + 1)]) {
-    const gpio = /(?:^|\W)(?:GP)?IO(\d+)(?!\d)/i.exec(said ?? '');
-    if (gpio) return `GPIO${gpio[1]}`;
+  for (const said of namesOf(chip, pad)) {
+    const pin = pinByName(chip, said);
+    if (pin) return isNamedTwice(chip, pad, pin) ? undefined : pin;
     if (/^\+?3(V3|\.3V)$|^VDD3P3/i.test(said)) return '3V3';
+    if (/^(CHIP_)?(EN|PU)$/i.test(said)) return 'EN';
     if (/^GND$/i.test(said)) return 'GND';
   }
-  return /SuperMini/i.test(chip.id) ? SUPERMINI[pad.number - 1] : undefined;
+  return pinByNumber(chip, pad);
 }
 
 /**
  * board: from readBoard(). chip: the reference of the ESP32-C3 to use, if there are more.
- * -> { text, left: [{ ref, value, why, fitted: is it on the board? }], chip: its reference or null, chips: [reference] }
+ * -> { text, left: [{ ref, value, why, fitted: is it on the board? }], chip: its reference or null, chips: [reference],
+ *      made: Map(reference -> [names of its parts in the circuit]), wired: Map(net -> the chip's pin on it),
+ *      nodes: { net: node }, owners: { name of a line in lower case: reference of its part } }
  */
 export function circuitFromBoard(board, { chip: wanted } = {}) {
   const parts = board.parts
     .map((p) => ({ ...p, id: `${p.value} ${p.fields.MPN ?? ''} ${p.footprint}`, pads: p.pads.map((pad) => ({ ...pad })) }))
     .filter((p) => !NOT_A_PART.test(p.ref) && p.pads.some((pad) => pad.net));
   const isChip = (p) => /^[UMA]/i.test(p.ref);
-  const chips = parts.filter((p) => isChip(p) && C3.test(p.id));
+  const chips = parts.filter(isC3).sort((a, b) => isChip(b) - isChip(a)); // U1 before a socket
   const chip = chips.find((p) => p.ref === wanted) ?? chips[0];
 
   // nets become nodes: without the characters that SPICE uses itself, and no two alike
@@ -188,29 +213,31 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
   const lines = [];
   const left = [];
   const models = new Set();
-  const names = new Set();
+  const made = new Map(chip ? [[chip.ref, ['Vlw_chip']]] : []); // see chipParts() in circuit.js
+  const owners = {}; // the names that are taken, and by which part
   /** Why a part is not on this board at all */
   const absent = (p) => {
-    if (isChip(p) && (C3.test(p.id) || OTHER_CHIP.test(p.id))) return 'another chip, not used here';
+    if (isC3(p) || (isChip(p) && OTHER_CHIP.test(p.id))) return 'another chip, not used here';
     if (p.dnp) return 'not fitted (DNP)';
     const fits = p.fields['Fit with'];
-    return chip && fits && OTHER_CHIP.test(fits) && !C3.test(fits) ? `only for ${fits.replace(/ only$/i, '')}` : undefined;
+    return chip && fits && OTHER_CHIP.test(fits) && !/C3/i.test(fits) ? `only for ${fits.replace(/ only$/i, '')}` : undefined;
   };
   /** Adds the part to the circuit, or says why not */
   const simulate = (p) => {
-    const letters = /^[A-Z]*/i.exec(p.ref)[0].toUpperCase();
+    const letters = reference(p);
     const build = KNOWN.find(([name]) => name.test(`${p.value} ${p.fields.MPN ?? ''}`))?.[1] ?? LETTERS[letters];
     if (!build) return 'type of part not known';
     const add = (letter, suffix, ...rest) => {
       if (letter === '*') return void lines.push(`* ${suffix}`);
       const own = (letters === letter ? p.ref : letter + p.ref).replace(/\W/g, '_') + suffix;
       let name = own;
-      for (let n = 2; names.has(name.toLowerCase()); n++) name = `${own}_${n}`;
-      names.add(name.toLowerCase());
+      for (let n = 2; owners[name.toLowerCase()]; n++) name = `${own}_${n}`;
+      owners[name.toLowerCase()] = p.ref;
       const line = `${name} ${rest.join(' ')}`;
       if (new Set(line.split(' ').slice(1, 3)).size === 1 && letter !== 'X') return name; // both ends on one node
       if (MODELS[rest.at(-1)]) models.add(rest.at(-1));
       lines.push(line);
+      made.set(p.ref, [...(made.get(p.ref) ?? []), name]);
       return name;
     };
     return build(p, add);
@@ -222,17 +249,20 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
     if (why) left.push({ ref: p.ref, value: p.value, why, fitted: !missing });
   }
 
-  const used = new Set(lines.filter((l) => !l.startsWith('*')).flatMap((l) => l.split(' ').slice(1)));
+  // the last word may be a model, and a net may have the same name
+  const used = new Set(lines.filter((l) => !l.startsWith('*')).flatMap((l) => { const words = l.split(' ').slice(1); return MODELS[words.at(-1)] ? words.slice(0, -1) : words; }));
   const pins = new Map();
   for (const pad of chip?.pads ?? []) {
     const pin = pad.net && !/^unconnected-/.test(pad.net) ? chipPin(chip, pad) : undefined;
-    if (/^(GPIO|3V3)/.test(pin) && used.has(pad.node)) pins.set(pin, pad.node);
+    // without a resistor that pulls it up, EN would hold the chip in reset, and that may be a part that is left out
+    const pulled = pin !== 'EN' || lines.some((l) => /^R/.test(l) && l.split(' ').slice(1, 3).includes(pad.node));
+    if (/^(GPIO|3V3|EN)/.test(pin) && used.has(pad.node) && pulled) pins.set(pin, pad.node);
   }
   const rail = pins.get('3V3');
   // a regulator (in out gnd), or a source
-  const made = lines.some((l) => (/^X/.test(l) && l.split(' ')[2] === rail) || (/^V/.test(l) && l.split(' ').slice(1, 3).includes(rail)));
-  if (rail && !made) lines.push('* no part known here makes the 3.3 V, so it is simply there', `V3V3 ${rail} 0 3.3`);
-  const plugs = new Set(parts.filter((p) => LETTERS[/^[A-Z]*/i.exec(p.ref)[0].toUpperCase()] === LETTERS.J).flatMap((p) => p.pads.map((pad) => pad.node)));
+  const supplied = lines.some((l) => (/^X/.test(l) && l.split(' ')[2] === rail) || (/^V/.test(l) && l.split(' ').slice(1, 3).includes(rail)));
+  if (rail && !supplied) lines.push('* no part known here makes the 3.3 V, so it is simply there', `V3V3 ${rail} 0 3.3`);
+  const plugs = new Set(parts.filter((p) => isPlug(p.ref)).flatMap((p) => p.pads.map((pad) => pad.node)));
   const [live, neutral, out] = [/^(LINE|L|LIVE)$/i, /^(NEUTRAL|N)$/i, /^(NO|OUT|LOAD)$/i].map((name) => [...plugs].find((node) => name.test(node)));
   const example = live && neutral
     ? [`* VMAINS ${live} ${neutral} SIN(0 325 50)`, `* RLOAD ${out ?? live} ${neutral} 57.5`]
@@ -249,5 +279,9 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
     left,
     chip: chip?.ref ?? null,
     chips: chips.map((p) => p.ref),
+    made,
+    nodes: Object.fromEntries([...nodes].filter(([net]) => net)),
+    owners,
+    wired: new Map((chip?.pads ?? []).filter((pad) => pad.net).map((pad) => [pad.net, chipPin(chip, pad)]).reverse()),
   };
 }

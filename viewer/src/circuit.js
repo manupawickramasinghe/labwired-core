@@ -2,6 +2,10 @@
 //
 // A pin connects by the name of its node: GPIO8. A circuit with other names, such as one made from a KiCad
 // board, says what belongs together in comments: "* pin GPIO8 = LED" and "* pin 3V3 = VCC".
+// "* pin EN = RESET" is the chip's enable pin: held low, it switches the chip off.
+import { externalDevices, readDevices, withoutPullUp } from './board-devices.js';
+import { colourText } from './own-board.js';
+import { heatParts, wavesOf } from './own-heat.js';
 
 /** The pins of the ESP32-C3 that a circuit can use */
 export const PINS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 19, 20, 21]; // GPIO11 to 17 are used by the flash memory
@@ -16,6 +20,9 @@ const ohmsOf = (gpio) => ({ 2: 68, 3: 68, 4: 68, 5: 68, 18: 17, 19: 17 }[gpio] ?
 // configs/chips/esp32c3.yaml, and the simulator says how much it was in each step. All are taken as resistances at
 // 3.3 V, so that an empty supply gives no current.
 const AMPS = { run: 0.028, send: 0.335, off: 1e-6 };
+// Table 5-4: EN counts as low below a quarter of the supply, and as high above three quarters. Taken at 3.3 V.
+const EN = /^(chip_)?(en|pu)$/i;
+const EN_SWITCH = 'vt=1.65 vh=0.825';
 const RESET_VOLTS = 2.51; // supply_monitor in configs/chips/esp32c3.yaml
 const SEND_SECONDS = 0.001; // about one short frame at 1 Mbit/s
 const DEFAULT_STEP = 1e-5;
@@ -38,6 +45,9 @@ function isTitle(line) {
   return !(/^[DQMJSKEGFHWX]/i.test(name) && /\d/.test(name) && rest.length >= 3);
 }
 
+/** Nodes with such names belong to the copper of a board, see copper-circuit.js. The instruments don't list them */
+export const COPPER_NODE = 'cu_';
+
 /** One long line instead of "+" lines, and comments for what does not count. Line numbers stay as in the file */
 function tidy(text) {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).map((l) => l.trim());
@@ -57,7 +67,7 @@ function tidy(text) {
 }
 
 /** The nodes of one line, and the signal that works a switch */
-function partOf(tokens) {
+export function partOf(tokens) {
   const letter = tokens[0][0].toUpperCase();
   if (letter === 'S') {
     const byName = tokens[4]?.includes('=');
@@ -70,13 +80,14 @@ function partOf(tokens) {
 const isGround = (node) => /^(0|gnd|ground)$/i.test(node);
 
 /**
- * -> { lines, nodes: [name], wires: [name], pins: Map(gpio -> node), supply: node or null, controls: [name], step: seconds, hz }
+ * -> { lines, devices: see board-devices.js, nodes: [name], wires: [name], elements: Map(name in lower case -> words of its line), pins: Map(gpio -> node), supply: node or null, enable: node or null, controls: [name], step: seconds, hz }
  * Only what the page needs to know. The simulator reads the circuit itself, and is the one to say what is wrong in it.
  */
 export function readCircuit(text) {
   const lines = tidy(text);
   const nodes = new Map(); // in lower case -> as first written: SPICE does not mind capitals
   const wires = [];
+  const elements = new Map();
   const controls = new Map();
   const said = [];
   let step = DEFAULT_STEP;
@@ -92,6 +103,7 @@ export function readCircuit(text) {
     if (/^lw_/i.test(tokens[0])) throw new Error(`Line ${i + 1}: names that start with "lw_" are used by the viewer. Please choose another.`);
     const { nodes: own, control } = partOf(tokens);
     for (const node of own) if (!isGround(node) && !nodes.has(node.toLowerCase())) nodes.set(node.toLowerCase(), node);
+    elements.set(tokens[0].toLowerCase(), tokens);
     if (control) controls.set(control.toLowerCase(), control);
     if (/^[VLEHD]/i.test(tokens[0])) wires.push(tokens[0]);
     const sine = /\bsin\s*\(\s*\S+\s+\S+\s+([^\s)]+)/i.exec(code);
@@ -101,6 +113,7 @@ export function readCircuit(text) {
 
   const pins = new Map();
   let supply = null;
+  let enable = null;
   const connect = (gpio, node) => {
     if (!PINS.includes(gpio)) throw new Error(`The ESP32-C3 has no GPIO${gpio} for a circuit. It has GPIO0 to 10 and 18 to 21.`);
     if (pins.has(gpio)) throw new Error(`GPIO${gpio} is connected twice.`);
@@ -112,7 +125,8 @@ export function readCircuit(text) {
     const gpio = /^(?:gpio|io)(\d+)$/i.exec(pin);
     if (gpio) connect(Number(gpio[1]), known);
     else if (SUPPLY.test(pin)) supply = known;
-    else throw new Error(`Line ${line}: "${pin}" is not a pin. Use GPIO8 or 3V3.`);
+    else if (EN.test(pin)) enable = known;
+    else throw new Error(`Line ${line}: "${pin}" is not a pin. Use GPIO8, 3V3 or EN.`);
   }
   if (!said.length) {
     for (const node of nodes.values()) {
@@ -121,7 +135,7 @@ export function readCircuit(text) {
       else if (SUPPLY.test(node)) supply ??= node;
     }
   }
-  return { lines, nodes: [...nodes.values()], wires, pins, supply, controls: [...controls.values()], step, hz };
+  return { lines, devices: readDevices(lines, PINS), nodes: [...nodes.values()], wires, elements, pins, supply, enable, controls: [...controls.values()], step, hz };
 }
 
 /** Parts that stand for one pin: it drives high, drives low or lets go, and has a pull-up and a pull-down */
@@ -139,18 +153,25 @@ const ohms = (amps) => Number((3.3 / amps).toPrecision(4));
  * photoresistor: ohms = r_ref_ohms * (input / reference_lux) ^ -gamma. With gamma 1, that is what is needed here.
  */
 const FOLLOW = { lw_amps: { resistor: 'Rlw_run', r_ref_ohms: ohms(AMPS.run), reference_lux: AMPS.run, gamma: 1, min_lux: AMPS.off / 2, max_lux: 1 } };
-/** The chip as a load on its supply. Below the reset voltage it stops, so a weak supply recovers and it starts again */
-const chipParts = (rail) => [
+/** The chip as a load on its supply. Below the reset voltage it stops, so a weak supply recovers and it starts again.
+ * core: the voltage that the chip works from. EN takes it away, as it does inside the real chip */
+const chipParts = (rail, core, enable) => [
   `Vlw_chip ${rail} lw_chip 0`,
-  `Slw_run lw_chip lw_run ${rail} 0 vt=${RESET_VOLTS} vh=0.05 ron=0.01 roff=1e9`,
+  ...(enable ? [`Slw_en ${rail} ${core} ${enable} 0 ${EN_SWITCH} ron=1 roff=1e12`, `Rlw_core ${core} 0 1meg`] : []),
+  `Slw_run lw_chip lw_run ${core} 0 vt=${RESET_VOLTS} vh=0.05 ron=0.01 roff=1e9`,
   `Rlw_run lw_run 0 ${ohms(AMPS.run)}`,
   `Rlw_off lw_chip 0 ${ohms(AMPS.off)}`,
   `Slw_send lw_chip 0 lw_send ron=${ohms(AMPS.send)} roff=1e12`,
 ];
 
-/** -> { system, circuit }: a description for the simulator, and one for the instruments */
-export function connectCircuit(text) {
-  const { lines, nodes, wires, pins, supply, controls, step, hz } = readCircuit(text);
+/**
+ * -> { system, circuit }: a description for the simulator, and one for the instruments.
+ * leds, warm: of an own board, from partsOf() in own-board.js
+ */
+export function connectCircuit(text, { leds = [], warm = [] } = {}) {
+  const read = readCircuit(text);
+  const { lines, devices, nodes, wires, elements, pins, supply, enable, controls, step, hz } = read;
+  const bare = withoutPullUp(devices, read, number);
   const rail = supply ?? 'lw_rail';
   const inputs = {};
   const outputs = {};
@@ -175,9 +196,10 @@ export function connectCircuit(text) {
   nodes.forEach((node, i) => parts.push(`Rlw_leak${i} ${node} 0 1e12`));
   const fed = Boolean(supply) && supply !== '0';
   if (fed) {
+    const core = enable ? 'lw_core' : supply;
     outputs.lw_vdd = 'board.power.vdd_volts';
-    probes.lw_vdd = `v(${supply})`;
-    parts.push(...chipParts(supply));
+    probes.lw_vdd = `v(${core})`;
+    parts.push(...chipParts(supply, core, enable));
     inputs.lw_send = 'ui.lw_send.on';
     inputs.lw_amps = 'board.chip.current_a';
   }
@@ -185,9 +207,27 @@ export function connectCircuit(text) {
   if (!Object.keys(probes).length) probes.lw_first = `v(${nodes[0]})`; // the simulator wants at least one
 
   const names = new Map([...pins].map(([gpio, node]) => [node, `GPIO${gpio}`]));
-  const seen = [...nodes.map((node) => ['v', node]), ...wires.map((wire) => ['i', wire])].slice(0, MOST_WAVES);
+  const listed = nodes.filter((node) => !node.startsWith(COPPER_NODE));
+  const lamps = leds.filter((led) => elements.has(led.element.toLowerCase()))
+    .map((led) => ({ led: led.ref, label: `${led.ref} LED, ${colourText(led)}`, wire: elements.get(led.element.toLowerCase())[0], visible: led.word !== 'infrared' }));
+  if (fed) elements.set('vlw_chip', ['Vlw_chip', supply, 'lw_chip', '0']);
+  const same = new Map(nodes.map((node) => [node.toLowerCase(), node]));
+  // a piece of copper has nearly the voltage of the net it belongs to, and is not measured itself
+  const netOf = (node) => (node.startsWith(COPPER_NODE) ? node.slice(COPPER_NODE.length).replace(/_\d+$/, '') : node);
+  const hot = heatParts(warm, elements, { number, volts: (node) => (isGround(node) ? null : `board.v(${same.get(netOf(node).toLowerCase())})`), wire: (name) => `board.i(${name})` });
+  // the light of the LEDs comes first, and the rest as far as there is room
+  const lit = new Set(lamps.map(({ wire }) => wire));
+  const all = [...listed.map((node) => ['v', node]), ...wires.map((wire) => ['i', wire])];
+  const first = all.filter(([kind, name]) => kind === 'i' && lit.has(name));
+  const kept = new Set([...new Set([...first, ...all])].slice(0, MOST_WAVES));
+  const seen = all.filter((wave) => kept.has(wave));
   // the voltages that must not be too high for the chip, also in a circuit with too many nodes to show them all
   const limits = [...(supply ? [[supply, 'Supply of the chip']] : []), ...[...pins].map(([gpio, node]) => [node, `GPIO${gpio}`])].filter(([node]) => node !== '0');
+  // the output of a regulator is measured inside its model, which costs the solver nothing
+  const inside = [...wavesOf(hot)].filter((name) => name.includes('#')).map((name) => name.replace(/^board\./, ''));
+  const trace = [...new Set([...seen.map(([kind, name]) => `${kind}(${name})`), ...limits.map(([node]) => `v(${node})`), ...(fed ? ['i(Vlw_chip)'] : []), ...inside])];
+  const period = hz >= 20 && hz <= 1000 ? hz : 500; // the meters look at one period of this
+  const heat = hot.filter((part) => [...wavesOf([part])].every((name) => trace.includes(name.replace(/^board\./, '')))).map((part) => ({ ...part, seconds: 1 / period }));
   const label = (node) => (names.has(node) && names.get(node).toLowerCase() !== node.toLowerCase() ? `${node} (${names.get(node)})` : node);
   const shown = (kind) => seen.filter(([k]) => k === kind).map(([k, name]) => [`board.${k}(${name})`, k === 'v' ? label(name) : name]);
   const board = {
@@ -196,22 +236,25 @@ export function connectCircuit(text) {
     step_ns: Math.round(Math.min(Math.max(step, 1e-6), 1e-4) * 1e9),
     inputs,
     outputs,
-    config: { netlist_text: [...lines, ...parts, '.end'].join('\n'), vdd: 3.3, substeps: 1, ...(fed ? { photoresistors: FOLLOW } : {}), probes, trace: [...new Set([...seen.map(([kind, name]) => `${kind}(${name})`), ...limits.map(([node]) => `v(${node})`), ...(fed ? ['i(Vlw_chip)'] : [])])] },
+    config: { netlist_text: [...lines, ...parts, '.end'].join('\n'), vdd: 3.3, substeps: 1, ...(fed ? { photoresistors: FOLLOW } : {}), probes, trace },
   };
   const pin = [...pins.values()].find((node) => node !== '0') ?? nodes[0];
-  const other = nodes.find((node) => node !== pin && node !== supply && !names.has(node));
+  const other = listed.find((node) => node !== pin && node !== supply && !names.has(node));
   return {
     // JSON is YAML too
-    system: JSON.stringify({ name: 'own-circuit', chip: 'esp32c3', external_devices: [], cosim_models: [board] }),
+    system: JSON.stringify({ name: 'own-circuit', chip: 'esp32c3', external_devices: externalDevices(devices), cosim_models: [board] }),
     circuit: {
       buttons: [...controls.map((name) => {
         const press = /^press_?/i.test(name);
         return { label: press ? `Press ${name.replace(/^press_?/i, '') || 'button'}` : name, signal: `ui.${name}.on`, ...(press ? { seconds: 0.1 } : { stays: true }) };
       }), ...(fed ? [{ label: 'Wi-Fi burst: 335 mA for 1 ms', signal: 'ui.lw_send.on', seconds: SEND_SECONDS }] : [])],
-      lamps: [],
-      supply: fed ? { volts: 3.3 } : undefined,
+      devices,
+      bare,
+      lamps: lamps.map((lamp) => ({ ...lamp, wire: `board.i(${lamp.wire})` })),
+      supply: fed ? { volts: 3.3, enable: Boolean(enable) } : undefined,
       limits: limits.map(([node, name]) => [`board.v(${node})`, name]),
-      hz: hz >= 20 && hz <= 1000 ? hz : 500, // the meters look at one period of this
+      heat: heat.length ? heat : undefined,
+      hz: period,
       nodes: shown('v'),
       wires: [...(fed ? [['board.i(Vlw_chip)', 'The chip']] : []), ...shown('i')],
       meters: [{ unit: 'V', red: `board.v(${pin})`, mode: 'dc' }],

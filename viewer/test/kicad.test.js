@@ -9,7 +9,7 @@ const part = (ref, value, footprint, pads, more = '') => `(footprint "lib:${foot
   (property "Reference" "${ref}" (at 0 0)) (property "Value" "${value}" (at 0 0)) ${more}
   ${Object.entries(pads).map(([n, net]) => `(pad "${n}" smd rect (at 0 0) (size 1 1) (layers "F.Cu") ${[net].flat()[0] ? `(net "${[net].flat()[0]}")` : ''} ${Array.isArray(net) ? `(pinfunction "${net[1]}")` : ''})`).join('\n')})`;
 const board = (...parts) => readBoard(`(kicad_pcb (version 20260206) (title_block (title "Test")) ${parts.join('\n')})`);
-const chip = (pads = {}, more) => part('U1', 'ESP32-C3 SuperMini', 'module', { 2: 'GND', 3: '+3V3', 14: 'RELAY', ...pads }, more);
+const chip = (pads = {}, more) => part('U1', 'ESP32-C3 SuperMini', 'module', { 2: 'GND', 3: '+3V3', 6: 'unconnected-(U1-IO2-Pad6)', 9: 'unconnected-(U1-IO5-Pad9)', 14: 'RELAY', ...pads }, more);
 const from = (...parts) => circuitFromBoard(board(...parts));
 const lines = (text) => text.split('\n').filter((l) => !l.startsWith('*'));
 
@@ -27,22 +27,32 @@ test('a pad number that is there twice counts once, and may not have two nets', 
   const twice = (net) => `(kicad_pcb (footprint "a:b" (property "Reference" "J1") (pad "1" smd rect (net "GND")) (pad "1" smd rect (net "${net}"))))`;
   assert.equal(readBoard(twice('GND')).parts[0].pads.length, 1);
   assert.throws(() => readBoard(twice('VCC')), /J1 has two pads with the number 1 on different nets: GND and VCC/);
+  // KiCad's own names for unused pads differ, and a pad in use wins over one that is not
+  const spare = (a, b) => readBoard(`(kicad_pcb (footprint "a:b" (property "Reference" "U2") (pad "1" smd rect (net "${a}")) (pad "1" smd rect (net "${b}"))))`).parts[0].pads.map((p) => p.net);
+  const [one, two] = ['unconnected-(U2-D0-Pad1)', 'unconnected-(U2-D0-Pad1)_1'];
+  assert.equal(spare(one, two).length, 1);
+  assert.deepEqual([spare(one, 'SDA'), spare('SDA', two), spare('SDA', '')], [['SDA'], ['SDA'], ['SDA']]);
 });
 
 test('another kind of file, or half a file, says what to open', () => {
   assert.throws(() => readBoard('(kicad_sch (version 1))'), /schematic.*\.kicad_pcb/);
   for (const text of ['', 'hello', '(kicad_pcb (version 1)', '(module x)']) assert.throws(() => readBoard(text), /not a whole KiCad board/);
+  const old = (version, part) => `(kicad_pcb (version ${version}) (host pcbnew "(5.1.9)") (${part} "a:b" (layer F.Cu) (at 1 2) (fp_text reference U1 (at 0 0))))`;
+  assert.throws(() => readBoard(old(20171130, 'module')), /saved by KiCad 5 or older.*6 or later/);
+  assert.equal(readBoard(old(20210606, 'footprint')).parts[0].ref, 'U1'); // a test version of KiCad 6 can be read
 });
 
 test('values are read as people write them on a schematic', () => {
   for (const [text, value] of [['10k', 1e4], ['4k7', 4700], ['4R7', 4.7], ['0R', 0], ['4.7M', 4.7e6], ['2M2', 2.2e6], ['100n C0G', 1e-7], ['47u 10V', 4.7e-5], ['100p Y2', 1e-10], ['4u7', 4.7e-6], ['0.1uF', 1e-7], ['10 µF', 1e-5], ['1 kΩ', 1000], ['220 ohm', 220], ['1,5k', 1500], ['100', 100], ['100n/50V', 1e-7], ['10m', 0.01], ['600R@100MHz', 600]]) assert.equal(readValue(text), value, text);
-  for (const text of ['', 'LED', '5mm', 'DNP', 'x10k']) assert.equal(readValue(text), null, text);
+  for (const [text, value] of [['0.1uf', 1e-7], ['4.7uf/25V', 4.7e-6], ['10UF', 1e-5], ['9.9U', 9.9e-6], ['100N', 1e-7], ['22PF', 2.2e-11], ['4U7', 4.7e-6], ['10uh', 1e-5], ['4.7mH', 4.7e-3], ['10k_1%', 1e4], ['5.1k_0402', 5100], ['100n_0402_X7R_16V', 1e-7], ['10k,1%', 1e4], ['4k7_1%', 4700], ['10k±1%', 1e4], ['100R_1%', 100], ['100 1%', 100]]) assert.equal(readValue(text), value, text);
+  // sizes, part numbers, voltages, frequencies and codes are not values
+  for (const text of ['', 'LED', '5mm', 'DNP', 'x10k', '0402_100n', '0603 10k', '1206 100n', '0805', '1206', '1_2', '1N4148', '2N7002', '2N3904', '1N5819_SOD', '3.3V', '3V3', '16V_100n', '12MHz', '8mhz', '32.768kHz', '10MF', '10kF', '2x10k', '100n0402', '74HC14', '24C32', 'R10', 'R10k', 'CRCW060310K0FKEA', '10kk', '10uFF', '1.2.3k', '-10k', '1e3', '10k5k']) assert.equal(readValue(text), null, text);
 });
 
 test('the pins of the chip: by name, by the name of an unused net, or by the known board', () => {
   const pinsOf = (text) => [...readCircuit(text).pins];
   const load = (net, i = 1) => part(`R${i}`, '1k', 'R_0603', { 1: net, 2: 'GND' });
-  assert.deepEqual(pinsOf(from(chip({ 5: 'V' }), load('RELAY'), load('V', 2)).text), [[3, 'V'], [10, 'RELAY']]); // the SuperMini's own table
+  assert.deepEqual(pinsOf(from(chip({ 5: 'V' }), load('RELAY'), load('V', 2)).text), [[3, 'V'], [10, 'RELAY']]); // unused pins with names prove how it is numbered
   const module = part('U1', 'ESP32-C3-MINI-1', 'x', { 1: 'GND', 3: ['+3V3', '3V3'], 6: ['LED', 'GPIO8/IO8'], 7: ['TX', 'U0TXD/GPIO21'], 8: ['EN', 'EN'], 9: 'unconnected-(U1-IO5-Pad9)' });
   assert.deepEqual(pinsOf(from(module, load('LED'), load('TX', 2), load('+3V3', 3)).text), [[8, 'LED'], [21, 'TX']]);
   assert.equal(readCircuit(from(module, load('LED'), load('TX', 2), load('+3V3', 3)).text).supply, '+3V3');
@@ -50,6 +60,11 @@ test('the pins of the chip: by name, by the name of an unused net, or by the kno
 
 test('a pin that nothing else is connected to does not stop the circuit', () => {
   const { text } = from(chip({ 5: 'LONELY' }), part('R1', '1k', 'R_0603', { 1: 'RELAY', 2: 'GND' }));
+  assert.deepEqual([...readCircuit(text).pins], [[10, 'RELAY']]);
+});
+
+test('a net called LED is not mixed up with the model of an LED', () => {
+  const { text } = from(chip({ 5: 'LED' }), part('D1', 'red', 'LED_0603', { 1: 'GND', 2: 'RELAY' }));
   assert.deepEqual([...readCircuit(text).pins], [[10, 'RELAY']]);
 });
 

@@ -12,7 +12,7 @@ npm test           # board logic
 npx playwright install chromium && npm run build && npm run e2e   # the page itself
 ```
 
-Drag to turn the board, *Turn over* for its other side, scroll to zoom, point at a part to see its name.
+Drag to turn the board, *Turn over* for its other side, scroll to zoom, point at a part to see its name. While a program runs, press and hold the buttons of the board with the mouse or a finger, or reach them with Tab and hold Space.
 
 The start page lists the projects and the boards. Each has its own address, such as `#/espurna-v2` or `#/board/esp32-s3-supermini`. Programs run on the ESP32-C3 for now; on the other boards you can look around and set pins by hand. In the workbench, *Project*, *Serial* and *Instruments* fold away to give the board more room, and *Settings* has the appearance and the 3D detail.
 
@@ -26,11 +26,28 @@ Press **Open file…** or drop the file on the page. It never leaves your browse
 |---|---|
 | Arduino IDE (ESP32 core 3) | Sketch > Export Compiled Binary, then the file ending in `.merged.bin` |
 | ESP-IDF | Run `idf.py merge-bin`, then `build/merged-binary.bin` |
+| Zephyr | `build/zephyr/zephyr.bin`, if it was built without MCUboot. Its start-up was seen to work, no more than that |
 | No operating system | The `.elf` file |
 
 It has to be built for the ESP32-C3. ESP-IDF and Arduino programs start from Espressif's own boot ROM, which takes about a quarter of a second of chip time, or some seconds here.
 
-Without a circuit, only the chip is simulated. A pin that nothing drives reads low, so a button that needs an outside pull-up looks pressed, and the analog inputs give fixed values. The next section adds a circuit.
+Without a circuit, only the chip and the two buttons of the ESP32-C3 SuperMini are simulated. *BOOT* pulls GPIO9 low. *RST* stops the chip as long as you hold it, and then starts it afresh. Holding BOOT during a reset does not start the chip's download mode here. A pin that nothing drives reads low, so a button that needs an outside pull-up looks pressed, and the analog inputs give fixed values. The next section adds a circuit.
+
+## Importing a project from GitHub
+
+On the start page, under **Import from GitHub**, paste a link to a public repository with a KiCad board, and a second one if the program is somewhere else. `owner/repository` is enough, and a link to a branch, a folder or a file works too. If there is one board and one program for the ESP32-C3, they open by themselves. If there are more, you choose. The page looks into up to 8 boards and offers those with an ESP32-C3 first.
+
+![Choosing a board and a program from two repositories](docs/import.jpg)
+
+- **A program is recognised by its contents**, not by its name. If a repository holds what a PlatformIO or ESP-IDF build leaves behind, the page joins the bootloader, the partition table and the app into the one file that the chip needs.
+- **Source code is not compiled here.** The page says what kind of project it is and shows the commands that make the right file on your own computer, with the Docker images of ESP-IDF and ESPHome, PlatformIO or arduino-cli. Then open that file, and the board that was found is kept. These commands run the project's own build scripts, so use them only for a project that you trust.
+- **Files of a release** are listed as links. GitHub does not let other pages read them, so you download and open them yourself.
+- **The address can be shared.** It names the files and their exact commit, such as `#/import?hw=owner/repo/board.kicad_pcb@<commit>&fw=…`, so it opens the same files later. If you change the circuit, it is your own project and has no such address.
+- **A `.zip` or a folder** from your computer works the same way, also for a private project. Nothing of it leaves your browser.
+
+What leaves your browser: requests to `api.github.com` for the list of files and releases, and to `raw.githubusercontent.com` for the files themselves. They name the repository and nothing about you, but GitHub sees your IP address, as when you visit its site. The page sends nothing else, and asks nothing before you press *Import* or open such an address.
+
+Limits: GitHub answers 60 questions an hour without an account, and an import takes two or three for each repository. An address that names the files takes none. Of many programs, only the 24 likeliest are looked into. Files kept in Git LFS, boards over 64 MB and private repositories have to come from your computer.
 
 ## Your own circuit
 
@@ -46,6 +63,8 @@ It is a SPICE circuit, one part a line. The page connects it to the chip:
 | A node `3V3` (also `+3V3`, `V33`) | The chip's supply. Below about 2.51 V the chip is held in reset |
 | Node `0` or `GND` | Ground |
 | `* pin GPIO8 = RELAY` | For other node names. If a circuit has such lines, only they count |
+| `* pin EN = RESET` | The chip's enable pin. Below a quarter of the supply it switches the chip off, and above three quarters the chip starts from its boot ROM. It needs a pull-up resistor in the circuit |
+| `* device U2 = bme280 sda=GPIO6 scl=GPIO7 address=0x76` | A sensor or display on the I2C bus. Without an address it has its usual one |
 | `S1 GPIO9 0 press_BOOT ron=0.05 roff=1e9` | A button *Press BOOT* on the page |
 | `S2 a b heavy_load ron=10 roff=1e9` | A switch *heavy_load* that stays on until the next click |
 | `V2 a b 0` | A wire whose current you can measure |
@@ -55,13 +74,60 @@ A pin drives through a resistance and takes its current from the supply node, so
 
 **From a KiCad board.** Open the `.kicad_pcb` file of a board with an ESP32-C3. The page reads the parts, their values and what they are connected to, and turns them into such a circuit. The pins of the chip connect by themselves. The editor then lists the parts that are *not* simulated, with the reason, and you add what is plugged in from outside, such as `VMAINS LINE NEUTRAL SIN(0 325 50)`.
 
-It knows resistors, capacitors, coils, ferrite beads, fuses, push buttons, common diodes, LEDs and small transistors, and AMS1117, MCP1700, MCP6001, BAV199DW, ACS712, HLK-PM01 and SRD-05VDC. Anything else is left out and listed, never guessed. To teach it a part, add it to `src/kicad-parts.js`. Part models are typical values from datasheets, not the makers' own models. The tracks count as perfect wires.
+**Which pin is which.** The names of the pins in the board file decide. Many files have none. Then the page goes by the pad numbers of the XIAO ESP32-C3, the ESP32-C3-WROOM-02, the ESP32-C3-MINI-1 and the bare chip, from the makers' own tables (named in `src/kicad-chip.js`), but only if ground is where the table has it and no name says otherwise. A SuperMini is numbered in many ways. Ground and 3.3 V show how the row with GPIO0 to GPIO4 runs, and for the row with GPIO5 to GPIO21 the board file has to name at least one of its pins. A pin that is not certain stays unconnected.
+
+The value of a part says which chip it is, not its footprint. Files of KiCad 5 have to be opened and saved in a newer KiCad first.
+
+It knows resistors, capacitors, coils, ferrite beads, fuses, push buttons, common diodes, LEDs and small transistors, and AMS1117, MCP1700, MCP6001, BAV199DW, ACS712, HLK-PM01 and SRD-05VDC. Anything else is left out and listed, never guessed. To teach it a part, add it to `src/kicad-parts.js`. Part models are typical values from datasheets, not the makers' own models. The tracks count as perfect wires until you ask for their [copper](#the-copper).
 
 The board itself is shown in 3D: its real outline, holes, tracks, pads and lettering on both sides. Its parts are simple blocks in the right place, with the size drawn in the footprint and a usual height, because the file only names the exact 3D models. Point at one for its name. Parts that are not fitted are not shown.
 
 ![The ESPurna-H v2 board, opened from its KiCad file, with its heater on](docs/own-board.jpg)
 
+**Its LEDs, buttons and temperatures.**
+
+![A small KiCad board with three lit LEDs and a button held down](docs/own-parts.jpg)
+
+- **LEDs** light from the simulated current through them, not from a pin, so an LED the wrong way round stays dark. *Controls* shows the current. The colour comes from a word such as *red* in the value, a colour field, the footprint or the description; otherwise the LED is white, and the page says that its colour is not known. The brightness follows the average current since the last picture, so fast PWM looks dim. 20 mA is full brightness, and the curve below that is a choice for the screen, not a measurement. LEDs with more pins, such as RGB LEDs or a WS2812, stay dark.
+- **Push buttons** (`SW1`) can be pressed and held on the 3D board, or clicked under *Controls*. A button between `EN` and ground resets the chip if the board has a pull-up resistor on EN.
+- **Heat** colours a part by its estimated temperature. The power comes from the simulated voltage and current; the degrees per watt come from datasheets, listed in [own-heat.js](src/own-heat.js). It knows chip resistors from 0402 to 2512, LEDs in 0603, diodes in SOD-123 and SMA, AMS1117, MCP1700, the coil of the SRD-05VDC relay and ACS712. For the chip, and for LEDs and diodes of other sizes, only the power is shown. Transistors, fuses, capacitors and all other parts stay grey, because their losses are not known.
+
+**Its sensors and displays.**
+
+![A display and sensors on a small KiCad board, read by a real program](docs/board-sensors.jpg)
+
+The page follows SDA and SCL of a known part through the nets of the board to the pins of the chip, also through a small resistor, reads its address from its address pin, and adds LabWired's model of it. It writes that as a line in the circuit, where you can change it. *Sensors and displays* has a control for every measured value and the picture of each display, which is also on the part in 3D. Which way up the picture is there is taken from the way the part is turned.
+
+- **Known:** BME280, BMP280, BME680, SHT30, SHT31, SHT4x, AHT20, DHT20, SCD40, SCD41, SGP40, SGP41, SPS30, ENS160, MPU-6050, MPU-9250, ICM-42688, ICM-20948, BMI160, BMI270, BNO055, ADXL345, BH1750, VEML7700, TSL2591, VL53L0X, MLX90614, AS5600, DS3231, TMP117, and displays with SSD1306, SSD1309 or SH1107. With real programs, seven of them were tested: BME280, SCD41, SGP41, SPS30, VEML7700, MLX90614 and SSD1306.
+- **What fails here as on the real board:** SDA and SCL swapped, connected to other pins than the program uses, or another address. The program does not find the part.
+- **What the simulator cannot notice:** missing pull-up resistors, a part without supply, and a short on the bus. The page says when it finds no pull-up resistor on SDA or SCL.
+- **Not simulated:** parts connected by SPI; WS2812 and similar LEDs, because the simulator's ESP32-C3 does not send their data signal; and parts without a model, such as LIS3DH and SHTC3. They stay in the list of parts that are not simulated, with the reason.
+
+*Serial* shows UART0, and also what a program says only on the chip's own USB port, as most Arduino sketches for small ESP32-C3 boards do.
+
 The ESPurna-H v2 board opened this way gives the same readings as the circuit drawn by hand, within 1 %. A test checks this with the board's real file and firmware.
+
+### The copper
+
+For a board from a KiCad file, *Copper* in the instruments panel lists what its tracks, vias and filled areas resist, and while a program runs also the voltage and power they lose. Tick *Copper* above the board to see where the current is: the parts step aside, and the copper takes the colour of its current for each mm² of its cross-section.
+
+![The copper of the ESPurna-H v2 board with a 4 A heater on](docs/copper.jpg)
+
+| | How it is worked out |
+|---|---|
+| Tracks and arcs | Length over width and thickness, in copper at 20 °C (1.724 µΩ cm). The thickness is that of the board's stackup, or 35 µm if the file has none, and the page says so |
+| Vias | A tube 20 µm thick, as long as the board between two layers |
+| Filled areas | The polygons saved in the file, on a grid of squares of 0.1 mm, or larger ones for a large area. On the ground area of the ESPurna board, with squares of 0.16 mm, that is within 7 % of a grid four times as dense. An area that is not filled in the file is reported, not guessed: press B in KiCad and save |
+| Pads | Perfect conductors, and so is the copper under them. Pads of one part on one net count as joined inside the part, except in a connector or a part that is not simulated |
+| Currents | From the simulator for sources, coils and diodes, from the voltage for resistors and capacitors, and otherwise because the currents at a node add up to zero. A net with a current that does not follow says so |
+| What you added to the circuit | Counts as on the connector of the net: the first line on its first pin, the next on its next |
+| Warming | IPC-2221, for the place with the most current for its size. A rule of thumb for one long track in still air: a short narrow place stays cooler, two warm layers above each other get warmer |
+
+*Put this copper into the circuit* adds the resistances to the simulation from the next start. The simulator solves at most 128 unknowns, and each part on a net costs one, so only nets that have lost 1 mV or more so far go in, the largest loss first, as long as there is room. The page names them. So run the program once with everything switched on, tick the box and press *Restart*.
+
+Checked against hand calculations: a track, two side by side, a via, a square sheet, the published 0.559 squares for the corner of an L, and the path of the load current through the ESPurna-H v2 board, plug to sensor to relay to plug and back. At 16 A that path loses 0.74 W both ways; its four parts agree within 8 %.
+
+Left out: solder on the copper, warm copper (0.4 % more for each degree), etching, the skin effect, parts and their contacts, and the way current spreads inside a pad, a via or a wide track where a narrow one meets it. None of this shows that a board is safe on mains.
 
 **The chip's own current** flows from the supply node too, so you can see whether a regulator, cable or capacitor is good enough. The ammeter calls it *The chip*. *Wi-Fi burst* adds what the radio takes while it sends. Try this circuit with an ESP-IDF or Arduino program: the burst resets the chip. Then add `C1 3V3 0 1000u ic=3.2`, and it survives.
 
@@ -112,7 +178,7 @@ Limits:
 
 ![The chip held in reset](docs/supply.jpg)
 
-**Temperature.** For four parts of the ESPurna board, the page works out the power from the running circuit and the datasheets, and from that the temperature the part settles at. Set the air temperature yourself. The figures and their sources are in [heat.js](projects/espurna-v2/heat.js). They are estimates: "or more" means that a cause of heat has no figure, or that the figure is for a board that cools better. The parts don't warm each other. Tick *Heat* above the board to see the temperatures as colours; parts without a figure stay grey.
+**Temperature.** For four parts of the ESPurna board, the page works out the power from the running circuit and the datasheets, and from that the temperature the part settles at. Set the air temperature yourself. The figures and their sources are in [heat.js](projects/espurna-v2/heat.js). They are estimates: "or more" means that a cause of heat has no figure, or that the figure is for a board that cools better. The parts don't warm each other. Tick *Heat* above the board to see the temperatures as colours; parts without a figure stay grey. Your own KiCad board has the same view.
 
 ![Heat view](docs/heat.jpg)
 
@@ -127,8 +193,21 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/programs.js` | The example, and files that people open |
 | `src/circuit.js` | Reads a circuit file and connects it to the chip's pins |
 | `src/kicad.js`, `src/kicad-parts.js`, `src/sexpr.js` | Turn a KiCad board into a circuit |
+| `src/kicad-chip.js` | Finds the ESP32-C3 on a KiCad board, and which pin is behind which pad |
 | `src/kicad-shape.js`, `src/kicad-draw.js`, `src/kicad-model.js` | Turn a KiCad board into a 3D model |
-| `src/firmware.js` | Tells what kind of file it is, or what to do instead |
+| `src/own-board.js`, `src/own-heat.js` | What the LEDs, buttons and warm parts of a KiCad board are |
+| `src/board-devices.js` | Finds the sensors and displays of a board, and their place on the I2C bus |
+| `src/display.js` | Draws the picture of a display |
+| `src/press.js` | Which buttons of the 3D board can be pressed, and what a press does |
+| `src/kicad-copper.js`, `src/copper-net.js`, `src/plane.js` | Read the copper of a KiCad board, and work out its resistance between pads |
+| `src/copper-loss.js`, `src/copper.worker.js` | What currents lose in the copper, off the page's own thread |
+| `src/copper-circuit.js` | Which current flows into which pad, and the circuit with the copper in it |
+| `src/copper-panel.js` | The list of nets in the instruments panel |
+| `src/firmware.js` | Tells what kind of file it is, or what to do instead. Joins the parts of a program |
+| `src/import.js` | The import on the start page |
+| `src/github.js` | Checks links and addresses, and gets files from public repositories |
+| `src/files.js` | The same for a `.zip` or a folder |
+| `src/candidates.js` | Finds the boards, the programs and the source code in a list of files |
 | `src/instruments.js` | The panel with the meters and the oscilloscope |
 | `src/limits.js` | Finds voltages that a real chip could not take |
 | `src/supply.js` | What the supply does to the chip, in words |
