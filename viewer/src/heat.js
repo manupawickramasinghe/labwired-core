@@ -4,9 +4,16 @@ import { reading } from './waves.js';
 const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
 const times = (a, k) => [a[0] * k, a[1] * k];
 
-/** Power of one cause of heat in watts, or null while it is not known yet */
-function watts(cause, waves, level) {
+/** Power of one cause of heat in watts, or null while it is not known yet. seconds: how much has to be seen for that */
+function watts(cause, waves, level, seconds) {
   if (cause.gpio !== undefined && level(cause.gpio) !== 1) return [0, 0];
+  if (cause.across) {
+    if (!waves?.samples.length || waves.end - waves.samples[0].t < seconds * 0.98) return null;
+    const { across: [a, b], ohms, wire, amps } = cause;
+    if (amps) return times(amps, Math.max(0, waves.average([a, b], (x, y) => x - y)));
+    const w = wire ? Math.abs(waves.average([a, b, wire], (x, y, i) => (x - y) * i)) : waves.average([a, b], (x, y) => (x - y) ** 2) / ohms;
+    return [w, w];
+  }
   if (cause.wire) {
     const amps = waves?.samples.length ? reading(waves, { red: cause.wire, mode: 'rms' }) : null;
     return amps === null ? null : times(cause.ohms, amps * amps);
@@ -15,14 +22,15 @@ function watts(cause, waves, level) {
 }
 
 /**
- * part: { causes: [{ watts } or { wire, ohms }, either with gpio: only while that pin is high], perWatt?, atLeast? }
+ * part: { causes, perWatt?, atLeast?, seconds? }. A cause is { watts } or { wire, ohms }, either with gpio: only while
+ * that pin is high. Or, between two nodes, { across, ohms }, { across, wire } or { across, amps }
  * perWatt: degrees above the air for each watt. Without it, only the power is known.
  * -> { watts, celsius } with null for what is not known
  */
 export function heatOf(part, waves, level, air) {
   let sum = [0, 0];
   for (const cause of part.causes) {
-    const w = watts(cause, waves, level);
+    const w = watts(cause, waves, level, part.seconds ?? 0.02);
     if (!w) return { watts: null, celsius: null };
     sum = add(sum, w);
   }
@@ -31,7 +39,7 @@ export function heatOf(part, waves, level, air) {
 
 const span = ([low, high], digits) => (low.toFixed(digits) === high.toFixed(digits) ? low.toFixed(digits) : `${low.toFixed(digits)} to ${high.toFixed(digits)}`);
 
-export const powerText = (w) => (w ? (w[1] < 1 ? `${span(times(w, 1000), 0)} mW` : `${span(w, 2)} W`) : '–');
+export const powerText = (w) => (w ? w[1] > 0 && w[1] < 0.0005 ? 'under 1 mW' : (w[1] < 1 ? `${span(times(w, 1000), 0)} mW` : `${span(w, 2)} W`) : '–');
 export const degreesText = (part, c) => (c ? `${part.atLeast ? `${c[0].toFixed(0)} °C or more` : `${span(c, 0)} °C`}` : part.perWatt ? '–' : 'not known');
 
 // Dark to bright, so that it also reads without seeing colours: 20, 40, 60, 80 and 100 °C

@@ -63,6 +63,11 @@ test('a pin that nothing else is connected to does not stop the circuit', () => 
   assert.deepEqual([...readCircuit(text).pins], [[10, 'RELAY']]);
 });
 
+test('a net called LED is not mixed up with the model of an LED', () => {
+  const { text } = from(chip({ 5: 'LED' }), part('D1', 'red', 'LED_0603', { 1: 'GND', 2: 'RELAY' }));
+  assert.deepEqual([...readCircuit(text).pins], [[10, 'RELAY']]);
+});
+
 test('without a known regulator the 3.3 V is simply there, and the circuit says so', () => {
   const user = part('R1', '1k', 'R', { 1: '+3V3', 2: 'GND' });
   assert.match(from(chip(), user).text, /\* no part known here makes the 3.3 V.*\nV3V3 \+3V3 0 3.3\n/);
