@@ -1,0 +1,231 @@
+// Reads a SPICE circuit from a file, and connects it to the pins of the ESP32-C3.
+//
+// A pin connects by the name of its node: GPIO8. A circuit with other names, such as one made from a KiCad
+// board, says what belongs together in comments: "* pin GPIO8 = LED" and "* pin 3V3 = VCC".
+
+const PINS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 19, 20, 21]; // GPIO11 to 17 are used by the flash memory
+const ADC = [0, 1, 2, 3, 4];
+const SUPPLY = /^\+?(3v3|3\.3v|v3v3|v33|vdd3v3)$/i;
+// From the ESP32-C3 datasheet v2.5. Table 5-4: 45 kohm pull resistors; with its strongest setting (40 mA) a pin gives
+// 40 mA at 0.66 V below the supply and takes 28 mA at 0.495 V, about 17 ohm. Table 2-1, note 4: the strength that
+// each pin starts with. A pin of 20 mA is taken as twice the resistance, and one of 10 mA as four times.
+const PULL_OHMS = 45_000;
+const ohmsOf = (gpio) => ({ 2: 68, 3: 68, 4: 68, 5: 68, 18: 17, 19: 17 }[gpio] ?? 34);
+const DEFAULT_STEP = 1e-5;
+const MOST_WAVES = 64;
+const NODES = { R: 2, C: 2, L: 2, V: 2, I: 2, D: 2, K: 0, F: 2, H: 2, W: 2, Q: 3, J: 3, M: 4, E: 4, G: 4 };
+const SCALES = { meg: 1e6, t: 1e12, g: 1e9, k: 1e3, m: 1e-3, u: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 };
+
+/** "10u" -> 0.00001; null if it is not a number */
+export function number(text = '') {
+  const [, digits, scale] = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(meg|[tgkmunpf])?[a-z]*$/i.exec(text) ?? [];
+  return digits === undefined ? null : Number((Number(digits) * (SCALES[scale?.toLowerCase()] ?? 1)).toPrecision(15));
+}
+
+/** SPICE takes the first line as a title. LabWired's own circuits may start with a part, so look at what it says */
+function isTitle(line) {
+  const [name, ...rest] = line.split(/\s+/);
+  if (/^[*.+]/.test(name)) return false;
+  if (/^[RCL]/i.test(name)) return number(rest[2]) === null;
+  if (/^[VI]/i.test(name)) return number(rest[2]) === null && !/^(dc|ac|sin|pulse|pwl|exp|sffm|am)\b/i.test(rest[2] ?? '');
+  return !(/^[DQMJSKEGFHWX]/i.test(name) && /\d/.test(name) && rest.length >= 3);
+}
+
+/** One long line instead of "+" lines, and comments for what does not count. Line numbers stay as in the file */
+function tidy(text) {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).map((l) => l.trim());
+  const first = lines.findIndex(Boolean);
+  if (first !== -1 && isTitle(lines[first])) lines[first] = `* ${lines[first]}`;
+  let last = -1;
+  lines.forEach((line, i) => {
+    if (line.startsWith('+')) {
+      if (last === -1) throw new Error(`Line ${i + 1} continues a line, but there is none before it.`);
+      lines[last] += ` ${line.slice(1).trim()}`;
+      lines[i] = '*';
+    } else if (/^\.end\b/i.test(line)) {
+      lines[i] = '* .end'; // the pins come after it
+    } else if (line && !line.startsWith('*')) last = i;
+  });
+  return lines;
+}
+
+/** The nodes of one line, and the signal that works a switch */
+function partOf(tokens) {
+  const letter = tokens[0][0].toUpperCase();
+  if (letter === 'S') {
+    const byName = tokens[4]?.includes('=');
+    return { nodes: tokens.slice(1, byName ? 3 : 5), control: byName ? tokens[3] : undefined };
+  }
+  if (letter === 'X') return { nodes: tokens.slice(1, tokens.findLastIndex((t) => !t.includes('='))) };
+  return { nodes: tokens.slice(1, 1 + (NODES[letter] ?? 0)) };
+}
+
+const isGround = (node) => /^(0|gnd|ground)$/i.test(node);
+
+/**
+ * -> { lines, nodes: [name], wires: [name], pins: Map(gpio -> node), supply: node or null, controls: [name], step: seconds, hz }
+ * Only what the page needs to know. The simulator reads the circuit itself, and is the one to say what is wrong in it.
+ */
+export function readCircuit(text) {
+  const lines = tidy(text);
+  const nodes = new Map(); // in lower case -> as first written: SPICE does not mind capitals
+  const wires = [];
+  const controls = new Map();
+  const said = [];
+  let step = DEFAULT_STEP;
+  let hz;
+  lines.forEach((line, i) => {
+    const note = /^\*\s*pin\s+(\S+)\s*=\s*(\S+)\s*$/i.exec(line);
+    if (note) said.push({ pin: note[1], node: note[2], line: i + 1 });
+    const code = line.startsWith('*') ? '' : line.replace(/[;$].*/, '').trim();
+    if (!code) return;
+    const tokens = code.split(/\s+/);
+    if (/^\.tran$/i.test(tokens[0])) step = number(tokens[1]) || step;
+    if (!/^[a-z]/i.test(code)) return;
+    if (/^lw_/i.test(tokens[0])) throw new Error(`Line ${i + 1}: names that start with "lw_" are used by the viewer. Please choose another.`);
+    const { nodes: own, control } = partOf(tokens);
+    for (const node of own) if (!isGround(node) && !nodes.has(node.toLowerCase())) nodes.set(node.toLowerCase(), node);
+    if (control) controls.set(control.toLowerCase(), control);
+    if (/^[VLEHD]/i.test(tokens[0])) wires.push(tokens[0]);
+    const sine = /\bsin\s*\(\s*\S+\s+\S+\s+([^\s)]+)/i.exec(code);
+    if (sine) hz ??= number(sine[1]) || undefined;
+  });
+  if (!nodes.size) throw new Error('There are no parts in this circuit. It should be a SPICE circuit, with lines such as "R1 GPIO8 led 330".');
+
+  const pins = new Map();
+  let supply = null;
+  const connect = (gpio, node) => {
+    if (!PINS.includes(gpio)) throw new Error(`The ESP32-C3 has no GPIO${gpio} for a circuit. It has GPIO0 to 10 and 18 to 21.`);
+    if (pins.has(gpio)) throw new Error(`GPIO${gpio} is connected twice.`);
+    pins.set(gpio, node);
+  };
+  for (const { pin, node, line } of said) {
+    const known = isGround(node) ? '0' : nodes.get(node.toLowerCase());
+    if (!known) throw new Error(`Line ${line}: no part is connected to "${node}".`);
+    const gpio = /^(?:gpio|io)(\d+)$/i.exec(pin);
+    if (gpio) connect(Number(gpio[1]), known);
+    else if (SUPPLY.test(pin)) supply = known;
+    else throw new Error(`Line ${line}: "${pin}" is not a pin. Use GPIO8 or 3V3.`);
+  }
+  if (!said.length) {
+    for (const node of nodes.values()) {
+      const gpio = /^gpio(\d+)$/i.exec(node);
+      if (gpio) connect(Number(gpio[1]), node);
+      else if (SUPPLY.test(node)) supply ??= node;
+    }
+  }
+  return { lines, nodes: [...nodes.values()], wires, pins, supply, controls: [...controls.values()], step, hz };
+}
+
+/** Parts that stand for one pin: it drives high, drives low or lets go, and has a pull-up and a pull-down */
+const pinParts = (gpio, node, rail) => [
+  `Slw_high${gpio} ${rail} lw_out${gpio} lw_level${gpio} ron=${ohmsOf(gpio)} roff=1e12`,
+  `Slw_low${gpio} lw_out${gpio} 0 lw_level${gpio} ron=1e12 roff=${ohmsOf(gpio)}`,
+  `Slw_drive${gpio} lw_out${gpio} ${node} lw_drives${gpio} ron=0.1 roff=1e12`,
+  `Slw_up${gpio} ${rail} ${node} lw_pullup${gpio} ron=${PULL_OHMS} roff=1e12`,
+  `Slw_down${gpio} ${node} 0 lw_pulldown${gpio} ron=${PULL_OHMS} roff=1e12`,
+];
+
+/**
+ * -> { system, circuit }: a description for the simulator, and one for the instruments.
+ * restarts: the program can start again after the chip had no power. Otherwise the chip does not follow its supply
+ */
+export function connectCircuit(text, { restarts = true } = {}) {
+  const { lines, nodes, wires, pins, supply, controls, step, hz } = readCircuit(text);
+  const rail = supply ?? 'lw_rail';
+  const inputs = {};
+  const outputs = {};
+  const probes = {};
+  const parts = supply ? [] : ['Vlw_rail lw_rail 0 3.3'];
+  for (const [gpio, node] of [...pins].sort(([a], [b]) => a - b)) {
+    parts.push(...pinParts(gpio, node, rail));
+    inputs[`lw_level${gpio}`] = `board.gpio_pad.gpio${gpio}`;
+    inputs[`lw_drives${gpio}`] = `board.gpio_driven.gpio${gpio}`;
+    inputs[`lw_pullup${gpio}`] = `board.gpio_pull_up.gpio${gpio}`;
+    inputs[`lw_pulldown${gpio}`] = `board.gpio_pull_down.gpio${gpio}`;
+    const volts = node === '0' ? null : `v(${node})`;
+    if (!volts) continue; // ground: nothing to measure
+    outputs[`lw_in${gpio}`] = `board.gpio_in.gpio${gpio}`;
+    probes[`lw_in${gpio}`] = volts;
+    if (ADC.includes(gpio)) {
+      outputs[`lw_adc${gpio}`] = `board.analog.gpio${gpio}_volts`;
+      probes[`lw_adc${gpio}`] = volts;
+    }
+  }
+  // like SPICE's own GMIN: a node that hangs in the air has a voltage too
+  nodes.forEach((node, i) => parts.push(`Rlw_leak${i} ${node} 0 1e12`));
+  const fed = Boolean(supply) && supply !== '0' && restarts;
+  if (fed) {
+    outputs.lw_vdd = 'board.power.vdd_volts';
+    probes.lw_vdd = `v(${supply})`;
+  }
+  for (const control of controls) inputs[control] = `ui.${control}.on`;
+  if (!Object.keys(probes).length) probes.lw_first = `v(${nodes[0]})`; // the simulator wants at least one
+
+  const names = new Map([...pins].map(([gpio, node]) => [node, `GPIO${gpio}`]));
+  const seen = [...nodes.map((node) => ['v', node]), ...wires.map((wire) => ['i', wire])].slice(0, MOST_WAVES);
+  const label = (node) => (names.has(node) && names.get(node).toLowerCase() !== node.toLowerCase() ? `${node} (${names.get(node)})` : node);
+  const shown = (kind) => seen.filter(([k]) => k === kind).map(([k, name]) => [`board.${k}(${name})`, k === 'v' ? label(name) : name]);
+  const board = {
+    id: 'board',
+    adapter: 'analog',
+    step_ns: Math.round(Math.min(Math.max(step, 1e-6), 1e-4) * 1e9),
+    inputs,
+    outputs,
+    config: { netlist_text: [...lines, ...parts, '.end'].join('\n'), vdd: 3.3, substeps: 1, probes, trace: seen.map(([kind, name]) => `${kind}(${name})`) },
+  };
+  const pin = [...pins.values()].find((node) => node !== '0') ?? nodes[0];
+  const other = nodes.find((node) => node !== pin && node !== supply && !names.has(node));
+  return {
+    // JSON is YAML too
+    system: JSON.stringify({ name: 'own-circuit', chip: 'esp32c3', external_devices: [], cosim_models: [board] }),
+    circuit: {
+      buttons: controls.map((name) => {
+        const press = /^press_?/i.test(name);
+        return { label: press ? `Press ${name.replace(/^press_?/i, '') || 'button'}` : name, signal: `ui.${name}.on`, ...(press ? { seconds: 0.1 } : { stays: true }) };
+      }),
+      lamps: [],
+      supply: fed ? { volts: 3.3 } : undefined,
+      hz: hz >= 20 && hz <= 1000 ? hz : 500, // the meters look at one period of this
+      nodes: shown('v'),
+      wires: shown('i'),
+      meters: [{ unit: 'V', red: `board.v(${pin})`, mode: 'dc' }],
+      scope: [pin, ...(other ? [other] : [])].map((node) => ({ red: `board.v(${node})` })),
+    },
+  };
+}
+
+/** What the simulator says about a circuit, in words for this page */
+export function circuitError(message, text) {
+  const said = /analog co-sim model 'board': (.*)$/s.exec(message)?.[1];
+  if (!said) return null;
+  const unknown = /^element `(.*)` needs ngspice/s.exec(said)?.[1];
+  if (unknown) {
+    const at = text.split(/\r?\n/).findIndex((l) => l.trim().startsWith(unknown.split(/\s+/)[0]));
+    return `Line ${at + 1}: "${unknown}" cannot be simulated in the browser. The command line can, with ngspice.`;
+  }
+  const [, line, why] = /^netlist line (\d+): (.*)$/s.exec(said) ?? [];
+  if (line && Number(line) <= text.split(/\r?\n/).length) return `Line ${line}: ${why}`;
+  return `The circuit cannot be calculated: ${said.replace(/; use `adapter.*| Try a smaller `substeps`.*/s, '')}`;
+}
+
+/** A small circuit to start from */
+export const EXAMPLE = `* My circuit. A node called GPIO8 is that pin of the chip, and 3V3 is its supply.
+V1 3V3 0 3.3
+
+* a filter that smooths GPIO8
+R2 GPIO8 smooth 10k
+C1 smooth 0 100n
+
+* an LED that lights when GPIO8 is low
+R1 3V3 led 330
+D1 led GPIO8 LED
+.model LED D(IS=1e-18 N=2)
+
+* a button to ground. It becomes a button on this page, and the chip has its own pull-up
+S1 GPIO9 0 press_BOOT ron=0.05 roff=1e9
+
+* time between two calculations
+.tran 10u
+.end
+`;

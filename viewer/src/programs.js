@@ -9,6 +9,7 @@ import espurnaPicture from '../projects/espurna-v2/picture.jpg';
 import espurnaFlash from '../projects/espurna-v2/firmware.bin?url';
 import espurnaSystem from '../projects/espurna-v2/system.yaml?raw';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
+import { EXAMPLE, connectCircuit } from './circuit.js';
 import { identify } from './firmware.js';
 
 async function get(url) {
@@ -95,18 +96,39 @@ export const programs = [
   },
 ];
 
-/** A program from the visitor's own file. It stays in the browser. */
-export function openProgram(name, bytes) {
-  const kind = identify(bytes);
+/** Files that hold a circuit, not a program */
+export const isCircuit = (name) => /\.(cir|ckt|net|sp|spi|spice)$/i.test(name);
+export const newCircuit = { name: 'my-circuit.cir', text: EXAMPLE };
+
+/**
+ * A project from the visitor's own files. They stay in the browser.
+ * firmware: { name, bytes }, circuit: { name, text }. One of them may be missing: without firmware, Blink runs.
+ */
+export function openProject({ firmware, circuit }) {
+  const kind = firmware && identify(firmware.bytes); // refuses programs for other chips
+  const { system, circuit: around } = circuit ? connectCircuit(circuit.text, { restarts: kind === 'flash' }) : { system: 'name: opened-file\nchip: esp32c3\nexternal_devices: []\n' };
+  const notes = [
+    'Your files stay on this device.',
+    ...(firmware ? [] : ['The chip runs the Blink example, which switches GPIO8 on and off. Open your own program with "Open file".']),
+    circuit
+      ? 'Pins are connected to the circuit nodes with their names. Other pins are not connected.'
+        + (kind === 'flash' ? '' : ' A program without the chip\'s start-up code, like this one, keeps running when the supply is too low.')
+      : 'Only the chip is simulated: a pin that nothing drives reads low, so a button that relies on an outside pull-up looks pressed.',
+  ];
   return {
-    title: name,
-    board: 'esp32-c3-supermini', // identify() refuses programs for other chips
-    note: 'Your file stays on this device. Only the chip is simulated: a pin that nothing drives reads low, so a button that relies on an outside pull-up looks pressed.',
-    system: 'name: opened-file\nchip: esp32c3\nexternal_devices: []\n',
+    title: [firmware?.name, circuit?.name].filter(Boolean).join(' + '),
+    board: 'esp32-c3-supermini',
+    note: notes.join(' '),
+    files: { firmware, circuit },
+    system,
+    circuit: around,
     chip: c3,
     clockHz: 160_000_000,
     slowMotion: 200_000,
-    startFast: true, // an operating system takes a while to start
-    parts: async () => (kind === 'elf' ? { firmware: bytes } : fromFlash(bytes)),
+    startFast: Boolean(firmware), // an operating system takes a while to start
+    parts: async () => {
+      if (!firmware) return { firmware: await get(blinkElf) };
+      return kind === 'elf' ? { firmware: firmware.bytes } : fromFlash(firmware.bytes);
+    },
   };
 }

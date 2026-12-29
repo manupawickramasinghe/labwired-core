@@ -1,5 +1,6 @@
 import catalog from '../../models3d/models.json';
 import { Board } from './board.js';
+import { circuitError } from './circuit.js';
 import { programs } from './programs.js';
 import { SerialText } from './serial.js';
 import { SCALE, degreesText, heatColour, heatOf, powerText } from './heat.js';
@@ -155,7 +156,8 @@ worker.onmessage = ({ data }) => {
     show('running');
     run();
   } else if (data.type === 'error') {
-    fail(`The program could not run: ${data.message}`);
+    const own = program.files?.circuit;
+    fail((own && circuitError(data.message, own.text)) || `The program could not run: ${data.message}`);
   } else if (data.type === 'state' && ['running', 'paused'].includes(state)) {
     for (const [gpio, level] of Object.entries(data.levels)) board.setLevel(Number(gpio), level);
     const ms = (data.cycles / program.clockHz) * 1000;
@@ -181,14 +183,21 @@ function buildCircuit() {
   $('no-circuit').hidden = Boolean(circuit);
   if (!circuit?.heat && scene.board === board) scene.setHeat(null);
   if (!circuit) return;
-  $('circuit-buttons').replaceChildren(...circuit.buttons.map(({ label, signal, seconds }) => element('button', {
+  $('controls').hidden = !circuit.buttons.length && !circuit.lamps.length;
+  switched = {};
+  $('circuit-buttons').replaceChildren(...circuit.buttons.map(({ label, signal, seconds, stays }) => element('button', {
     type: 'button',
     textContent: label,
-    // held for a time on the chip's clock: a click is over too soon for a chip that runs slower than life
-    onclick: () => worker.postMessage({ type: 'press', signal, cycles: seconds * program.clockHz }),
+    onclick: () => {
+      // held for a time on the chip's clock: a click is over too soon for a chip that runs slower than life
+      if (!stays) return worker.postMessage({ type: 'press', signal, cycles: seconds * program.clockHz });
+      switched[signal] = switched[signal] ? 0 : 1;
+      worker.postMessage({ type: 'set', signal, value: switched[signal] });
+    },
   })));
   instruments.open(circuit);
   $('supply').hidden = !circuit.supply;
+  $('supply-tools').hidden = !circuit.supply?.signal;
   setVolts(circuit.supply?.volts ?? 3.3);
   $('chip-state').textContent = '–';
   $('temperature').hidden = !circuit.heat;
@@ -198,7 +207,8 @@ function buildCircuit() {
   $('lamps').replaceChildren(...circuit.lamps.map(({ label }) => element('div', {}, element('dt', { textContent: label }), element('dd', { textContent: '–' }))));
 }
 // ---- the chip's supply ----
-const dropped = () => (program.circuit?.supply ? { [program.circuit.supply.signal]: program.circuit.supply.volts - $('volts').valueAsNumber } : {});
+let switched = {}; // signal -> 1 while a switch of the circuit is on
+const dropped = () => (program.circuit?.supply?.signal ? { [program.circuit.supply.signal]: program.circuit.supply.volts - $('volts').valueAsNumber } : {});
 function setVolts(volts) {
   $('volts').value = volts;
   $('volts-now').textContent = `${$('volts').valueAsNumber.toFixed(2)} V`;
@@ -257,7 +267,7 @@ function drawCircuit(circuit, held) {
   instruments.draw();
   drawHeat(circuit);
   circuit.lamps.forEach(({ gpio }, i) => ($('lamps').children[i].lastChild.textContent = board.level(gpio) === 1 ? 'On' : 'Off'));
-  circuit.buttons.forEach(({ signal }, i) => $('circuit-buttons').children[i].setAttribute('aria-pressed', held.includes(signal)));
+  circuit.buttons.forEach(({ signal }, i) => $('circuit-buttons').children[i].setAttribute('aria-pressed', held.includes(signal) || Boolean(switched[signal])));
 }
 
 function choose(next) {
@@ -265,6 +275,7 @@ function choose(next) {
   program = next;
   useBoard(program.board);
   $('program-note').textContent = program.note;
+  $('edit-circuit').hidden = !program.files?.circuit;
   const known = programs.includes(program);
   $('choice').replaceChildren(...[...programs, ...(known ? [] : [program])].map((p) => element('option', { textContent: p.title, selected: p === program })));
   $('project-name').textContent = program.title;
@@ -299,7 +310,7 @@ $('run').addEventListener('click', async () => {
         id: ++runId,
         engineUrl: new URL('engine/', document.baseURI).href,
         gpios: board.gpios,
-        values: dropped(),
+        values: { ...switched, ...dropped() },
         program: { system: program.system, chip: program.chip, ...parts },
       });
     } catch (error) {

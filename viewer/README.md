@@ -30,7 +30,35 @@ Press **Open file…** or drop the file on the page. It never leaves your browse
 
 It has to be built for the ESP32-C3. ESP-IDF and Arduino programs start from Espressif's own boot ROM, which takes about a quarter of a second of chip time, or some seconds here.
 
-For your own files, only the chip is simulated so far. A pin that nothing drives reads low, so a button that needs an outside pull-up looks pressed, and the analog inputs give fixed values.
+Without a circuit, only the chip is simulated. A pin that nothing drives reads low, so a button that needs an outside pull-up looks pressed, and the analog inputs give fixed values. The next section adds a circuit.
+
+## Your own circuit
+
+Press **Your own circuit** on the start page, or open a `.cir`, `.ckt`, `.net`, `.sp`, `.spi` or `.spice` file. Open a circuit and a program together, or one after the other. *Edit circuit* changes the circuit as text, and saves it to a file.
+
+![A blink signal and the same signal after a filter](docs/own-circuit.jpg)
+
+It is a SPICE circuit, one part a line. The page connects it to the chip:
+
+| In the circuit | Means |
+|---|---|
+| A node `GPIO8` | Pin GPIO8 of the chip. GPIO0 to 4 are also analog inputs |
+| A node `3V3` (also `+3V3`, `V33`) | The chip's supply. Below about 2.51 V the chip is held in reset |
+| Node `0` or `GND` | Ground |
+| `* pin GPIO8 = RELAY` | For other node names. If a circuit has such lines, only they count |
+| `S1 GPIO9 0 press_BOOT ron=0.05 roff=1e9` | A button *Press BOOT* on the page |
+| `S2 a b heavy_load ron=10 roff=1e9` | A switch *heavy_load* that stays on until the next click |
+| `V2 a b 0` | A wire whose current you can measure |
+| `.tran 20u` | The time between two calculations: 1 to 100 µs, else 10 µs |
+
+A pin drives through a resistance and takes its current from the supply node, so a weak supply sags. The resistance is worked out from the ESP32-C3 datasheet for the strength each pin starts with: 68 ohm for GPIO2 to 5, 17 ohm for GPIO18 and 19, and 34 ohm for the others. A program that sets another strength is not followed. The internal pull resistors are 45 kohm, the datasheet's typical value.
+
+Limits:
+
+- The parts are [those of LabWired's own solver](../crates/core/src/analog/netlist.rs). `.subckt` and `.include` need ngspice, which only the command line has. The page says which line is the problem.
+- At most 128 unknowns: nodes, plus voltage sources and coils.
+- A program from a bare `.elf` file keeps running when the supply is too low, because it has no start-up code to begin again with.
+- The chip's own current is not drawn from the supply yet, only what flows through its pins.
 
 ## Circuits
 
@@ -56,7 +84,8 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/scene.js` | Draws the board with [three.js](https://threejs.org). Told which LEDs are lit |
 | `src/machine.js` | One simulated chip: run it, then see what it printed and which pins changed |
 | `src/engine.worker.js` | Runs the chip off the page's own thread, at the chosen speed |
-| `src/programs.js` | The example, and programs that people open |
+| `src/programs.js` | The example, and files that people open |
+| `src/circuit.js` | Reads a circuit file and connects it to the chip's pins |
 | `src/firmware.js` | Tells what kind of file it is, or what to do instead |
 | `src/instruments.js` | The panel with the meters and the oscilloscope |
 | `src/supply.js` | What the supply does to the chip, in words |
