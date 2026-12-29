@@ -84,6 +84,10 @@ export function pinByName(chip, said) {
   return PINS.includes(found) ? `GPIO${found}` : undefined;
 }
 
+/** A symbol of the XIAO that is in use on real boards calls both pad 4 and pad 5 D3. Then nobody knows, also about one that is alone in use */
+export const isNamedTwice = (chip, pad, pin) => XIAO.name.test(chip.id) && /^GPIO/.test(pin) && pad.number <= 14 // the pads below repeat some
+  && chip.pads.some((p) => p !== pad && p.number <= 14 && namesOf(chip, p).some((said) => pinByName(chip, said) === pin));
+
 /** On many footprints of small boards, pads are called what is printed next to them: 5V, G, 3.3, and just 4 for GPIO4 */
 function pinByPrint(chip, pad) {
   for (const label of [(p) => p.name?.replace(/_\d+$/, ''), (p) => p.number]) {

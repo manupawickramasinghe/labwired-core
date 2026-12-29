@@ -74,6 +74,8 @@ test('names of pins as the makers write them', () => {
   assert.deepEqual(pinsOf(xiao), { GPIO2: 'A', GPIO6: 'B', GPIO21: 'C', GPIO10: 'D', '3V3': '+3V3' });
   // the symbol of the XIAO with an ESP32-S3, on a board that says it has a C3
   assert.deepEqual(pinsOf(part('U1', 'XIAO ESP32C3', 'x', { 1: ['A', 'GPIO1_A0_D0'], 7: ['B', 'GPIO43_TX_D6'] })), { GPIO2: 'A', GPIO21: 'B' });
+  // a symbol with a mistake: two pads are D3. On the back, some pins are there a second time, and that is right
+  assert.deepEqual(pinsOf(part('U1', 'XIAO ESP32C3', 'x', { 3: ['A', 'D2'], 4: ['unconnected-(U1-D3-Pad4)', 'D3'], 5: ['B', 'GPIO4_A3_D3_SDA'], 19: ['unconnected-(U1-D2-Pad19)', 'D2/MTMS'] })), { GPIO4: 'A' });
   const bare = part('U1', 'ESP32-C3', 'QFN-32', { 4: ['A', 'XTAL_32K_P'], 9: ['B', 'MTMS'], 13: ['C', 'MTDO'], 14: ['D', 'IO_8'], 17: ['+3V3', 'VDD3P3_CPU'], 23: ['E', 'GPIO16'], 27: ['F', 'U0RXD'] });
   assert.deepEqual(pinsOf(bare), { GPIO0: 'A', GPIO4: 'B', GPIO7: 'C', GPIO8: 'D', GPIO20: 'F', '3V3': '+3V3' }); // GPIO16 belongs to the flash
   assert.deepEqual(pinsOf(part('U1', 'ESP32-C3-DevKit', 'x', { 1: ['A', 'D4'], 2: 'GND' })), {}); // D4 only means something on a XIAO

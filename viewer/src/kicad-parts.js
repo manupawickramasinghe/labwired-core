@@ -1,6 +1,6 @@
 // Turns the parts of a KiCad board into a SPICE circuit. A part that is not known for certain is left out and listed.
 
-import { isC3, namesOf, pinByName, pinByNumber } from './kicad-chip.js';
+import { isC3, isNamedTwice, namesOf, pinByName, pinByNumber } from './kicad-chip.js';
 
 const SCALES = { f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, µ: 1e-6, μ: 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9 };
 
@@ -158,7 +158,7 @@ const OTHER_CHIP = /ESP-?(01|07|12)|ESP8266|ESP32|STM32|RP2040|RP2350|NRF5|ATMEG
 function chipPin(chip, pad) {
   for (const said of namesOf(chip, pad)) {
     const pin = pinByName(chip, said);
-    if (pin) return pin;
+    if (pin) return isNamedTwice(chip, pad, pin) ? undefined : pin;
     if (/^\+?3(V3|\.3V)$|^VDD3P3/i.test(said)) return '3V3';
     if (/^GND$/i.test(said)) return 'GND';
   }
