@@ -51,7 +51,7 @@ Besides the ESP32-C3, your own program, circuit or KiCad board can use one of th
 
 Pins have pull resistors and a drive strength from the datasheets: 40 kohm (45 kohm on the CH32V003), and 50 ohm for an output. That is the worst case that the makers guarantee, 0.4 V lost at 8 mA; PC13 to PC15 of the STM32 are weaker, 133 ohm. ADC pins measure the circuit.
 
-Not simulated for these chips yet: their own current, a reset by a low supply, a warning about too much voltage on a pin, a supply other than 3.3 V, NRST and BOOT0 as pins, and sensors and displays on the board. The import from GitHub looks for ESP32-C3 projects only. A program runs slower than life: about 10 million clock cycles a second on a desktop computer, while the chips run 48 to 144 million.
+Not simulated for these chips yet: their own current, a reset by a low supply, a warning about too much voltage on a pin, a supply other than 3.3 V, NRST and BOOT0 as pins, and sensors and displays on the board. The import from GitHub looks for ESP32-C3 projects only. A program runs slower than life: roughly 5 million clock cycles a second on a desktop computer, while the chips run 48 to 144 million.
 
 ## Importing a project from GitHub
 
