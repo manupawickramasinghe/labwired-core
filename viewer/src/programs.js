@@ -119,8 +119,6 @@ export function circuitOfBoard(name, text) {
   const { chip, made } = simulated;
   if (!chip) throw new Error('No ESP32-C3 was found on this board. For now, only boards with that chip can run.');
   const { lines, left } = devicesOf(board, simulated);
-  // a board with nothing but sensors is a circuit too
-  if (lines.length && !/^[a-z]/im.test(simulated.text)) lines.push('V3V3 3V3 0 3.3');
   const circuit = simulated.text.replace(/\.end$/, () => [...lines, '.end'].join('\n'));
   return { name: name.replace(/\.[^.]*$/, '.cir'), text: circuit, left, from: name, board: boardOf(name, text, board, made, left.filter((p) => !p.fitted).map((p) => p.ref)) };
 }

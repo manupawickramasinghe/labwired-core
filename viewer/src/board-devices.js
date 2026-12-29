@@ -71,10 +71,10 @@ const saysPart = (part) => `${part.value} ${part.fields.MPN ?? ''} ${part.footpr
 export const mayShow = (part) => /OLED|SSD130\d|SH110\d/i.test(saysPart(part));
 
 /**
- * board: from readBoard(). from circuitFromBoard(): left, and wired: Map(net -> 'GPIO6', '3V3', 'GND' or 'EN')
+ * board: from readBoard(). from circuitFromBoard(): text, left, and wired: Map(net -> 'GPIO6', '3V3', 'GND' or 'EN')
  * -> { lines: [text for the circuit], left: what is still not simulated }
  */
-export function devicesOf(board, { left, wired }) {
+export function devicesOf(board, { text, left, wired }) {
   const fitted = board.parts.filter((p) => !left.some((l) => l.ref === p.ref && !l.fitted));
   const resistors = fitted.filter((p) => /^R\d/i.test(p.ref) && p.pads.length === 2)
     .map((p) => ({ nets: p.pads.map((pad) => pad.net), ohms: readValue(p.value) })).filter((r) => r.ohms !== null);
@@ -120,6 +120,8 @@ export function devicesOf(board, { left, wired }) {
     }
     lines.push(...notes, `* device ${id} = ${type} sda=${sda.pin} scl=${scl.pin} address=${hex(at)}`);
   }
+  // a board with nothing but sensors is a circuit too
+  if (lines.length && !/^[a-z]/im.test(text)) lines.push('V3V3 3V3 0 3.3');
   return {
     lines,
     left: left.filter((l) => !lines.some((line) => line.startsWith(`* device ${idOf(l)} = `))).map((l) => (reasons.has(l.ref) ? { ...l, why: reasons.get(l.ref) } : l)),

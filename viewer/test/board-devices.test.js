@@ -26,6 +26,12 @@ test('a sensor: its pins through the nets of the board, and its address from the
   assert.deepEqual(found(bme({ 5: ['', 'SDO'] }), ...pulls).lines, ['* The board does not say the address of U2, so the usual one is taken', '* device U2 = bme280 sda=GPIO4 scl=GPIO7 address=0x76']);
 });
 
+test('a board with nothing but a sensor runs too', () => {
+  const { lines } = found(bme());
+  assert.deepEqual(lines.slice(1), ['V3V3 3V3 0 3.3']);
+  assert.deepEqual(connectCircuit(lines.join('\n')).circuit.bare, ['SDA (GPIO4)', 'SCL (GPIO7)']);
+});
+
 test('swapped lines stay swapped, and a small resistor in the line does not hide the pin', () => {
   assert.match(found(bme({ 3: ['SCL', 'SDI'], 4: ['SDA', 'SCK'] }), ...pulls).lines[0], /sda=GPIO7 scl=GPIO4/);
   assert.match(found(bme({ 3: ['FAR', 'SDI'] }), part('R3', '33', { 1: 'FAR', 2: 'SDA' }), ...pulls).lines[0], /sda=GPIO4 scl=GPIO7/);

@@ -128,7 +128,7 @@ test('a KiCad board opens as a circuit, says what is missing, and runs', async (
   const editor = page.locator('#circuit-editor');
   await expect(editor).toBeVisible();
   await expect(page.locator('#circuit-left-title')).toHaveText('2 parts of small.kicad_pcb not simulated');
-  await expect(page.locator('#circuit-left-list li')).toHaveText(['J1 plug: connector: add what is plugged in here', 'U2 BME280: type of part not known']);
+  await expect(page.locator('#circuit-left-list li')).toHaveText(['J1 plug: connector: add what is plugged in here', 'U2 BME280: its pins SDA and SCL are not known']);
   await expect(page.getByLabel('Circuit', { exact: true })).toHaveValue(/\* pin GPIO3 = SENSE\n[\s\S]*R2 SENSE 0 20000/);
   await page.getByRole('button', { name: 'Use this circuit' }).click();
   await expect(page.locator('#project-name')).toHaveText('small.cir');
