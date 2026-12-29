@@ -41,7 +41,9 @@ test('another kind of file, or half a file, says what to open', () => {
 
 test('values are read as people write them on a schematic', () => {
   for (const [text, value] of [['10k', 1e4], ['4k7', 4700], ['4R7', 4.7], ['0R', 0], ['4.7M', 4.7e6], ['2M2', 2.2e6], ['100n C0G', 1e-7], ['47u 10V', 4.7e-5], ['100p Y2', 1e-10], ['4u7', 4.7e-6], ['0.1uF', 1e-7], ['10 µF', 1e-5], ['1 kΩ', 1000], ['220 ohm', 220], ['1,5k', 1500], ['100', 100], ['100n/50V', 1e-7], ['10m', 0.01], ['600R@100MHz', 600]]) assert.equal(readValue(text), value, text);
-  for (const text of ['', 'LED', '5mm', 'DNP', 'x10k']) assert.equal(readValue(text), null, text);
+  for (const [text, value] of [['0.1uf', 1e-7], ['4.7uf/25V', 4.7e-6], ['10UF', 1e-5], ['9.9U', 9.9e-6], ['100N', 1e-7], ['22PF', 2.2e-11], ['4U7', 4.7e-6], ['10uh', 1e-5], ['4.7mH', 4.7e-3], ['10k_1%', 1e4], ['5.1k_0402', 5100], ['100n_0402_X7R_16V', 1e-7], ['10k,1%', 1e4], ['4k7_1%', 4700], ['10k±1%', 1e4], ['100R_1%', 100], ['100 1%', 100]]) assert.equal(readValue(text), value, text);
+  // sizes, part numbers, voltages, frequencies and codes are not values
+  for (const text of ['', 'LED', '5mm', 'DNP', 'x10k', '0402_100n', '0603 10k', '1206 100n', '0805', '1206', '1_2', '1N4148', '2N7002', '2N3904', '1N5819_SOD', '3.3V', '3V3', '16V_100n', '12MHz', '8mhz', '32.768kHz', '10MF', '10kF', '2x10k', '100n0402', '74HC14', '24C32', 'R10', 'R10k', 'CRCW060310K0FKEA', '10kk', '10uFF', '1.2.3k', '-10k', '1e3', '10k5k']) assert.equal(readValue(text), null, text);
 });
 
 test('the pins of the chip: by name, by the name of an unused net, or by the known board', () => {

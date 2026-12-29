@@ -4,15 +4,22 @@ import { namesOf, pinByName, pinByNumber } from './kicad-chip.js';
 
 const SCALES = { f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, µ: 1e-6, μ: 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9 };
 
-/** "4k7", "100n C0G", "4.7M" or "10 µF" as a number, else null. Here M is mega, unlike in SPICE */
+// sizes of parts, which people also write in front of the value or in its place: "0402 100n", "1206"
+const SIZE = /^(0\d+|1206|1210|1812|2010|2512)$/;
+
+/** "4k7", "100n C0G", "4.7M", "0.1uf", "10k_1%" or "10 µF" as a number, else null. Here M is mega, unlike in SPICE */
 export function readValue(text) {
-  const said = text.trim().replace(/^(\d+),(\d)/, '$1.$2');
-  const end = String.raw`(?:[FHΩΩ]|R|[oO]hms?)?(?=$|[\s/;@(])`;
-  const inside = new RegExp(String.raw`^(\d+)([fpnuµμmkKMGR])(\d+)${end}`).exec(said);
-  const [, digits, scale] = inside
-    ? [, `${inside[1]}.${inside[3]}`, inside[2]]
+  const said = text.trim().replace(/^(\d+),(\d)/, '$1.$2')
+    .replace(/^([\d.]+\s*)([UNP])(?=([FH]?|\d\d?)(?![A-Z\d]))/i, (_, digits, scale) => digits + scale.toLowerCase()); // 10UF and 4U7, not 1N4148
+  const end = String.raw`([FHfhΩΩ]|R|[oO]hms?)?(?=$|[\s/;@(_,±])`;
+  const inside = new RegExp(String.raw`^(\d+)([fpnuµμmkKMGR])(\d{1,3})${end}`).exec(said);
+  const [whole, digits, scale = '', unit = ''] = inside
+    ? [inside[0], `${inside[1]}.${inside[3]}`, inside[2], inside[4]]
     : new RegExp(String.raw`^(\d+\.?\d*|\.\d+)\s*([fpnuµμmkKMG])?${end}`).exec(said) ?? [];
-  return digits === undefined ? null : Number((Number(digits) * (SCALES[scale] ?? 1)).toPrecision(12));
+  if (digits === undefined) return null;
+  if (/[kKMG]/.test(scale) && /[fh]/i.test(unit)) return null; // no part has a thousand farad
+  if (!scale && !unit && (SIZE.test(digits) || /[_,]/.test(said[whole.length]))) return null;
+  return Number((Number(digits) * (SCALES[scale] ?? 1)).toPrecision(12));
 }
 
 const MODELS = {
