@@ -45,8 +45,8 @@ function face(shape, side) {
 
 const named = (mesh, name) => Object.assign(mesh, { name, userData: { name } });
 
-/** shape: from readShape(). parts that are not fitted are left out, except the chip `fitted` */
-export function modelOf(shape, { fitted } = {}) {
+/** shape: from readShape(). absent: references of the parts that are not fitted */
+export function modelOf(shape, absent = []) {
   const group = new THREE.Group();
   const outline = path(shape.outline, THREE.Shape);
   outline.holes = [...shape.holes, ...shape.drills.filter((d) => Math.min(d.w, d.h) >= SMALLEST_DRILL).map(ellipse)].map((points) => path(points, THREE.Path));
@@ -60,7 +60,7 @@ export function modelOf(shape, { fitted } = {}) {
   ), 'Board, edge');
   group.add(front, back, edge);
   for (const part of shape.parts) {
-    if (part.dnp && part.ref !== fitted) continue;
+    if (absent.includes(part.ref)) continue;
     const [x1, y1, x2, y2] = part.box;
     const height = heightOf(part) * M;
     const material = new THREE.MeshStandardMaterial({ color: COLOURS.find(([ref]) => ref.test(part.ref))?.[1] ?? '#26282b', roughness: 0.6 });

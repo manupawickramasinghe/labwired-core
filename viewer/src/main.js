@@ -41,15 +41,17 @@ function pinRow(gpio) {
 }
 
 /** Put another board on the bench: its pins, its names and its 3D model */
-async function useBoard(id) {
+async function useBoard({ board: id, ownBoard }) {
   if (model?.id === id) return;
   document.documentElement.dataset.ready = 'false';
-  model = catalog.models.find((m) => m.id === id);
+  model = ownBoard?.model ?? catalog.models.find((m) => m.id === id);
   const next = (board = new Board(model));
   $('title').textContent = model.title;
   $('size').textContent = `${model.board_mm[0]} × ${model.board_mm[1]} mm`;
-  $('credit').textContent = `${model.source.credit} (${model.source.license})`;
-  $('credit').href = model.source.repo;
+  const { credit, license, repo } = model.source;
+  $('credit').textContent = license ? `${credit} (${license})` : credit;
+  if (repo) $('credit').href = repo;
+  else $('credit').removeAttribute('href');
   $('pins').replaceChildren(...board.gpios.map(pinRow));
   $('labels').replaceChildren();
   labels = [];
@@ -62,7 +64,7 @@ async function useBoard(id) {
   $('status').textContent = 'Loading the 3D board…';
   $('status').hidden = false;
   try {
-    if (!(await scene.load(next, files[`../../models3d/glb/${id}.glb`]))) return;
+    if (!(await scene.load(next, ownBoard?.build ?? files[`../../models3d/glb/${id}.glb`]))) return;
   } catch (error) {
     if (board === next) $('status').textContent = `The 3D model could not be loaded: ${error.message}`;
     return;
@@ -273,7 +275,7 @@ function drawCircuit(circuit, held) {
 function choose(next) {
   worker.postMessage({ type: 'pause', id: ++runId });
   program = next;
-  useBoard(program.board);
+  useBoard(program);
   $('program-note').textContent = program.note;
   $('edit-circuit').hidden = !program.files?.circuit;
   const known = programs.includes(program);
