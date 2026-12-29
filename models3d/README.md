@@ -20,6 +20,14 @@ How each dimension was found, and how sure it is, is in that project's [verifica
 
 `models.json` lists each model: where its STEP file comes from (commit and SHA-256), its real size, its pins, and the parts that do something, such as "the blue LED is on GPIO8 and lights when the pin is low".
 
+Which level lights an LED comes from these places. Sellers build SuperMini boards in slightly different ways, so yours may differ.
+
+| Board | Source |
+|---|---|
+| C3 (low), C5 (low) | The CAD repository's own pin tables |
+| H2 (high) | [Zephyr's board file](https://github.com/zephyrproject-rtos/zephyr/blob/96283452d1fb6c816892f9aef7de88a81f5e5885/boards/others/esp32h2_supermini/esp32h2_supermini.dts) |
+| C6 (high), S3 (high) | One write-up of the circuit by DeepBlueMbedded, [C6](https://deepbluembedded.com/esp32-c6-super-mini-pinout-datasheet-schematic/) and [S3](https://deepbluembedded.com/esp32-s3-super-mini-pinout-datasheet-schematic/): from the pin through 1 kohm to ground |
+
 `build.py` turns the STEP file into a `.glb`:
 
 1. Checks the STEP file against its SHA-256.
