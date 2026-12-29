@@ -92,3 +92,30 @@ export function drawCopper(g, shape, side, scale, lines, full) {
   });
   g.restore();
 }
+
+/**
+ * One side of the board in the colours of its temperature. map: { columns, rows, on, degrees above the air }, full: the
+ * degrees at the bright end of the scale
+ */
+export function drawHeat(g, shape, side, scale, { columns, rows, on, degrees }, full) {
+  drawSide(g, shape, side, scale, QUIET);
+  if (!degrees) return;
+  const small = Object.assign(document.createElement('canvas'), { width: columns, height: rows });
+  const context = small.getContext('2d');
+  const image = context.createImageData(columns, rows);
+  for (let i = 0; i < on.length; i++) {
+    let t = degrees[i];
+    if (!on[i]) { // an edge that runs through a cell takes the colour of the board next to it
+      const beside = [i - 1, i + 1, i - columns, i + columns, i - columns - 1, i - columns + 1, i + columns - 1, i + columns + 1].filter((k) => on[k]);
+      if (!beside.length) continue;
+      t = beside.reduce((sum, k) => sum + degrees[k], 0) / beside.length;
+    }
+    const colour = colourAt(t / full);
+    image.data.set([1, 3, 5].map((k) => parseInt(colour.slice(k, k + 2), 16)).concat(255), i * 4);
+  }
+  context.putImageData(image, 0, 0);
+  g.globalAlpha = 0.88; // tracks and pads shimmer through, to know the place
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(small, -shape.width / 2, -shape.height / 2, shape.width, shape.height);
+  g.globalAlpha = 1;
+}

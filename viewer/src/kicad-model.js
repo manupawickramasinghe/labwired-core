@@ -1,6 +1,6 @@
 // A 3D board from a KiCad file: the real outline, copper and lettering, and a simple block for each part.
 import * as THREE from 'three';
-import { drawCopper, drawSide } from './kicad-draw.js';
+import { drawCopper, drawHeat, drawSide } from './kicad-draw.js';
 import { isButton, isLed } from './kicad-parts.js';
 
 const LARGEST = 2048; // pixels along the longest side of the board
@@ -49,14 +49,19 @@ function face(shape, side) {
     if (lines) drawCopper(g, shape, side, scale, lines, full); else drawSide(g, shape, side, scale);
     map.needsUpdate = true;
   };
-  return { material, paint };
+  const warm = (heat, full) => {
+    drawHeat(g, shape, side, scale, heat, full);
+    map.needsUpdate = true;
+  };
+  return { material, paint, warm };
 }
 
 const named = (mesh, name, more) => Object.assign(mesh, { name, userData: { name, ...more } });
 
 /**
  * shape: from readShape(), with only the parts that are fitted. The group has a userData.showCopper(lines,
- * full), which shows the bare board with its copper coloured by current, see drawCopper(), or without lines as it looks
+ * full), which shows the bare board with its copper coloured by current, see drawCopper(), or without lines as it looks,
+ * and a userData.showHeat(map, full) for its temperature, see drawHeat(), or null
  */
 export function modelOf(shape) {
   const group = new THREE.Group();
@@ -93,6 +98,12 @@ export function modelOf(shape) {
   group.userData.showCopper = (lines, full) => {
     for (const { paint } of Object.values(faces)) paint(lines, full);
     for (const block of blocks) block.visible = !lines;
+  };
+  // the parts stay, like glass, so that it can be seen what is warm
+  group.userData.showHeat = (heat, full) => {
+    if (heat) for (const { warm } of Object.values(faces)) warm(heat, full);
+    else group.userData.showCopper(null);
+    for (const { material } of blocks) Object.assign(material, { transparent: Boolean(heat), opacity: heat ? 0.28 : 1, depthWrite: !heat, needsUpdate: true });
   };
   return group;
 }
