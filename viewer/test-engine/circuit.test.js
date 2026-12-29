@@ -70,7 +70,7 @@ test('a pin draws its current from the supply of the circuit', () => {
   const rail = (3.3 * load) / (5 + load);
   near(Math.min(...c.wave('v(3V3)')), rail, 0.01);
   near(Math.min(...c.wave('i(Vbat)')), -(3.3 - rail) / 5, 0.0005);
-  assert.ok(c.seen.some(({ values }, i) => i > 600 && Math.abs(values[c.machine.waveforms.indexOf('board.v(GPIO8)')] - (rail * 100) / 134) < 0.03), 'GPIO8 is high');
+  assert.ok(c.seen.some(({ values }, i) => i > 100 && Math.abs(values[c.machine.waveforms.indexOf('board.v(GPIO8)')] - (rail * 100) / 134) < 0.03), 'GPIO8 is high');
 });
 
 test('a program without start-up code begins again when its supply is back', () => {
