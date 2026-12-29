@@ -27,6 +27,11 @@ test('a pad number that is there twice counts once, and may not have two nets', 
   const twice = (net) => `(kicad_pcb (footprint "a:b" (property "Reference" "J1") (pad "1" smd rect (net "GND")) (pad "1" smd rect (net "${net}"))))`;
   assert.equal(readBoard(twice('GND')).parts[0].pads.length, 1);
   assert.throws(() => readBoard(twice('VCC')), /J1 has two pads with the number 1 on different nets: GND and VCC/);
+  // KiCad's own names for unused pads differ, and a pad in use wins over one that is not
+  const spare = (a, b) => readBoard(`(kicad_pcb (footprint "a:b" (property "Reference" "U2") (pad "1" smd rect (net "${a}")) (pad "1" smd rect (net "${b}"))))`).parts[0].pads.map((p) => p.net);
+  const [one, two] = ['unconnected-(U2-D0-Pad1)', 'unconnected-(U2-D0-Pad1)_1'];
+  assert.equal(spare(one, two).length, 1);
+  assert.deepEqual([spare(one, 'SDA'), spare('SDA', two)], [['SDA'], ['SDA']]);
 });
 
 test('another kind of file, or half a file, says what to open', () => {

@@ -7,6 +7,8 @@ const NOT_A_BOARD = 'This is not a whole KiCad board file. Open the .kicad_pcb f
 /** A net is (net "GND") since KiCad 10, and (net 3 "GND") before */
 const netOf = (pad) => one(pad, 'net').at(-1) || null;
 
+const unused = (net) => Boolean(net?.startsWith('unconnected-'));
+
 function pads(footprint, ref) {
   const found = new Map();
   for (const pad of all(footprint, 'pad')) {
@@ -15,7 +17,9 @@ function pads(footprint, ref) {
     const net = netOf(pad);
     const name = one(pad, 'pinfunction')[1] || null;
     const same = found.get(number);
-    if (same && same.net !== net) throw new Error(`${ref} has two pads with the number ${number} on different nets: ${same.net ?? 'none'} and ${net ?? 'none'}.`);
+    // KiCad gives each unused pad a net of its own, so that is no contradiction
+    if (same && unused(same.net)) same.net = net;
+    if (same && same.net !== net && !unused(net)) throw new Error(`${ref} has two pads with the number ${number} on different nets: ${same.net ?? 'none'} and ${net ?? 'none'}.`);
     if (same) same.name ??= name;
     else found.set(number, { number, name, net });
   }
