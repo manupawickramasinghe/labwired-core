@@ -30,6 +30,10 @@ pins:
   PA5: { gpio: gpioa, bit: 5 }
 
 peripherals:
+  # Part of every Cortex-M core. HAL, Arduino and Zephyr programs all start it.
+  - id: systick
+    type: systick
+    base_address: 0xE000E010
   - id: rcc
     type: rcc
     base_address: 0x58024400
