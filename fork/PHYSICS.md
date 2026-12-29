@@ -7,6 +7,8 @@ Two rules follow:
 1. **Fast things run together, slow things are worked out beforehand.** Firmware and circuit advance side by side. Copper, heat and antennas are calculated once per board, and give the circuit a few resistors, capacitors or curves.
 2. **No solver is written from scratch** when a good open one exists.
 
+What comes next is in [BACKLOG.md](BACKLOG.md).
+
 ## Where it stands
 
 | Part | State |
