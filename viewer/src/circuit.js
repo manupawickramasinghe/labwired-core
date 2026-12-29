@@ -37,6 +37,9 @@ function isTitle(line) {
   return !(/^[DQMJSKEGFHWX]/i.test(name) && /\d/.test(name) && rest.length >= 3);
 }
 
+/** Nodes with such names belong to the copper of a board, see copper-circuit.js. The instruments don't list them */
+export const COPPER_NODE = 'cu_';
+
 /** One long line instead of "+" lines, and comments for what does not count. Line numbers stay as in the file */
 function tidy(text) {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).map((l) => l.trim());
@@ -56,7 +59,7 @@ function tidy(text) {
 }
 
 /** The nodes of one line, and the signal that works a switch */
-function partOf(tokens) {
+export function partOf(tokens) {
   const letter = tokens[0][0].toUpperCase();
   if (letter === 'S') {
     const byName = tokens[4]?.includes('=');
@@ -179,7 +182,8 @@ export function connectCircuit(text, { restarts = true } = {}) {
   if (!Object.keys(probes).length) probes.lw_first = `v(${nodes[0]})`; // the simulator wants at least one
 
   const names = new Map([...pins].map(([gpio, node]) => [node, `GPIO${gpio}`]));
-  const seen = [...nodes.map((node) => ['v', node]), ...wires.map((wire) => ['i', wire])].slice(0, MOST_WAVES);
+  const listed = nodes.filter((node) => !node.startsWith(COPPER_NODE));
+  const seen = [...listed.map((node) => ['v', node]), ...wires.map((wire) => ['i', wire])].slice(0, MOST_WAVES);
   const label = (node) => (names.has(node) && names.get(node).toLowerCase() !== node.toLowerCase() ? `${node} (${names.get(node)})` : node);
   const shown = (kind) => seen.filter(([k]) => k === kind).map(([k, name]) => [`board.${k}(${name})`, k === 'v' ? label(name) : name]);
   const board = {
@@ -191,7 +195,7 @@ export function connectCircuit(text, { restarts = true } = {}) {
     config: { netlist_text: [...lines, ...parts, '.end'].join('\n'), vdd: 3.3, substeps: 1, probes, trace: [...seen.map(([kind, name]) => `${kind}(${name})`), ...(fed ? ['i(Vlw_chip)'] : [])] },
   };
   const pin = [...pins.values()].find((node) => node !== '0') ?? nodes[0];
-  const other = nodes.find((node) => node !== pin && node !== supply && !names.has(node));
+  const other = listed.find((node) => node !== pin && node !== supply && !names.has(node));
   return {
     // JSON is YAML too
     system: JSON.stringify({ name: 'own-circuit', chip: 'esp32c3', external_devices: [], cosim_models: [board] }),

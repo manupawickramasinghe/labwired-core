@@ -140,6 +140,8 @@ const LETTERS = {
   J: () => 'connector: add what is plugged in here',
 };
 Object.assign(LETTERS, { MOV: LETTERS.RV, P: LETTERS.J, CN: LETTERS.J });
+/** A connector: what is plugged in there is outside the board, and nothing joins its pins */
+export const isPlug = (ref) => LETTERS[/^[A-Z]*/i.exec(ref)[0].toUpperCase()] === LETTERS.J;
 const NOT_A_PART = /^(TP|H|MH|FID|G|LOGO)\d*$/i;
 
 // ---- the chip ----
@@ -160,7 +162,8 @@ function chipPin(chip, pad) {
 
 /**
  * board: from readBoard(). chip: the reference of the ESP32-C3 to use, if there are more.
- * -> { text, left: [{ ref, value, why, fitted: is it on the board? }], chip: its reference or null, chips: [reference] }
+ * -> { text, left: [{ ref, value, why, fitted: is it on the board? }], chip: its reference or null, chips: [reference],
+ *      nodes: { net: node }, owners: { name of a line in lower case: reference of its part } }
  */
 export function circuitFromBoard(board, { chip: wanted } = {}) {
   const parts = board.parts
@@ -188,7 +191,7 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
   const lines = [];
   const left = [];
   const models = new Set();
-  const names = new Set();
+  const owners = {}; // the names that are taken, and by which part
   /** Why a part is not on this board at all */
   const absent = (p) => {
     if (isChip(p) && (C3.test(p.id) || OTHER_CHIP.test(p.id))) return 'another chip, not used here';
@@ -205,8 +208,8 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
       if (letter === '*') return void lines.push(`* ${suffix}`);
       const own = (letters === letter ? p.ref : letter + p.ref).replace(/\W/g, '_') + suffix;
       let name = own;
-      for (let n = 2; names.has(name.toLowerCase()); n++) name = `${own}_${n}`;
-      names.add(name.toLowerCase());
+      for (let n = 2; owners[name.toLowerCase()]; n++) name = `${own}_${n}`;
+      owners[name.toLowerCase()] = p.ref;
       const line = `${name} ${rest.join(' ')}`;
       if (new Set(line.split(' ').slice(1, 3)).size === 1 && letter !== 'X') return name; // both ends on one node
       if (MODELS[rest.at(-1)]) models.add(rest.at(-1));
@@ -232,7 +235,7 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
   // a regulator (in out gnd), or a source
   const made = lines.some((l) => (/^X/.test(l) && l.split(' ')[2] === rail) || (/^V/.test(l) && l.split(' ').slice(1, 3).includes(rail)));
   if (rail && !made) lines.push('* no part known here makes the 3.3 V, so it is simply there', `V3V3 ${rail} 0 3.3`);
-  const plugs = new Set(parts.filter((p) => LETTERS[/^[A-Z]*/i.exec(p.ref)[0].toUpperCase()] === LETTERS.J).flatMap((p) => p.pads.map((pad) => pad.node)));
+  const plugs = new Set(parts.filter((p) => isPlug(p.ref)).flatMap((p) => p.pads.map((pad) => pad.node)));
   const [live, neutral, out] = [/^(LINE|L|LIVE)$/i, /^(NEUTRAL|N)$/i, /^(NO|OUT|LOAD)$/i].map((name) => [...plugs].find((node) => name.test(node)));
   const example = live && neutral
     ? [`* VMAINS ${live} ${neutral} SIN(0 325 50)`, `* RLOAD ${out ?? live} ${neutral} 57.5`]
@@ -249,5 +252,7 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
     left,
     chip: chip?.ref ?? null,
     chips: chips.map((p) => p.ref),
+    nodes: Object.fromEntries([...nodes].filter(([net]) => net)),
+    owners,
   };
 }
