@@ -3,7 +3,7 @@
 // A pin connects by the name of its node: GPIO8. A circuit with other names, such as one made from a KiCad
 // board, says what belongs together in comments: "* pin GPIO8 = LED" and "* pin 3V3 = VCC".
 // "* pin EN = RESET" is the chip's enable pin: held low, it switches the chip off.
-import { externalDevices, readDevices } from './board-devices.js';
+import { externalDevices, readDevices, withoutPullUp } from './board-devices.js';
 import { colourText } from './own-board.js';
 import { heatParts, wavesOf } from './own-heat.js';
 
@@ -159,7 +159,9 @@ const chipParts = (rail, core, enable) => [
  * leds, warm: of an own board, from partsOf() in own-board.js
  */
 export function connectCircuit(text, { restarts = true, leds = [], warm = [] } = {}) {
-  const { lines, devices, nodes, wires, elements, pins, supply, enable, controls, step, hz } = readCircuit(text);
+  const read = readCircuit(text);
+  const { lines, devices, nodes, wires, elements, pins, supply, enable, controls, step, hz } = read;
+  const bare = withoutPullUp(devices, read, number);
   const rail = supply ?? 'lw_rail';
   const inputs = {};
   const outputs = {};
@@ -231,6 +233,7 @@ export function connectCircuit(text, { restarts = true, leds = [], warm = [] } =
         return { label: press ? `Press ${name.replace(/^press_?/i, '') || 'button'}` : name, signal: `ui.${name}.on`, ...(press ? { seconds: 0.1 } : { stays: true }) };
       }), ...(fed ? [{ label: 'Wi-Fi burst: 335 mA for 1 ms', signal: 'ui.lw_send.on', seconds: SEND_SECONDS }] : [])],
       devices,
+      bare,
       lamps: lamps.map((lamp) => ({ ...lamp, wire: `board.i(${lamp.wire})` })),
       supply: fed ? { volts: 3.3, enable: Boolean(enable) } : undefined,
       heat: heat.length ? heat : undefined,

@@ -16,7 +16,8 @@ test('a sketch reads the temperature that is set on the BME280 of the board', as
   const sensor = part('U2', 'BME280', { VDD: '+3V3', GND: 'GND', SDA: 'SDA', SCL: 'SCL', SDO: '+3V3' }, { at: [4, 0] });
   await openBoard(page, board(chip({ 10: 'SDA', 11: 'SCL' }), pullUps[0], sensor), program('viewer/e2e/fixtures/xiao-bme280-flash.bin'));
   const device = page.getByRole('region', { name: 'U2' });
-  await expect(device).toContainText('SDA on GPIO6, SCL on GPIO7, address 0x77. No pull-up resistor was found on SCL (GPIO7). This simulation cannot notice that');
+  await expect(device).toContainText('SDA on GPIO6, SCL on GPIO7, address 0x77.');
+  await expect(page.locator('#bus-note')).toContainText('No pull-up resistor was found on SCL (GPIO7). This simulation cannot notice that.');
   const temperature = page.getByLabel('U2 Temperature, °C', { exact: true });
   await expect(temperature).toHaveValue('25');
   await temperature.fill('31.0');

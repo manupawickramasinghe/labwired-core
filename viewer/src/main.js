@@ -278,7 +278,7 @@ function buildCircuit() {
   $('circuit').hidden = !circuit;
   $('no-circuit').hidden = Boolean(circuit);
   if (!circuit?.heat && scene.board === board) scene.setHeat(null);
-  buildDevices(circuit?.devices ?? []);
+  buildDevices(circuit?.devices ?? [], circuit?.bare ?? []);
   if (!circuit) return;
   $('controls').hidden = !circuit.buttons.length && !circuit.lamps.length;
   switched = {};
@@ -306,10 +306,12 @@ function buildCircuit() {
 // ---- sensors and displays ----
 let measured = new Map(); // 'U2 temperature' -> { component, channel, value }: what the visitor set
 let screens = new Map(); // name of a display -> its canvas
-function buildDevices(devices) {
+function buildDevices(devices, bare) {
   measured = new Map();
   screens = new Map();
   $('devices').hidden = !devices.length;
+  $('bus-note').hidden = !bare.length;
+  $('bus-note').textContent = `No pull-up resistor was found on ${bare.join(' and ')}. This simulation cannot notice that. On the real board the program may not find these parts, unless one of them has the resistors itself.`;
   $('device-list').replaceChildren(...devices.map((device) => {
     const { id, type, inputs } = device;
     const box = element('section', { className: 'device' },

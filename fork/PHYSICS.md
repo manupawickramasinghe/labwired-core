@@ -19,6 +19,7 @@ Two rules follow:
 | Real pins, step 2 | Drive strength and pull resistors work for the ESP32-C3. No warning above 3.6 V yet |
 | Heat, step 6 | A first estimate: power from the simulated voltage and current, times a datasheet figure for each part. No heat spreading, and not fed back into the circuit |
 | LEDs, buttons and reset | LEDs of your own board light from their current. Its buttons can be pressed in 3D, also a reset button on the chip's EN pin |
+| Sensors and displays of your own board | Work over I2C, with values that you set. The bus itself is not a circuit: missing pull-ups are only reported by the page |
 | Everything else below | Not started |
 
 ## Steps, in order

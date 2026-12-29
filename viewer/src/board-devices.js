@@ -64,7 +64,11 @@ const short = (name) => name?.toUpperCase().replace(/[~{}\s]/g, '') ?? '';
 const isSda = (name) => /^(SDA|SDI)([/_]|$)|[/_]SDA([/_]|$)/.test(name);
 const isScl = (name) => /^(SCL|SCK|SCLK)([/_]|$)|[/_]SCL([/_]|$)/.test(name);
 const hex = (address) => `0x${address.toString(16).toUpperCase().padStart(2, '0')}`;
+/** The name of a part as a device in the circuit */
+export const idOf = ({ ref }) => ref.replace(/\W/g, '_');
 const saysPart = (part) => `${part.value} ${part.fields.MPN ?? ''} ${part.footprint.replace(/^[^:]*:/, '')}`;
+/** Is this part a display that the 3D board can show a picture on? */
+export const mayShow = (part) => /OLED|SSD130\d|SH110\d/i.test(saysPart(part));
 
 /**
  * board: from readBoard(). from circuitFromBoard(): left, and wired: Map(net -> 'GPIO6', '3V3', 'GND' or 'EN')
@@ -84,16 +88,19 @@ export function devicesOf(board, { left, wired }) {
   const reasons = new Map();
   for (const { ref } of left.filter((l) => l.fitted)) {
     const part = fitted.find((p) => p.ref === ref);
-    const said = part && saysPart(part);
-    const [, type, address] = DEVICES.find(([name]) => name.test(said ?? '')) ?? [];
-    if (!type) {
-      const why = NOT_YET.find(([name]) => name.test(said ?? ''))?.[1];
-      if (why) reasons.set(ref, why);
-      continue;
-    }
+    if (!part) continue;
+    const said = saysPart(part);
+    const id = idOf(part);
+    const [, type, address] = DEVICES.find(([name]) => name.test(said)) ?? [];
+    const why = type ? undefined : NOT_YET.find(([name]) => name.test(said))?.[1];
+    if (!type && !why) continue;
     // the names of its pins, else of the nets on them, as on a plug-in module
     const find = (is) => part.pads.find((p) => is(short(p.name))) ?? part.pads.find((p) => !p.name && is(short(p.net?.replace(/^.*\//, ''))));
     const [sda, scl] = [find(isSda), find(isScl)].map((pad) => ({ net: pad?.net, pin: gpio(pad?.net) }));
+    if (why) {
+      reasons.set(ref, mayShow(part) && sda.pin && scl.pin ? `${why}. If it is an SSD1306, add this line to the circuit: * device ${id} = oled-ssd1306 sda=${sda.pin} scl=${scl.pin}` : why);
+      continue;
+    }
     const select = part.pads.find((p) => /(^|[_/])(CSB?|NCS|CSN|CS#)([/_]|$)/.test(short(p.name)));
     if (select && gpio(select.net)) reasons.set(ref, 'connected by SPI: only sensors and displays on the I2C bus are simulated');
     else if (!sda.net || !scl.net) reasons.set(ref, 'its pins SDA and SCL are not known');
@@ -111,30 +118,22 @@ export function devicesOf(board, { left, wired }) {
         notes.push(`* The board does not say the address of ${ref}, so the usual one is taken`);
       }
     }
-    lines.push(...notes, `* device ${ref.replace(/\W/g, '_')} = ${type} sda=${sda.pin} scl=${scl.pin} address=${hex(at)}`);
-    const bare = [['SDA', sda], ['SCL', scl]].filter(([, { net }]) => ![net, ...beyond(net, 1000)].some((n) => beyond(n, 1e5).some(isHigh))).map(([name]) => name);
-    if (bare.length) lines.push(`* no pull-up ${ref.replace(/\W/g, '_')} = ${bare.join(' ')}`);
+    lines.push(...notes, `* device ${id} = ${type} sda=${sda.pin} scl=${scl.pin} address=${hex(at)}`);
   }
   return {
     lines,
-    left: left.filter((l) => !lines.some((line) => line.startsWith(`* device ${l.ref.replace(/\W/g, '_')} = `))).map((l) => (reasons.has(l.ref) ? { ...l, why: reasons.get(l.ref) } : l)),
+    left: left.filter((l) => !lines.some((line) => line.startsWith(`* device ${idOf(l)} = `))).map((l) => (reasons.has(l.ref) ? { ...l, why: reasons.get(l.ref) } : l)),
   };
 }
 
 /**
  * The devices that a circuit names, one a line. lines: of the circuit. pins: the GPIOs that a circuit can use
- * -> [{ id, type, sda, scl: 'GPIO6', address, bare: ['SDA', 'SCL'] without a pull-up }]
+ * -> [{ id, type, sda, scl: 'GPIO6', address }]
  */
 export function readDevices(lines, pins) {
   const devices = [];
   lines.forEach((line, i) => {
     const refuse = (why) => { throw new Error(`Line ${i + 1}: ${why}`); };
-    const bare = /^\*\s*no pull-up\s+(\S+)\s*=\s*(.+)$/i.exec(line);
-    if (bare) {
-      const device = devices.find((d) => d.id === bare[1]);
-      if (device) device.bare = bare[2].trim().split(/\s+/);
-      return;
-    }
     const [, id, type, rest] = /^\*\s*device\s+(\S+)\s*=\s*(\S+)\s*(.*)$/i.exec(line) ?? [];
     if (!id) return;
     if (!TYPES.has(type.toLowerCase())) refuse(`"${type}" is not a sensor or display that is known here. Known are ${[...TYPES].join(', ')}.`);
@@ -149,7 +148,7 @@ export function readDevices(lines, pins) {
     const usual = DEVICES.find(([, t]) => t === type.toLowerCase())[2];
     const address = said.address === undefined ? usual.low ?? usual : Number(said.address);
     if (!Number.isInteger(address) || address < 0x08 || address > 0x77) refuse('an I2C address is a number from 0x08 to 0x77.');
-    devices.push({ id, type: type.toLowerCase(), sda, scl, address, bare: [] });
+    devices.push({ id, type: type.toLowerCase(), sda, scl, address });
   });
   return devices;
 }
@@ -172,8 +171,23 @@ export function inputsOf(description) {
   return found;
 }
 
-/** What to know about a device before trusting it, in words */
-export function deviceNote({ sda, scl, address, bare }) {
-  const missing = bare.map((name) => `${name} (${name === 'SDA' ? sda : scl})`).join(' and ');
-  return `SDA on ${sda}, SCL on ${scl}, address ${hex(address)}.${missing ? ` No pull-up resistor was found on ${missing}. This simulation cannot notice that; on the real board the program may not find this part.` : ''}`;
+/** Where a device is, in words */
+export const deviceNote = ({ sda, scl, address }) => `SDA on ${sda}, SCL on ${scl}, address ${hex(address)}.`;
+
+/**
+ * The lines of the bus that no resistor of 1 k to 100 k pulls up. The simulator takes them as pulled up, so this is all there is to warn with.
+ * elements, pins, supply: from readCircuit(). number: reads a SPICE value -> ['SCL (GPIO7)']
+ */
+export function withoutPullUp(devices, { elements, pins, supply }, number) {
+  const parts = [...elements.values()];
+  const fed = new Set([supply, ...parts.filter(([name]) => /^V/i.test(name)).map((words) => words[1]), ...parts.filter(([name]) => /^X/i.test(name)).map((words) => words[2])].filter(Boolean).map((node) => node.toLowerCase()));
+  const pulled = (pin) => {
+    const node = pins.get(Number(pin.slice(4)))?.toLowerCase();
+    return parts.some(([name, a = '', b = '', value]) => {
+      const ends = [a.toLowerCase(), b.toLowerCase()];
+      return /^R/i.test(name) && ends.includes(node) && ends.some((end) => fed.has(end)) && number(value) >= 1000 && number(value) <= 1e5;
+    });
+  };
+  const lines = new Map(devices.flatMap(({ sda, scl }) => [[sda, `SDA (${sda})`], [scl, `SCL (${scl})`]]));
+  return [...lines].filter(([pin]) => !pulled(pin)).map(([, said]) => said);
 }

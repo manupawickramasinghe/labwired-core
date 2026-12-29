@@ -8,7 +8,7 @@ import espurnaPicture from '../projects/espurna-v2/picture.jpg';
 import espurnaFlash from '../projects/espurna-v2/firmware.bin?url';
 import espurnaSystem from '../projects/espurna-v2/system.yaml?raw';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
-import { devicesOf, inputsOf, isDisplay, readDevices } from './board-devices.js';
+import { devicesOf, idOf, inputsOf, isDisplay, mayShow } from './board-devices.js';
 import { EXAMPLE, PINS, connectCircuit } from './circuit.js';
 import { identify } from './firmware.js';
 import { circuitFromBoard } from './kicad-parts.js';
@@ -122,20 +122,17 @@ export function circuitOfBoard(name, text) {
   // a board with nothing but sensors is a circuit too
   if (lines.length && !/^[a-z]/im.test(simulated.text)) lines.push('V3V3 3V3 0 3.3');
   const circuit = simulated.text.replace(/\.end$/, () => [...lines, '.end'].join('\n'));
-  return { name: name.replace(/\.[^.]*$/, '.cir'), text: circuit, left, from: name, board: boardOf(name, text, board, made, left.filter((p) => !p.fitted).map((p) => p.ref), readDevices(lines, PINS).filter((d) => isDisplay(d.type))) };
+  return { name: name.replace(/\.[^.]*$/, '.cir'), text: circuit, left, from: name, board: boardOf(name, text, board, made, left.filter((p) => !p.fitted).map((p) => p.ref)) };
 }
 
 let opened = 0;
 /** What the 3D view needs to show the board itself, or the reason why it cannot */
-function boardOf(name, text, board, made, absent, displays) {
+function boardOf(name, text, board, made, absent) {
   try {
     const shape = readShape(text);
     shape.parts = shape.parts.filter((p) => !absent.includes(p.ref));
     const { leds, warm, parts } = partsOf(board, made, shape.parts);
-    for (const { id } of displays) {
-      const part = board.parts.find((p) => p.ref.replace(/\W/g, '_') === id);
-      parts[`display_${id}`] = { name: `${part.ref} ${part.value}`, turn: part.at[2] };
-    }
+    for (const part of board.parts.filter((p) => mayShow(p) && !absent.includes(p.ref))) parts[`display_${idOf(part)}`] = { name: `${part.ref} ${part.value}`, turn: part.at[2] };
     const mm = (v) => Number(v.toFixed(2));
     return {
       model: {

@@ -31,12 +31,18 @@ test('swapped lines stay swapped, and a small resistor in the line does not hide
   assert.match(found(bme({ 3: ['FAR', 'SDI'] }), part('R3', '33', { 1: 'FAR', 2: 'SDA' }), ...pulls).lines[0], /sda=GPIO4 scl=GPIO7/);
 });
 
-test('a missing pull-up is said, in the circuit and in words', () => {
-  const { lines } = found(bme(), pulls[0]);
-  assert.equal(lines[1], '* no pull-up U2 = SCL');
-  const [device] = readDevices(lines, [4, 7]);
-  assert.equal(deviceNote(device), 'SDA on GPIO4, SCL on GPIO7, address 0x76. No pull-up resistor was found on SCL (GPIO7). This simulation cannot notice that; on the real board the program may not find this part.');
-  assert.doesNotMatch(deviceNote(readDevices(found(bme(), ...pulls).lines, [4, 7])[0]), /pull-up/);
+test('a missing pull-up is seen in the circuit, also after a change by hand', () => {
+  const bare = (parts, more = '') => {
+    const board = readBoard(`(kicad_pcb (version 20260206) ${[chip, bme(), ...parts].join(' ')})`);
+    const simulated = circuitFromBoard(board);
+    return connectCircuit([simulated.text, ...devicesOf(board, simulated).lines, more].join('\n')).circuit.bare;
+  };
+  assert.deepEqual(bare(pulls), []);
+  assert.deepEqual(bare([pulls[0]]), ['SCL (GPIO7)']);
+  assert.deepEqual(bare([pulls[0], part('R2', '4k7', { 1: 'GND', 2: 'SCL' })]), ['SCL (GPIO7)'], 'pulled down is not pulled up');
+  assert.deepEqual(bare([pulls[0], part('R2', '1k', { 1: 'SCL', 2: 'GND' })], 'R9 +3V3 SCL 10k'), []);
+  assert.deepEqual(connectCircuit('R1 GPIO8 0 1k\n* device U2 = bme280 sda=GPIO4 scl=GPIO7').circuit.bare, ['SDA (GPIO4)', 'SCL (GPIO7)']);
+  assert.equal(deviceNote(readDevices(['* device U2 = bme280 sda=GPIO4 scl=GPIO7'], [4, 7])[0]), 'SDA on GPIO4, SCL on GPIO7, address 0x76.');
 });
 
 test('a module without pin names, by the nets on its pins', () => {
@@ -47,7 +53,8 @@ test('what cannot be simulated stays in the list, with the reason', () => {
   const why = (...parts) => Object.fromEntries(found(...parts).left.map((l) => [l.ref, l.why]));
   assert.match(why(part('U3', 'LIS3DH', { 1: 'SDA', 2: 'SCL' })).U3, /motion sensor .* no model yet/);
   assert.match(why(part('D1', 'WS2812B', { 1: '+3V3', 2: '', 3: 'GND', 4: 'X5' })).D1, /does not send its data signal yet/);
-  assert.match(why(part('J3', 'OLED', { 1: 'GND', 2: '+3V3', 3: 'SCL', 4: 'SDA' })).J3, /does not say which kind/);
+  assert.match(why(part('J3', 'OLED', { 1: 'GND', 2: '+3V3', 3: 'SCL', 4: 'SDA' })).J3, /does not say which kind\. .*: \* device J3 = oled-ssd1306 sda=GPIO4 scl=GPIO7$/);
+  assert.match(why(part('J3', 'OLED', { 1: 'GND', 2: '+3V3' })).J3, /does not say which kind$/);
   assert.match(why(bme({ 2: ['X5', 'CSB'] })).U2, /by SPI/);
   assert.match(why(bme({ 4: ['LOOSE', 'SCK'] })).U2, /^SCL not connected to a pin of the chip/);
   assert.match(why(part('U2', 'BME280', { 1: 'A', 2: 'B' })).U2, /SDA and SCL are not known/);
