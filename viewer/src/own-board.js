@@ -1,5 +1,5 @@
 // What the parts of an own KiCad board do in 3D. Without any drawing.
-import { isLed } from './kicad-parts.js';
+import { isButton, isLed } from './kicad-parts.js';
 
 // The colour words that makers and people use, and how such an LED looks. The same colours as in models3d/models.json
 const COLOURS = {
@@ -40,7 +40,9 @@ export const brightness = (amps) => (amps > DARK ? Math.min(1, Math.sqrt(amps / 
 export function partsOf(board, made, shown) {
   const leds = [];
   const parts = {};
-  for (const part of board.parts.filter((p) => isLed(p) && shown.some(({ ref }) => ref === p.ref))) {
+  for (const part of board.parts.filter((p) => shown.some(({ ref }) => ref === p.ref))) {
+    if (isButton(part)) parts[`button_${part.ref}`] = { name: `${part.ref} ${part.value}` };
+    if (!isLed(part)) continue;
     const { word, colour } = lightOf(part);
     parts[`led_${part.ref}`] = { name: `${part.ref} ${part.value}`, color: colour };
     const [element] = made.get(part.ref) ?? [];

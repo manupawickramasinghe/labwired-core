@@ -1,6 +1,5 @@
 // Programs that come with the viewer, and programs that people open.
 import blinkElf from '../../examples/esp32c3-blinky/firmware/esp32c3_blinky.elf?url';
-import blinkSystem from '../../examples/esp32c3-blinky/system.yaml?raw';
 import dromUrl from '../../crates/core/roms/esp32c3/esp32c3_drom.bin?url';
 import iromUrl from '../../crates/core/roms/esp32c3/esp32c3_rom.bin?url';
 import { heat as espurnaHeat } from '../projects/espurna-v2/heat.js';
@@ -34,6 +33,10 @@ const withCircuit = (system, file, circuit) => {
   return system.replace(line, () => `netlist_text: ${JSON.stringify(circuit)}`);
 };
 
+/** The ESP32-C3 SuperMini without anything around it: only its own BOOT button, and its RST button starts the chip afresh */
+const { system: bareSystem, circuit: { buttons: bareButtons } } = connectCircuit('* pin GPIO9 = BOOT\nS1 BOOT 0 press_BOOT ron=0.05 roff=1e9\n.tran 100u');
+const bare = { system: bareSystem, buttons: bareButtons, coldReset: true };
+
 export const programs = [
   {
     id: 'blink',
@@ -42,7 +45,7 @@ export const programs = [
     tags: ['ESP32-C3', 'LED'],
     board: 'esp32-c3-supermini',
     note: 'This program prints LED ON when it sets GPIO8 high. On this board the blue LED lights when GPIO8 is low, so the light and the text are opposite, as on the real board.',
-    system: blinkSystem,
+    ...bare,
     chip: c3,
     parts: async () => ({ firmware: await get(blinkElf) }),
     clockHz: 160_000_000,
@@ -145,15 +148,15 @@ export const newCircuit = { name: 'my-circuit.cir', text: EXAMPLE };
  */
 export function openProject({ firmware, circuit }) {
   const kind = firmware && identify(firmware.bytes); // refuses programs for other chips
-  const { system, circuit: around } = circuit ? connectCircuit(circuit.text, { restarts: kind === 'flash', leds: circuit.board?.leds }) : { system: 'name: opened-file\nchip: esp32c3\nexternal_devices: []\n' };
+  const { system, circuit: around, ...alone } = circuit ? connectCircuit(circuit.text, { restarts: kind === 'flash', leds: circuit.board?.leds }) : bare;
   const notes = [
     ...(circuit?.board?.problem ? [`Your board is not shown in 3D: ${circuit.board.problem}`] : []),
     'Your files stay on this device.',
     ...(firmware ? [] : ['The chip runs the Blink example, which switches GPIO8 on and off. Open your own program with "Open file".']),
     circuit
       ? 'Pins are connected to the circuit nodes with their names. Other pins are not connected.'
-        + (kind === 'flash' ? '' : ' A program without the chip\'s start-up code, like this one, keeps running when the supply is too low.')
-      : 'Only the chip is simulated: a pin that nothing drives reads low, so a button that relies on an outside pull-up looks pressed.',
+        + (kind === 'flash' ? '' : ' A program without the chip\'s start-up code, like this one, keeps running when the supply is too low or EN is pulled low.')
+      : 'Only the chip and the buttons of its board are simulated: a pin that nothing drives reads low, so a button that relies on an outside pull-up looks pressed.',
   ];
   return {
     title: [firmware?.name, circuit?.name].filter(Boolean).join(' + '),
@@ -163,6 +166,7 @@ export function openProject({ firmware, circuit }) {
     files: { firmware, circuit },
     system,
     circuit: around,
+    ...alone,
     chip: c3,
     clockHz: 160_000_000,
     slowMotion: 200_000,

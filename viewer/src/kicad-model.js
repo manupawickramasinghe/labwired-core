@@ -1,7 +1,7 @@
 // A 3D board from a KiCad file: the real outline, copper and lettering, and a simple block for each part.
 import * as THREE from 'three';
 import { drawSide } from './kicad-draw.js';
-import { isLed } from './kicad-parts.js';
+import { isButton, isLed } from './kicad-parts.js';
 
 const LARGEST = 2048; // pixels along the longest side of the board
 const SMALLEST_DRILL = 0.7; // mm; smaller ones are only drawn
@@ -14,6 +14,7 @@ const HEIGHTS = [
 ];
 const COLOURS = [[/^(C|CP)\d/, '#b99b6b'], [/^L\d/, '#4a4a4e'], [/^(J|P|K)\d/, '#2c5fa8'], [/^(RV|MOV)\d/, '#2d62b5'], [/^SW/, '#c9ccd0']];
 const LED = '#e9e4d4';
+const PLUNGER = '#33363a';
 
 /** Height of the block for a part, in mm */
 export function heightOf({ footprint, box: [x1, y1, x2, y2] }) {
@@ -64,10 +65,17 @@ export function modelOf(shape) {
   for (const part of shape.parts) {
     const led = isLed(part);
     const [x1, y1, x2, y2] = part.box;
-    const height = heightOf(part) * M;
+    const button = isButton(part);
+    const height = heightOf(part) * M * (button ? 0.75 : 1); // the rest of a button is its plunger
     const material = new THREE.MeshStandardMaterial({ color: led ? LED : COLOURS.find(([ref]) => ref.test(part.ref))?.[1] ?? '#26282b', roughness: 0.6 });
     const block = new THREE.Mesh(new THREE.BoxGeometry((x2 - x1) * M, height, (y2 - y1) * M), material);
     block.position.set(((x1 + x2) / 2) * M, part.side === 'front' ? thickness + height / 2 : -height / 2, ((y1 + y2) / 2) * M);
+    if (button) {
+      const [size, side] = [Math.min(x2 - x1, y2 - y1) * M, part.side === 'front' ? 1 : -1];
+      const plunger = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.3, size * 0.3, height / 3, 32), new THREE.MeshStandardMaterial({ color: PLUNGER, roughness: 0.5 }));
+      plunger.position.copy(block.position).y += (side * (height + height / 3)) / 2;
+      group.add(named(plunger, `${part.ref} ${part.value}, plunger`, { side }));
+    }
     group.add(named(block, `${part.ref} ${part.value}, ${led ? 'led' : 'part'}`, { side: part.side === 'front' ? 1 : -1 }));
   }
   return group;

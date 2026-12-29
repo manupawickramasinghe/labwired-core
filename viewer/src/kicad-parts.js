@@ -81,6 +81,8 @@ const regulator = (kind, model) => withPins(kind, (p, add) => void add('X', '', 
 const reference = (part) => /^[A-Z]*/i.exec(part.ref)[0].toUpperCase();
 /** Is this part an LED? By its reference, or a diode that says so */
 export const isLed = (part) => reference(part) === 'LED' || (reference(part) === 'D' && /LED/i.test(`${part.value} ${part.footprint}`));
+/** Is this part a push button? */
+export const isButton = (part) => reference(part) === 'SW';
 /** With more pads than two, such as an RGB LED or one with a chip inside, only named pins tell what is what */
 const led = (part, add) => (part.pads.length > 2 && !part.pads.some((p) => PINS.diode.a.slice(1).includes(p.name?.toUpperCase())) ? UNKNOWN_PINS : diode('LED')(part, add));
 
@@ -153,12 +155,13 @@ const C3 = /ESP32-?C3/i;
 const OTHER_CHIP = /ESP-?(01|07|12)|ESP8266|ESP32|STM32|RP2040|RP2350|NRF5|ATMEGA|ATTINY/i;
 const SUPERMINI = ['5V', 'GND', '3V3', 'GPIO4', 'GPIO3', 'GPIO2', 'GPIO1', 'GPIO0', 'GPIO5', 'GPIO6', 'GPIO7', 'GPIO8', 'GPIO9', 'GPIO10', 'GPIO20', 'GPIO21'];
 
-/** 'GPIO10', '3V3', 'GND' or undefined: from the pin's name, else the name KiCad gives an unused pin, else the known board */
+/** 'GPIO10', '3V3', 'EN', 'GND' or undefined: from the pin's name, else the name KiCad gives an unused pin, else the known board */
 function chipPin(chip, pad) {
   for (const said of [pad.name, /^unconnected-\((.*)-Pad/.exec(pad.net)?.[1].slice(chip.ref.length + 1)]) {
     const gpio = /(?:^|\W)(?:GP)?IO(\d+)(?!\d)/i.exec(said ?? '');
     if (gpio) return `GPIO${gpio[1]}`;
     if (/^\+?3(V3|\.3V)$|^VDD3P3/i.test(said)) return '3V3';
+    if (/^(CHIP_)?(EN|PU)$/i.test(said)) return 'EN';
     if (/^GND$/i.test(said)) return 'GND';
   }
   return /SuperMini/i.test(chip.id) ? SUPERMINI[pad.number - 1] : undefined;
@@ -236,7 +239,9 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
   const pins = new Map();
   for (const pad of chip?.pads ?? []) {
     const pin = pad.net && !/^unconnected-/.test(pad.net) ? chipPin(chip, pad) : undefined;
-    if (/^(GPIO|3V3)/.test(pin) && used.has(pad.node)) pins.set(pin, pad.node);
+    // without a resistor that pulls it up, EN would hold the chip in reset, and that may be a part that is left out
+    const pulled = pin !== 'EN' || lines.some((l) => /^R/.test(l) && l.split(' ').slice(1, 3).includes(pad.node));
+    if (/^(GPIO|3V3|EN)/.test(pin) && used.has(pad.node) && pulled) pins.set(pin, pad.node);
   }
   const rail = pins.get('3V3');
   // a regulator (in out gnd), or a source

@@ -9,6 +9,7 @@ const LIGHT = 0.00006; // of a bright LED on the parts around it
 
 export class BoardScene {
   #leds = new Map();
+  #plungers = new Map(); // of the buttons, by the name of the part
   #heat = null; // colours by part while the heat view is on
   #plain = new Map(); // each mesh's own material meanwhile
   #painted = []; // the materials of the heat view
@@ -78,6 +79,17 @@ export class BoardScene {
       this.#leds.set(led.key, { lens, material: lens.material, level: 0, glow, light, base: lens.material.color.clone(), color: new THREE.Color(led.color ?? '#ffffff') });
     }
 
+    for (const { name } of board.buttons) {
+      const plunger = meshes.find((m) => m.userData.name === `${name}, plunger`);
+      if (!plunger) continue;
+      plunger.material = plunger.material.clone();
+      const box = new THREE.Box3().setFromObject(plunger);
+      const side = plunger.userData.side || Math.sign(new THREE.Vector3().setFromMatrixColumn(plunger.matrixWorld, 2).y) || 1;
+      const down = plunger.getWorldPosition(new THREE.Vector3());
+      down.y -= side * Math.min((box.max.y - box.min.y) * 0.6, 0.0004);
+      this.#plungers.set(name, { plunger, material: plunger.material, at: box.getCenter(new THREE.Vector3()), up: plunger.position.clone(), down: plunger.parent.worldToLocal(down), pressed: false });
+    }
+
     const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
     this.controls.target.set(0, 0.001, 0);
     this.controls.maxDistance = Math.max(0.2, size.length() * 5);
@@ -108,6 +120,7 @@ export class BoardScene {
     this.scene.remove(this.model, ...this.#own);
     this.#own = [];
     this.#leds.clear();
+    this.#plungers.clear();
     this.model = null;
   }
 
@@ -123,6 +136,16 @@ export class BoardScene {
     glow.material.opacity = level;
     light.intensity = LIGHT * level;
     glow.visible = light.visible = level > 0 && !this.#heat; // the heat view shows heat only
+    this.draw();
+  }
+
+  /** Show a button of the board pressed down, or up again */
+  setPressed(name, pressed) {
+    const button = this.#plungers.get(name);
+    if (!button || button.pressed === pressed) return;
+    button.pressed = pressed;
+    button.plunger.position.copy(pressed ? button.down : button.up);
+    button.material.emissive.set(pressed ? '#4da3ff' : '#000000');
     this.draw();
   }
 
@@ -170,6 +193,10 @@ export class BoardScene {
 
   ledOnScreen(key) {
     return this.project(new THREE.Box3().setFromObject(this.#leds.get(key).lens).getCenter(new THREE.Vector3()).toArray());
+  }
+
+  buttonOnScreen(name) {
+    return this.project((this.#plungers.get(name)?.at ?? new THREE.Vector3()).toArray());
   }
 
   /** Name of the part under a point of the canvas, or null */

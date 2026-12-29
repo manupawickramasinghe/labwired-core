@@ -2,6 +2,7 @@
 //
 // A pin connects by the name of its node: GPIO8. A circuit with other names, such as one made from a KiCad
 // board, says what belongs together in comments: "* pin GPIO8 = LED" and "* pin 3V3 = VCC".
+// "* pin EN = RESET" is the chip's enable pin: held low, it switches the chip off.
 import { colourText } from './own-board.js';
 
 /** The pins of the ESP32-C3 that a circuit can use */
@@ -16,6 +17,9 @@ const ohmsOf = (gpio) => ({ 2: 68, 3: 68, 4: 68, 5: 68, 18: 17, 19: 17 }[gpio] ?
 // Tables 5-7 to 5-9: 28 mA with the processor at 160 MHz and all peripherals on, 335 mA at most while the radio
 // sends, 1 uA when switched off. Taken as resistances at 3.3 V, so that an empty supply gives no current.
 const AMPS = { run: 0.028, send: 0.335, off: 1e-6 };
+// Table 5-4: EN counts as low below a quarter of the supply, and as high above three quarters. Taken at 3.3 V.
+const EN = /^(chip_)?(en|pu)$/i;
+const EN_SWITCH = 'vt=1.65 vh=0.825';
 const RESET_VOLTS = 2.51; // supply_monitor in configs/chips/esp32c3.yaml
 const SEND_SECONDS = 0.001; // about one short frame at 1 Mbit/s
 const DEFAULT_STEP = 1e-5;
@@ -70,7 +74,7 @@ function partOf(tokens) {
 const isGround = (node) => /^(0|gnd|ground)$/i.test(node);
 
 /**
- * -> { lines, nodes: [name], wires: [name], elements: Map(name in lower case -> words of its line), pins: Map(gpio -> node), supply: node or null, controls: [name], step: seconds, hz }
+ * -> { lines, nodes: [name], wires: [name], elements: Map(name in lower case -> words of its line), pins: Map(gpio -> node), supply: node or null, enable: node or null, controls: [name], step: seconds, hz }
  * Only what the page needs to know. The simulator reads the circuit itself, and is the one to say what is wrong in it.
  */
 export function readCircuit(text) {
@@ -103,6 +107,7 @@ export function readCircuit(text) {
 
   const pins = new Map();
   let supply = null;
+  let enable = null;
   const connect = (gpio, node) => {
     if (!PINS.includes(gpio)) throw new Error(`The ESP32-C3 has no GPIO${gpio} for a circuit. It has GPIO0 to 10 and 18 to 21.`);
     if (pins.has(gpio)) throw new Error(`GPIO${gpio} is connected twice.`);
@@ -114,7 +119,8 @@ export function readCircuit(text) {
     const gpio = /^(?:gpio|io)(\d+)$/i.exec(pin);
     if (gpio) connect(Number(gpio[1]), known);
     else if (SUPPLY.test(pin)) supply = known;
-    else throw new Error(`Line ${line}: "${pin}" is not a pin. Use GPIO8 or 3V3.`);
+    else if (EN.test(pin)) enable = known;
+    else throw new Error(`Line ${line}: "${pin}" is not a pin. Use GPIO8, 3V3 or EN.`);
   }
   if (!said.length) {
     for (const node of nodes.values()) {
@@ -123,7 +129,7 @@ export function readCircuit(text) {
       else if (SUPPLY.test(node)) supply ??= node;
     }
   }
-  return { lines, nodes: [...nodes.values()], wires, elements, pins, supply, controls: [...controls.values()], step, hz };
+  return { lines, nodes: [...nodes.values()], wires, elements, pins, supply, enable, controls: [...controls.values()], step, hz };
 }
 
 /** Parts that stand for one pin: it drives high, drives low or lets go, and has a pull-up and a pull-down */
@@ -136,10 +142,12 @@ const pinParts = (gpio, node, rail) => [
 ];
 
 const ohms = (amps) => Number((3.3 / amps).toPrecision(4));
-/** The chip as a load on its supply. Below the reset voltage it stops, so a weak supply recovers and it starts again */
-const chipParts = (rail) => [
+/** The chip as a load on its supply. Below the reset voltage it stops, so a weak supply recovers and it starts again.
+ * core: the voltage that the chip works from. EN takes it away, as it does inside the real chip */
+const chipParts = (rail, core, enable) => [
   `Vlw_chip ${rail} lw_chip 0`,
-  `Slw_run lw_chip 0 ${rail} 0 vt=${RESET_VOLTS} vh=0.05 ron=${ohms(AMPS.run)} roff=${ohms(AMPS.off)}`,
+  ...(enable ? [`Slw_en ${rail} ${core} ${enable} 0 ${EN_SWITCH} ron=1 roff=1e12`, `Rlw_core ${core} 0 1meg`] : []),
+  `Slw_run lw_chip 0 ${core} 0 vt=${RESET_VOLTS} vh=0.05 ron=${ohms(AMPS.run)} roff=${ohms(AMPS.off)}`,
   `Slw_send lw_chip 0 lw_send ron=${ohms(AMPS.send)} roff=1e12`,
 ];
 
@@ -149,7 +157,7 @@ const chipParts = (rail) => [
  * leds: [{ ref, element, word }] of an own board, see own-board.js
  */
 export function connectCircuit(text, { restarts = true, leds = [] } = {}) {
-  const { lines, nodes, wires, elements, pins, supply, controls, step, hz } = readCircuit(text);
+  const { lines, nodes, wires, elements, pins, supply, enable, controls, step, hz } = readCircuit(text);
   const rail = supply ?? 'lw_rail';
   const inputs = {};
   const outputs = {};
@@ -174,9 +182,10 @@ export function connectCircuit(text, { restarts = true, leds = [] } = {}) {
   nodes.forEach((node, i) => parts.push(`Rlw_leak${i} ${node} 0 1e12`));
   const fed = Boolean(supply) && supply !== '0' && restarts;
   if (fed) {
+    const core = enable ? 'lw_core' : supply;
     outputs.lw_vdd = 'board.power.vdd_volts';
-    probes.lw_vdd = `v(${supply})`;
-    parts.push(...chipParts(supply));
+    probes.lw_vdd = `v(${core})`;
+    parts.push(...chipParts(supply, core, enable));
     inputs.lw_send = 'ui.lw_send.on';
   }
   for (const control of controls) inputs[control] = `ui.${control}.on`;
@@ -212,7 +221,7 @@ export function connectCircuit(text, { restarts = true, leds = [] } = {}) {
         return { label: press ? `Press ${name.replace(/^press_?/i, '') || 'button'}` : name, signal: `ui.${name}.on`, ...(press ? { seconds: 0.1 } : { stays: true }) };
       }), ...(fed ? [{ label: 'Wi-Fi burst: 335 mA for 1 ms', signal: 'ui.lw_send.on', seconds: SEND_SECONDS }] : [])],
       lamps: lamps.map((lamp) => ({ ...lamp, wire: `board.i(${lamp.wire})` })),
-      supply: fed ? { volts: 3.3 } : undefined,
+      supply: fed ? { volts: 3.3, enable: Boolean(enable) } : undefined,
       hz: hz >= 20 && hz <= 1000 ? hz : 500, // the meters look at one period of this
       nodes: shown('v'),
       wires: [...(fed ? [['board.i(Vlw_chip)', 'The chip']] : []), ...shown('i')],

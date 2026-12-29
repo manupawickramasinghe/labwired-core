@@ -7,6 +7,7 @@ import { SCALE, degreesText, heatColour, heatOf, powerText } from './heat.js';
 import { Instruments } from './instruments.js';
 import { brightness } from './own-board.js';
 import { withUnit } from './waves.js';
+import { pressable } from './press.js';
 import { supplyText } from './supply.js';
 import { BoardScene } from './scene.js';
 
@@ -81,6 +82,7 @@ async function useBoard({ board: id, ownBoard }) {
     return { pin, tag };
   });
   if (program.circuit) drawHeat(program.circuit);
+  setPresses();
   $('names').hidden = !labels.length;
   placeLabels();
   document.documentElement.dataset.ready = 'true';
@@ -100,7 +102,10 @@ function placeLabels() {
     tag.hidden = !front;
   }
 }
-scene.onDraw = placeLabels;
+scene.onDraw = () => {
+  placeLabels();
+  placePresses();
+};
 $('show-labels').addEventListener('change', (e) => {
   placeLabels(); // before they show, or they flash in the corner for a moment
   $('labels').hidden = !e.target.checked;
@@ -110,7 +115,9 @@ $('turn').addEventListener('click', () => scene.turnOver());
 
 $('view').addEventListener('pointermove', (e) => {
   const name = e.buttons ? null : scene.partAt(e.offsetX, e.offsetY);
-  $('part').textContent = name ?? '';
+  const button = state === 'running' && presses.some((p) => p.name === name);
+  $('view').style.cursor = button ? 'pointer' : '';
+  $('part').textContent = button ? `${name}: press and hold` : name ?? '';
   $('part').hidden = !name;
 });
 $('view').addEventListener('pointerleave', () => ($('part').hidden = true));
@@ -141,7 +148,13 @@ function show(next) {
     : 'The program drives the pins. Off means that nothing drives the pin.';
 }
 const allOff = () => board.gpios.forEach((gpio) => board.setLevel(gpio, null));
-const run = () => worker.postMessage({ type: 'run', cyclesPerSecond: $('speed').value === 'slow' ? program.slowMotion : program.clockHz });
+const cyclesPerSecond = () => ($('speed').value === 'slow' ? program.slowMotion : program.clockHz);
+const run = () => worker.postMessage({ type: 'run', cyclesPerSecond: cyclesPerSecond() });
+const startAgain = () => {
+  worker.postMessage({ type: 'pause' });
+  show('loading');
+  worker.postMessage({ type: 'restart', id: ++runId });
+};
 const clear = () => {
   $('serial').textContent = '';
   serial = new SerialText();
@@ -167,11 +180,12 @@ worker.onmessage = ({ data }) => {
   } else if (data.type === 'error') {
     const own = program.files?.circuit;
     fail((own && circuitError(data.message, own.text)) || `The program could not run: ${data.message}`);
-  } else if (data.type === 'state' && ['running', 'paused'].includes(state)) {
+  } else if (data.type === 'state' && ['running', 'paused'].includes(state) && !pressed?.restart) {
     for (const [gpio, level] of Object.entries(data.levels)) board.setLevel(Number(gpio), level);
     const ms = (data.cycles / program.clockHz) * 1000;
     $('time').textContent = ms < 100 ? `${ms.toFixed(2)} ms of chip time` : `${(ms / 1000).toFixed(2)} s of chip time`;
     showCircuit(data);
+    showPresses(data.held);
     showSupply(data.supply);
     if (data.text) {
       const out = $('serial');
@@ -182,6 +196,75 @@ worker.onmessage = ({ data }) => {
   }
 };
 worker.onerror = (e) => fail(`The program could not run: ${e.message}`);
+
+// ---- the buttons of the 3D board ----
+let presses = []; // see press.js
+let pressed = null; // the one that is held down now
+function setPresses() {
+  presses.forEach(({ name }) => scene.setPressed(name, false));
+  presses = pressable(model.parts, program.circuit ?? program);
+  $('presses').replaceChildren(...presses.map((press) => element('button', {
+    type: 'button',
+    textContent: `${press.name}: hold Space`,
+    onkeydown: (e) => {
+      if (![' ', 'Enter'].includes(e.key)) return;
+      e.preventDefault(); // or it counts as a click too
+      if (!e.repeat) hold(press);
+    },
+    onkeyup: (e) => [' ', 'Enter'].includes(e.key) && letGo(),
+    onblur: () => letGo(),
+    onclick: () => { hold(press); letGo(); }, // from a screen reader
+  })));
+  placePresses();
+}
+function placePresses() {
+  presses.forEach(({ name }, i) => {
+    const { x, y } = scene.buttonOnScreen(name);
+    $('presses').children[i].style.transform = `translate(${x}px, ${y}px) translate(-50%, 14px)`;
+  });
+}
+const showPresses = (held = []) => presses.forEach((press) => scene.setPressed(press.name, press === pressed || held.includes(press.signal)));
+function hold(press) {
+  if (state !== 'running' || pressed) return;
+  pressed = press;
+  showPresses();
+  if (press.restart) {
+    worker.postMessage({ type: 'pause' });
+    allOff();
+    return;
+  }
+  // it stays down for a moment even after a short click: the chip may run slower than life
+  worker.postMessage({ type: 'set', signal: press.signal, value: 1 });
+  worker.postMessage({ type: 'press', signal: press.signal, cycles: press.seconds * cyclesPerSecond() });
+}
+function letGo() {
+  if (!pressed) return;
+  const { restart, signal } = pressed;
+  pressed = null;
+  if (!restart) return worker.postMessage({ type: 'set', signal, value: 0 }); // it comes up when the chip has seen it
+  showPresses();
+  startAgain();
+}
+/** A finger covers more than one point */
+const NEAR = [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]];
+let finger = null;
+$('view').addEventListener('pointerdown', (e) => {
+  if (e.button || pressed || state !== 'running') return;
+  const names = (e.pointerType === 'touch' ? NEAR : NEAR.slice(0, 1)).map(([x, y]) => scene.partAt(e.offsetX + x, e.offsetY + y));
+  const press = presses.find((p) => names.includes(p.name));
+  if (!press) return;
+  e.stopImmediatePropagation(); // the board stays where it is
+  finger = e.pointerId;
+  $('view').setPointerCapture(finger);
+  hold(press);
+}, { capture: true });
+for (const over of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  $('view').addEventListener(over, (e) => {
+    if (e.pointerId !== finger) return;
+    finger = null;
+    letGo();
+  });
+}
 
 // ---- the circuit around the chip ----
 function buildCircuit() {
@@ -231,8 +314,8 @@ $('dip').addEventListener('click', () => {
 });
 function showSupply(supply) {
   if (!supply.routed || supply.vdd_volts == null) return;
-  board.supply = supply.vdd_volts;
-  const text = supplyText(supply);
+  if (!program.circuit?.supply?.enable) board.supply = supply.vdd_volts; // with EN low the board still has its supply
+  const text = supplyText(supply, program.circuit?.supply?.enable);
   if ($('chip-state').textContent !== text) {
     $('chip-state').textContent = text;
     showLeds();
@@ -294,13 +377,15 @@ function drawCircuit(circuit, held) {
   instruments.draw();
   drawHeat(circuit);
   drawLamps(circuit.lamps);
-  circuit.buttons.forEach(({ signal }, i) => $('circuit-buttons').children[i].setAttribute('aria-pressed', held.includes(signal) || Boolean(switched[signal])));
+  circuit.buttons.forEach(({ signal }, i) => $('circuit-buttons').children[i].setAttribute('aria-pressed', held.includes(signal) || pressed?.signal === signal || Boolean(switched[signal])));
 }
 
 function choose(next) {
   worker.postMessage({ type: 'pause', id: ++runId });
+  pressed = null;
   program = next;
   useBoard(program);
+  setPresses(); // the board may be the same one, with another circuit
   $('program-note').textContent = program.note;
   $('edit-circuit').hidden = !program.files?.circuit;
   const known = programs.includes(program);
@@ -346,10 +431,8 @@ $('run').addEventListener('click', async () => {
   }
 });
 $('restart').addEventListener('click', () => {
-  worker.postMessage({ type: 'pause' });
-  show('loading');
   clear();
-  worker.postMessage({ type: 'restart', id: ++runId });
+  startAgain();
 });
 $('speed').addEventListener('change', () => state === 'running' && run());
 

@@ -32,3 +32,85 @@ test('LEDs light from the current through them, in their own colour', async ({ p
   await expect(lamp('D1')).toHaveText(/^4\.3/, { timeout: 30_000 });
   expect(problems).toEqual([]);
 });
+
+const plunger = (page, name) => page.evaluate((n) => {
+  const { scene } = window.labwiredViewer;
+  let y;
+  scene.model.traverse((o) => { if (o.userData.name === `${n}, plunger`) y = o.getWorldPosition(scene.camera.position.clone()).y * 1000; });
+  return y;
+}, name);
+const at = async (page, name) => {
+  const box = await page.locator('#view').boundingBox();
+  const { x, y } = await page.evaluate((n) => window.labwiredViewer.scene.buttonOnScreen(n), name);
+  return [box.x + x, box.y + y];
+};
+const camera = (page) => page.evaluate(() => window.labwiredViewer.scene.camera.position.toArray());
+
+test('a push button on the 3D board is pressed as long as the mouse, a key or a finger holds it', async ({ page }) => {
+  await openBoard(page, board(chip,
+    part('R1', '10k', { 1: '+3V3', 2: 'BOOT' }), part('SW1', 'BOOT', { 1: 'BOOT', 2: 'GND' }, { at: [6, 4], size: 5 })));
+  const control = page.getByRole('button', { name: 'Press SW1', exact: true });
+  const volts = page.getByLabel('Voltmeter 1 reading');
+  await page.getByLabel('Red lead').selectOption('BOOT (GPIO9)');
+  const up = await plunger(page, 'SW1 BOOT');
+
+  await page.mouse.move(...await at(page, 'SW1 BOOT'));
+  await expect(page.locator('#part')).toHaveText('SW1 BOOT'); // nothing to press while nothing runs
+  await page.getByRole('button', { name: 'Run' }).click();
+  await expect(volts).toHaveText('3.300 V', { timeout: 30_000 });
+
+  const before = await camera(page);
+  await page.mouse.move(...await at(page, 'SW1 BOOT'));
+  await expect(page.locator('#part')).toHaveText('SW1 BOOT: press and hold');
+  await page.mouse.down();
+  await expect(volts).toHaveText(/^\d+\.\d+ µV|^0\.00 V/, { timeout: 20_000 });
+  await expect(control).toHaveAttribute('aria-pressed', 'true');
+  expect(up - await plunger(page, 'SW1 BOOT')).toBeGreaterThan(0.2); // mm
+  await page.mouse.move(300, 300); // the board does not turn, and the button stays down
+  expect(await camera(page)).toEqual(before);
+  await expect(control).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.up();
+  await expect(volts).toHaveText('3.300 V', { timeout: 20_000 });
+  await expect(control).toHaveAttribute('aria-pressed', 'false');
+  expect(await plunger(page, 'SW1 BOOT')).toBeCloseTo(up, 6);
+
+  const byKey = page.getByRole('button', { name: 'SW1 BOOT: hold Space' });
+  await byKey.focus();
+  await page.keyboard.down('Space');
+  await expect(volts).not.toHaveText('3.300 V', { timeout: 20_000 });
+  await page.keyboard.up('Space');
+  await expect(volts).toHaveText('3.300 V', { timeout: 20_000 });
+
+  // a finger, a little beside the button
+  const [x, y] = await at(page, 'SW1 BOOT');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + 6, y }] });
+  await expect(volts).not.toHaveText('3.300 V', { timeout: 20_000 });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(volts).toHaveText('3.300 V', { timeout: 20_000 });
+});
+
+test('BOOT and RST on the ESP32-C3 SuperMini', async ({ page }) => {
+  await page.goto('/#/blink');
+  await expect(page.locator('html[data-ready=true]')).toBeAttached({ timeout: 40_000 });
+  await page.getByRole('button', { name: 'Run' }).click();
+  await expect(page.locator('#serial')).toContainText('LED OFF', { timeout: 30_000 });
+  const level = () => page.evaluate(() => window.labwiredViewer.board.level(9));
+  await expect.poll(level).toBe(1); // the chip's own pull-up
+  await page.mouse.move(...await at(page, 'K1 BOOT button'));
+  await page.mouse.down();
+  await expect.poll(level).toBe(0);
+  await page.mouse.up();
+  await expect.poll(level).toBe(1);
+
+  const starts = async () => (await page.locator('#serial').textContent()).split('BLINKY BOOT').length - 1;
+  expect(await starts()).toBe(1);
+  await page.mouse.move(...await at(page, 'K2 RST button'));
+  await page.mouse.down();
+  await expect.poll(() => page.evaluate(() => window.labwiredViewer.board.level(8))).toBe(null); // the pins let go
+  const text = await page.locator('#serial').textContent();
+  await page.waitForTimeout(500);
+  expect(await page.locator('#serial').textContent()).toBe(text);
+  await page.mouse.up();
+  await expect.poll(starts, { timeout: 20_000 }).toBe(2);
+});

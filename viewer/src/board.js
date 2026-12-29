@@ -44,6 +44,10 @@ export class Board {
       .map(([key, part]) => ({ key, ...part }));
   }
 
+  get buttons() {
+    return Object.entries(this.model.parts).filter(([key]) => key.startsWith('button_')).map(([, part]) => part);
+  }
+
   /** level: 0 to 1, for an LED that follows its simulated current and not a pin */
   setGlow(key, level) {
     this.#glow.set(key, level);

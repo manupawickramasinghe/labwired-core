@@ -60,6 +60,8 @@ summary { font-weight: 600; cursor: pointer; padding: 2px 0 6px; }
 #status { position: absolute; inset: 0; margin: auto; height: 1.5em; text-align: center; }
 #labels { position: absolute; inset: 0; pointer-events: none; }
 .tag { position: absolute; padding: 1px 6px; border-radius: 4px; background: var(--panel); border: 1px solid var(--line); font-size: 12px; font-weight: 600; white-space: nowrap; }
+#presses { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#presses button { position: absolute; left: 0; top: 0; padding: 1px 8px; font-size: 12px; white-space: nowrap; pointer-events: none; } #presses button:not(:focus-visible) { opacity: 0; }
 #part { position: absolute; left: 16px; bottom: 16px; padding: 6px 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); pointer-events: none; }
 #tools { position: absolute; right: 16px; top: 16px; display: flex; gap: 10px; align-items: center; }
 #tools > * { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
