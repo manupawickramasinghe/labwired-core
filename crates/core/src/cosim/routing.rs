@@ -168,8 +168,6 @@ impl InputThresholds {
 /// | `board.gpio_output.<pad>` | machine → model | `Bool` |
 /// | `board.gpio_pad.<pad>` | machine → model | `Bool` |
 /// | `board.gpio_driven.<pad>` | machine → model | `Bool` |
-/// | `board.gpio_pull_up.<pad>` | machine → model | `Bool` |
-/// | `board.gpio_pull_down.<pad>` | machine → model | `Bool` |
 /// | `board.gpio_in.<pad>` | model → machine (also readable) | `Bool`, or `F64` volts |
 /// | `board.analog.<pad>_volts` | model → machine | `F64` |
 /// | `adc.<peripheral>.<channel>_volts` | model → machine | `F64` |
@@ -232,12 +230,8 @@ pub enum SignalPath {
     /// for an input, an analog pad, a released open-drain line, or a pad nothing
     /// drives.
     GpioDriven { pad: String },
-    /// `board.gpio_pull_up.<pad>` and `board.gpio_pull_down.<pad>`: whether the
-    /// firmware has switched on the pad's internal pull resistor, whatever the
-    /// output stage does.
-    ///
-    /// A circuit that owns the pad's voltage must contain that resistor. Without
-    /// it, a button to ground that relies on `INPUT_PULLUP` reads as pressed.
+    /// `board.gpio_pull_up.<pad>` / `board.gpio_pull_down.<pad>` report
+    /// the MCU's weak bias independently of the resolved electrical level.
     GpioPull { pad: String, up: bool },
     /// `board.analog.<pad>_volts` — the analog level on the ADC input the chip
     /// descriptor assigns to `<pad>`, from `analog_pins:` or the pad's `adc`
@@ -771,8 +765,6 @@ enum ReadBinding {
         peripheral: usize,
         pad: u8,
     },
-    /// Owning peripheral index + pad number; true while the pad's internal
-    /// pull-up (`up`) or pull-down is on.
     Pull {
         peripheral: usize,
         pad: u8,
@@ -1111,31 +1103,24 @@ impl SignalRouter {
                     pad: pad_number,
                 })
             }
-            SignalPath::GpioDriven { pad } => {
+            SignalPath::GpioDriven { pad } | SignalPath::GpioPull { pad, .. } => {
                 let (peripheral, pad_number) = resolve_pad_number(bus, pad, path)?;
                 if bus.peripherals[peripheral].dev.pins().is_none() {
                     return Err(RoutingError::NoDirection {
                         path: path.to_string(),
                         pad: pad.clone(),
+                    });
+                }
+                if let SignalPath::GpioPull { up, .. } = parsed {
+                    return Ok(ReadBinding::Pull {
+                        peripheral,
+                        pad: pad_number,
+                        up: *up,
                     });
                 }
                 Ok(ReadBinding::Driven {
                     peripheral,
                     pad: pad_number,
-                })
-            }
-            SignalPath::GpioPull { pad, up } => {
-                let (peripheral, pad_number) = resolve_pad_number(bus, pad, path)?;
-                if bus.peripherals[peripheral].dev.pins().is_none() {
-                    return Err(RoutingError::NoDirection {
-                        path: path.to_string(),
-                        pad: pad.clone(),
-                    });
-                }
-                Ok(ReadBinding::Pull {
-                    peripheral,
-                    pad: pad_number,
-                    up: *up,
                 })
             }
             SignalPath::MotorBackEmf { motor } => Ok(ReadBinding::MotorBackEmf {
@@ -1353,10 +1338,10 @@ impl SignalRouter {
             ReadBinding::PadLevel { peripheral, pad }
             | ReadBinding::PadVolts { peripheral, pad }
             | ReadBinding::Direction { peripheral, pad }
-            | ReadBinding::Driven { peripheral, pad }
             | ReadBinding::Pull {
                 peripheral, pad, ..
-            } => peripheral == index && pad == pin,
+            }
+            | ReadBinding::Driven { peripheral, pad } => peripheral == index && pad == pin,
             ReadBinding::Input { peripheral, bit } | ReadBinding::Output { peripheral, bit } => {
                 peripheral == index && bit == pin
             }
@@ -1433,28 +1418,28 @@ impl SignalRouter {
                     .peripherals
                     .get(peripheral)
                     .and_then(|p| p.dev.read_gpio_pad(pad)),
-                ReadBinding::Driven { .. } if bus.supply.is_held() || bus.reset_input.is_held() => {
-                    Some(false)
-                }
-                ReadBinding::Driven { peripheral, pad } => bus
-                    .peripherals
-                    .get(peripheral)
-                    .and_then(|p| p.dev.pins())
-                    .and_then(|port| crate::pins::own_drive(port, pad))
-                    .map(|drive| matches!(drive, crate::logic_capture::PadDrive::Driven)),
-                ReadBinding::Pull { .. } if bus.supply.is_held() || bus.reset_input.is_held() => {
+                ReadBinding::Driven { .. } | ReadBinding::Pull { .. }
+                    if bus.supply.is_held() || bus.reset_input.is_held() =>
+                {
                     Some(false)
                 }
                 ReadBinding::Pull {
                     peripheral,
                     pad,
                     up,
-                } => bus
+                } => Some(
+                    bus.peripherals[peripheral]
+                        .dev
+                        .pins()
+                        .and_then(|port| port.driver(pad))
+                        .is_some_and(|driver| driver.pull.level() == Some(up)),
+                ),
+                ReadBinding::Driven { peripheral, pad } => bus
                     .peripherals
                     .get(peripheral)
                     .and_then(|p| p.dev.pins())
-                    .and_then(|port| port.driver(pad))
-                    .map(|driver| driver.pull.level() == Some(up)),
+                    .and_then(|port| crate::pins::own_drive(port, pad))
+                    .map(|drive| matches!(drive, crate::logic_capture::PadDrive::Driven)),
                 ReadBinding::MotorBackEmf { .. }
                 | ReadBinding::MotorPhaseBackEmf { .. }
                 | ReadBinding::PadVolts { .. } => None,
@@ -2609,21 +2594,6 @@ mod tests {
             })
         );
         assert_eq!(
-            SignalPath::parse("board.gpio_pull_up.gpio9"),
-            Some(SignalPath::GpioPull {
-                pad: "gpio9".to_string(),
-                up: true
-            })
-        );
-        assert_eq!(
-            SignalPath::parse("board.gpio_pull_down.gpio9"),
-            Some(SignalPath::GpioPull {
-                pad: "gpio9".to_string(),
-                up: false
-            })
-        );
-        assert_eq!(SignalPath::parse("board.gpio_pull_up."), None);
-        assert_eq!(
             SignalPath::parse("board.analog.pa0_volts"),
             Some(SignalPath::AnalogPad {
                 pad: "pa0".to_string()
@@ -2762,6 +2732,36 @@ mod tests {
             crate::peripherals::gpio::GpioRegisterLayout::SamPort,
         );
         assert_eq!(pad_number(&port, 0x10, 1), 1);
+    }
+
+    #[test]
+    fn c3_pull_routes_track_io_mux_independently_of_output_drive() {
+        use labwired_config::{ChipDescriptor, SystemManifest};
+        let chip = ChipDescriptor::from_file("../../configs/chips/esp32c3.yaml").unwrap();
+        let manifest: SystemManifest =
+            serde_yaml::from_str("name: pulls\nchip: ../chips/esp32c3.yaml").unwrap();
+        let mut bus = SystemBus::from_config(&chip, &manifest).unwrap();
+        let up = "board.gpio_pull_up.gpio4";
+        let down = "board.gpio_pull_down.gpio4";
+        let driven = "board.gpio_driven.gpio4";
+        let inputs = [("pu", up), ("pd", down), ("oe", driven)];
+        let (router, errors) =
+            SignalRouter::bind(&[mock_model("pad", 1000, &inputs, &[], &[])], &bus);
+        assert!(errors.is_empty(), "{errors:?}");
+        let mut signals = CosimSignals::new();
+        for (control, enabled, expected) in [
+            (0x100, false, [true, false, false]),
+            (0x80, false, [false, true, false]),
+            (0x80, true, [false, true, true]),
+            (0, true, [false, false, true]),
+        ] {
+            crate::Bus::write_u32(&mut bus, 0x6000_9014, control).unwrap();
+            crate::Bus::write_u32(&mut bus, 0x6000_4020, u32::from(enabled) << 4).unwrap();
+            router.sample(&bus, &mut signals);
+            for ((_, path), value) in inputs.into_iter().zip(expected) {
+                assert_eq!(signals[path], CosimSignalValue::Bool(value), "{path}");
+            }
+        }
     }
 
     #[test]
