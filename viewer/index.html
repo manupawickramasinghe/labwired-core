@@ -58,7 +58,7 @@
       <div id="labels" hidden></div>
       <p id="status" role="status">Loading the board…</p>
       <output id="part" hidden></output>
-      <div id="heat-key" hidden><span>20 °C</span><span id="scale"></span><span>100 °C</span><span>Grey: not worked out</span></div>
+      <div id="heat-key" hidden><span>Estimate:</span><span>20 °C</span><span id="scale"></span><span>100 °C</span><span>Grey: not worked out</span></div>
       <div id="tools">
         <label id="names"><input type="checkbox" id="show-labels" autocomplete="off"> Pin names</label>
         <label id="heat-toggle" hidden><input type="checkbox" id="show-heat" autocomplete="off"> Heat</label>
@@ -99,7 +99,7 @@
           <summary>Temperature</summary>
           <label class="pick" id="air-row"><span>Air, °C</span><input id="air" type="number" min="-40" max="85" step="1" value="25"></label>
           <div id="heat"></div>
-          <p class="hint">Estimates from datasheets, for a part that goes on like this for a long time. The parts do not warm each other here, and nobody has measured this board. In a closed box the air is warmer than the room.</p>
+          <p class="hint">Estimates from datasheets, for a part that goes on like this for a long time. A part that is not listed is not worked out. The parts do not warm each other here, and nobody has measured this board. In a closed box the air is warmer than the room.</p>
         </details>
       </section>
     </aside>

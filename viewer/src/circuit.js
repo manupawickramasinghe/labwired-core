@@ -4,6 +4,7 @@
 // board, says what belongs together in comments: "* pin GPIO8 = LED" and "* pin 3V3 = VCC".
 // "* pin EN = RESET" is the chip's enable pin: held low, it switches the chip off.
 import { colourText } from './own-board.js';
+import { heatParts, wavesOf } from './own-heat.js';
 
 /** The pins of the ESP32-C3 that a circuit can use */
 export const PINS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 19, 20, 21]; // GPIO11 to 17 are used by the flash memory
@@ -154,9 +155,9 @@ const chipParts = (rail, core, enable) => [
 /**
  * -> { system, circuit }: a description for the simulator, and one for the instruments.
  * restarts: the program can start again after the chip had no power. Otherwise the chip does not follow its supply
- * leds: [{ ref, element, word }] of an own board, see own-board.js
+ * leds, warm: of an own board, from partsOf() in own-board.js
  */
-export function connectCircuit(text, { restarts = true, leds = [] } = {}) {
+export function connectCircuit(text, { restarts = true, leds = [], warm = [] } = {}) {
   const { lines, nodes, wires, elements, pins, supply, enable, controls, step, hz } = readCircuit(text);
   const rail = supply ?? 'lw_rail';
   const inputs = {};
@@ -194,12 +195,20 @@ export function connectCircuit(text, { restarts = true, leds = [] } = {}) {
   const names = new Map([...pins].map(([gpio, node]) => [node, `GPIO${gpio}`]));
   const lamps = leds.filter((led) => elements.has(led.element.toLowerCase()))
     .map((led) => ({ led: led.ref, label: `${led.ref} LED, ${colourText(led)}`, wire: elements.get(led.element.toLowerCase())[0], visible: led.word !== 'infrared' }));
-  // what the 3D board needs comes first; the rest as far as there is room
-  const needed = new Set(lamps.map(({ wire }) => wire));
+  if (fed) elements.set('vlw_chip', ['Vlw_chip', supply, 'lw_chip', '0']);
+  const same = new Map(nodes.map((node) => [node.toLowerCase(), node]));
+  const hot = heatParts(warm, elements, { number, volts: (node) => (isGround(node) ? null : `board.v(${same.get(node.toLowerCase())})`), wire: (name) => `board.i(${name})` });
+  // the light of the LEDs comes first, and the rest as far as there is room
+  const lit = new Set(lamps.map(({ wire }) => wire));
   const all = [...nodes.map((node) => ['v', node]), ...wires.map((wire) => ['i', wire])];
-  const first = all.filter(([kind, name]) => kind === 'i' && needed.has(name));
+  const first = all.filter(([kind, name]) => kind === 'i' && lit.has(name));
   const kept = new Set([...new Set([...first, ...all])].slice(0, MOST_WAVES));
   const seen = all.filter((wave) => kept.has(wave));
+  // the output of a regulator is measured inside its model, which costs the solver nothing
+  const inside = [...wavesOf(hot)].filter((name) => name.includes('#')).map((name) => name.replace(/^board\./, ''));
+  const trace = [...seen.map(([kind, name]) => `${kind}(${name})`), ...(fed ? ['i(Vlw_chip)'] : []), ...inside];
+  const period = hz >= 20 && hz <= 1000 ? hz : 500; // the meters look at one period of this
+  const heat = hot.filter((part) => [...wavesOf([part])].every((name) => trace.includes(name.replace(/^board\./, '')))).map((part) => ({ ...part, seconds: 1 / period }));
   const label = (node) => (names.has(node) && names.get(node).toLowerCase() !== node.toLowerCase() ? `${node} (${names.get(node)})` : node);
   const shown = (kind) => seen.filter(([k]) => k === kind).map(([k, name]) => [`board.${k}(${name})`, k === 'v' ? label(name) : name]);
   const board = {
@@ -208,7 +217,7 @@ export function connectCircuit(text, { restarts = true, leds = [] } = {}) {
     step_ns: Math.round(Math.min(Math.max(step, 1e-6), 1e-4) * 1e9),
     inputs,
     outputs,
-    config: { netlist_text: [...lines, ...parts, '.end'].join('\n'), vdd: 3.3, substeps: 1, probes, trace: [...seen.map(([kind, name]) => `${kind}(${name})`), ...(fed ? ['i(Vlw_chip)'] : [])] },
+    config: { netlist_text: [...lines, ...parts, '.end'].join('\n'), vdd: 3.3, substeps: 1, probes, trace },
   };
   const pin = [...pins.values()].find((node) => node !== '0') ?? nodes[0];
   const other = nodes.find((node) => node !== pin && node !== supply && !names.has(node));
@@ -222,7 +231,8 @@ export function connectCircuit(text, { restarts = true, leds = [] } = {}) {
       }), ...(fed ? [{ label: 'Wi-Fi burst: 335 mA for 1 ms', signal: 'ui.lw_send.on', seconds: SEND_SECONDS }] : [])],
       lamps: lamps.map((lamp) => ({ ...lamp, wire: `board.i(${lamp.wire})` })),
       supply: fed ? { volts: 3.3, enable: Boolean(enable) } : undefined,
-      hz: hz >= 20 && hz <= 1000 ? hz : 500, // the meters look at one period of this
+      heat: heat.length ? heat : undefined,
+      hz: period,
       nodes: shown('v'),
       wires: [...(fed ? [['board.i(Vlw_chip)', 'The chip']] : []), ...shown('i')],
       meters: [{ unit: 'V', red: `board.v(${pin})`, mode: 'dc' }],

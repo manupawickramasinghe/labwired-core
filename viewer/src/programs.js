@@ -121,7 +121,7 @@ function boardOf(name, text, board, made, absent) {
   try {
     const shape = readShape(text);
     shape.parts = shape.parts.filter((p) => !absent.includes(p.ref));
-    const { leds, parts } = partsOf(board, made, shape.parts);
+    const { leds, warm, parts } = partsOf(board, made, shape.parts);
     const mm = (v) => Number(v.toFixed(2));
     return {
       model: {
@@ -134,6 +134,7 @@ function boardOf(name, text, board, made, absent) {
         gpios: PINS,
       },
       leds,
+      warm,
       build: async () => (await import('./kicad-model.js')).modelOf(shape),
     };
   } catch (error) {
@@ -148,7 +149,7 @@ export const newCircuit = { name: 'my-circuit.cir', text: EXAMPLE };
  */
 export function openProject({ firmware, circuit }) {
   const kind = firmware && identify(firmware.bytes); // refuses programs for other chips
-  const { system, circuit: around, ...alone } = circuit ? connectCircuit(circuit.text, { restarts: kind === 'flash', leds: circuit.board?.leds }) : bare;
+  const { system, circuit: around, ...alone } = circuit ? connectCircuit(circuit.text, { restarts: kind === 'flash', leds: circuit.board?.leds, warm: circuit.board?.warm }) : bare;
   const notes = [
     ...(circuit?.board?.problem ? [`Your board is not shown in 3D: ${circuit.board.problem}`] : []),
     'Your files stay on this device.',

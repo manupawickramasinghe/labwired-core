@@ -35,18 +35,21 @@ export const brightness = (amps) => (amps > DARK ? Math.min(1, Math.sqrt(amps / 
 
 /**
  * board: from readBoard(). made: from circuitFromBoard(). shown: the parts in the 3D model, from readShape()
- * -> { leds: [{ ref, element: its name in the circuit, word }], parts: what the 3D view needs to know, as in models3d/models.json }
+ * -> { leds: [{ ref, element: its name in the circuit, word }], warm: [part] for heatParts(), parts: what the 3D view needs to know, as in models3d/models.json }
  */
 export function partsOf(board, made, shown) {
   const leds = [];
   const parts = {};
+  const warm = [];
   for (const part of board.parts.filter((p) => shown.some(({ ref }) => ref === p.ref))) {
     if (isButton(part)) parts[`button_${part.ref}`] = { name: `${part.ref} ${part.value}` };
+    const { ref, value, footprint, fields } = part;
+    warm.push({ ref, value, footprint, id: `${value} ${fields.MPN ?? ''}`, led: isLed(part), elements: made.get(ref) ?? [] });
     if (!isLed(part)) continue;
     const { word, colour } = lightOf(part);
     parts[`led_${part.ref}`] = { name: `${part.ref} ${part.value}`, color: colour };
     const [element] = made.get(part.ref) ?? [];
     if (element) leds.push({ ref: part.ref, element, word });
   }
-  return { leds, parts };
+  return { leds, warm, parts };
 }

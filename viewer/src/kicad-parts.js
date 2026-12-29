@@ -199,7 +199,7 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
   const left = [];
   const models = new Set();
   const names = new Set();
-  const made = new Map();
+  const made = new Map(chip ? [[chip.ref, ['Vlw_chip']]] : []); // see chipParts() in circuit.js
   /** Why a part is not on this board at all */
   const absent = (p) => {
     if (isChip(p) && (C3.test(p.id) || OTHER_CHIP.test(p.id))) return 'another chip, not used here';

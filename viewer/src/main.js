@@ -335,7 +335,10 @@ function showCircuit({ waves: samples, held }) {
   }, REFRESH_MS);
 }
 let heldNow = [];
+const HEAT_MS = 400; // temperatures are averages, and do not hurry
+let heatDrawn = 0;
 function drawHeat(circuit) {
+  heatDrawn = performance.now();
   const air = $('air').valueAsNumber;
   const colours = {};
   circuit.heat?.forEach((part, i) => {
@@ -375,7 +378,7 @@ function drawLamps(lamps) {
 }
 function drawCircuit(circuit, held) {
   instruments.draw();
-  drawHeat(circuit);
+  if (performance.now() - heatDrawn > HEAT_MS) drawHeat(circuit);
   drawLamps(circuit.lamps);
   circuit.buttons.forEach(({ signal }, i) => $('circuit-buttons').children[i].setAttribute('aria-pressed', held.includes(signal) || pressed?.signal === signal || Boolean(switched[signal])));
 }

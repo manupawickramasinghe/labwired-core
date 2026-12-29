@@ -114,3 +114,23 @@ test('BOOT and RST on the ESP32-C3 SuperMini', async ({ page }) => {
   await page.mouse.up();
   await expect.poll(starts, { timeout: 20_000 }).toBe(2);
 });
+
+test('the heat view of an own board: an estimate, and grey where nothing is known', async ({ page }) => {
+  await openBoard(page, board(chip,
+    part('R1', '100', { 1: '+3V3', 2: 'GND' }, { at: [6, 6], size: 3, footprint: 'R_1206_3216Metric' }),
+    part('C1', '100n', { 1: '+3V3', 2: 'GND' }, { at: [6, -8], size: 3 })));
+  await page.getByRole('button', { name: 'Run' }).click();
+  await page.getByLabel('Heat').check();
+  await expect(page.locator('#heat-key')).toContainText('Estimate:');
+  const row = page.locator('.part-heat').filter({ hasText: 'R1 100' });
+  await expect(row.locator('.watts')).toHaveText('109 mW', { timeout: 40_000 }); // 3.3 V squared / 100 ohm
+  await expect(row.locator('.degrees')).toHaveText('42 to 62 °C'); // 25 + 0.1089 x 157 to 340
+  await expect(page.locator('.part-heat')).toHaveCount(1); // the capacitor is not listed; Blink has no supply that is followed
+  const colours = await page.evaluate(() => {
+    const seen = {};
+    window.labwiredViewer.scene.model.traverse((o) => { if (/^(R1|C1)/.test(o.userData.name ?? '')) seen[o.userData.name] = o.material.emissive.getHexString(); });
+    return seen;
+  });
+  expect(colours['C1 100n, part']).toBe('000000');
+  expect(colours['R1 100, part']).not.toBe('000000');
+});
