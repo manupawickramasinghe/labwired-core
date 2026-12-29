@@ -53,12 +53,27 @@ It is a SPICE circuit, one part a line. The page connects it to the chip:
 
 A pin drives through a resistance and takes its current from the supply node, so a weak supply sags. The resistance is worked out from the ESP32-C3 datasheet for the strength each pin starts with: 68 ohm for GPIO2 to 5, 17 ohm for GPIO18 and 19, and 34 ohm for the others. A program that sets another strength is not followed. The internal pull resistors are 45 kohm, the datasheet's typical value.
 
+**The chip's own current** flows from the supply node too, so you can see whether a regulator, cable or capacitor is good enough. The ammeter calls it *The chip*. *Wi-Fi burst* adds what the radio takes while it sends. Try this circuit with an ESP-IDF or Arduino program: the burst resets the chip. Then add `C1 3V3 0 1000u ic=3.2`, and it survives.
+
+```
+V1 battery 0 3.3
+R1 battery 3V3 3
+R2 GPIO8 0 1meg
+```
+
+| | Current at 3.3 V | From the ESP32-C3 datasheet v2.5 |
+|---|---|---|
+| Running | 28 mA | Table 5-8, 160 MHz, all peripherals on |
+| Wi-Fi burst, 1 ms | 335 mA more | Table 5-7, 802.11b at 21 dBm, the highest of all |
+| Below the reset voltage | 1 µA | Table 5-9, switched off |
+
+It is an estimate: the current does not follow what the program does, such as sleeping. The button stands in for the radio, which is not simulated.
+
 Limits:
 
 - The parts are [those of LabWired's own solver](../crates/core/src/analog/netlist.rs). `.subckt` and `.include` need ngspice, which only the command line has. The page says which line is the problem.
 - At most 128 unknowns: nodes, plus voltage sources and coils.
 - A program from a bare `.elf` file keeps running when the supply is too low, because it has no start-up code to begin again with.
-- The chip's own current is not drawn from the supply yet, only what flows through its pins.
 
 ## Circuits
 
