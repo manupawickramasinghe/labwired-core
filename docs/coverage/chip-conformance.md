@@ -25,7 +25,7 @@ This page covers the public models. For every chip we model — public and priva
 | amap42kp | **L1** | ✓ | 46 | — | — | firmware_survival::test_apollo4p_evb_smoke_survival |
 | mk64f12 | **L1** | ✓ | 27 | — | — | firmware_survival::test_frdm_k64f_smoke_survival |
 | same70q21b | **L1** | ✓ | 26 | — | — | firmware_survival::test_sam_e70_xplained_smoke_survival |
-| s32k388 | **L1** | ✓ | 38 | — | — | firmware_survival::test_s32k388_evb_smoke_survival |
+| s32k388 | **L1** | ✓ | 46 | — | — | firmware_survival::test_s32k388_evb_smoke_survival |
 | mimxrt595s | **L1** | ✓ | 20 | — | — | firmware_survival::test_mimxrt595_evk_smoke_survival |
 | sam4s16c | **L1** | ✓ | 21 | — | — | firmware_survival::test_sam4s_xplained_smoke_survival |
 | stm32f072 | **L1** | ✓ | 39 | — | — | firmware_survival::test_stm32f072b_disco_smoke_survival |
@@ -108,6 +108,8 @@ This page covers the public models. For every chip we model — public and priva
 | stm32l073 | **L2** | ✓ | 42 | 54/54 (100%) | 6 | firmware_survival::test_nucleo_l073rz_smoke_survival |
 | stm32l432kc | **L0** | ✓ | 42 | — | — | — |
 | stm32l031k6 | **L0** | ✓ | 18 | — | — | — |
+| stm32l052r8h6 | **L0** | ✓ | 3 | — | — | — |
+| stm32l475vet6 | **L0** | ✓ | 3 | — | — | — |
 | stm32l476 | **L1** | ✓ | 59 | — | — | firmware_survival::test_nucleo_l476rg_demo_survival |
 | stm32wb55 | **L1** | ✓ | 22 | — | — | firmware_survival::test_stm32wb55_zephyr_survival |
 | stm32wba52 | **L1** | ✓ | 22 | — | — | firmware_survival::test_stm32wba52_zephyr_survival |
@@ -169,7 +171,8 @@ This page covers the public models. For every chip we model — public and priva
 | rp2040-feather | **L0** | ✓ | 27 | — | — | — |
 | rp2350-feather | **L0** | ✓ | 29 | — | — | — |
 | stm32h723zg | **L0** | ✓ | 43 | — | — | — |
-| stm32h753zi | **L0** | ✓ | 43 | — | — | — |
+| stm32h750zbt6 | **L0** | ✓ | 3 | — | — | — |
+| stm32h753zi | **L0** | ✓ | 45 | — | — | — |
 | esp32c6fh4 | **L0** | ✓ | 69 | — | — | — |
 
 ## Declared platforms without a model

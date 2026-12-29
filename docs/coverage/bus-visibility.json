@@ -861,6 +861,12 @@
   },
   {
     "buses": [
+      "UART"
+    ],
+    "name": "stm32h750zbt6"
+  },
+  {
+    "buses": [
       "I2C",
       "SPI",
       "UART"
@@ -877,6 +883,12 @@
   },
   {
     "buses": [
+      "UART"
+    ],
+    "name": "stm32l052r8h6"
+  },
+  {
+    "buses": [
       "I2C",
       "SPI",
       "UART"
@@ -890,6 +902,12 @@
       "UART"
     ],
     "name": "stm32l432kc"
+  },
+  {
+    "buses": [
+      "UART"
+    ],
+    "name": "stm32l475vet6"
   },
   {
     "buses": [
