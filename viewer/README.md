@@ -12,7 +12,7 @@ npm test           # board logic
 npx playwright install chromium && npm run build && npm run e2e   # the page itself
 ```
 
-Drag to turn the board, *Turn over* for its other side, scroll to zoom, point at a part to see its name.
+Drag to turn the board, *Turn over* for its other side, scroll to zoom, point at a part to see its name. While a program runs, press and hold the buttons of the board with the mouse or a finger, or reach them with Tab and hold Space.
 
 The start page lists the projects and the boards. Each has its own address, such as `#/espurna-v2` or `#/board/esp32-s3-supermini`. Programs run on the ESP32-C3 for now; on the other boards you can look around and set pins by hand. In the workbench, *Project*, *Serial* and *Instruments* fold away to give the board more room, and *Settings* has the appearance and the 3D detail.
 
@@ -31,7 +31,7 @@ Press **Open file…** or drop the file on the page. It never leaves your browse
 
 It has to be built for the ESP32-C3. ESP-IDF and Arduino programs start from Espressif's own boot ROM, which takes about a quarter of a second of chip time, or some seconds here.
 
-Without a circuit, only the chip is simulated. A pin that nothing drives reads low, so a button that needs an outside pull-up looks pressed, and the analog inputs give fixed values. The next section adds a circuit.
+Without a circuit, only the chip and the two buttons of the ESP32-C3 SuperMini are simulated. *BOOT* pulls GPIO9 low. *RST* stops the chip as long as you hold it, and then starts it afresh. Holding BOOT during a reset does not start the chip's download mode here. A pin that nothing drives reads low, so a button that needs an outside pull-up looks pressed, and the analog inputs give fixed values. The next section adds a circuit.
 
 ## Importing a project from GitHub
 
@@ -63,6 +63,7 @@ It is a SPICE circuit, one part a line. The page connects it to the chip:
 | A node `3V3` (also `+3V3`, `V33`) | The chip's supply. Below about 2.51 V the chip is held in reset |
 | Node `0` or `GND` | Ground |
 | `* pin GPIO8 = RELAY` | For other node names. If a circuit has such lines, only they count |
+| `* pin EN = RESET` | The chip's enable pin. Below a quarter of the supply it switches the chip off, and above three quarters the chip starts from its boot ROM. It needs a pull-up resistor in the circuit |
 | `S1 GPIO9 0 press_BOOT ron=0.05 roff=1e9` | A button *Press BOOT* on the page |
 | `S2 a b heavy_load ron=10 roff=1e9` | A switch *heavy_load* that stays on until the next click |
 | `V2 a b 0` | A wire whose current you can measure |
@@ -81,6 +82,14 @@ It knows resistors, capacitors, coils, ferrite beads, fuses, push buttons, commo
 The board itself is shown in 3D: its real outline, holes, tracks, pads and lettering on both sides. Its parts are simple blocks in the right place, with the size drawn in the footprint and a usual height, because the file only names the exact 3D models. Point at one for its name. Parts that are not fitted are not shown.
 
 ![The ESPurna-H v2 board, opened from its KiCad file, with its heater on](docs/own-board.jpg)
+
+**Its LEDs, buttons and temperatures.**
+
+![A small KiCad board with three lit LEDs and a button held down](docs/own-parts.jpg)
+
+- **LEDs** light from the simulated current through them, not from a pin, so an LED the wrong way round stays dark. *Controls* shows the current. The colour comes from a word such as *red* in the value, a colour field, the footprint or the description; otherwise the LED is white, and the page says that its colour is not known. The brightness follows the average current since the last picture, so fast PWM looks dim. 20 mA is full brightness, and the curve below that is a choice for the screen, not a measurement. LEDs with more pins, such as RGB LEDs or a WS2812, stay dark.
+- **Push buttons** (`SW1`) can be pressed and held on the 3D board, or clicked under *Controls*. A button between `EN` and ground resets the chip if the board has a pull-up resistor on EN.
+- **Heat** colours a part by its estimated temperature. The power comes from the simulated voltage and current; the degrees per watt come from datasheets, listed in [own-heat.js](src/own-heat.js). It knows chip resistors from 0402 to 2512, LEDs in 0603, diodes in SOD-123 and SMA, AMS1117, MCP1700, the coil of the SRD-05VDC relay and ACS712. For the chip, and for LEDs and diodes of other sizes, only the power is shown. Transistors, fuses, capacitors and all other parts stay grey, because their losses are not known.
 
 The ESPurna-H v2 board opened this way gives the same readings as the circuit drawn by hand, within 1 %. A test checks this with the board's real file and firmware.
 
@@ -118,7 +127,7 @@ Limits:
 
 ![The chip held in reset](docs/supply.jpg)
 
-**Temperature.** For four parts of the ESPurna board, the page works out the power from the running circuit and the datasheets, and from that the temperature the part settles at. Set the air temperature yourself. The figures and their sources are in [heat.js](projects/espurna-v2/heat.js). They are estimates: "or more" means that a cause of heat has no figure, or that the figure is for a board that cools better. The parts don't warm each other. Tick *Heat* above the board to see the temperatures as colours; parts without a figure stay grey.
+**Temperature.** For four parts of the ESPurna board, the page works out the power from the running circuit and the datasheets, and from that the temperature the part settles at. Set the air temperature yourself. The figures and their sources are in [heat.js](projects/espurna-v2/heat.js). They are estimates: "or more" means that a cause of heat has no figure, or that the figure is for a board that cools better. The parts don't warm each other. Tick *Heat* above the board to see the temperatures as colours; parts without a figure stay grey. Your own KiCad board has the same view.
 
 ![Heat view](docs/heat.jpg)
 
@@ -135,6 +144,8 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/kicad.js`, `src/kicad-parts.js`, `src/sexpr.js` | Turn a KiCad board into a circuit |
 | `src/kicad-chip.js` | Finds the ESP32-C3 on a KiCad board, and which pin is behind which pad |
 | `src/kicad-shape.js`, `src/kicad-draw.js`, `src/kicad-model.js` | Turn a KiCad board into a 3D model |
+| `src/own-board.js`, `src/own-heat.js` | What the LEDs, buttons and warm parts of a KiCad board are |
+| `src/press.js` | Which buttons of the 3D board can be pressed, and what a press does |
 | `src/firmware.js` | Tells what kind of file it is, or what to do instead. Joins the parts of a program |
 | `src/import.js` | The import on the start page |
 | `src/github.js` | Checks links and addresses, and gets files from public repositories |

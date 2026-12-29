@@ -6,6 +6,7 @@ const LED_VOLTS = 1.8; // about what a red LED needs to light at all
 export class Board {
   #levels = new Map();
   #listeners = new Set();
+  #glow = new Map(); // LEDs of an own board: how bright, from their current
   /** Volts on the board's 3.3 V rail */
   supply = 3.3;
 
@@ -41,6 +42,24 @@ export class Board {
     return Object.entries(this.model.parts)
       .filter(([key]) => key.startsWith('led_'))
       .map(([key, part]) => ({ key, ...part }));
+  }
+
+  get buttons() {
+    return Object.entries(this.model.parts).filter(([key]) => key.startsWith('button_')).map(([, part]) => part);
+  }
+
+  /** level: 0 to 1, for an LED that follows its simulated current and not a pin */
+  setGlow(key, level) {
+    this.#glow.set(key, level);
+  }
+
+  forgetGlow() {
+    this.#glow.clear();
+  }
+
+  /** 0 to 1 */
+  brightness(led) {
+    return this.#glow.get(led.key) ?? (this.isLit(led) ? 1 : 0);
   }
 
   isLit(led) {
