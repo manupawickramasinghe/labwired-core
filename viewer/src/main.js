@@ -1,11 +1,13 @@
 import catalog from '../../models3d/models.json';
 import { Board } from './board.js';
+import { deviceNote, isDisplay } from './board-devices.js';
 import { CopperPanel } from './copper-panel.js';
 import { circuitError } from './circuit.js';
 import { programs } from './programs.js';
 import { SerialText } from './serial.js';
 import { SCALE, degreesText, heatColour, heatOf, powerText } from './heat.js';
 import { Instruments } from './instruments.js';
+import { drawDisplay } from './display.js';
 import { brightness } from './own-board.js';
 import { withUnit } from './waves.js';
 import { pressable } from './press.js';
@@ -167,6 +169,7 @@ const clear = () => {
   allOff();
   litUntil = 0;
   board.forgetGlow();
+  darkScreens();
   showLeds();
 };
 
@@ -192,6 +195,7 @@ worker.onmessage = ({ data }) => {
     $('time').textContent = ms < 100 ? `${ms.toFixed(2)} ms of chip time` : `${(ms / 1000).toFixed(2)} s of chip time`;
     showCircuit(data);
     showPresses(data.held);
+    showPictures(data.pictures);
     showSupply(data.supply);
     if (data.text) {
       const out = $('serial');
@@ -281,6 +285,7 @@ function buildCircuit() {
   $('circuit').hidden = !circuit;
   $('no-circuit').hidden = Boolean(circuit);
   if (!circuit?.heat && scene.board === board) scene.setHeat(null);
+  buildDevices(circuit?.devices ?? [], circuit?.bare ?? []);
   if (!circuit) return;
   $('controls').hidden = !circuit.buttons.length && !circuit.lamps.length;
   switched = {};
@@ -305,6 +310,60 @@ function buildCircuit() {
     element('p', { className: 'hint', textContent: note }))));
   $('lamps').replaceChildren(...circuit.lamps.map(({ label }) => element('div', {}, element('dt', { textContent: label }), element('dd', { textContent: '–' }))));
 }
+// ---- sensors and displays ----
+let measured = new Map(); // 'U2 temperature' -> { component, channel, value }: what the visitor set
+let screens = new Map(); // name of a display -> its canvas
+function buildDevices(devices, bare) {
+  measured = new Map();
+  screens = new Map();
+  $('devices').hidden = !devices.length;
+  $('bus-note').hidden = !bare.length;
+  $('bus-note').textContent = `No pull-up resistor was found on ${bare.join(' and ')}. This simulation cannot notice that. On the real board the program may not find these parts, unless one of them has the resistors itself.`;
+  $('device-list').replaceChildren(...devices.map((device) => {
+    const { id, type, inputs } = device;
+    const box = element('section', { className: 'device' },
+      element('h3', { textContent: `${id} ${type.replace('oled-', '').toUpperCase()}` }), element('p', { className: 'hint', textContent: deviceNote(device) }));
+    box.setAttribute('aria-label', id);
+    if (isDisplay(type)) {
+      screens.set(id, element('canvas', { width: 128, height: 64 }));
+      screens.get(id).setAttribute('aria-label', `Picture on ${id}`);
+      box.append(screens.get(id));
+    }
+    box.append(...inputs.map((input) => valueRow(id, input)));
+    return box;
+  }));
+}
+function valueRow(component, { key, label, unit, min, max, value }) {
+  const limits = { min, max, step: max - min > 1000 ? 1 : 0.1 };
+  const set = (e) => {
+    const next = e.target.valueAsNumber;
+    if (!Number.isFinite(next) || next < min || next > max) return;
+    for (const other of [slider, number]) if (other !== e.target) other.value = next;
+    measured.set(`${component} ${key}`, { component, channel: key, value: next });
+    worker.postMessage({ type: 'measure', component, channel: key, value: next });
+  };
+  const slider = element('input', { type: 'range', ...limits, value, oninput: set });
+  const number = element('input', { type: 'number', ...limits, value: Number(value.toFixed(2)), oninput: set });
+  const name = `${label}${unit ? `, ${unit}` : ''}`;
+  slider.setAttribute('aria-label', `${component} ${name}, slider`);
+  number.setAttribute('aria-label', `${component} ${name}`);
+  return element('label', {}, element('span', { textContent: name }), number, slider);
+}
+function showPictures(pictures) {
+  for (const picture of pictures) {
+    const canvas = screens.get(picture.name);
+    if (!canvas) continue;
+    drawDisplay(canvas, picture);
+    if (scene.board === board) scene.setPicture(picture.name, canvas);
+  }
+}
+function darkScreens() {
+  for (const [name, canvas] of screens) {
+    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    if (scene.board === board) scene.setPicture(name, null);
+  }
+}
+
 // ---- the chip's supply ----
 let switched = {}; // signal -> 1 while a switch of the circuit is on
 const dropped = () => (program.circuit?.supply?.signal ? { [program.circuit.supply.signal]: program.circuit.supply.volts - $('volts').valueAsNumber } : {});
@@ -428,7 +487,8 @@ async function start() {
       engineUrl: new URL('engine/', document.baseURI).href,
       gpios: board.gpios,
       values: { ...switched, ...dropped() },
-      program: { system: copper.system() ?? program.system, chip: program.chip, ...parts },
+      measured: [...measured.values()],
+      program: { system: copper.system() ?? program.system, chip: program.chip, displays: [...screens.keys()], ...parts },
     });
   } catch (error) {
     fail(error.message);

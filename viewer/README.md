@@ -64,6 +64,7 @@ It is a SPICE circuit, one part a line. The page connects it to the chip:
 | Node `0` or `GND` | Ground |
 | `* pin GPIO8 = RELAY` | For other node names. If a circuit has such lines, only they count |
 | `* pin EN = RESET` | The chip's enable pin. Below a quarter of the supply it switches the chip off, and above three quarters the chip starts from its boot ROM. It needs a pull-up resistor in the circuit |
+| `* device U2 = bme280 sda=GPIO6 scl=GPIO7 address=0x76` | A sensor or display on the I2C bus. Without an address it has its usual one |
 | `S1 GPIO9 0 press_BOOT ron=0.05 roff=1e9` | A button *Press BOOT* on the page |
 | `S2 a b heavy_load ron=10 roff=1e9` | A switch *heavy_load* that stays on until the next click |
 | `V2 a b 0` | A wire whose current you can measure |
@@ -90,6 +91,19 @@ The board itself is shown in 3D: its real outline, holes, tracks, pads and lette
 - **LEDs** light from the simulated current through them, not from a pin, so an LED the wrong way round stays dark. *Controls* shows the current. The colour comes from a word such as *red* in the value, a colour field, the footprint or the description; otherwise the LED is white, and the page says that its colour is not known. The brightness follows the average current since the last picture, so fast PWM looks dim. 20 mA is full brightness, and the curve below that is a choice for the screen, not a measurement. LEDs with more pins, such as RGB LEDs or a WS2812, stay dark.
 - **Push buttons** (`SW1`) can be pressed and held on the 3D board, or clicked under *Controls*. A button between `EN` and ground resets the chip if the board has a pull-up resistor on EN.
 - **Heat** colours a part by its estimated temperature. The power comes from the simulated voltage and current; the degrees per watt come from datasheets, listed in [own-heat.js](src/own-heat.js). It knows chip resistors from 0402 to 2512, LEDs in 0603, diodes in SOD-123 and SMA, AMS1117, MCP1700, the coil of the SRD-05VDC relay and ACS712. For the chip, and for LEDs and diodes of other sizes, only the power is shown. Transistors, fuses, capacitors and all other parts stay grey, because their losses are not known.
+
+**Its sensors and displays.**
+
+![A display and sensors on a small KiCad board, read by a real program](docs/board-sensors.jpg)
+
+The page follows SDA and SCL of a known part through the nets of the board to the pins of the chip, also through a small resistor, reads its address from its address pin, and adds LabWired's model of it. It writes that as a line in the circuit, where you can change it. *Sensors and displays* has a control for every measured value and the picture of each display, which is also on the part in 3D. Which way up the picture is there is taken from the way the part is turned.
+
+- **Known:** BME280, BMP280, BME680, SHT30, SHT31, SHT4x, AHT20, DHT20, SCD40, SCD41, SGP40, SGP41, SPS30, ENS160, MPU-6050, MPU-9250, ICM-42688, ICM-20948, BMI160, BMI270, BNO055, ADXL345, BH1750, VEML7700, TSL2591, VL53L0X, MLX90614, AS5600, DS3231, TMP117, and displays with SSD1306, SSD1309 or SH1107. With real programs, seven of them were tested: BME280, SCD41, SGP41, SPS30, VEML7700, MLX90614 and SSD1306.
+- **What fails here as on the real board:** SDA and SCL swapped, connected to other pins than the program uses, or another address. The program does not find the part.
+- **What the simulator cannot notice:** missing pull-up resistors, a part without supply, and a short on the bus. The page says when it finds no pull-up resistor on SDA or SCL.
+- **Not simulated:** parts connected by SPI; WS2812 and similar LEDs, because the simulator's ESP32-C3 does not send their data signal; and parts without a model, such as LIS3DH and SHTC3. They stay in the list of parts that are not simulated, with the reason.
+
+*Serial* shows UART0, and also what a program says only on the chip's own USB port, as most Arduino sketches for small ESP32-C3 boards do.
 
 The ESPurna-H v2 board opened this way gives the same readings as the circuit drawn by hand, within 1 %. A test checks this with the board's real file and firmware.
 
@@ -167,6 +181,8 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/kicad-chip.js` | Finds the ESP32-C3 on a KiCad board, and which pin is behind which pad |
 | `src/kicad-shape.js`, `src/kicad-draw.js`, `src/kicad-model.js` | Turn a KiCad board into a 3D model |
 | `src/own-board.js`, `src/own-heat.js` | What the LEDs, buttons and warm parts of a KiCad board are |
+| `src/board-devices.js` | Finds the sensors and displays of a board, and their place on the I2C bus |
+| `src/display.js` | Draws the picture of a display |
 | `src/press.js` | Which buttons of the 3D board can be pressed, and what a press does |
 | `src/kicad-copper.js`, `src/copper-net.js`, `src/plane.js` | Read the copper of a KiCad board, and work out its resistance between pads |
 | `src/copper-loss.js`, `src/copper.worker.js` | What currents lose in the copper, off the page's own thread |

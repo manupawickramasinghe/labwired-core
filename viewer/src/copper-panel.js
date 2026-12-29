@@ -113,7 +113,7 @@ export class CopperPanel {
       return null;
     }
     this.#say(`In the circuit now: ${included.join(', ')}.${full.length ? ` No room for ${full.join(', ')}: the simulator solves at most 128 unknowns.` : ''}`);
-    return connectCircuit(text, { restarts: this.source.restarts }).system;
+    return connectCircuit(text, this.source).system;
   }
 
   #say(text) {
