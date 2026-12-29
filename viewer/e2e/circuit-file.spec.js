@@ -144,7 +144,7 @@ test('a KiCad file that cannot be used says why', async ({ page }) => {
   await file.setInputFiles({ name: 'a.kicad_sch', mimeType: '', buffer: Buffer.from('(kicad_sch (version 1))') });
   await expect(page.locator('#start-error')).toContainText('Open the board file (.kicad_pcb) instead');
   await file.setInputFiles(board(part('R1', '10k', { 1: 'A', 2: 'B' })));
-  await expect(page.locator('#start-error')).toContainText('small.kicad_pcb: No ESP32-C3 was found on this board');
+  await expect(page.locator('#start-error')).toContainText('small.kicad_pcb: No chip that can run was found on this board');
 });
 
 test('the opened board itself is on show in 3D, with the names of its parts', async ({ page }) => {

@@ -81,7 +81,7 @@ test('several files: the person chooses, a wrong choice is explained, and file n
   expect(await page.locator('#import img, #import b').count()).toBe(0);
   await page.locator('#import-hw-file').selectOption(odd);
   await page.getByRole('button', { name: 'Open', exact: true }).click();
-  await expect(page.locator('#import-error')).toHaveText(/^<img src=x onerror=alert\(1\)>\.kicad_pcb: No ESP32-C3 was found on this board/);
+  await expect(page.locator('#import-error')).toHaveText(/^<img src=x onerror=alert\(1\)>\.kicad_pcb: No chip that can run was found on this board/);
   await page.locator('#import-hw-file').selectOption('v2/good.kicad_pcb');
   await page.locator('#import-fw-file').selectOption('fw/two.elf');
   await page.getByRole('button', { name: 'Open', exact: true }).click();
