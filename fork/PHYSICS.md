@@ -14,7 +14,7 @@ Two rules follow:
 | Real firmware, from Espressif's own boot ROM | Works, on the command line and in the browser |
 | Firmware and nonlinear circuit side by side | Works. The ESPurna board agrees with ngspice within 1 % |
 | Accurate 3D boards from CAD | Works, seven boards |
-| Your own circuit, step 4 | Works in the viewer, as text and from a KiCad board file. The ESPurna board agrees with the hand-made circuit within 0.2 % |
+| Your own circuit, step 4 | Works in the viewer, as text and from a KiCad board file, also straight from a public GitHub repository together with its program. The ESPurna board agrees with the hand-made circuit within 0.2 % |
 | The chip's current and its reset, step 1 | Works, with fixed currents: running, sending and off. Current that follows the program is still to come |
 | Real pins, step 2 | Drive strength and pull resistors work for the ESP32-C3. No warning above 3.6 V yet |
 | Heat, step 6 | A first estimate: power from the simulated voltage and current, times a datasheet figure for each part. No heat spreading, and not fed back into the circuit |
