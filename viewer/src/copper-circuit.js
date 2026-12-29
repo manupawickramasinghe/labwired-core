@@ -8,6 +8,7 @@ import { isPlug } from './kicad-parts.js';
 
 const MOST_UNKNOWNS = 128; // in crates/core/src/analog/mna.rs
 export const LEAST_VOLTS = 0.001; // a net goes into the circuit when its copper lost this much
+const TOUCHING = 1e-6; // ohm: pads that lie on each other are one node
 const LEAST_OHMS = 1; // a smaller resistor drops too little voltage to tell its current from
 
 const isGround = (node) => /^(0|gnd|ground)$/i.test(node);
@@ -59,9 +60,16 @@ export class CopperCircuit {
   }
 
   // ---- the option: copper in the circuit ----
-  /** The terminals with something on them that the copper joins to the net's own node; that one first */
+  /** The terminals with something on them that the copper joins to the net's own node, which is first. places: Map(terminal -> place in the list) */
   #used(net) {
-    return [net.home, ...new Set(net.at.values())].filter((t, i, all) => all.indexOf(t) === i && net.ohms[net.home][t] < Infinity);
+    const list = [];
+    const places = new Map();
+    for (const t of new Set([net.home, ...net.at.values()])) {
+      if (net.ohms[net.home][t] === Infinity) continue;
+      const same = list.findIndex((other) => net.ohms[other][t] < TOUCHING);
+      places.set(t, same === -1 ? list.push(t) - 1 : same);
+    }
+    return { list, places };
   }
 
   /** How many unknowns the simulator has to solve for this circuit */
@@ -85,21 +93,22 @@ export class CopperCircuit {
     const volts = (net) => lost.get(net.name) ?? 0;
     const wanted = [...this.nets.values()].filter((net) => volts(net) >= LEAST_VOLTS).sort((a, b) => volts(b) - volts(a));
     for (const net of wanted) {
-      const used = this.#used(net);
+      const { list: used, places } = this.#used(net);
+      if (used.length === 1) continue;
       if (used.length - 1 > room) {
         full.push(net.name);
         continue;
       }
       room -= used.length - 1;
       included.push(net.name);
-      const nodes = new Map(used.map((t, i) => [t, i ? `${COPPER_NODE}${net.node}_${i}` : net.node]));
+      const nodes = used.map((_, i) => (i ? `${COPPER_NODE}${net.node}_${i}` : net.node));
       for (const [e, at] of net.at) {
-        if (!nodes.has(at)) continue;
-        e.nodes.forEach((node, i) => { if (keyOf(node) === keyOf(net.node)) e.tokens = e.tokens.with(i + 1, nodes.get(at)); });
+        if (!places.has(at)) continue;
+        e.nodes.forEach((node, i) => { if (keyOf(node) === keyOf(net.node)) e.tokens = e.tokens.with(i + 1, nodes[places.get(at)]); });
         lines[e.line] = e.tokens.join(' ');
       }
       conductances(used.map((i) => used.map((j) => net.ohms[i][j]))).forEach((row, i) => row.forEach((siemens, j) => {
-        if (j > i && siemens > 1e-6 * Math.max(...row)) lines.push(`R${COPPER_NODE}${net.node}_${i}_${j} ${nodes.get(used[i])} ${nodes.get(used[j])} ${(1 / siemens).toPrecision(6)}`);
+        if (j > i && siemens > 1e-6 * Math.max(...row)) lines.push(`R${COPPER_NODE}${net.node}_${i}_${j} ${nodes[i]} ${nodes[j]} ${(1 / siemens).toPrecision(6)}`);
       }));
     }
     return { text: lines.join('\n'), included, full };

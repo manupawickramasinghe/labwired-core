@@ -102,9 +102,10 @@ test('net names of KiCad 6 to 9, and the thicknesses of a stackup with inner lay
 test('pads that a part joins inside count as one, those of a connector do not', () => {
   const two = `(footprint "x:y" (layer "F.Cu") (at 21 0) (property "Reference" "U1") ${[0, 4].map((y, i) => `(pad "${i + 1}" smd rect (at 0 ${y}) (size 1 1) (layers "F.Cu") (net "A"))`).join(' ')})`;
   const read = board(pad('R1', '0 0', '1 1'), two, track('0 0', '21 0', 0.5), track('0 0', '21 4', 0.5));
-  const terminals = (apart) => new NetCopper(read.nets[0], read, apart).summary.terminals;
-  assert.deepEqual(terminals(() => false), [{ ref: 'R1', pads: ['1'] }, { ref: 'U1', pads: ['1', '2'] }]);
-  assert.equal(terminals((ref) => ref === 'U1').length, 3);
+  const terminals = (what) => new NetCopper(read.nets[0], read, (ref) => (ref === 'U1' ? what : 'net')).summary.terminals;
+  assert.deepEqual(terminals('net'), [{ ref: 'R1', pads: ['1'] }, { ref: 'U1', pads: ['1', '2'] }]);
+  assert.equal(terminals('pin').length, 3);
+  assert.equal(terminals('none').length, 3);
 });
 
 test('losses: current squared times resistance, also with three pads and with currents that change', () => {

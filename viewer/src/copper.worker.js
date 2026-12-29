@@ -10,9 +10,8 @@ onmessage = ({ data }) => {
   try {
     if (type === 'open') {
       const board = readCopper(data.text);
-      const apart = new Set(data.apart);
       last = board.layers.length - 1;
-      nets = new Map(board.nets.filter((net) => net.pads.length > 1).map((net) => [net.name, new NetCopper(net, board, (ref) => apart.has(ref))]));
+      nets = new Map(board.nets.filter((net) => net.pads.length > 1).map((net) => [net.name, new NetCopper(net, board, (ref) => data.joins[ref])]));
       postMessage({ type: 'nets', id, assumed: board.assumed, nets: [...nets.values()].map((net) => net.summary) });
     } else {
       const losses = new Map();

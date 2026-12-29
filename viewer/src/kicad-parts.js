@@ -142,6 +142,11 @@ const LETTERS = {
 Object.assign(LETTERS, { MOV: LETTERS.RV, P: LETTERS.J, CN: LETTERS.J });
 /** A connector: what is plugged in there is outside the board, and nothing joins its pins */
 export const isPlug = (ref) => LETTERS[/^[A-Z]*/i.exec(ref)[0].toUpperCase()] === LETTERS.J;
+/** What each part joins without the board's copper, see terminalsOf() in copper-net.js. left: from circuitFromBoard() */
+export const joinsOf = (parts, left) => ({
+  ...Object.fromEntries(parts.map(({ ref }) => [ref, isPlug(ref) ? 'pin' : 'net'])),
+  ...Object.fromEntries(left.map(({ ref, fitted }) => [ref, fitted ? 'pin' : 'none'])),
+});
 const NOT_A_PART = /^(TP|H|MH|FID|G|LOGO)\d*$/i;
 
 // ---- the chip ----

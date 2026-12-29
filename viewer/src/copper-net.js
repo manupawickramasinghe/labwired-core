@@ -3,11 +3,11 @@
 // Tracks, vias and filled areas become a network of small resistors. Taking away one inner point after another,
 // each time with new resistors between its neighbours, leaves the exact resistance between the pads. Lengths are in mm.
 import { round } from './kicad-shape.js';
-import { areaOf, crossing, edgesOf, isInside, isNear, nearest, stretches } from './plane.js';
+import { areaOf, boxOf, boxesMeet, crossing, edgesOf, isInside, isNear, nearest, stretches } from './plane.js';
 
 export const RHO = 1.724e-5; // ohm mm, copper at 20 °C (IEC 60028). About 0.4 % more for each degree warmer
 const PLATING = 0.02; // mm of copper in a via, the average that IPC-6012 asks for in class 2
-const MOST_CELLS = 16_000; // about, in the filled areas of one net
+const MOST_CELLS = 30_000; // about, in the filled areas of one net
 const FINEST = 0.1; // mm, the smallest cell
 const TOUCH = 0.005; // mm between places that count as one
 
@@ -33,11 +33,14 @@ class Points {
   get length() { return this.#to.length; }
 }
 
-/** The pads that a part joins inside itself are one terminal. apart(ref): true for a part that does not, such as a connector */
-export function terminalsOf(net, apart = () => true) {
+/**
+ * The pads that are joined without the board's copper are one terminal. joins(ref) says what a part joins: 'net', all its
+ * pads on one net; 'pin', only pads with one number, as in a connector; or nothing, when it is not on the board
+ */
+export function terminalsOf(net, joins = () => 'pin') {
   const found = new Map();
   net.pads.forEach((pad, i) => {
-    const key = apart(pad.ref) ? `${pad.ref} ${pad.number || i}` : pad.ref;
+    const key = { net: `${pad.part}`, pin: `${pad.part} ${pad.number}` }[joins(pad.ref)] ?? i;
     if (!found.has(key)) found.set(key, { ref: pad.ref, pads: [], places: [] });
     const terminal = found.get(key);
     if (!terminal.pads.includes(pad.number)) terminal.pads.push(pad.number);
@@ -60,9 +63,8 @@ class Grid {
 
   constructor(polygons, layer, thickness, size, points) {
     Object.assign(this, { polygons, layer, thickness, size, points });
-    const corners = polygons.flat();
-    const [low, high] = [Math.min, Math.max].map((pick) => [0, 1].map((k) => corners.reduce((m, p) => pick(m, p[k]), corners[0][k])));
-    this.from = [low[0] - size * 0.4871, low[1] - size * 0.5237]; // no grid line runs along an edge of the copper
+    const [left, top, ...high] = boxOf(polygons.flat());
+    this.from = [left - size * 0.4871, top - size * 0.5237]; // no grid line runs along an edge of the copper
     for (const axis of [0, 1]) {
       for (let n = 1, at; (at = this.from[axis] + n * size) < high[axis]; n++) {
         for (const [start, end] of stretches(polygons, axis, at)) this.#cut(axis, n, at, start, end);
@@ -96,10 +98,9 @@ class Grid {
   }
 
   /** The copper under a pad or via belongs to it */
-  cover({ polygon, point }) {
-    const ends = [0, 1].map((k) => [Math.min(...polygon.map((p) => p[k])), Math.max(...polygon.map((p) => p[k]))]);
-    const middle = ends.map(([low, high]) => (low + high) / 2);
-    const within = [...this.#around(middle, ends.map(([low, high]) => (high - low) / 2))].filter((cell) => isInside(polygon, cell.at));
+  cover({ polygon, point, box: [x1, y1, x2, y2] }) {
+    const middle = [(x1 + x2) / 2, (y1 + y2) / 2];
+    const within = [...this.#around(middle, [(x2 - x1) / 2, (y2 - y1) / 2])].filter((cell) => isInside(polygon, cell.at));
     // smaller than a cell
     if (!within.length && this.has(middle)) within.push(...this.#around(middle, [0, 0]));
     for (const cell of within) {
@@ -149,30 +150,31 @@ export function networkOf(net, { layers, gaps }, terminals = terminalsOf(net), s
   const link = (a, b, siemens) => links.push([a, b, siemens]) - 1;
 
   // pads and vias conduct perfectly, and so does all copper under them
-  const lands = []; // { polygon, point, layer }
+  const lands = []; // { polygon, box, point, layer }
+  const land = (polygon, point, layer) => lands.push({ polygon, box: boxOf(polygon), point, layer });
   const ends = terminals.map(({ places }) => {
     const point = points.add();
-    for (const { polygons, layers: on } of places.map((i) => net.pads[i])) for (const layer of on) lands.push(...polygons.map((polygon) => ({ polygon, point, layer })));
+    for (const { polygons, layers: on } of places.map((i) => net.pads[i])) for (const layer of on) for (const polygon of polygons) land(polygon, point, layer);
     return point;
   });
   for (const { at: [x, y], radius, drill, layers: on } of net.vias) {
     on.forEach((layer, i) => {
       const point = points.add();
-      lands.push({ polygon: round(x, y, radius).slice(0, -1), point, layer });
+      land(round(x, y, radius).slice(0, -1), point, layer);
       if (i) link(point - 1, point, (Math.PI * PLATING * (drill + PLATING)) / (RHO * gaps[layer - 1]));
     });
   }
-  const landsOn = layers.map((_, layer) => lands.filter((land) => land.layer === layer));
+  const landsOn = layers.map((_, layer) => lands.filter((l) => l.layer === layer));
   for (const own of landsOn) {
     own.forEach((a, i) => own.slice(i + 1).forEach((b) => {
-      if (a.point !== b.point && (b.polygon.some((p) => isInside(a.polygon, p)) || a.polygon.some((p) => isInside(b.polygon, p)))) points.join(a.point, b.point);
+      if (a.point !== b.point && boxesMeet(a.box, b.box) && (b.polygon.some((p) => isInside(a.polygon, p)) || a.polygon.some((p) => isInside(b.polygon, p)))) points.join(a.point, b.point);
     }));
   }
   const grids = layers.map(({ thickness }, layer) => {
     const polygons = net.fills.filter((f) => f.layer === layer).map((f) => f.polygon);
     if (!polygons.length) return null;
     const grid = new Grid(polygons, layer, thickness, size, points);
-    landsOn[layer].forEach((land) => grid.cover(land));
+    landsOn[layer].forEach((l) => grid.cover(l));
     return grid;
   });
 
@@ -184,38 +186,44 @@ export function networkOf(net, { layers, gaps }, terminals = terminalsOf(net), s
       const same = marks.find((m) => Math.hypot(m.p[0] - p[0], m.p[1] - p[1]) < 1e-6);
       return same ?? marks[marks.push({ t, p, point: points.add() }) - 1];
     };
-    return { track, marks, mark, ends: [mark(0), mark(1)] };
+    return { track, box: boxOf([track.a, track.b]), marks, mark, ends: [mark(0), mark(1)] };
   });
-  const reach = (end, other, most) => {
+  const join = (end, other, most) => {
     const { t, away } = nearest(other.track.a, other.track.b, end.p);
     if (away <= most) points.join(other.mark(t).point, end.point);
   };
-  const neighbours = tracks.map((one) => tracks.filter((other) => other !== one && other.track.layer === one.track.layer));
-  tracks.forEach((one, i) => {
-    for (const other of neighbours[i]) {
-      one.ends.forEach((end) => reach(end, other, TOUCH));
+  /** The other tracks of its layer that an end of it may touch, or that cross it */
+  const beside = ({ track, box: [x1, y1, x2, y2] }) => tracks.filter((other) => {
+    const reach = other.track.width / 2;
+    return other.track !== track && other.track.layer === track.layer && boxesMeet([x1 - reach, y1 - reach, x2 + reach, y2 + reach], other.box);
+  });
+  tracks.forEach((one) => {
+    for (const other of beside(one)) {
+      one.ends.forEach((end) => join(end, other, TOUCH));
       const cross = crossing(one.track.a, one.track.b, other.track.a, other.track.b);
       if (cross) points.join(one.mark(cross.t).point, other.mark(cross.u).point);
     }
-    for (const end of one.ends) for (const land of landsOn[one.track.layer]) if (isInside(land.polygon, end.p)) points.join(land.point, end.point);
+    for (const end of one.ends) for (const l of landsOn[one.track.layer]) if (isInside(l.polygon, end.p)) points.join(l.point, end.point);
   });
   // an end that is on nothing yet may still touch something with its round tip
-  tracks.forEach(({ track, ends: own }, i) => {
+  for (const one of tracks) {
+    const { track, ends: own } = one;
     const [tip, grid] = [track.width / 2, grids[track.layer]];
     for (const end of own) {
       if (!points.isAlone(end.point) || grid?.has(end.p)) continue;
-      const land = landsOn[track.layer].find((l) => isNear(l.polygon, end.p, tip));
-      if (land) points.join(land.point, end.point);
+      const touched = landsOn[track.layer].find((l) => isNear(l.polygon, end.p, tip));
+      if (touched) points.join(touched.point, end.point);
       else if (grid?.has(end.p, tip)) grid.meet(end, track);
-      else for (const other of neighbours[i]) reach(end, other, other.track.width / 2);
+      else for (const other of beside(one)) join(end, other, other.track.width / 2);
     }
-  });
+  }
 
   const pieces = new Map();
-  for (const { track, marks, mark } of tracks) {
+  for (const { track, box, marks, mark } of tracks) {
     const { a, b, width, layer } = track;
     const grid = grids[layer];
-    for (const polygon of [...landsOn[layer].map((l) => l.polygon), ...(grid?.polygons ?? [])]) {
+    const under = landsOn[layer].filter((l) => boxesMeet(box, l.box));
+    for (const polygon of [...under.map((l) => l.polygon), ...(grid?.polygons ?? [])]) {
       for (const [c, d] of edgesOf(polygon)) {
         const cross = crossing(a, b, c, d);
         if (cross) mark(cross.t);
@@ -225,9 +233,9 @@ export function networkOf(net, { layers, gaps }, terminals = terminalsOf(net), s
     marks.slice(1).forEach((to, i) => {
       const from = marks[i];
       const middle = [0, 1].map((k) => (from.p[k] + to.p[k]) / 2);
-      const under = landsOn[layer].filter((l) => isInside(l.polygon, middle));
-      for (const land of under) for (const end of [from, to]) points.join(land.point, end.point);
-      if (under.length) return;
+      const own = under.filter((l) => isInside(l.polygon, middle));
+      for (const l of own) for (const end of [from, to]) points.join(l.point, end.point);
+      if (own.length) return;
       if (grid?.has(middle)) return void [from, to].forEach((end) => grid.meet(end, track)); // part of the filled area
       // of two tracks on top of each other only the wider counts
       const key = [layer, ...middle, Math.hypot(to.p[0] - from.p[0], to.p[1] - from.p[1])].map((v) => v.toFixed(3)).join(' ');

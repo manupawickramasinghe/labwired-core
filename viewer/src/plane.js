@@ -1,6 +1,9 @@
 // A little geometry on polygons and lines. A point is [x, y]; a polygon is a list of points.
 
 export const edgesOf = (polygon) => polygon.map((p, i) => [p, polygon[(i + 1) % polygon.length]]);
+/** [left, top, right, bottom] */
+export const boxOf = (points) => points.reduce(([x1, y1, x2, y2], [x, y]) => [Math.min(x1, x), Math.min(y1, y), Math.max(x2, x), Math.max(y2, y)], [Infinity, Infinity, -Infinity, -Infinity]);
+export const boxesMeet = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 const add = (total, x) => total + x;
 export const areaOf = (polygon) => Math.abs(edgesOf(polygon).map(([[ax, ay], [bx, by]]) => ax * by - bx * ay).reduce(add, 0)) / 2;
 

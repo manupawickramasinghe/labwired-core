@@ -11,7 +11,7 @@ import espurnaSystem from '../projects/espurna-v2/system.yaml?raw';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
 import { EXAMPLE, PINS, connectCircuit } from './circuit.js';
 import { identify } from './firmware.js';
-import { circuitFromBoard, isPlug } from './kicad-parts.js';
+import { circuitFromBoard, joinsOf } from './kicad-parts.js';
 import { readShape } from './kicad-shape.js';
 import { readBoard } from './kicad.js';
 
@@ -108,9 +108,7 @@ export function circuitOfBoard(name, text) {
   const board = readBoard(text);
   const { text: circuit, left, chip, nodes, owners } = circuitFromBoard(board);
   if (!chip) throw new Error('No ESP32-C3 was found on this board. For now, only boards with that chip can run.');
-  // parts that are simulated join pads of one net inside themselves; connectors and the rest do not
-  const apart = [...board.parts.map((p) => p.ref).filter(isPlug), ...left.map((p) => p.ref)];
-  return { name: name.replace(/\.[^.]*$/, '.cir'), text: circuit, left, from: name, copper: { file: text, nodes, owners, chip, apart }, board: boardOf(name, text, board.title, left.filter((p) => !p.fitted).map((p) => p.ref)) };
+  return { name: name.replace(/\.[^.]*$/, '.cir'), text: circuit, left, from: name, copper: { file: text, nodes, owners, chip, joins: joinsOf(board.parts, left) }, board: boardOf(name, text, board.title, left.filter((p) => !p.fitted).map((p) => p.ref)) };
 }
 
 let opened = 0;

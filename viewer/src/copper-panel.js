@@ -52,7 +52,7 @@ export class CopperPanel {
     };
   }
 
-  /** source: { file, nodes, owners, chip, apart, text, restarts } of a project from a KiCad board, or undefined */
+  /** source: { file, nodes, owners, chip, joins, text, restarts } of a project from a KiCad board, or undefined */
   open(source) {
     const { section, put, view, key, toggle } = this.where;
     section.hidden = toggle.hidden = !source;
@@ -60,6 +60,7 @@ export class CopperPanel {
     key.hidden = true;
     const same = source && source.file === this.source?.file && this.#nets.length;
     this.source = source;
+    this.channels = null; // of the program that runs
     this.#circuit = null;
     this.#losses.clear();
     this.#worst.clear();
@@ -72,7 +73,7 @@ export class CopperPanel {
     this.where.more.hidden = true;
     this.where.note.textContent = 'Working out the copper…';
     this.#worker ??= Object.assign(new Worker(new URL('./copper.worker.js', import.meta.url), { type: 'module' }), { onmessage: ({ data }) => this.#hear(data) });
-    this.#worker.postMessage({ type: 'open', id: this.#id, text: source.file, apart: source.apart });
+    this.#worker.postMessage({ type: 'open', id: this.#id, text: source.file, joins: source.joins });
   }
 
   #hear(data) {
@@ -105,9 +106,12 @@ export class CopperPanel {
     const { put } = this.where;
     this.channels = null;
     this.#circuit = null;
-    if (!this.source || !put.checked || !this.#nets.length) return null;
+    if (!this.source || !put.checked) return null;
     const { text, included, full } = new CopperCircuit(this.source.text, this.source, this.#nets).withCopper(this.#worst);
-    if (!included.length) return void this.#say(`No net has lost ${LEAST_VOLTS * 1000} mV yet. Run the program with everything switched on, and then press Restart.`) ?? null;
+    if (!included.length) {
+      this.#say(`No net has lost ${LEAST_VOLTS * 1000} mV yet. Run the program with everything switched on, and then press Restart.`);
+      return null;
+    }
     this.#say(`In the circuit now: ${included.join(', ')}.${full.length ? ` No room for ${full.join(', ')}: the simulator solves at most 128 unknowns.` : ''}`);
     return connectCircuit(text, { restarts: this.source.restarts }).system;
   }

@@ -9,7 +9,7 @@ import { connectCircuit } from '../src/circuit.js';
 import { CopperCircuit } from '../src/copper-circuit.js';
 import { NetCopper } from '../src/copper-loss.js';
 import { readCopper } from '../src/kicad-copper.js';
-import { circuitFromBoard, isPlug } from '../src/kicad-parts.js';
+import { circuitFromBoard, joinsOf } from '../src/kicad-parts.js';
 import { readBoard } from '../src/kicad.js';
 import { Machine } from '../src/machine.js';
 
@@ -21,9 +21,10 @@ initSync({ module: read('viewer/public/engine/labwired_wasm_bg.wasm') });
 const file = Buffer.from(await (await fetch(BOARD)).arrayBuffer());
 assert.equal(createHash('sha256').update(file).digest('hex'), SHA256, 'the board file is not the expected one');
 const board = readCopper(file.toString());
-const made = circuitFromBoard(readBoard(file.toString()));
-const left = new Set(made.left.map((p) => p.ref));
-const copper = new Map(board.nets.map((net) => [net.name, new NetCopper(net, board, (ref) => isPlug(ref) || left.has(ref))]));
+const { parts } = readBoard(file.toString());
+const made = circuitFromBoard({ title: '', parts });
+const joins = joinsOf(parts, made.left);
+const copper = new Map(board.nets.map((net) => [net.name, new NetCopper(net, board, (ref) => joins[ref])]));
 
 /** By hand, in thousandths of an ohm. Squares of 0.4926 for one layer of 35 µm, and half that for two. See the pull request */
 const BY_HAND = [['LINE', 'J1.4', 'U2.3', 1.230], ['COM', 'U2.1', 'K1.1', 0.540], ['NO', 'K1.3', 'J1.3', 0.885], ['NEUTRAL', 'J1.1', 'J1.2', 0.237]];

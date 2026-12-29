@@ -22,7 +22,7 @@ function layersOf(board) {
 
 /**
  * -> { layers: [{ name, thickness }], gaps: [mm], assumed: true if the file does not say how thick the copper is, nets: [net] }
- * net: { name, pads: [{ ref, number, layers, polygons }], tracks: [{ a, b, width, layer }], vias: [{ at, radius, drill, layers }],
+ * net: { name, pads: [{ part: which footprint, ref, number, layers, polygons }], tracks: [{ a, b, width, layer }], vias: [{ at, radius, drill, layers }],
  *        fills: [{ layer, polygon }], unfilled: true if an area of it is not filled in the file }. A layer is its place in layers.
  */
 export function readCopper(text) {
@@ -41,7 +41,7 @@ export function readCopper(text) {
     return nets.get(name);
   };
 
-  for (const footprint of all(board, 'footprint')) {
+  for (const [part, footprint] of all(board, 'footprint').entries()) {
     const place = placed(list(footprint, 'at'));
     const ref = (all(footprint, 'property').find((p) => p[1] === 'Reference') ?? all(footprint, 'fp_text').find((t) => t[1] === 'reference'))?.[2] ?? '';
     for (const pad of all(footprint, 'pad')) {
@@ -51,7 +51,7 @@ export function readCopper(text) {
       const [x, y, angle = 0] = list(pad, 'at');
       const [ox = 0, oy = 0] = list(one(pad, 'drill'), 'offset');
       const turn = placed([...place([x, y]), angle]);
-      netOf(pad)?.pads.push({ ref, number: pad[1], layers, polygons: padShapes(pad).map((points) => points.map(([px, py]) => turn([px + ox, py + oy]))) });
+      netOf(pad)?.pads.push({ part, ref, number: pad[1], layers, polygons: padShapes(pad).map((points) => points.map(([px, py]) => turn([px + ox, py + oy]))) });
     }
   }
   for (const item of [...all(board, 'segment'), ...all(board, 'arc')]) {

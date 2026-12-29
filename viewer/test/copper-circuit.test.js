@@ -46,6 +46,9 @@ test('a net for which there is no room is named, and pads that no copper joins s
   out.ohms = out.ohms.map((row, i) => row.map((r, j) => (i === j ? 0 : Infinity)));
   const { text } = new CopperCircuit(TEXT, board, [first, out]).withCopper(lost);
   assert.match(text, /^L1 OUT 0 1$/m);
+  // and pads that lie on each other are one place
+  out.ohms = [[0, 0, 1], [0, 0, 1], [1, 1, 0]];
+  assert.match(new CopperCircuit(TEXT, board, [first, out]).withCopper(lost).text, /^R1 \S+ cu_OUT_1 10\nL1 cu_OUT_1 0 1$/m);
 });
 
 test('currents: from coils, sources and voltages, and the rest because nothing gets lost at a node', () => {
