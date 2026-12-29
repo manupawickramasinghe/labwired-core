@@ -771,7 +771,13 @@ impl Waveform {
             Self::Dc(_) => false,
             // Every sample is a corner. ngspice sets a breakpoint there too.
             Self::Noise { interval, .. } => {
-                libm::floor(from / interval) != libm::floor(to / interval)
+                // The clock is a sum of steps and can arrive a little before
+                // the sample it was meant to land on; see `pwl_slack`.
+                let last = |t: f64| {
+                    let position = t / interval;
+                    libm::floor(position + (position * 1e-9).min(1e-3))
+                };
+                last(from) != last(to)
             }
             // Smooth for `t > td`. ngspice sets no breakpoint at the step
             // from the operating point to `vo` at `td = 0`, so neither does
