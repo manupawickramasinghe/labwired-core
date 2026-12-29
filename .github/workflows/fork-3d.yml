@@ -3,12 +3,7 @@
 name: fork-3d
 
 on:
-  pull_request:
-    paths: ['models3d/**', '.github/workflows/fork-3d.yml']
-  push:
-    branches: [main]
-    paths: ['models3d/**', '.github/workflows/fork-3d.yml']
-  workflow_dispatch:
+  workflow_dispatch: # by hand only: see "Continuous integration" in FORK.md
 
 permissions:
   contents: read

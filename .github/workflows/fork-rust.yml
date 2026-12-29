@@ -4,12 +4,7 @@
 name: fork-rust
 
 on:
-  pull_request:
-    paths: ['crates/**', 'configs/**', 'Cargo.*', '.github/workflows/fork-rust.yml']
-  push:
-    branches: [main]
-    paths: ['crates/**', 'configs/**', 'Cargo.*', '.github/workflows/fork-rust.yml']
-  workflow_dispatch:
+  workflow_dispatch: # by hand only: see "Continuous integration" in FORK.md
 
 permissions:
   contents: read
@@ -29,6 +24,8 @@ jobs:
         include:
           - name: Rust unit tests
             test: cargo test --locked --lib
+          - name: Rust linter # upstream's fast-gate, which is switched off in this fork
+            test: rustup component add clippy && cargo clippy --locked -- -D warnings
           - name: Rust browser engine tests
             test: cargo test --locked -p labwired-wasm --lib
           # real firmware on about 50 chips, and rules that every chip and board must keep

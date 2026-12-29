@@ -1,22 +1,7 @@
 name: Deploy Docs
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'docs/**'
-      - 'mkdocs.yml'
-      - 'overrides/**'
-      - 'scripts/docs/sitemap_lastmod.py'
-      # docs/boards/VALIDATION_STATUS.md is rendered at deploy time from the
-      # manifest and the source it watches, so those changes republish it.
-      - 'validation/boards/**'
-      - 'validation/registry_dir.py'
-      - 'scripts/generate_validation_status.py'
-      - 'configs/**'
-      - 'crates/**'
-      - '.github/workflows/deploy-docs.yml'
+  workflow_dispatch: # by hand only in this fork: see "Continuous integration" in FORK.md
 
 permissions:
   actions: write
