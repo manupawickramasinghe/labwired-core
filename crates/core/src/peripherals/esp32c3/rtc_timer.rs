@@ -235,8 +235,9 @@ impl Peripheral for Esp32c3RtcTimer {
             crate::power::SupplyResetCause::PowerOn => 1,
             crate::power::SupplyResetCause::BrownOut => 15,
         };
-        let word = &mut self.regs[(RESET_STATE / 4) as usize];
-        *word = (*word & !RESET_CAUSE_PROCPU) | code;
+        if let Some(word) = self.regs.get_mut((RESET_STATE / 4) as usize) {
+            *word = (*word & !RESET_CAUSE_PROCPU) | code;
+        }
     }
 
     fn read(&self, offset: u64) -> SimResult<u8> {
@@ -385,6 +386,7 @@ mod tests {
     fn a_supply_reset_leaves_its_cause_for_the_boot_rom() {
         use crate::power::SupplyResetCause;
         let mut t = Esp32c3RtcTimer::new();
+        Esp32c3RtcTimer::new_sized(0x20).on_supply_reset(SupplyResetCause::BrownOut);
         t.write_u32(RESET_STATE, 0x3000).unwrap();
         t.on_supply_reset(SupplyResetCause::BrownOut);
         assert_eq!(t.read_u32(RESET_STATE).unwrap(), 0x300f);
