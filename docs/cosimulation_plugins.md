@@ -633,8 +633,8 @@ density of `na·sqrt(2·nt)` volts per root hertz. A low-pass filter of time con
 `RC`, long against `nt`, passes about `na·sqrt(nt/(2·RC))` RMS. With `RC` at only
 4 times `nt`, that is 6 % too high, because the straight lines take some of the high
 frequencies away. For 5 mV, 20 µs, 1.7 kΩ and 47 nF the exact value is 1.664 mV;
-this engine and ngspice 44.2 both agree with it within the 0.6 % that chance allows
-in one second.
+over one second this engine gives 1.670 mV, and ngspice 44.2 gave 1.659 to 1.679 mV
+in three runs. Chance alone moves such a result by about 0.6 %.
 
 The solver's internal step must not be longer than `nt`, or samples would be
 skipped: such a manifest is refused. Each sample is a corner of the waveform, so

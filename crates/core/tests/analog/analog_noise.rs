@@ -143,7 +143,7 @@ fn only_white_noise_is_accepted() {
 /// `y' = a·y + b0·x + b1·x'` with `a = e^-r`, `b1 = 1 - (1 - a)/r` and
 /// `b0 = (1 - a)/r - a`, so its mean square is
 /// `(b0² + b1² + 2·a·b0·b1) / (1 - a²)` of the noise's: 1.664 mV from 5 mV.
-/// ngspice 44.2 gives 1.671 mV for this deck over one second.
+/// ngspice 44.2 gave 1.659 to 1.679 mV for this deck over one second.
 #[test]
 fn a_filter_leaves_the_rms_calculated_by_hand() {
     let r = NT / (1700.0 * 47e-9);
