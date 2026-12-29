@@ -2,12 +2,7 @@
 name: fork-viewer
 
 on:
-  pull_request:
-    paths: ['viewer/**', 'models3d/**', 'examples/esp32c3-blinky/**', '.github/workflows/fork-viewer.yml']
-  push:
-    branches: [main]
-    paths: ['viewer/**', 'models3d/**', 'examples/esp32c3-blinky/**', '.github/workflows/fork-viewer.yml']
-  workflow_dispatch:
+  workflow_dispatch: # by hand only: see "Continuous integration" in FORK.md
 
 permissions:
   contents: read

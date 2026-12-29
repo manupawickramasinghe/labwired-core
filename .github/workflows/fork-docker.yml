@@ -1,24 +1,9 @@
 # One image with the viewer, the labwired command and ngspice. Built and tested
-# on pull requests, and published from main as ghcr.io/<owner>/labwired:edge.
+# when started by hand; on main it is also published as ghcr.io/<owner>/labwired:edge.
 name: fork-docker
 
 on:
-  pull_request:
-    paths: ['docker/**', 'compose.yaml', '.github/workflows/fork-docker.yml']
-  push:
-    branches: [main]
-    paths:
-      - 'docker/**'
-      - 'compose.yaml'
-      - '.github/workflows/fork-docker.yml'
-      - 'viewer/**'
-      - 'models3d/**'
-      - 'crates/**'
-      - 'configs/**'
-      - 'tools/cosim/**'
-      - 'Cargo.*'
-      - 'fork/releases/**' # a release needs the image of its own commit
-  workflow_dispatch:
+  workflow_dispatch: # by hand only: see "Continuous integration" in FORK.md
 
 permissions:
   contents: read

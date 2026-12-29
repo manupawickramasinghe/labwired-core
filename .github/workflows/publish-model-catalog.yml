@@ -1,15 +1,7 @@
 name: Publish Model Catalog
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "configs/**"
-      - "crates/core/src/session/catalog.rs"
-      - "crates/core/examples/export_catalog_names.rs"
-      - "scripts/ci/build_model_catalog_bundle.py"
-      - ".github/workflows/publish-model-catalog.yml"
+  workflow_dispatch: # by hand only in this fork: see "Continuous integration" in FORK.md
 
 permissions:
   contents: write
