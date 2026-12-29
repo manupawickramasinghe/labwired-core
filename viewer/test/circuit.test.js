@@ -20,7 +20,7 @@ test('the example: pins and supply by name, the button, and what can be measured
   assert.deepEqual(c.wires, ['V1', 'D1']);
   assert.equal(c.step, 1e-5);
   const { circuit } = connectCircuit(EXAMPLE);
-  assert.deepEqual(circuit.buttons, [{ label: 'Press BOOT', signal: 'ui.press_BOOT.on', seconds: 0.1 }]);
+  assert.deepEqual(circuit.buttons[0], { label: 'Press BOOT', signal: 'ui.press_BOOT.on', seconds: 0.1 });
   assert.deepEqual(circuit.scope, [{ red: 'board.v(GPIO8)' }, { red: 'board.v(smooth)' }]);
 });
 
@@ -48,7 +48,7 @@ test('each pin can drive, let go, pull up and pull down, and is read back', () =
   assert.deepEqual(m.outputs, { lw_in3: 'board.gpio_in.gpio3', lw_adc3: 'board.analog.gpio3_volts', lw_in10: 'board.gpio_in.gpio10', lw_vdd: 'board.power.vdd_volts' });
   assert.equal(m.config.probes.lw_adc3, 'v(GPIO3)');
   const inputs = Object.keys(m.inputs);
-  assert.equal(inputs.length, 8);
+  assert.equal(inputs.length, 9); // four for each pin, and the radio
   assert.match(m.config.netlist_text, /^Slw_high3 3V3 lw_out3 lw_level3 ron=68 /m); // GPIO3 starts weaker than GPIO10
   assert.match(m.config.netlist_text, /^Slw_high10 3V3 lw_out10 lw_level10 ron=34 /m);
   assert.match(m.config.netlist_text, /^Rlw_leak\d GPIO3 0 1e12$/m); // a node in the air must not stop the simulation
@@ -83,6 +83,17 @@ L2 l2a 0 1m
   assert.deepEqual(c.controls, ['heater']);
   assert.equal(c.hz, 60);
   assert.deepEqual(connectCircuit('S2 k 0 heater ron=1 roff=1g\nR1 k 0 1\n').circuit.buttons, [{ label: 'heater', signal: 'ui.heater.on', stays: true }]);
+});
+
+test('the chip is a load on its supply, and only if the circuit feeds it', () => {
+  const fed = connectCircuit('V1 3V3 0 3.3\nR1 GPIO3 0 1k\n');
+  assert.match(fed.system, /Slw_run lw_chip 0 3V3 0 vt=2.51 vh=0.05 ron=117.9 roff=3300000/);
+  assert.deepEqual(fed.circuit.wires[0], ['board.i(Vlw_chip)', 'The chip']);
+  assert.equal(fed.circuit.buttons.at(-1).signal, 'ui.lw_send.on');
+  for (const other of [connectCircuit('R1 GPIO3 0 1k\n'), connectCircuit('V1 3V3 0 3.3\nR1 GPIO3 0 1k\n', { restarts: false })]) {
+    assert.ok(!other.system.includes('lw_chip'));
+    assert.deepEqual(other.circuit.buttons, []);
+  }
 });
 
 test('the time step stays within what the simulator can use', () => {

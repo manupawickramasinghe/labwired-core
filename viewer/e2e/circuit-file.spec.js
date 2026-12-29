@@ -83,3 +83,33 @@ test('the circuit can be saved', async ({ page }) => {
   expect(saved.suggestedFilename()).toBe('divider.cir');
   expect(readFileSync(await saved.path(), 'utf8')).toBe(divider.buffer.toString());
 });
+
+test('a Wi-Fi burst on a weak supply resets the chip, and a capacitor cures it', async ({ page }) => {
+  const HELLO = new URL('../../crates/wasm/tests/fixtures/esp32c3-hello-world-flash.bin', import.meta.url).pathname;
+  const burst = page.getByRole('button', { name: /Wi-Fi burst/ });
+  const meter = page.getByRole('region', { name: 'Ammeter 1' });
+  await page.goto('/#/blink');
+  await ready(page);
+  await page.locator('#file').setInputFiles([{ name: 'weak.cir', mimeType: '', buffer: Buffer.from('V1 battery 0 3.3\nR1 battery 3V3 3\nR2 GPIO8 0 1meg\n') }]);
+  await page.locator('#file').setInputFiles(HELLO); // keeps the circuit
+  await page.getByRole('button', { name: 'Run' }).click();
+  await page.getByRole('button', { name: '+ Ammeter' }).click();
+  await meter.getByLabel('Reading', { exact: true }).selectOption('DC, average');
+  await expect(meter.getByLabel('Wire').locator('option:checked')).toHaveText('The chip');
+  await expect(reads(page, 'Ammeter 1')).toHaveText(/^27\.\d\d mA$/, { timeout: 30_000 });
+  await expect(page.locator('#chip-state')).toHaveText('Running.');
+  await burst.click();
+  await expect(page.locator('#chip-state')).toHaveText('Running. Restarted once by its supply.', { timeout: 20_000 });
+
+  await page.getByRole('button', { name: 'Edit circuit' }).click();
+  await page.getByLabel('Circuit', { exact: true }).fill('V1 battery 0 3.3\nR1 battery 3V3 3\nC1 3V3 0 1000u ic=3.2\nR2 GPIO8 0 1meg\n');
+  await page.getByRole('button', { name: 'Use this circuit' }).click();
+  await page.getByRole('button', { name: 'Run' }).click();
+  await expect(burst).toBeEnabled({ timeout: 20_000 });
+  const seconds = async () => { const [, n, unit] = /([\d.]+) (m?s) of/.exec(await page.locator('#time').textContent()) ?? []; return unit === 'ms' ? n / 1000 : Number(n); };
+  await expect.poll(seconds, { timeout: 20_000 }).toBeGreaterThan(0.01);
+  await burst.click();
+  const then = await seconds();
+  await expect.poll(seconds, { timeout: 20_000 }).toBeGreaterThan(then + 0.03); // the burst takes 0.001 s
+  await expect(page.locator('#chip-state')).toHaveText('Running.');
+});

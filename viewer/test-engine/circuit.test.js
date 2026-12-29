@@ -98,3 +98,33 @@ test('the ESPurna circuit, connected by pin names, gives the readings of the pro
   near(Math.max(...last), 4 * Math.SQRT2, 0.05);
   assert.equal(c.levels[10], 1);
 });
+
+test('a weak supply lets a Wi-Fi burst reset the chip, and a capacitor cures it', () => {
+  const hello = flash('crates/wasm/tests/fixtures/esp32c3-hello-world-flash.bin');
+  const burst = (ohms, capacitor = '') => {
+    const c = start(`V1 battery 0 3.3\nR1 battery 3V3 ${ohms}\n${capacitor}\nR2 GPIO8 0 1meg\n`, hello);
+    c.run(15);
+    near(c.wave('i(Vlw_chip)').at(-1), 0.028, 0.001); // a little less than at 3.3 V
+    c.machine.set('ui.lw_send.on', 1);
+    c.run(1);
+    c.machine.set('ui.lw_send.on', 0);
+    c.run(5);
+    return { lowest: Math.min(...c.wave('v(3V3)').slice(-600)), resets: c.machine.supply().brown_out_resets };
+  };
+  const strong = burst(0.5);
+  near(strong.lowest, (3.3 * 9.09) / 9.59, 0.01); // 9.09 ohm: the radio and the rest of the chip together
+  assert.equal(strong.resets, 0);
+  const weak = burst(3);
+  assert.ok(weak.lowest < 2.51, `${weak.lowest} V`);
+  assert.equal(weak.resets, 1);
+  const cured = burst(3, 'C1 3V3 0 1000u ic=3.2');
+  assert.ok(cured.lowest > 2.9, `${cured.lowest} V`);
+  assert.equal(cured.resets, 0);
+});
+
+test('a supply that cannot carry the chip keeps it starting over', () => {
+  const c = start('V1 battery 0 3.3\nR1 battery 3V3 60\nC1 3V3 0 10u\nR2 GPIO8 0 1meg\n', flash('crates/wasm/tests/fixtures/esp32c3-hello-world-flash.bin'));
+  c.run(30);
+  assert.ok(c.machine.supply().brown_out_resets > 10);
+  assert.doesNotMatch(c.text, /Hello/);
+});
