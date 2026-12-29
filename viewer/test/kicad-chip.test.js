@@ -58,3 +58,17 @@ test('names of pins as the makers write them', () => {
   assert.deepEqual(pinsOf(bare), { GPIO0: 'A', GPIO4: 'B', GPIO7: 'C', GPIO8: 'D', GPIO20: 'F', '3V3': '+3V3' }); // GPIO16 belongs to the flash
   assert.deepEqual(pinsOf(part('U1', 'ESP32-C3-DevKit', 'x', { 1: ['A', 'D4'], 2: 'GND' })), {}); // D4 only means something on a XIAO
 });
+
+test('the chip is found by its value or footprint, whatever its reference and spelling', () => {
+  const pads = Object.fromEntries(Array.from({ length: 14 }, (_, i) => [i + 1, i ? 'GND' : ['A', 'IO4']]));
+  for (const [ref, value, footprint] of [['IC1', 'ESP32-C3-WROOM-02-N4', 'x'], ['J1', 'ESP32_C3_Super_Mini', 'x'], ['ESP32', '~', 'ESP32-C3_DevKit'], ['XIAO ESP32C3 DIP', 'MOUDLE-SEEEDUINO-XIAO-ESP32C3', 'x'], ['BD2', 'WEMOS_C3_mini', 'x'], ['U1', 'XIAO', 'MCU_Seeed_ESP32C3']]) {
+    const found = circuitFromBoard(board(part(ref, value, footprint, pads)));
+    assert.equal(found.chip, ref);
+    assert.deepEqual(found.left, []);
+  }
+  // a plug that is only named after the chip, and a capacitor called C3
+  const none = circuitFromBoard(board(part('J2', 'ESP32-C3 PROG', 'x', { 1: 'TX', 2: 'RX', 3: 'GND' }), part('C3', '100n', 'C_0402', { 1: 'A', 2: 'GND' })));
+  assert.equal(none.chip, null);
+  const both = circuitFromBoard(board(part('J1', 'ESP32-C3 socket', 'x', pads), part('U3', 'ESP32-C3', 'QFN-32', pads)));
+  assert.deepEqual([both.chip, both.chips], ['U3', ['U3', 'J1']]);
+});

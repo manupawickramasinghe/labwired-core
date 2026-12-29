@@ -46,6 +46,12 @@ const PACKAGES = [
 const FUNCTIONS = { XTAL_32K_P: 0, XTAL_32K_N: 1, MTMS: 4, MTDI: 5, MTCK: 6, MTDO: 7, U0RXD: 20, RXD0: 20, U0TXD: 21, TXD0: 21 };
 const [XIAO] = PACKAGES;
 
+const C3 = /(ESP(32)?|XIAO|WEMOS|LOLIN)[-_ ]?C3/i;
+const CHIP_PADS = 14; // the smallest board with this chip, the XIAO, has so many
+
+/** Is this part an ESP32-C3, alone or on a small board? It can have any reference, but then it must look like one */
+export const isC3 = (part) => C3.test(part.id) && (/^[UMA]/i.test(part.ref) || part.pads.length >= CHIP_PADS);
+
 /** The name of a pin, from the pad or from the net that KiCad makes for an unused pin */
 export const namesOf = (chip, pad) => [pad.name, /^unconnected-\((.*)-Pad/.exec(pad.net)?.[1].slice(chip.ref.length + 1)].filter(Boolean);
 
