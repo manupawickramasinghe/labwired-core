@@ -33,7 +33,7 @@ function isTitle(line) {
   const [name, ...rest] = line.split(/\s+/);
   if (/^[*.+]/.test(name)) return false;
   if (/^[RCL]/i.test(name)) return number(rest[2]) === null;
-  if (/^[VI]/i.test(name)) return number(rest[2]) === null && !/^(dc|ac|sin|pulse|pwl|exp|sffm|am)\b/i.test(rest[2] ?? '');
+  if (/^[VI]/i.test(name)) return number(rest[2]) === null && !/^(dc|ac|sin|pulse|pwl|exp|sffm|am|trnoise)\b/i.test(rest[2] ?? '');
   return !(/^[DQMJSKEGFHWX]/i.test(name) && /\d/.test(name) && rest.length >= 3);
 }
 
@@ -197,6 +197,7 @@ export function connectCircuit(text, { restarts = true } = {}) {
     system: JSON.stringify({ name: 'own-circuit', chip: 'esp32c3', external_devices: [], cosim_models: [board] }),
     circuit: {
       buttons: [...controls.map((name) => {
+        if (/^quiet$/i.test(name)) return noiseButton(`ui.${name}.on`);
         const press = /^press_?/i.test(name);
         return { label: press ? `Press ${name.replace(/^press_?/i, '') || 'button'}` : name, signal: `ui.${name}.on`, ...(press ? { seconds: 0.1 } : { stays: true }) };
       }), ...(fed ? [{ label: 'Wi-Fi burst: 335 mA for 1 ms', signal: 'ui.lw_send.on', seconds: SEND_SECONDS }] : [])],
@@ -210,6 +211,9 @@ export function connectCircuit(text, { restarts = true } = {}) {
     },
   };
 }
+
+/** A circuit's noise is on until its "quiet" switch is: the button shows the noise, not the switch */
+export const noiseButton = (signal) => ({ label: 'Sensor noise', signal, stays: true, inverse: true });
 
 /** What the simulator says about a circuit, in words for this page */
 export function circuitError(message, text) {

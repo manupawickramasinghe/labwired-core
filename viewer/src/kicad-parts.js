@@ -78,6 +78,13 @@ const mosfet = (model) => withPins('mosfet', ({ g, s, d }, add) => {
 });
 const regulator = (kind, model) => withPins(kind, (p, add) => void add('X', '', p.in, p.out, p.gnd, model));
 
+// Datasheet ACS712-DS Rev. 22, typical at 25 degC: volts per ampere, and the noise at the output, in volts peak to peak,
+// with 47 nF on the FILTER pin, which gives 2 kHz.
+const ACS712 = { '05B': [0.185, 0.021], '20A': [0.1, 0.011], '30A': [0.066, 0.007] };
+// Peak to peak is 6.6 times the RMS (Allegro AN296282). A new random value every 20 us, seen through 1.7 kohm and 47 nF,
+// keeps 0.333 of its RMS. So with another capacitor on the FILTER pin the noise changes as it should.
+const NOISE_BEFORE_FILTER = 1 / 6.6 / 0.333;
+
 /** [what the value or part number says, how to build it]. The first that fits wins; then the letters of the reference */
 const KNOWN = [
   [/AMS1117-3\.3/i, regulator('ams1117', 'AMS1117-3.3')], // these three models are built into the simulator
@@ -86,7 +93,7 @@ const KNOWN = [
   [/MCP6001/i, withPins('mcp6001', (p, add) => void add('X', '', p.plus, p.minus, p.high, p.low, p.out, 'MCP6001'))],
   [/BAV199DW/i, withPins('bav199', (p, add) => [[p.a1, p.m1], [p.m1, p.k1], [p.a2, p.m2], [p.m2, p.k2]].forEach(([a, k], i) => add('D', `_${i + 1}`, a, k, 'BAV199')))],
   [/ACS712/i, withPins('acs712', (p, add, part) => {
-    const gain = { '05B': 0.185, '20A': 0.1, '30A': 0.066 }[/(05B|20A|30A)/i.exec(part.id)?.[1].toUpperCase()];
+    const [gain, noise] = ACS712[/(05B|20A|30A)/i.exec(part.id)?.[1].toUpperCase()] ?? [];
     if (!gain) return 'current range not known';
     const inner = (name) => `${part.ref}_${name}`;
     const meter = add('V', '', p.in1, inner('IP'), 0);
@@ -95,7 +102,10 @@ const KNOWN = [
     add('R', '_IP', inner('IP'), p.out1, 0.0012);
     add('E', '_MID', inner('MID'), p.gnd, p.vcc, p.gnd, 0.5);
     add('H', '_I', inner('IDEAL'), inner('MID'), meter, gain);
-    add('R', '_F', inner('IDEAL'), p.filter, 1700);
+    add('V', '_NOISE', inner('NOISE'), inner('IDEAL'), `DC 0 TRNOISE(${Number((noise * NOISE_BEFORE_FILTER).toPrecision(3))} 20u 0 0)`);
+    add('S', '_NOISE', inner('NOISE'), inner('NOISY'), 'quiet', 'ron=1e12', 'roff=1');
+    add('S', '_QUIET', inner('IDEAL'), inner('NOISY'), 'quiet', 'ron=1', 'roff=1e12');
+    add('R', '_F', inner('NOISY'), p.filter, 1700);
     add('E', '_OUT', inner('BUF'), p.gnd, p.filter, p.gnd, 1);
     add('R', '_OUT', inner('BUF'), p.out, 1);
   })],

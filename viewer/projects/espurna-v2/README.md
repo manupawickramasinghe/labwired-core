@@ -16,4 +16,4 @@ Compared with ngspice on the same circuit:
 | Relay off | 230.0 V, 0.00 A | 230.0 V, 0.00 A |
 | Relay on | 230.0 V, 3.99 A, 916 W | 230.0 V, 3.99 A, 916 W |
 
-**A simulation cannot show that a board is safe on mains.** The relay is an ideal contact, the ACS712 has no noise, and heat, insulation and surges are not simulated.
+**A simulation cannot show that a board is safe on mains.** The relay is an ideal contact, and heat, insulation and surges are not simulated.

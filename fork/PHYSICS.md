@@ -17,6 +17,7 @@ Two rules follow:
 | Your own circuit, step 4 | Works in the viewer, as text and from a KiCad board file. The ESPurna board agrees with the hand-made circuit within 0.2 % |
 | The chip's current and its reset, step 1 | Works, with fixed currents: running, sending and off. Current that follows the program is still to come |
 | Real pins, step 2 | Drive strength and pull resistors work for the ESP32-C3. No warning above 3.6 V yet |
+| Sensor noise, step 3 | Works, for white noise. The ACS712 of the ESPurna board has the noise of its datasheet, and the reading changes by the amount calculated by hand. Other parts, the supply and the ADC itself have none yet |
 | Everything else below | Not started |
 
 ## Steps, in order
@@ -27,7 +28,7 @@ Each step is one or more small pull requests. Its test decides whether it is don
 |---|---|---|---|
 | 1 | **Power supply.** The chip draws current that depends on what it is doing, pins follow the 3.3 V rail, and a sagging rail resets the chip | LabWired's supply route, datasheet currents | A weak regulator makes real firmware brown out, and a larger capacitor cures it |
 | 2 | **Real pins.** Drive strength, the 45 kohm internal pull-ups, input thresholds, and a warning above 3.6 V | Datasheet values in the chip files | An I2C bus with too large a pull-up fails, and 5 V on a pin is reported |
-| 3 | **Noise.** On sensors, supply and ADC, repeatable from a seed | Noise sources in the circuit | The ACS712's 0.1 A of noise shows up in the ESPurna reading by the amount calculated by hand |
+| 3 | **Noise.** On sensors, supply and ADC, repeatable from a seed | Noise sources in the circuit | The ACS712's noise (0.11 A peak to peak, 0.017 A RMS) shows up in the ESPurna reading by the amount calculated by hand |
 | 4 | **Your own circuit in the viewer.** Open a netlist, then a KiCad schematic | `kicad-cli` netlist export | The ESPurna schematic gives the same readings as the hand-made circuit |
 | 5 | **Copper.** Resistance of tracks and planes, and the voltage lost in them | FastHenry2, checked against sheet resistance by hand | The loss in the ESPurna's 16 A track matches a hand calculation within 10 % |
 | 6 | **Heat.** Part temperatures from their power, shown as colours on the 3D board, and fed back into the circuit | KiTherm, reduced to a small resistor and capacitor network | A published measurement is matched within 10 % |

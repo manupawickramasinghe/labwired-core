@@ -98,8 +98,10 @@ test('buttons, relays and sensors', () => {
     part('K1', 'SRD-05VDC-SL-C', 'Relay_SRD_05', { 1: 'COM', 2: '+5V', 3: 'NO', 4: 'NC', 5: 'COIL' }),
     part('U2', 'ACS712-20A', 'ACS712_SO-8', { 1: 'COM', 2: 'COM', 3: 'LINE', 4: 'LINE', 5: 'GND', 6: 'FILTER', 7: 'OUT', 8: '+5V' }));
   assert.deepEqual(left, []);
-  assert.deepEqual(readCircuit(text).controls, ['press_SW1']);
-  for (const line of ['SK1_NO1 COM NO +5V COIL MAKE', 'SK1_NO2 COM NO COIL +5V MAKE', 'VU2 COM U2_IP 0', 'HU2_I U2_IDEAL U2_MID VU2 0.1']) assert.ok(text.includes(`\n${line}\n`), line);
+  assert.deepEqual(readCircuit(text).controls, ['press_SW1', 'quiet']);
+  for (const line of ['SK1_NO1 COM NO +5V COIL MAKE', 'SK1_NO2 COM NO COIL +5V MAKE', 'VU2 COM U2_IP 0', 'HU2_I U2_IDEAL U2_MID VU2 0.1',
+    // 11 mV peak to peak at the output of a 20 A part with 47 nF on FILTER, which is 5 mV RMS before the filter
+    'VU2_NOISE U2_NOISE U2_IDEAL DC 0 TRNOISE(0.00501 20u 0 0)', 'RU2_F U2_NOISY FILTER 1700']) assert.ok(text.includes(`\n${line}\n`), line);
   const names = lines(text).filter((l) => !l.startsWith('.')).map((l) => l.split(' ')[0].toLowerCase());
   assert.equal(new Set(names).size, names.length);
 });

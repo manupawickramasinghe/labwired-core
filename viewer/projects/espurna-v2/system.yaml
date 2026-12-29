@@ -11,6 +11,7 @@ cosim_models:
       relay: board.gpio.gpio10
       press: ui.button.pressed
       drop: ui.supply.drop
+      quiet: ui.quiet.on
     outputs:
       v_sense: board.analog.gpio3_volts
       i_sense: board.analog.gpio4_volts
