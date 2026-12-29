@@ -3,9 +3,7 @@
 name: fmt-autofix
 
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch: # by hand only in this fork: see "Continuous integration" in FORK.md
 
 concurrency:
   group: fmt-autofix-${{ github.event.pull_request.number }}
