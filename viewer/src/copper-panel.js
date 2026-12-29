@@ -38,6 +38,8 @@ export class CopperPanel {
   #busy = false;
   #next = 0;
   #all = false;
+  #asked = new Map(); // question of the probe -> what to do with the answer
+  #turn = 0;
 
   /** where: elements { section, rows, more, put, said, note, toggle, view, key, full }. paint(lines or null, full) colours the board */
   constructor(where, paint) {
@@ -77,6 +79,11 @@ export class CopperPanel {
   }
 
   #hear(data) {
+    if (data.type === 'found') {
+      this.#asked.get(data.turn)?.(data.id === this.#id ? data.place : null);
+      this.#asked.delete(data.turn);
+      return;
+    }
     if (data.id !== this.#id) return;
     this.#busy = false;
     if (data.type === 'error') this.where.note.textContent = `The copper could not be worked out: ${data.message}`;
@@ -137,6 +144,33 @@ export class CopperPanel {
     this.#next = performance.now() + REFRESH_MS;
     this.#busy = true;
     this.#worker.postMessage({ type: 'currents', id: this.#id, squares: this.#circuit.squares(samples), lines: this.where.view.checked });
+  }
+
+  // ---- for the probe ----
+  #ask(question) {
+    return new Promise((answer) => {
+      this.#asked.set((this.#turn += 1), answer);
+      this.#worker.postMessage({ ...question, id: this.#id, turn: this.#turn });
+    });
+  }
+
+  /** at: [x, y] in the file. side: 'front' or 'back'. ref: the part that was touched. -> see placeAt() in probe.js */
+  find(at, side, ref) {
+    return this.source && this.#worker ? this.#ask({ type: 'find', at, side, ref }) : Promise.resolve(null);
+  }
+
+  /** The current at a place of the copper over these samples -> { amps?, density? } in A and A/mm², or { why } */
+  async through(place, samples) {
+    const net = [...(this.#circuit?.nets.values() ?? [])].find(({ name }) => name === place.net);
+    if (!net) return { why: 'No simulated part is on this net.' };
+    if (net.unknown.length) return { why: `The simulator does not show the current of ${net.unknown.join(', ')}.` };
+    const squares = this.#circuit.squares(samples).get(net.name);
+    if (place.kind === 'pad') {
+      const i = net.terminals.findIndex(({ ref, pads }) => ref === place.ref && pads.includes(place.number));
+      return i === -1 ? { why: 'The current into this pad is not known.' } : { amps: Math.sqrt(Math.max(0, squares[i][i])), pads: net.terminals[i].pads };
+    }
+    if (place.kind === 'via') return { why: 'The current through a single via is not worked out. Try the track next to it.' };
+    return (await this.#ask({ type: 'through', place, squares })) ?? { why: 'The current here is not known.' };
   }
 
   #draw() {

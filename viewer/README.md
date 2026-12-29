@@ -128,6 +128,19 @@ S2 sensor GPIO3 quiet ron=1 roff=1e12
 
 An ACS712 from a KiCad board comes with the typical noise from its datasheet. The other parts have none.
 
+### Probing the board
+
+Press **Probe** (or P) and touch the 3D board as with a multimeter. Under the pointer you see the net, what is there, and its voltage. A click places the red lead, Shift and a click the black one; without it, everything is measured against ground. Drag still turns the board, and Escape puts the probe away.
+
+| Red lead on | Shows |
+|---|---|
+| A pad | Voltage, and the current into that pad of the part |
+| A track | Voltage, and the current through that track with its density |
+| A filled area | Voltage, and the current density at that place |
+| A header pin of a ready-made 3D model | Voltage only. These models have no copper data |
+
+Currents are RMS values over the last period, from the same calculation as [the copper](#the-copper). The current of a single via is not worked out. If the simulator does not show the current of a part on the net, the panel names that part. A net counts as one point, so between two places on it the probe shows 0 V.
+
 ### The copper
 
 For a board from a KiCad file, *Copper* in the instruments panel lists what its tracks, vias and filled areas resist, and while a program runs also the voltage and power they lose. Tick *Copper* above the board to see where the current is: the parts step aside, and the copper takes the colour of its current for each mm² of its cross-section.
