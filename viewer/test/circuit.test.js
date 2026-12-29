@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { EXAMPLE, circuitError, connectCircuit, number, readCircuit } from '../src/circuit.js';
+
+const parts = (text) => JSON.parse(connectCircuit(text).system).cosim_models[0];
+
+test('numbers are read as SPICE reads them', () => {
+  for (const [text, value] of [['10', 10], ['4.7k', 4700], ['.5', 0.5], ['2meg', 2e6], ['2M', 2e-3], ['100nF', 1e-7], ['10us', 1e-5], ['1e-6', 1e-6], ['5ohm', 5], ['-3', -3]]) {
+    assert.ok(Math.abs(number(text) - value) < 1e-9 * Math.abs(value), `${text} -> ${number(text)}`);
+  }
+  for (const text of ['', 'k', 'led', '{R}', undefined]) assert.equal(number(text), null, text);
+});
+
+test('the example: pins and supply by name, the button, and what can be measured', () => {
+  const c = readCircuit(EXAMPLE);
+  assert.deepEqual([...c.pins], [[8, 'GPIO8'], [9, 'GPIO9']]);
+  assert.equal(c.supply, '3V3');
+  assert.deepEqual(c.controls, ['press_BOOT']);
+  assert.deepEqual(c.nodes, ['3V3', 'GPIO8', 'smooth', 'led', 'GPIO9']);
+  assert.deepEqual(c.wires, ['V1', 'D1']);
+  assert.equal(c.step, 1e-5);
+  const { circuit } = connectCircuit(EXAMPLE);
+  assert.deepEqual(circuit.buttons, [{ label: 'Press BOOT', signal: 'ui.press_BOOT.on', seconds: 0.1 }]);
+  assert.deepEqual(circuit.scope, [{ red: 'board.v(GPIO8)' }, { red: 'board.v(smooth)' }]);
+});
+
+test('a title in the first line is left out, a part there is kept, and line numbers stay the same', () => {
+  const kept = (first) => !readCircuit(`${first}\nR9 a b 1k\n`).lines[0].startsWith('*');
+  for (const title of ['RC filter test circuit', 'C3 board test rig', 'My ESP32 board', 'Voltage divider for GPIO3', 'Driver stage']) assert.equal(kept(title), false, title);
+  for (const part of ['R1 a b 10k', 'V1 a 0 3.3', 'V1 a 0 SIN(0 325 50)', 'V1 a 0 dc 5', 'D1 a b LED', 'S1 a 0 press ron=1 roff=1g', '.model LED D(N=2)']) assert.equal(kept(part), true, part);
+  const { lines } = readCircuit('title here\nR1 a b\n+ 10k\n* note\n+ tc1=0.001\nR2 b 0 1k\n.end\n');
+  assert.deepEqual(lines, ['* title here', 'R1 a b 10k tc1=0.001', '*', '* note', '*', 'R2 b 0 1k', '* .end', '']);
+});
+
+test('comments that name pins win over node names', () => {
+  // IO0 and GPIO8 here belong to something else on the board
+  const c = readCircuit('* pin GPIO10 = RELAY\n* pin 3V3 = +3V3\nR1 RELAY GPIO8 1k\nR2 +3v3 IO0 10k\n');
+  assert.deepEqual([...c.pins], [[10, 'RELAY']]);
+  assert.equal(c.supply, '+3v3', 'as the part spells it');
+  assert.throws(() => readCircuit('* pin GPIO10 = COIL\nR1 a b 1k\n'), /Line 1: no part is connected to "COIL"/);
+  assert.throws(() => readCircuit('* pin RESET = a\nR1 a b 1k\n'), /Line 1: "RESET" is not a pin/);
+  assert.throws(() => readCircuit('R1 GPIO12 b 1k\n'), /no GPIO12/);
+  assert.throws(() => readCircuit('* pin GPIO1 = a\n* pin IO1 = b\nR1 a b 1k\n'), /GPIO1 is connected twice/);
+});
+
+test('each pin can drive, let go, pull up and pull down, and is read back', () => {
+  const m = parts('V1 3V3 0 3.3\nR1 GPIO3 0 1k\nR2 GPIO10 0 1k\n');
+  assert.deepEqual(m.outputs, { lw_in3: 'board.gpio_in.gpio3', lw_adc3: 'board.analog.gpio3_volts', lw_in10: 'board.gpio_in.gpio10', lw_vdd: 'board.power.vdd_volts' });
+  assert.equal(m.config.probes.lw_adc3, 'v(GPIO3)');
+  const inputs = Object.keys(m.inputs);
+  assert.equal(inputs.length, 8);
+  assert.match(m.config.netlist_text, /^Rlw_leak\d GPIO3 0 1e12$/m); // a node in the air must not stop the simulation
+  for (const signal of inputs) assert.match(m.config.netlist_text, new RegExp(`^Slw_\\w+ .* ${signal} ron=`, 'm'), signal);
+});
+
+test('a circuit without a supply node gets a steady 3.3 V for the pins, and does not feed the chip', () => {
+  const m = parts('R1 GPIO3 0 1k\n');
+  assert.match(m.config.netlist_text, /^Vlw_rail lw_rail 0 3.3$/m);
+  assert.equal(m.outputs.lw_vdd, undefined);
+  assert.equal(connectCircuit('R1 GPIO3 0 1k\n').circuit.supply, undefined);
+  const { system, circuit } = connectCircuit('V1 3V3 0 3.3\nR1 GPIO3 0 1k\n', { restarts: false });
+  assert.ok(!system.includes('vdd_volts'), 'a program that cannot start again is not switched off');
+  assert.equal(circuit.supply, undefined);
+});
+
+test('nodes of every kind of part are found, and models are not taken for nodes', () => {
+  const c = readCircuit(`* all
+Q1 c b e NPN
+M1 d g s s NMOS w=1
+E1 x 0 c b 2
+F1 y 0 V1 2
+V1 y 0 SIN(0 5 60)
+X1 inp inn vp vn out LM358
+S1 k 0 ctl 0 vt=1 ron=1 roff=1g
+S2 k 0 heater ron=1 roff=1g
+K1 L1 L2 0.9
+L1 l1a 0 1m
+L2 l2a 0 1m
+`);
+  assert.deepEqual(c.nodes, ['c', 'b', 'e', 'd', 'g', 's', 'x', 'y', 'inp', 'inn', 'vp', 'vn', 'out', 'k', 'ctl', 'l1a', 'l2a']);
+  assert.deepEqual(c.controls, ['heater']);
+  assert.equal(c.hz, 60);
+  assert.deepEqual(connectCircuit('S2 k 0 heater ron=1 roff=1g\nR1 k 0 1\n').circuit.buttons, [{ label: 'heater', signal: 'ui.heater.on', stays: true }]);
+});
+
+test('the time step stays within what the simulator can use', () => {
+  const step = (text) => parts(`R1 a 0 1\n${text}\n`).step_ns;
+  assert.equal(step(''), 10_000);
+  assert.equal(step('.tran 20u 1'), 20_000);
+  assert.equal(step('.tran 1n 1'), 1000);
+  assert.equal(step('.tran 1 10'), 100_000);
+});
+
+test('text that is no circuit, and names that the viewer needs itself, are refused', () => {
+  assert.throws(() => readCircuit(''), /no parts/);
+  assert.throws(() => readCircuit('hello\n'), /no parts/);
+  assert.throws(() => readCircuit('+ 10k\n'), /Line 1 continues/);
+  assert.throws(() => readCircuit('* x\nRlw a b 1\nSlw_x a b c ron=1 roff=2\nlw_a b c d\n'), /Line 4/);
+});
+
+test('what the simulator says about the circuit is put in plain words', () => {
+  const text = '* x\nR1 a 0 1k\n.include parts.lib\nR2 a 0 0\n';
+  const says = (m) => circuitError(`co-sim: failed to start the declared models: Simulation error: analog co-sim model 'board': ${m}`, text);
+  assert.equal(says('element `.include parts.lib` needs ngspice; use `adapter: external_process` with `x`'), 'Line 3: ".include parts.lib" cannot be simulated in the browser. The command line can, with ngspice.');
+  assert.equal(says('netlist line 4: resistance must be finite and non-zero (in `R2 a 0 0`)'), 'Line 4: resistance must be finite and non-zero (in `R2 a 0 0`)');
+  assert.equal(says('circuit needs 900 unknowns, over the limit of 800; use `adapter: external_process`'), 'The circuit cannot be calculated: circuit needs 900 unknowns, over the limit of 800');
+  assert.equal(circuitError('Step Error: something else', text), null);
+});
