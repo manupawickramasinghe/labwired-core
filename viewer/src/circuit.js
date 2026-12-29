@@ -43,6 +43,9 @@ function isTitle(line) {
   return !(/^[DQMJSKEGFHWX]/i.test(name) && /\d/.test(name) && rest.length >= 3);
 }
 
+/** Nodes with such names belong to the copper of a board, see copper-circuit.js. The instruments don't list them */
+export const COPPER_NODE = 'cu_';
+
 /** One long line instead of "+" lines, and comments for what does not count. Line numbers stay as in the file */
 function tidy(text) {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).map((l) => l.trim());
@@ -62,7 +65,7 @@ function tidy(text) {
 }
 
 /** The nodes of one line, and the signal that works a switch */
-function partOf(tokens) {
+export function partOf(tokens) {
   const letter = tokens[0][0].toUpperCase();
   if (letter === 'S') {
     const byName = tokens[4]?.includes('=');
@@ -193,14 +196,17 @@ export function connectCircuit(text, { restarts = true, leds = [], warm = [] } =
   if (!Object.keys(probes).length) probes.lw_first = `v(${nodes[0]})`; // the simulator wants at least one
 
   const names = new Map([...pins].map(([gpio, node]) => [node, `GPIO${gpio}`]));
+  const listed = nodes.filter((node) => !node.startsWith(COPPER_NODE));
   const lamps = leds.filter((led) => elements.has(led.element.toLowerCase()))
     .map((led) => ({ led: led.ref, label: `${led.ref} LED, ${colourText(led)}`, wire: elements.get(led.element.toLowerCase())[0], visible: led.word !== 'infrared' }));
   if (fed) elements.set('vlw_chip', ['Vlw_chip', supply, 'lw_chip', '0']);
   const same = new Map(nodes.map((node) => [node.toLowerCase(), node]));
-  const hot = heatParts(warm, elements, { number, volts: (node) => (isGround(node) ? null : `board.v(${same.get(node.toLowerCase())})`), wire: (name) => `board.i(${name})` });
+  // a piece of copper has nearly the voltage of the net it belongs to, and is not measured itself
+  const netOf = (node) => (node.startsWith(COPPER_NODE) ? node.slice(COPPER_NODE.length).replace(/_\d+$/, '') : node);
+  const hot = heatParts(warm, elements, { number, volts: (node) => (isGround(node) ? null : `board.v(${same.get(netOf(node).toLowerCase())})`), wire: (name) => `board.i(${name})` });
   // the light of the LEDs comes first, and the rest as far as there is room
   const lit = new Set(lamps.map(({ wire }) => wire));
-  const all = [...nodes.map((node) => ['v', node]), ...wires.map((wire) => ['i', wire])];
+  const all = [...listed.map((node) => ['v', node]), ...wires.map((wire) => ['i', wire])];
   const first = all.filter(([kind, name]) => kind === 'i' && lit.has(name));
   const kept = new Set([...new Set([...first, ...all])].slice(0, MOST_WAVES));
   const seen = all.filter((wave) => kept.has(wave));
@@ -220,7 +226,7 @@ export function connectCircuit(text, { restarts = true, leds = [], warm = [] } =
     config: { netlist_text: [...lines, ...parts, '.end'].join('\n'), vdd: 3.3, substeps: 1, probes, trace },
   };
   const pin = [...pins.values()].find((node) => node !== '0') ?? nodes[0];
-  const other = nodes.find((node) => node !== pin && node !== supply && !names.has(node));
+  const other = listed.find((node) => node !== pin && node !== supply && !names.has(node));
   return {
     // JSON is YAML too
     system: JSON.stringify({ name: 'own-circuit', chip: 'esp32c3', external_devices: [], cosim_models: [board] }),

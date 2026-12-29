@@ -79,10 +79,12 @@
       <div id="labels" hidden></div>
       <p id="status" role="status">Loading the board…</p>
       <output id="part" hidden></output>
-      <div id="heat-key" hidden><span>Estimate:</span><span>20 °C</span><span id="scale"></span><span>100 °C</span><span>Grey: not worked out</span></div>
+      <div id="heat-key" class="key" hidden><span>Estimate:</span><span>20 °C</span><span id="scale" class="scale"></span><span>100 °C</span><span>Grey: not worked out</span></div>
+      <div id="copper-key" class="key" hidden><span>0</span><span id="copper-scale" class="scale"></span><span id="copper-full">–</span><span>Current in the copper</span></div>
       <div id="tools">
         <label id="names"><input type="checkbox" id="show-labels" autocomplete="off"> Pin names</label>
         <label id="heat-toggle" hidden><input type="checkbox" id="show-heat" autocomplete="off"> Heat</label>
+        <label id="copper-toggle" hidden><input type="checkbox" id="show-copper" autocomplete="off"> Copper</label>
         <button type="button" id="turn">Turn over</button>
         <button type="button" id="reset">Reset view</button>
       </div>
@@ -115,6 +117,15 @@
           <div class="row"><label class="pick" id="scope-time"></label><button type="button" id="freeze" aria-pressed="false">Freeze</button></div>
           <div id="channels"></div>
           <button type="button" id="add-channel">+ Channel</button>
+        </details>
+        <details open id="copper" hidden>
+          <summary>Copper</summary>
+          <table><thead><tr><th>Net</th><th>Resists</th><th>Loses</th><th>Heat</th></tr></thead><tbody id="copper-rows"></tbody></table>
+          <button type="button" id="copper-more" class="link" hidden></button>
+          <p class="hint" id="copper-note" role="status"></p>
+          <label id="copper-in"><input type="checkbox" id="copper-put" autocomplete="off"> Put this copper into the circuit</label>
+          <p class="hint" id="copper-said" role="status"></p>
+          <p class="hint">The highest resistance between two pads of a net, and what the net loses now: an estimate from the board file, for steady current in copper at 20 °C, averaged over the last period. Solder is left out, and so is copper that is warm or thinner than it should be. What you connected counts as on the net's connector: the first line on its first pin, the next on its next. The warming is a rule of thumb (IPC-2221) for one long track in still air. This cannot show that a board is safe.</p>
         </details>
         <details open id="temperature">
           <summary>Temperature</summary>

@@ -46,10 +46,12 @@ export const degreesText = (part, c) => (c ? `${part.atLeast ? `${c[0].toFixed(0
 export const SCALE = { low: 20, high: 100, colours: ['#2b1a6b', '#8c2981', '#de4968', '#fe9f6d', '#fcfdbf'] };
 
 /** The colour of a temperature. A range takes its warm end */
-export function heatColour(celsius) {
-  if (!celsius) return null;
-  const { low, high, colours } = SCALE;
-  const at = Math.min(1, Math.max(0, (celsius[1] - low) / (high - low))) * (colours.length - 1);
+export const heatColour = (celsius) => (celsius ? colourAt((celsius[1] - SCALE.low) / (SCALE.high - SCALE.low)) : null);
+
+/** A colour of the scale: 0 is its dark end, 1 the bright one */
+export function colourAt(part) {
+  const { colours } = SCALE;
+  const at = Math.min(1, Math.max(0, part)) * (colours.length - 1);
   const i = Math.min(Math.floor(at), colours.length - 2);
   const parts = (c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16));
   const [a, b] = [parts(colours[i]), parts(colours[i + 1])];
