@@ -161,7 +161,12 @@ const chipParts = (rail, core, enable) => [
   `Slw_run lw_chip lw_run ${core} 0 vt=${RESET_VOLTS} vh=0.05 ron=0.01 roff=1e9`,
   `Rlw_run lw_run 0 ${ohms(AMPS.run)}`,
   `Rlw_off lw_chip 0 ${ohms(AMPS.off)}`,
-  `Slw_send lw_chip 0 lw_send ron=${ohms(AMPS.send)} roff=1e12`,
+  // a reset ends a burst: the radio is off then, and the program begins again. lw_cut remembers it until the button is up
+  `Slw_send lw_chip lw_radio lw_send ron=${ohms(AMPS.send)} roff=1e12`,
+  'Slw_radio lw_radio 0 lw_cut 0 vt=1 ron=1e12 roff=0.01',
+  `Slw_reset ${rail} lw_cut ${core} 0 vt=${RESET_VOLTS} ron=1e12 roff=1k`, // closed below the reset voltage
+  'Slw_again lw_cut 0 lw_send ron=1e12 roff=1',
+  'Clw_cut lw_cut 0 1n',
 ];
 
 /**
