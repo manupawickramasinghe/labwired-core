@@ -432,6 +432,8 @@ pub struct RiscV {
     pub triggers: trigger::TriggerModule,
 
     waiting_for_interrupt: bool,
+    /// Cycles spent in `wfi`, skipped ones included.
+    waited_cycles: u64,
     decode_cache: Box<[Option<RiscVDecodeCacheEntry>; 4096]>,
     block_cache: super::riscv_block_cache::Rv32BlockCache,
 
@@ -549,6 +551,7 @@ impl RiscV {
             reservation: None,
             triggers: trigger::TriggerModule::default(),
             waiting_for_interrupt: false,
+            waited_cycles: 0,
             decode_cache: Box::new([None; 4096]),
             block_cache: super::riscv_block_cache::Rv32BlockCache::new(),
             fetch_base: 0,
@@ -2777,6 +2780,7 @@ impl Cpu for RiscV {
             return Ok(());
         }
         if self.waiting_for_interrupt {
+            self.waited_cycles += 1;
             return self.finish_cycle(bus, &[], self.pc, 0, 0, self.pc);
         }
         let opcode = self.fetch_opcode_u32(bus)?;
@@ -3729,7 +3733,14 @@ impl Cpu for RiscV {
         }
     }
 
+    fn waited_cycles(&self) -> Option<u64> {
+        Some(self.waited_cycles)
+    }
+
     fn fast_forward_idle_cycles(&mut self, cycles: u64) {
+        if self.waiting_for_interrupt {
+            self.waited_cycles += cycles;
+        }
         self.update_mtime_after_elapsed_cycles(cycles);
     }
 

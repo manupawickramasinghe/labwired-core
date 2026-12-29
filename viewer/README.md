@@ -160,17 +160,32 @@ R2 GPIO8 0 1meg
 
 | | Current at 3.3 V | From the ESP32-C3 datasheet v2.5 |
 |---|---|---|
-| Running | 28 mA | Table 5-8, 160 MHz, all peripherals on |
+| The processor runs | 28 mA | Table 5-8, 160 MHz, all peripherals on |
+| It waits for an interrupt (`wfi`) | 21 mA | Table 5-8, "CPU is idle" |
 | Wi-Fi burst, 1 ms | 335 mA more | Table 5-7, 802.11b at 21 dBm, the highest of all |
 | Below the reset voltage | 1 µA | Table 5-9, switched off |
 
-It is an estimate: the current does not follow what the program does, such as sleeping. The button stands in for the radio, which is not simulated.
+The current follows the program: the simulator counts for how long the processor ran and waited in each calculation step, and takes the average. A program that waits half of the time draws (28 + 21) / 2 = 24.5 mA. FreeRTOS lets the processor wait whenever no task has work, so an ESP-IDF or Arduino program that only sits in `delay()` draws about 21 mA.
+
+It is an estimate:
+
+- The simulator does not model light sleep, deep sleep or a changed processor clock, so they do not lower the current. The processor always runs at 160 MHz here.
+- The figures are for all peripherals switched on. What a program switches off makes no difference.
+- The button stands in for the radio, which is not simulated.
+
+**Too much voltage.** If the circuit puts more than 3.6 V or less than -0.3 V on the chip's supply or on a connected pin, a message above the board names the pin, the voltage and for how long. It stays until the program starts again. This also works for KiCad boards and for the ESPurna project.
+
+![The warning about 5 V on GPIO3](docs/too-much-voltage.jpg)
+
+- The limits come from the ESP32-C3 datasheet v2.5: Table 5-1 for the supply. That table has no line for the other pins, so they get Table 5-4's limit for an input: 0.3 V above the supply, which is 3.6 V for a chip on 3.3 V. With a lower supply the real limit is lower too, and that is not checked.
+- The voltage must be too high for three calculation steps in a row, 30 µs at the usual 10 µs. A wrong value of the calculation lasts one step, and ringing changes sides at every step. A real spike shorter than that can harm a chip too, but is not reported.
+- Protection inside the chip is not simulated. A weak source, such as 5 V through 100 kohm, shows its full 5 V here.
 
 Limits:
 
 - The parts are [those of LabWired's own solver](../crates/core/src/analog/netlist.rs). `.subckt` and `.include` need ngspice, which only the command line has. The page says which line is the problem.
 - At most 128 unknowns: nodes, plus voltage sources and coils.
-- A program from a bare `.elf` file keeps running when the supply is too low, because it has no start-up code to begin again with.
+- When the supply returns, a program from a bare `.elf` file is loaded and started again by the simulator. On a real chip such a program needs a boot loader for that. Settings of the chip's timers and other units survive the restart here, unlike on a real chip.
 
 ## Circuits
 
@@ -217,6 +232,7 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/files.js` | The same for a `.zip` or a folder |
 | `src/candidates.js` | Finds the boards, the programs and the source code in a list of files |
 | `src/instruments.js` | The panel with the meters and the oscilloscope |
+| `src/limits.js` | Finds voltages that a real chip could not take |
 | `src/supply.js` | What the supply does to the chip, in words |
 | `src/heat.js` | Where part temperatures settle, from their power |
 | `src/waves.js` | The circuit's last 100 ms, and what a meter and a scope show for it |

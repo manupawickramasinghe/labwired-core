@@ -43,8 +43,7 @@ test('EN takes the supply away inside the chip only, and only if it has a pull-u
   const { config } = JSON.parse(connectCircuit(text).system).cosim_models[0];
   assert.equal(config.probes.lw_vdd, 'v(lw_core)');
   assert.match(config.netlist_text, /\nSlw_en \+3V3 lw_core RESET 0 vt=1.65 vh=0.825 /);
-  assert.match(config.netlist_text, /\nSlw_run lw_chip 0 lw_core 0 /);
-  assert.doesNotMatch(connectCircuit(text, { restarts: false }).system, /lw_core/);
+  assert.match(config.netlist_text, /\nSlw_run lw_chip lw_run lw_core 0 /);
   assert.equal(connectCircuit('V1 3V3 0 3.3\nR1 EN 0 1k\n').circuit.supply.enable, false, 'a node called EN may be something else');
 });
 

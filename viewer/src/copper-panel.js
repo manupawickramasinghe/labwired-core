@@ -52,7 +52,7 @@ export class CopperPanel {
     };
   }
 
-  /** source: { file, nodes, owners, chip, joins, text, restarts } of a project from a KiCad board, or undefined */
+  /** source: { file, nodes, owners, chip, joins, text } of a project from a KiCad board, or undefined */
   open(source) {
     const { section, put, view, key, toggle } = this.where;
     section.hidden = toggle.hidden = !source;

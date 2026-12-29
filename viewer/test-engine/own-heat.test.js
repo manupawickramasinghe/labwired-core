@@ -23,18 +23,18 @@ test('two regulators, a resistor and an LED', () => {
     part('R3', '1k', 'R_0603_1608Metric', { 1: '+5V', 2: 'A' }), part('D1', 'LED', 'LED_0603_1608Metric', { 2: 'A', 1: 'GND' }),
   ].join(' ')})`);
   const { text, made } = circuitFromBoard(board);
-  const { system, circuit } = connectCircuit(text.replace(/\.end$/, 'VPLUG +5V 0 5\n.end'), { restarts: false, ...partsOf(board, made, board.parts) });
+  const { system, circuit } = connectCircuit(text.replace(/\.end$/, 'VPLUG +5V 0 5\n.end'), partsOf(board, made, board.parts));
   const machine = new Machine(WasmSimulator, { system, chip: read('configs/chips/esp32c3.yaml').toString(), firmware: read('examples/esp32c3-blinky/firmware/esp32c3_blinky.elf') }, [8]);
   const waves = new Waves(machine.waveforms);
   machine.step(10 * 160_000);
   waves.add(machine.waves());
   const watts = Object.fromEntries(circuit.heat.map((p) => [p.ref, heatOf(p, waves, () => 0, 25).watts]));
   const near = (ref, low, high = low) => [low, high].forEach((w, i) => assert.ok(Math.abs(watts[ref][i] / w - 1) < 0.02, `${ref}: ${watts[ref]} W, not ${low} to ${high}`));
-  near('U2', 1.7 * 0.1 + 5 * 0.005, 1.7 * 0.1 + 5 * 0.011); // 3.3 V on 33 ohm is 100 mA
+  near('U2', 1.7 * 0.128 + 5 * 0.005, 1.7 * 0.128 + 5 * 0.011); // 3.3 V on 33 ohm is 100 mA, and the chip takes 28 mA: Blink never waits
   near('R1', 0.33);
   near('U3', 1.7 * 0.033); // 33 mA
   near('R2', 0.1089);
   near('R3', 0.00987); // (5 V - 1.86 V) squared / 1 kohm
   near('D1', 0.00584); // 1.86 V x 3.14 mA
-  assert.equal(watts.U1, undefined, 'the chip does not follow this supply');
+  near('U1', 3.3 * 0.028);
 });

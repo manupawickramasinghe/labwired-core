@@ -185,6 +185,7 @@ fn build_program_image(
     }
     machine.cpu.set_sp(sp_top & !0xF);
     machine.cpu.set_pc(program_image.entry_point as u32);
+    machine.capture_elf_boot(program_image, sp_top & !0xF);
 
     Ok(built(
         machine,

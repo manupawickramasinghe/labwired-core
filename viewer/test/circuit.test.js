@@ -48,11 +48,11 @@ test('each pin can drive, let go, pull up and pull down, and is read back', () =
   assert.deepEqual(m.outputs, { lw_in3: 'board.gpio_in.gpio3', lw_adc3: 'board.analog.gpio3_volts', lw_in10: 'board.gpio_in.gpio10', lw_vdd: 'board.power.vdd_volts' });
   assert.equal(m.config.probes.lw_adc3, 'v(GPIO3)');
   const inputs = Object.keys(m.inputs);
-  assert.equal(inputs.length, 9); // four for each pin, and the radio
+  assert.equal(inputs.length, 10); // four for each pin, the radio, and the chip's current
   assert.match(m.config.netlist_text, /^Slw_high3 3V3 lw_out3 lw_level3 ron=68 /m); // GPIO3 starts weaker than GPIO10
   assert.match(m.config.netlist_text, /^Slw_high10 3V3 lw_out10 lw_level10 ron=34 /m);
   assert.match(m.config.netlist_text, /^Rlw_leak\d GPIO3 0 1e12$/m); // a node in the air must not stop the simulation
-  for (const signal of inputs) assert.match(m.config.netlist_text, new RegExp(`^Slw_\\w+ .* ${signal} ron=`, 'm'), signal);
+  for (const signal of inputs.filter((i) => i !== 'lw_amps')) assert.match(m.config.netlist_text, new RegExp(`^Slw_\\w+ .* ${signal} ron=`, 'm'), signal);
 });
 
 test('a circuit without a supply node gets a steady 3.3 V for the pins, and does not feed the chip', () => {
@@ -60,9 +60,6 @@ test('a circuit without a supply node gets a steady 3.3 V for the pins, and does
   assert.match(m.config.netlist_text, /^Vlw_rail lw_rail 0 3.3$/m);
   assert.equal(m.outputs.lw_vdd, undefined);
   assert.equal(connectCircuit('R1 GPIO3 0 1k\n').circuit.supply, undefined);
-  const { system, circuit } = connectCircuit('V1 3V3 0 3.3\nR1 GPIO3 0 1k\n', { restarts: false });
-  assert.ok(!system.includes('vdd_volts'), 'a program that cannot start again is not switched off');
-  assert.equal(circuit.supply, undefined);
 });
 
 test('nodes of every kind of part are found, and models are not taken for nodes', () => {
@@ -87,13 +84,24 @@ L2 l2a 0 1m
 
 test('the chip is a load on its supply, and only if the circuit feeds it', () => {
   const fed = connectCircuit('V1 3V3 0 3.3\nR1 GPIO3 0 1k\n');
-  assert.match(fed.system, /Slw_run lw_chip 0 3V3 0 vt=2.51 vh=0.05 ron=117.9 roff=3300000/);
+  assert.match(fed.system, /Slw_run lw_chip lw_run 3V3 0 vt=2.51 vh=0.05 /);
+  const { inputs, config } = JSON.parse(fed.system).cosim_models[0];
+  assert.equal(inputs.lw_amps, 'board.chip.current_a');
+  // the simulator refuses to start if the two are not the same
+  assert.ok(config.netlist_text.includes(`\nRlw_run lw_run 0 ${config.photoresistors.lw_amps.r_ref_ohms}\n`));
   assert.deepEqual(fed.circuit.wires[0], ['board.i(Vlw_chip)', 'The chip']);
   assert.equal(fed.circuit.buttons.at(-1).signal, 'ui.lw_send.on');
-  for (const other of [connectCircuit('R1 GPIO3 0 1k\n'), connectCircuit('V1 3V3 0 3.3\nR1 GPIO3 0 1k\n', { restarts: false })]) {
-    assert.ok(!other.system.includes('lw_chip'));
-    assert.deepEqual(other.circuit.buttons, []);
-  }
+  const other = connectCircuit('R1 GPIO3 0 1k\n');
+  assert.ok(!other.system.includes('lw_chip'));
+  assert.deepEqual(other.circuit.buttons, []);
+});
+
+test('the supply and every connected pin are watched for too much voltage, also in a large circuit', () => {
+  const many = Array.from({ length: 70 }, (_, i) => `R${i} n${i} 0 1k`).join('\n');
+  const { system, circuit } = connectCircuit(`${many}\nV1 VCC 0 3.3\nRa BUS VCC 1k\nRb 0 VCC 1k\n* pin 3V3 = VCC\n* pin GPIO4 = BUS\n* pin GPIO5 = GND\n`);
+  assert.deepEqual(circuit.limits, [['board.v(VCC)', 'Supply of the chip'], ['board.v(BUS)', 'GPIO4']]);
+  const { trace } = JSON.parse(system).cosim_models[0].config;
+  for (const wave of ['v(VCC)', 'v(BUS)']) assert.equal(trace.filter((t) => t === wave).length, 1);
 });
 
 test('the time step stays within what the simulator can use', () => {

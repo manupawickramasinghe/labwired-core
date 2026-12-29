@@ -634,6 +634,7 @@ fn build_riscv_node(
             }
             machine.cpu.set_sp(sp_top & !0xF);
             machine.cpu.set_pc(image.entry_point as u32);
+            machine.capture_elf_boot(&image, sp_top & !0xF);
             Ok(Box::new(machine))
         }
     }

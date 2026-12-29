@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { WasmSimulator, initSync } from '../public/engine/labwired_wasm.js';
 import { EXAMPLE, connectCircuit } from '../src/circuit.js';
+import { Limits } from '../src/limits.js';
 import { Machine } from '../src/machine.js';
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url));
@@ -19,7 +20,7 @@ const flash = (path) => ({
   },
 });
 const start = (text, program = { firmware: blink }) => {
-  const machine = new Machine(WasmSimulator, { system: connectCircuit(text, { restarts: !program.firmware }).system, chip, ...program }, [8, 9, 10]);
+  const machine = new Machine(WasmSimulator, { system: connectCircuit(text).system, chip, ...program }, [8, 9, 10]);
   const seen = [];
   return {
     machine,
@@ -64,10 +65,49 @@ test('the example: GPIO8 lights the LED, the filter smooths it, and the button w
 test('a pin draws its current from the supply of the circuit', () => {
   const c = start('Vbat bat 0 3.3\nRbat bat 3V3 5\nR1 GPIO8 0 100\n');
   c.run(6);
-  // high: 3.3 V over 5 + 34 + 100 ohm
-  near(Math.max(...c.wave('v(GPIO8)')), (3.3 * 100) / 139, 0.03);
-  near(Math.min(...c.wave('v(3V3)')), 3.3 - (3.3 * 5) / 139, 0.01);
-  near(Math.min(...c.wave('i(Vbat)')), -3.3 / 139, 0.0005);
+  // high: 3.3 V over 5 ohm, and then the chip (3.3 V / 28 mA) beside 34 + 100 ohm
+  const load = 1 / (0.028 / 3.3 + 1 / 134);
+  const rail = (3.3 * load) / (5 + load);
+  near(Math.min(...c.wave('v(3V3)')), rail, 0.01);
+  near(Math.min(...c.wave('i(Vbat)')), -(3.3 - rail) / 5, 0.0005);
+  assert.ok(c.seen.some(({ values }, i) => i > 600 && Math.abs(values[c.machine.waveforms.indexOf('board.v(GPIO8)')] - (rail * 100) / 134) < 0.03), 'GPIO8 is high');
+});
+
+test('a program without start-up code begins again when its supply is back', () => {
+  const c = start('V1 battery 0 3.3\nR1 battery 3V3 1\nS1 3V3 0 press_SHORT ron=0.1 roff=1g\nR2 GPIO8 0 1meg\n');
+  c.run(6);
+  const starts = () => c.text.match(/BLINKY BOOT/g)?.length;
+  assert.equal(starts(), 1, c.text);
+  c.machine.set('ui.press_SHORT.on', 1);
+  c.run(2);
+  assert.equal(c.machine.supply().held_in_reset, true);
+  near(c.wave('v(GPIO8)').at(-1), 0, 0.01);
+  c.machine.set('ui.press_SHORT.on', 0);
+  const { length } = c.text;
+  c.run(6);
+  assert.equal(starts(), 2, c.text);
+  assert.match(c.text.slice(length), /BLINKY BOOT[^]*LED ON[^]*LED OFF/);
+  assert.equal(c.levels[8] === 0 || c.levels[8] === 1, true);
+});
+
+test('5 V on a pin, 5 V on the supply and a voltage below ground are found; the example is fine', () => {
+  const found = (text, press) => {
+    const c = start(text);
+    const { circuit } = connectCircuit(text);
+    c.run(2);
+    if (press) c.machine.set(press, 1);
+    c.run(2);
+    if (press) c.machine.set(press, 0);
+    c.run(2);
+    const limits = new Limits(c.machine.waveforms, circuit.limits);
+    limits.add(c.seen);
+    return limits.found.map(({ pin, volts, seconds, now }) => [pin, Number(volts.toFixed(2)), Math.round(seconds * 1e4) / 10, now]);
+  };
+  // a 5 V sensor on an input, for the 2 ms that its switch is on: 5 V over 10 ohm and 1 kohm
+  assert.deepEqual(found('V1 five 0 5\nS1 five out sensor_on ron=10 roff=1e12\nR1 out 0 1k\nR2 out GPIO3 10\n', 'ui.sensor_on.on'), [['GPIO3', 4.95, 2, false]]);
+  assert.deepEqual(found('V1 3V3 0 5\nR1 GPIO9 0 1meg\n')[0], ['Supply of the chip', 5, 6, true]);
+  assert.deepEqual(found('V1 GPIO0 0 SIN(0 1 500)\nR1 GPIO0 0 1k\n').map(([pin, volts]) => [pin, volts]), [['GPIO0', -1]]);
+  assert.deepEqual(found(EXAMPLE, 'ui.press_BOOT.on'), []);
 });
 
 test('a supply that is too low keeps the chip in reset', () => {

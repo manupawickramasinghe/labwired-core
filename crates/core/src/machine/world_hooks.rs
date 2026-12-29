@@ -123,6 +123,9 @@ impl<C: Cpu> Machine<C> {
                     .join("; ")
             );
         }
+        if router.reads_chip_current() {
+            anyhow::bail!("node '{node}': board.chip.current_a works for a single machine only");
+        }
         router
             .validate_unique_writers()
             .map_err(anyhow::Error::msg)?;

@@ -33,13 +33,15 @@ use crate::bus::SystemBus;
 use crate::cosim::{
     CosimInputKind, CosimRoutedModelStep, CosimRunner, CosimSignalValue, CosimSignals,
 };
+use crate::power::ChipActivity;
 use crate::{
     AdvanceReport, AdvanceRequest, AdvanceStop, Cpu, Machine, Peripheral, SimResult,
     SimulationError,
 };
 use labwired_config::{
-    CosimAdapter as ManifestCosimAdapter, CosimModelConfig, GpioInputThresholds,
+    ActiveCurrent, CosimAdapter as ManifestCosimAdapter, CosimModelConfig, GpioInputThresholds,
 };
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -243,6 +245,9 @@ pub enum SignalPath {
     /// `board.power.<rail>_volts` — the chip supply (`vdd`) or ADC reference
     /// (`vdda`).
     SupplyRail { rail: String },
+    /// `board.chip.current_a` — what the chip draws from its supply, averaged
+    /// over the reading model's last step.
+    ChipCurrent,
     /// A declared external device's measured supply rail.
     DeviceSupply { device: String, rail: String },
     /// Voltage on the separately declared reset pin.
@@ -273,6 +278,9 @@ impl SignalPath {
     /// Parse a manifest path. `None` means "not a board path" — an ordinary
     /// signal-store key, which the runner routes between models untouched.
     pub fn parse(path: &str) -> Option<Self> {
+        if path == "board.chip.current_a" {
+            return Some(Self::ChipCurrent);
+        }
         if let Some(pad) = path.strip_prefix("board.gpio_output.") {
             return (!pad.is_empty()).then(|| Self::GpioDirection {
                 pad: pad.to_string(),
@@ -405,6 +413,7 @@ impl SignalPath {
                 | Self::GpioPull { .. }
                 | Self::MotorBackEmf { .. }
                 | Self::MotorPhaseBackEmf { .. }
+                | Self::ChipCurrent
         )
     }
 
@@ -542,6 +551,11 @@ pub enum RoutingError {
     /// voltage can hold the core in reset.
     NoSupplyMonitor {
         path: String,
+    },
+    /// The chip's current is not known, or cannot be averaged as asked.
+    NoChipCurrent {
+        path: String,
+        reason: String,
     },
     DeviceSupplyRejected {
         path: String,
@@ -695,7 +709,8 @@ impl std::fmt::Display for RoutingError {
                 f,
                 "co-sim path '{path}': chip has no reset_input declaration for '{pin}'"
             ),
-            Self::ResetInputRejected { path, reason } => {
+            Self::NoChipCurrent { path, reason }
+            | Self::ResetInputRejected { path, reason } => {
                 write!(f, "co-sim path '{path}': {reason}")
             }
             Self::NoSupplyMonitor { path } => write!(
@@ -778,6 +793,71 @@ enum ReadBinding {
         motor: usize,
         phase: u8,
     },
+    /// Read through [`SignalRouter::chip_current`].
+    ChipCurrent,
+}
+
+/// How `board.chip.current_a` is worked out.
+#[derive(Debug, Clone)]
+struct ChipCurrentReader {
+    active: ActiveCurrent,
+    reset_a: f64,
+    cpu_hz: u64,
+    /// The step of the models that read it: the time to average over.
+    step_ns: u64,
+    /// Where the current step began.
+    from: Cell<ChipActivity>,
+}
+
+impl ChipCurrentReader {
+    fn new(
+        configs: &[CosimModelConfig],
+        bus: &SystemBus,
+        path: &str,
+    ) -> Result<Self, RoutingError> {
+        let refuse = |reason: &str| RoutingError::NoChipCurrent {
+            path: path.to_string(),
+            reason: reason.to_string(),
+        };
+        let current = bus
+            .supply
+            .current()
+            .ok_or_else(|| refuse("the chip descriptor has no `supply_monitor.current`"))?;
+        let active = current
+            .active
+            .iter()
+            .find(|a| a.cpu_hz == bus.cpu_hz)
+            .ok_or_else(|| refuse("the chip descriptor gives no current for this `cpu_hz`"))?;
+        let mut steps = configs
+            .iter()
+            .filter(|c| c.inputs.values().any(|p| p == path))
+            .map(|c| c.step_ns);
+        let step_ns = steps.next().unwrap_or(0).max(1);
+        if steps.any(|other| other != step_ns) {
+            return Err(refuse(
+                "models with different `step_ns` cannot share one average",
+            ));
+        }
+        Ok(Self {
+            active: *active,
+            reset_a: current.reset_a,
+            cpu_hz: bus.cpu_hz,
+            step_ns,
+            from: Cell::default(),
+        })
+    }
+
+    /// The average since the reading model's last step. Another model may be
+    /// due more often, so the average only starts again when a step is over.
+    fn sample(&self, now: ChipActivity) -> Option<f64> {
+        let from = self.from.get();
+        let amps = now.average_amps(&from, &self.active, self.reset_a);
+        let step = |a: ChipActivity| cycles_to_ns(a.total, self.cpu_hz) / self.step_ns;
+        if step(now) != step(from) {
+            self.from.set(now);
+        }
+        amps
+    }
 }
 
 /// A resolved store → machine sink.
@@ -864,6 +944,7 @@ pub struct SignalRouter {
     writes: Vec<(String, WriteBinding)>,
     /// One physical shaft per model, with the exact declared boundary step.
     circuit_bldc: Vec<(usize, String, u64)>,
+    chip_current: Option<ChipCurrentReader>,
 }
 
 impl SignalRouter {
@@ -910,6 +991,15 @@ impl SignalRouter {
                     path: (*path).to_string(),
                 });
                 continue;
+            }
+            if parsed == SignalPath::ChipCurrent {
+                match ChipCurrentReader::new(configs, bus, path) {
+                    Ok(reader) => router.chip_current = Some(reader),
+                    Err(err) => {
+                        errors.push(err);
+                        continue;
+                    }
+                }
             }
             match Self::resolve_read(&parsed, bus, path) {
                 Ok(binding) => router.reads.push(((*path).to_string(), binding)),
@@ -1130,6 +1220,7 @@ impl SignalRouter {
                 motor: circuit_bldc_motor(bus, motor, path)?,
                 phase: *phase,
             }),
+            SignalPath::ChipCurrent => Ok(ReadBinding::ChipCurrent),
             // `is_readable` already rejected the analog and supply forms.
             SignalPath::AnalogPad { .. }
             | SignalPath::AdcChannel { .. }
@@ -1264,7 +1355,8 @@ impl SignalRouter {
             | SignalPath::GpioDriven { .. }
             | SignalPath::GpioPull { .. }
             | SignalPath::MotorBackEmf { .. }
-            | SignalPath::MotorPhaseBackEmf { .. } => Err(RoutingError::NotWritable {
+            | SignalPath::MotorPhaseBackEmf { .. }
+            | SignalPath::ChipCurrent => Err(RoutingError::NotWritable {
                 path: path.to_string(),
             }),
         }
@@ -1275,6 +1367,11 @@ impl SignalRouter {
         self.writes
             .iter()
             .any(|(_, binding)| matches!(binding, WriteBinding::ResetInput))
+    }
+
+    /// A model reads what the chip draws from its supply.
+    pub(crate) fn reads_chip_current(&self) -> bool {
+        self.chip_current.is_some()
     }
 
     pub fn routes_supply(&self) -> bool {
@@ -1345,7 +1442,9 @@ impl SignalRouter {
             ReadBinding::Input { peripheral, bit } | ReadBinding::Output { peripheral, bit } => {
                 peripheral == index && bit == pin
             }
-            ReadBinding::MotorBackEmf { .. } | ReadBinding::MotorPhaseBackEmf { .. } => false,
+            ReadBinding::MotorBackEmf { .. }
+            | ReadBinding::MotorPhaseBackEmf { .. }
+            | ReadBinding::ChipCurrent => false,
         }) || self.writes.iter().any(|(_, binding)| match *binding {
             WriteBinding::PadInput {
                 peripheral, pad, ..
@@ -1397,6 +1496,12 @@ impl SignalRouter {
                 }
                 continue;
             }
+            if let (ReadBinding::ChipCurrent, Some(reader)) = (binding, &self.chip_current) {
+                if let Some(amps) = reader.sample(bus.supply.activity) {
+                    put_signal(signals, path, CosimSignalValue::F64(amps));
+                }
+                continue;
+            }
             let level = match *binding {
                 // a chip in reset drives none of its pins
                 ReadBinding::Output { .. } if bus.supply.is_held() || bus.reset_input.is_held() => {
@@ -1442,7 +1547,8 @@ impl SignalRouter {
                     .map(|drive| matches!(drive, crate::logic_capture::PadDrive::Driven)),
                 ReadBinding::MotorBackEmf { .. }
                 | ReadBinding::MotorPhaseBackEmf { .. }
-                | ReadBinding::PadVolts { .. } => None,
+                | ReadBinding::PadVolts { .. }
+                | ReadBinding::ChipCurrent => None,
             };
             if let Some(level) = level {
                 put_signal(signals, path, CosimSignalValue::Bool(level));
@@ -2404,6 +2510,11 @@ impl CosimSession {
             return Ok(report.into());
         }
 
+        if self.router.reads_chip_current() {
+            machine
+                .note_activity()
+                .map_err(CosimAdvanceError::Machine)?;
+        }
         let (routed, errors) = self
             .advance_to(machine.total_cycles, &mut machine.bus)
             .map_err(|error| CosimAdvanceError::Model { report, error })?;
