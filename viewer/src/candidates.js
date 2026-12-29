@@ -1,5 +1,7 @@
 // Which files of a project can be opened here: boards, ready-built programs, and the source code of programs.
 import { identify, isAppOnly, merge } from './firmware.js';
+import { circuitFromBoard } from './kicad-parts.js';
+import { readBoard } from './kicad.js';
 
 const CHECKED = 24; // programs to look into, because a repository can hold hundreds of .bin files
 const FIRMWARE_MOST = 16 * 1024 * 1024;
@@ -25,6 +27,25 @@ export function boardsIn(files, path) {
   const boards = near(files, path, (f) => /\.kicad_pcb$/i.test(f.path) && !COPY.test(f.path)).sort(byPath);
   const own = boards.filter((f) => !LIBRARY.test(f.path));
   return own.length ? own : boards;
+}
+
+const [LOOKED, LOOKED_BYTES] = [8, 12 * 1024 * 1024]; // boards to look into, because each one is a download
+
+/** Look which boards have the chip that can run here, and put those first. -> the boards, with c3: true, false, or undefined if nobody looked */
+export async function withC3First(source, boards) {
+  let bytes = 0;
+  // the likelier ones first, in case there are too many
+  const order = [...boards].sort((a, b) => /c3/i.test(b.path) - /c3/i.test(a.path)).filter((f) => {
+    const fits = bytes + f.size <= LOOKED_BYTES;
+    if (fits) bytes += f.size;
+    return fits;
+  }).slice(0, LOOKED);
+  const known = new Map(await Promise.all(order.map(async (f) => {
+    const board = await source.read(f.path).then((b) => readBoard(new TextDecoder().decode(b))).catch(() => null);
+    return [f, board ? Boolean(circuitFromBoard(board).chip) : undefined];
+  })));
+  const rank = (f) => ({ true: 0, false: 2 })[f.c3] ?? 1;
+  return boards.map((f) => ({ ...f, c3: known.get(f) })).sort((a, b) => rank(a) - rank(b));
 }
 
 const COMMON = new Set(['bin', 'elf', 'board', 'boards', 'pcb', 'kicad', 'hardware', 'firmware', 'esp32', 'esp', 'the', 'main', 'src', 'project', 'projects', 'build']);

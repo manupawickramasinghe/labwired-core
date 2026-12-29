@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 import { deflateRawSync } from 'node:zlib';
-import { boardsIn, checkFirmware, firmwareIn, howToBuild, quoted, readProgram, sourcesIn } from '../src/candidates.js';
+import { boardsIn, checkFirmware, firmwareIn, howToBuild, quoted, readProgram, sourcesIn, withC3First } from '../src/candidates.js';
 import { openFolder, openZip, take } from '../src/files.js';
 import { addressOf, downloads, openRepository, pageOf, parseLink, readAddress, readFile } from '../src/github.js';
 
@@ -117,6 +117,20 @@ test('boards: copies are left out, and library folders only count if there is no
   assert.deepEqual(paths(boardsIn(two, 'v2')), ['v2/b.kicad_pcb']);
   assert.deepEqual(paths(boardsIn(two, 'v2/b.kicad_sch')), ['v2/b.kicad_pcb']); // the board next to that file
   assert.deepEqual(boardsIn(two, 'v3'), []);
+});
+
+test('boards with the chip that can run come first, and only so many are looked into', async () => {
+  const text = (value) => `(kicad_pcb (footprint "x" (property "Reference" "U1") (property "Value" "${value}") (pad "1" smd rect (net "GND"))))`;
+  const contents = { 'a.kicad_pcb': text('ESP-12F'), 'b.kicad_pcb': 'damaged', 'd/c.kicad_pcb': text('ESP32-C3-MINI-1') };
+  const read = [];
+  const source = { read: async (path) => { read.push(path); return new TextEncoder().encode(contents[path] ?? text('LM358')); } };
+  assert.deepEqual((await withC3First(source, files(...Object.keys(contents)))).map((f) => [f.path, f.c3]), [['d/c.kicad_pcb', true], ['b.kicad_pcb', undefined], ['a.kicad_pcb', false]]);
+  read.length = 0;
+  const many = await withC3First(source, files(...Array.from({ length: 20 }, (_, i) => `${i}.kicad_pcb`), 'x-c3.kicad_pcb'));
+  assert.deepEqual([read.length, read[0], many.filter((f) => f.c3 === undefined).length], [8, 'x-c3.kicad_pcb', 13]);
+  read.length = 0;
+  await withC3First(source, [{ path: 'big.kicad_pcb', size: 20e6 }, { path: 'other.kicad_pcb', size: 2e6 }]);
+  assert.deepEqual(read, ['other.kicad_pcb']);
 });
 
 test('programs: the one that belongs to the board comes first, and the bytes decide what can run', async () => {

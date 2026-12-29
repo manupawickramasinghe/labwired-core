@@ -1,5 +1,5 @@
 // The part of the start page that brings in a whole project: from GitHub, a .zip or a folder.
-import { boardsIn, checkFirmware, firmwareIn, howToBuild, readProgram, sourcesIn } from './candidates.js';
+import { boardsIn, checkFirmware, firmwareIn, howToBuild, readProgram, sourcesIn, withC3First } from './candidates.js';
 import { addressOf, downloads, nameOf, openRepository, pageOf, readAddress, readFile } from './github.js';
 import { circuitOfBoard } from './programs.js';
 
@@ -78,19 +78,22 @@ export function setUpImport(use) {
   }
   const pick = (source, path) => (path ? { path, place: placeOf(source, path), read: source.read } : undefined);
 
-  const options = (files, none) => [...files.map((f) => make('option', { value: f.path, textContent: `${f.path} (${size(f.size)})` })), make('option', { value: '', textContent: none })];
+  const options = (files, none) => [...files.map((f) => make('option', { value: f.path, textContent: `${f.path} (${size(f.size)}${f.c3 === false ? ', no ESP32-C3' : ''})` })), make('option', { value: '', textContent: none })];
 
   /** Look through the files, then go on if there is nothing to decide */
   async function choose(hw, fw, current, one) {
     [hardware, firmware] = [hw, fw];
     say('Looking through the files…');
-    const boards = hw ? boardsIn(hw.files, hw.path) : [];
+    let boards = hw ? boardsIn(hw.files, hw.path) : [];
     // in one shared repository the link leads to the board, so the program can be anywhere in it
     const path = one && !/\.(bin|elf)$/i.test(fw.path) ? undefined : fw.path;
     const found = firmwareIn(fw.files, path, boards);
-    const { good, bad, unchecked } = await checkFirmware(fw, found);
+    const [{ good, bad, unchecked }, looked] = await Promise.all([checkFirmware(fw, found), boards.length > 1 ? withC3First(hw, boards) : boards]);
     if (!current()) return;
-    if (boards.length === 1 && good.length === 1) return load(pick(hw, boards[0].path), pick(fw, good[0].path), current);
+    boards = looked;
+    // the only board that can run is no choice
+    const able = boards.every((b) => b.c3 !== undefined) ? boards.filter((b) => b.c3) : boards;
+    if (able.length === 1 && good.length === 1) return load(pick(hw, able[0].path), pick(fw, good[0].path), current);
     if (!hw?.place && !boards.length && good.length === 1) return load(undefined, pick(fw, good[0].path), current);
 
     const parts = [hw, ...(one ? [] : [fw])].filter(Boolean);
@@ -100,6 +103,7 @@ export function setUpImport(use) {
     $('import-found').replaceChildren(...parts.map((s) => make('p', {}, s.place ? link(pageOf(s.place, 'tree'), `${s.name}, commit ${s.place.commit.slice(0, 7)}`) : make('b', { textContent: s.name }), `: ${s.files.length} files`)));
     $('import-notes').replaceChildren(...[
       ...(hw && !boards.length ? ['No KiCad board (.kicad_pcb) was found.'] : []),
+      ...(boards.length && !able.length ? ['None of the boards has an ESP32-C3, and only boards with that chip can run for now.'] : []),
       ...(good.length ? [] : ['No ready-built ESP32-C3 program was found.']),
       ...(unchecked ? [`Only the ${found.length - unchecked} likeliest of ${found.length} program files were checked. To see others, import a link to their folder.`] : []),
       ...(parts.some((s) => s.cut) ? ['GitHub did not list all files, because there are too many. Import a link to the right folder instead.'] : []),
