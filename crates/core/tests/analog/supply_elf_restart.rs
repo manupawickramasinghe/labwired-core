@@ -12,7 +12,6 @@
 
 use crate::common::root;
 use labwired_config::{ChipDescriptor, SystemManifest};
-use labwired_core::session::machine::SessionMachine;
 use labwired_core::system::builder::{
     build_machine, BootMode, BuildOptions, BuildRequest, FirmwareSource,
 };
