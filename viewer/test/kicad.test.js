@@ -37,6 +37,9 @@ test('a pad number that is there twice counts once, and may not have two nets', 
 test('another kind of file, or half a file, says what to open', () => {
   assert.throws(() => readBoard('(kicad_sch (version 1))'), /schematic.*\.kicad_pcb/);
   for (const text of ['', 'hello', '(kicad_pcb (version 1)', '(module x)']) assert.throws(() => readBoard(text), /not a whole KiCad board/);
+  const old = (version, part) => `(kicad_pcb (version ${version}) (host pcbnew "(5.1.9)") (${part} "a:b" (layer F.Cu) (at 1 2) (fp_text reference U1 (at 0 0))))`;
+  assert.throws(() => readBoard(old(20171130, 'module')), /saved by KiCad 5 or older.*6 or later/);
+  assert.equal(readBoard(old(20210606, 'footprint')).parts[0].ref, 'U1'); // a test version of KiCad 6 can be read
 });
 
 test('values are read as people write them on a schematic', () => {

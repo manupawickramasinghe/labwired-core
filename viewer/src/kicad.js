@@ -4,6 +4,9 @@ import { all, numbers, one, parse } from './sexpr.js';
 const SCHEMATIC = 'This is a KiCad schematic. Open the board file (.kicad_pcb) instead, because it says which pins are connected.';
 const NOT_A_BOARD = 'This is not a whole KiCad board file. Open the .kicad_pcb file of the project.';
 
+const TOO_OLD = 'This board was saved by KiCad 5 or older. Open it in a newer KiCad (6 or later), save it there, and open that file here.';
+const KICAD_5 = 20171130; // the version of its board files. They call a footprint a module, and so did the first tests of KiCad 6
+
 /** A net is (net "GND") since KiCad 10, and (net 3 "GND") before */
 const netOf = (pad) => one(pad, 'net').at(-1) || null;
 
@@ -31,6 +34,7 @@ export function readBoard(text) {
   if (/^\uFEFF?\s*\(kicad_sch\b/.test(text)) throw new Error(SCHEMATIC);
   const board = /^\uFEFF?\s*\(kicad_pcb\b/.test(text) ? parse(text) : null;
   if (!board) throw new Error(NOT_A_BOARD);
+  if (numbers(one(board, 'version'))[0] <= KICAD_5 || all(board, 'module').length) throw new Error(TOO_OLD);
   const parts = all(board, 'footprint').map((footprint) => {
     // KiCad 6 and 7 keep the reference and the value in texts, later ones in properties
     const texts = Object.fromEntries(all(footprint, 'fp_text').map(([, kind, value]) => [kind, value]));
