@@ -1,6 +1,8 @@
 // What kind of program file is this, and can this board run it?
+import { C3 as ESP32C3, CHIPS, listOf, oneOf } from './chips.js';
+import { aboutElf, elfOf, readHex, startsLikeArm } from './image.js';
 
-const CHIPS = { 0: 'ESP32', 2: 'ESP32-S2', 5: 'ESP32-C3', 9: 'ESP32-S3', 12: 'ESP32-C2', 13: 'ESP32-C6', 16: 'ESP32-H2', 18: 'ESP32-P4', 23: 'ESP32-C5' };
+const ESPRESSIF = { 0: 'ESP32', 2: 'ESP32-S2', 5: 'ESP32-C3', 9: 'ESP32-S3', 12: 'ESP32-C2', 13: 'ESP32-C6', 16: 'ESP32-H2', 18: 'ESP32-P4', 23: 'ESP32-C5' };
 const C3 = 5;
 const RISC_V = 243;
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -56,11 +58,56 @@ export function identify(bytes) {
   }
   if (bytes[0] === 0xe9 && bytes.length > 24) {
     const chip = bytes[12] | (bytes[13] << 8);
-    if (chip !== C3) throw new Error(`This program is for the ${CHIPS[chip] ?? 'wrong chip'}, not the ESP32-C3.`);
+    if (chip !== C3) throw new Error(`This program is for the ${ESPRESSIF[chip] ?? 'wrong chip'}, not the ESP32-C3.`);
     if (find(bytes, SIMPLE_BOOT) !== -1) return 'flash';
     if (!has(bytes, PARTITIONS_AT, [0xaa, 0x50])) throw new Error(`This file holds only part of the program. ${MERGE}`);
     if (bytes[APP_AT] !== 0xe9 && bytes.length <= APP_AT) throw new Error(`The app is missing from this file. ${MERGE}`);
     return 'flash';
   }
   throw new Error(`This is not an ESP32-C3 program. ${MERGE}`);
+}
+
+const FLASH = 0x08000000;
+const isHex = (bytes) => bytes[0] === 0x3a && /^:[\da-f]{10}/i.test(new TextDecoder().decode(bytes.subarray(0, 11)));
+const others = (family) => CHIPS.filter((chip) => chip.family === family).sort((a, b) => a.ram - b.ram);
+
+/** The chip of this family that a program was built for: a Cortex-M program says where its RAM ends, and a CH32V003 has a smaller processor */
+function chipFor({ arm, small, stack }) {
+  if (!arm) return others('wch').find((chip) => small === (chip.id === 'ch32v003f4'));
+  const chip = others('arm').find(({ ram }) => stack <= 0x20000000 + ram);
+  if (!chip) throw new Error(`This program needs more memory than the ${listOf(others('arm').map((c) => c.name))} have. Those are the STM32 chips that can run here for now.`);
+  return chip;
+}
+
+/**
+ * wanted: the chip of the board or circuit, if there is one. -> { chip: see chips.js, kind: 'flash' or 'elf', bytes: for the simulator }
+ * Throws with what to do instead.
+ */
+export function programFor(bytes, wanted) {
+  if (!bytes.length) throw new Error('This file is empty.');
+  if (bytes.length > MAX_BYTES * 3) throw new Error('This file is too large for a program.');
+  let elf = has(bytes, 0, [0x7f, 0x45, 0x4c, 0x46]) && bytes.length > 52 ? bytes : null;
+  let told = true; // does the file say for which chip it is?
+  if (!elf) {
+    const pieces = isHex(bytes) ? readHex(new TextDecoder().decode(bytes)) : bytes[0] !== 0xe9 && (startsLikeArm(bytes) || wanted?.family === 'wch') ? [{ at: FLASH, bytes }] : null;
+    if (pieces) {
+      const arm = startsLikeArm(pieces.find(({ at }) => at === FLASH || at === 0)?.bytes ?? new Uint8Array());
+      if (!arm && !wanted) throw new Error('This file does not say for which chip it was built. Open the .elf file instead, or a board or circuit with the chip first.');
+      elf = elfOf(pieces, arm);
+      told = arm;
+    }
+  }
+  const about = elf && aboutElf(elf);
+  if (!told && about) about.small = wanted?.id === 'ch32v003f4'; // nobody knows, so the board is right
+  // a WCH chip shows its flash memory at address 0 too, and many of its programs are built for that
+  const isOther = about && (about.arm || (elf[18] === RISC_V && (about.first < 0x100000 || Math.floor(about.first / 0x1000000) === 8)));
+  if (!isOther) {
+    if (wanted && wanted !== ESP32C3) throw new Error(`This is not a program for the ${wanted.name} of this circuit. Open its .elf, .hex or .bin file.`);
+    return { chip: ESP32C3, kind: identify(bytes), bytes };
+  }
+  const family = about.arm ? 'arm' : 'wch';
+  if (wanted && wanted.family !== family) throw new Error(`This program is for ${about.arm ? 'an STM32 or another chip with an Arm processor' : 'a CH32V'}, but this circuit has ${oneOf(wanted)}.`);
+  const fits = chipFor(about);
+  if (wanted && (about.arm ? fits.ram > wanted.ram : about.small !== (wanted.id === 'ch32v003f4'))) throw new Error(`This program was built for ${oneOf(fits)}, not for the ${wanted.name} of this circuit.`);
+  return { chip: wanted ?? fits, kind: 'elf', bytes: elf };
 }

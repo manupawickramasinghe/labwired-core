@@ -7,10 +7,19 @@ import espurnaBoard from '../projects/espurna-v2/board.cir?raw';
 import espurnaPicture from '../projects/espurna-v2/picture.jpg';
 import espurnaFlash from '../projects/espurna-v2/firmware.bin?url';
 import espurnaSystem from '../projects/espurna-v2/system.yaml?raw';
+import armBlink from '../../tests/fixtures/stm32f103-blinky.elf?url';
+import arm4Blink from '../../tests/fixtures/stm32f401-blinky.elf?url';
+import wchBlink from '../../tests/fixtures/ch32v203c8t6-blink.elf?url';
+import wchSmallBlink from '../../tests/fixtures/ch32v003f4p6-blink.elf?url';
+import bluePillPicture from '../projects/blue-pill/picture.jpg';
+import ch32Picture from '../projects/ch32v003/picture.jpg';
+import bluePillBoard from '../projects/blue-pill/board.kicad_pcb?raw';
+import ch32Board from '../projects/ch32v003/board.kicad_pcb?raw';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
 import { devicesOf, idOf, inputsOf, isDisplay, mayShow } from './board-devices.js';
-import { EXAMPLE, PINS, connectCircuit, noiseButton } from './circuit.js';
-import { identify } from './firmware.js';
+import { C3, oneOf } from './chips.js';
+import { EXAMPLE, chipOf, connectCircuit, noiseButton } from './circuit.js';
+import { programFor } from './firmware.js';
 import { whyNoChip } from './kicad-chip.js';
 import { circuitFromBoard, joinsOf } from './kicad-parts.js';
 import { readShape } from './kicad-shape.js';
@@ -20,6 +29,12 @@ import { partsOf } from './own-board.js';
 // LabWired's own descriptions of the sensors: what can be set on each
 const sensors = import.meta.glob('../../configs/devices/{bme280,bmp280,bme680,sht30,sht31,sht40,aht20,dht20,scd41,sgp40,sgp41,sps30,ens160,mpu6050,mpu9250,icm42688,icm20948,bmi160,bmi270,bno055,adxl345,bh1750,veml7700,tsl2591,vl53l0x,mlx90614,as5600,ds3231,tmp117}.yaml', { query: '?raw', import: 'default', eager: true });
 const withInputs = (circuit) => ({ ...circuit, devices: circuit.devices.map((d) => ({ ...d, inputs: isDisplay(d.type) ? [] : inputsOf(sensors[`../../configs/devices/${d.type}.yaml`]) })) });
+
+/** LabWired's description of each chip, fetched when it is needed */
+const chipFiles = import.meta.glob('../../configs/chips/{esp32c3,stm32f103r8,stm32f401cc,stm32f401ce,ch32v203c8t6,ch32v003f4p6}.yaml', { query: '?raw', import: 'default' });
+const fileOf = (chip) => chipFiles[`../../configs/chips/${chip.file}.yaml`]();
+/** What runs without a program of the visitor: it switches this pin */
+const BLINKS = { esp32c3: [blinkElf, 'GPIO8'], stm32f103c8: [armBlink, 'PA5'], stm32f401ce: [arm4Blink, 'PA5'], ch32v203c8: [wchBlink, 'PC13'], ch32v003f4: [wchSmallBlink, 'PC0'] };
 
 async function get(url) {
   const reply = await fetch(url);
@@ -118,7 +133,7 @@ export const isBoard = (name) => /\.kicad_(pcb|sch|pro)$/i.test(name);
 export function circuitOfBoard(name, text) {
   const board = readBoard(text);
   const simulated = circuitFromBoard(board);
-  const { chip, made, nodes, owners } = simulated;
+  const { chip, kind, made, nodes, owners } = simulated;
   if (!chip) throw new Error(whyNoChip(board.parts));
   const { lines, left } = devicesOf(board, simulated);
   const circuit = simulated.text.replace(/\.end$/, () => [...lines, '.end'].join('\n'));
@@ -128,13 +143,13 @@ export function circuitOfBoard(name, text) {
     left,
     from: name,
     copper: { file: text, nodes, owners, chip, joins: joinsOf(board.parts, left) },
-    board: boardOf(name, text, board, made, left.filter((p) => !p.fitted).map((p) => p.ref)),
+    board: boardOf(name, text, board, made, left.filter((p) => !p.fitted).map((p) => p.ref), kind),
   };
 }
 
 let opened = 0;
 /** What the 3D view needs to show the board itself, or the reason why it cannot */
-function boardOf(name, text, board, made, absent) {
+function boardOf(name, text, board, made, absent, chip) {
   try {
     const shape = readShape(text);
     shape.parts = shape.parts.filter((p) => !absent.includes(p.ref));
@@ -150,7 +165,7 @@ function boardOf(name, text, board, made, absent) {
         source: { credit: `Drawn from ${name}. Parts are simple blocks` },
         parts,
         pins: [],
-        gpios: PINS,
+        gpios: chip.pins,
       },
       leds,
       warm,
@@ -168,21 +183,27 @@ export const newCircuit = { name: 'my-circuit.cir', text: EXAMPLE };
  * from: where the files came from, if not from this device
  */
 export function openProject({ firmware, circuit }, from) {
-  const kind = firmware && identify(firmware.bytes); // refuses programs for other chips
-  const connecting = { leds: circuit?.board?.leds, warm: circuit?.board?.warm };
-  const { system, circuit: around, ...alone } = circuit ? connectCircuit(circuit.text, connecting) : bare;
+  const said = circuit && chipOf(circuit.text);
+  // a circuit without pins of another chip and without a "* chip" line is for the chip of the program
+  const program = firmware && programFor(firmware.bytes, said); // refuses programs for other chips
+  const chip = said ?? program?.chip ?? C3;
+  const connecting = { fallback: chip, leds: circuit?.board?.leds, warm: circuit?.board?.warm };
+  const { system, circuit: around, ...alone } = circuit ? connectCircuit(circuit.text, connecting) : chip === C3 ? bare : { system: JSON.stringify({ name: 'bare', chip: chip.id }) };
+  const [blink, blinks] = BLINKS[chip.id] ?? [];
+  const board = circuit?.board ?? (chip === C3 ? undefined : plainBoard(chip));
   const notes = [
     ...(circuit?.board?.problem ? [`Your board is not shown in 3D: ${circuit.board.problem}`] : []),
     from ? `${from}. The address of this page opens the same files again.` : 'Your files stay on this device.',
-    ...(firmware ? [] : ['The chip runs the Blink example, which switches GPIO8 on and off. Open your own program with "Open file".']),
+    ...(chip === C3 ? [] : [`This runs on ${oneOf(chip)}. Its own current, a reset by a low supply and too much voltage on a pin are not simulated for this chip yet.`]),
+    ...(firmware ? [] : [blink ? `The chip runs the Blink example, which switches ${blinks} on and off. Open your own program with "Open file".` : 'Open your program too, with "Open file".']),
     circuit
       ? 'Pins are connected to the circuit nodes with their names. Other pins are not connected.'
-      : 'Only the chip and the buttons of its board are simulated: a pin that nothing drives reads low, so a button that relies on an outside pull-up looks pressed.',
+      : chip === C3 ? 'Only the chip and the buttons of its board are simulated: a pin that nothing drives reads low, so a button that relies on an outside pull-up looks pressed.' : 'Only the chip is simulated, without anything around it. If it is another chip, open a circuit with a line such as "* chip CH32V203C8".',
   ];
   return {
     title: [firmware?.name, circuit?.name].filter(Boolean).join(' + '),
-    board: circuit?.board?.model?.id ?? 'esp32-c3-supermini',
-    ownBoard: circuit?.board?.model && circuit.board,
+    board: board?.model?.id ?? 'esp32-c3-supermini',
+    ownBoard: board?.model && board,
     note: notes.join(' '),
     files: { firmware, circuit },
     system,
@@ -190,12 +211,36 @@ export function openProject({ firmware, circuit }, from) {
     ...alone,
     copper: circuit?.copper && { ...circuit.copper, text: circuit.text, ...connecting },
     chip: c3,
-    clockHz: 160_000_000,
-    slowMotion: 200_000,
+    clockHz: chip.clockHz,
+    slowMotion: SLOW[chip.id] ?? 200_000,
     startFast: Boolean(firmware), // an operating system takes a while to start
     parts: async () => {
+      if (!firmware && !blink) throw new Error(`There is no example for the ${chip.name}. Open your program with "Open file".`);
+      if (chip !== C3) return { chip: await fileOf(chip), firmware: program?.bytes ?? await get(blink) };
       if (!firmware) return { firmware: await get(blinkElf) };
-      return kind === 'elf' ? { firmware: firmware.bytes } : fromFlash(firmware.bytes);
+      return program.kind === 'elf' ? { firmware: program.bytes } : fromFlash(program.bytes);
     },
   };
 }
+const SLOW = { ch32v003f4: 10_000 }; // its example blinks every 3500 cycles
+
+/** For a chip without a board: the bare chip on a small piece of board */
+function plainBoard(chip) {
+  const text = `(kicad_pcb (version 20260206) (general (thickness 1.6)) (title_block (title "${chip.name}")) (layers (0 "F.Cu" signal) (2 "B.Cu" signal))
+    (gr_rect (start 0 0) (end 24 18) (layer "Edge.Cuts") (stroke (width 0.1)))
+    (footprint "x:QFN" (layer "F.Cu") (at 12 9) (property "Reference" "U1") (property "Value" "${chip.name}") (pad "1" smd rect (at 0 0) (size 7 7) (layers "F.Cu"))))`;
+  return boardOf(`${chip.name}.kicad_pcb`, text, readBoard(text), new Map(), [], chip);
+}
+
+/** The examples for other chips are small KiCad boards, opened as any other */
+const example = (more, file, text) => ({ ...openProject({ circuit: circuitOfBoard(file, text) }), ...more, files: undefined });
+programs.push(
+  example({
+    id: 'blue-pill', title: 'Blue Pill: Blink on an STM32', summary: 'An Arduino program on an STM32F103 lights an LED through a resistor.', tags: ['STM32F103', 'LED', 'circuit'], picture: bluePillPicture,
+    note: 'An Arduino program on an STM32F103C8, the chip of the Blue Pill. It says LED ON and LED OFF and switches PA5. One second of its time takes several seconds here. The small board was drawn for this example.', startFast: true,
+  }, 'blue-pill.kicad_pcb', bluePillBoard),
+  example({
+    id: 'ch32v003', title: 'CH32V003: Blink on a ten-cent chip', summary: 'The smallest RISC-V chip of WCH blinks an LED, in slow motion.', tags: ['CH32V003', 'RISC-V', 'LED', 'circuit'], picture: ch32Picture,
+    note: 'A small C program on a CH32V003F4, in slow motion: it switches PC0 every 3500 clock cycles, too fast to see at full speed. The small board was drawn for this example.',
+  }, 'ch32v003.kicad_pcb', ch32Board),
+);

@@ -2,6 +2,7 @@
 //
 // A device is one line of the circuit, so it can be changed, removed or added by hand:
 // * device U2 = bme280 sda=GPIO6 scl=GPIO7 address=0x76
+import { C3 } from './chips.js';
 import { readValue } from './kicad-parts.js';
 
 const strap = (pins, low, high, more) => ({ pins, low, high, ...more });
@@ -74,7 +75,7 @@ export const mayShow = (part) => /OLED|SSD130\d|SH110\d/i.test(saysPart(part));
  * board: from readBoard(). from circuitFromBoard(): text, left, and wired: Map(net -> 'GPIO6', '3V3', 'GND' or 'EN')
  * -> { lines: [text for the circuit], left: what is still not simulated }
  */
-export function devicesOf(board, { text, left, wired }) {
+export function devicesOf(board, { text, left, wired, kind = C3 }) {
   const fitted = board.parts.filter((p) => !left.some((l) => l.ref === p.ref && !l.fitted));
   const resistors = fitted.filter((p) => /^R\d/i.test(p.ref) && p.pads.length === 2)
     .map((p) => ({ nets: p.pads.map((pad) => pad.net), ohms: readValue(p.value) })).filter((r) => r.ohms !== null);
@@ -96,6 +97,10 @@ export function devicesOf(board, { text, left, wired }) {
     if (!type && !why) continue;
     // the names of its pins, else of the nets on them, as on a plug-in module
     const find = (is) => part.pads.find((p) => is(short(p.name))) ?? part.pads.find((p) => !p.name && is(short(p.net?.replace(/^.*\//, ''))));
+    if (kind !== C3) {
+      reasons.set(ref, `sensors and displays work with the ESP32-C3 only for now, not with the ${kind.name}`);
+      continue;
+    }
     const [sda, scl] = [find(isSda), find(isScl)].map((pad) => ({ net: pad?.net, pin: gpio(pad?.net) }));
     if (why) {
       reasons.set(ref, mayShow(part) && sda.pin && scl.pin ? `${why}. If it is an SSD1306, add this line to the circuit: * device ${id} = oled-ssd1306 sda=${sda.pin} scl=${scl.pin}` : why);

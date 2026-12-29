@@ -1,5 +1,7 @@
-// Which pin of an ESP32-C3 is behind a pad of a KiCad board. A wrong pin is worse than one that is not connected.
-import { PINS } from './circuit.js';
+// Which chip a KiCad board has, and which of its pins is behind a pad. A wrong pin is worse than one that is not connected.
+import { C3, CHIPS, labelOf, listOf, names, pinCalled } from './chips.js';
+
+const PINS = C3.pins;
 
 /** gpio: { pad: GPIO }. ground, supply: pads that say whether a board really numbers its pads this way */
 const column = (first, ...gpios) => Object.fromEntries(gpios.map((gpio, i) => [first + i, gpio]));
@@ -44,27 +46,30 @@ const SUPERMINI = /Super[-_ ]?Mini/i;
 const ROWS = [['5V', 'GND', '3V3', 'GPIO4', 'GPIO3', 'GPIO2', 'GPIO1', 'GPIO0'], ['GPIO5', 'GPIO6', 'GPIO7', 'GPIO8', 'GPIO9', 'GPIO10', 'GPIO20', 'GPIO21']];
 const LAYOUTS = [ROWS, ROWS.toReversed()].flatMap(([a, b]) => [a, a.toReversed()].flatMap((first) => [b, b.toReversed()].map((second) => [...first, ...second])));
 
-const C3 = /(ESP(32)?|XIAO|WEMOS|LOLIN)[-_ ]?C3/i;
+const NAMES_C3 = C3.part;
 // "ESP32" alone does not say which one
-const OTHER = /ESP32[-_ ]?([SHP]\d|C[24-9]|WROOM|WROVER|PICO|SOLO)|ESP8266|ESP-?(01|07|12)|STM32|RP2040|RP2350|NRF5|SAMD|ATMEGA|ATTINY/i;
+const OTHER = /ESP32[-_ ]?([SHP]\d|C[24-9]|WROOM|WROVER|PICO|SOLO)|ESP8266|ESP-?(01|07|12)|STM32|CH32|GD32|RP2040|RP2350|NRF5|SAMD|ATMEGA|ATTINY/i;
 const CHIP_PADS = 14; // the smallest board with this chip, the XIAO, has so many
 
 const footprintOf = (part) => part.footprint.split(':').at(-1); // without the name of its library
 /** The value says what is fitted. The footprint only counts if the value names no chip, because footprints are borrowed */
 const valueOf = (part) => `${part.value} ${part.fields.MPN ?? ''}`;
-const namesC3 = (part) => C3.test(valueOf(part)) || (C3.test(footprintOf(part)) && !OTHER.test(valueOf(part)));
+const namesC3 = (part) => NAMES_C3.test(valueOf(part)) || (NAMES_C3.test(footprintOf(part)) && !OTHER.test(valueOf(part)));
 const looksLikeChip = (part) => /^[UMA]/i.test(part.ref) || part.pads.length >= CHIP_PADS;
 
-/** Is this part an ESP32-C3, alone or on a small board? It can have any reference, but then it must look like one */
-export const isC3 = (part) => namesC3(part) && looksLikeChip(part);
+/** The chip that can run here in this part, alone or on a small board, see chips.js; or undefined. It can have any reference, but then it must look like one */
+export function chipIn(part) {
+  if (!looksLikeChip(part)) return undefined;
+  return namesC3(part) ? C3 : CHIPS.find((chip) => chip !== C3 && chip.part.test(valueOf(part)));
+}
 
 /** Why a board has no chip that can run here */
 export function whyNoChip(parts) {
   const other = parts.find((p) => looksLikeChip(p) && OTHER.test(valueOf(p)));
-  const only = 'For now, only boards with that chip can run.';
-  if (!other) return `No ESP32-C3 was found on this board. ${only}`;
-  const borrowed = C3.test(footprintOf(other)) ? ', although its footprint is named after the ESP32-C3' : '';
-  return `No ESP32-C3 was found on this board: ${other.ref} is ${other.value || other.fields.MPN}${borrowed}. ${only}`;
+  const only = `These chips can run here: ${listOf(names)}.`;
+  if (!other) return `No chip that can run was found on this board. ${only}`;
+  const borrowed = NAMES_C3.test(footprintOf(other)) ? ', although its footprint is named after the ESP32-C3' : '';
+  return `No chip that can run was found on this board: ${other.ref} is ${other.value || other.fields.MPN}${borrowed}. ${only}`;
 }
 
 const isGround = (net) => /GND|VSS/i.test(net);
@@ -125,3 +130,16 @@ function numbering(chip) {
 
 /** For pads without a name -> 'GPIO8', '3V3', 'GND', '5V' or undefined */
 export const pinByNumber = (chip, pad) => pinByPrint(chip, pad) ?? numbering(chip)?.[pad.number];
+
+/** 'PA5', '3V3', 'GND' or undefined, for a chip that is not an ESP32-C3: only from the name that KiCad gives the pad, never from its number */
+export function pinOfOther(chip, part, pad) {
+  // on the symbols of small boards, such as the Blue Pill, the pins are called as printed: A5, and G or 3.3
+  const printed = !part.pads.some((p) => /^P[A-I]\d/i.test(p.name ?? ''));
+  for (const said of namesOf(part, pad)) {
+    const pin = pinCalled(chip, printed && /^[A-D]\d{1,2}$/.test(pad.name ?? '') ? `P${pad.name}` : said);
+    if (pin !== undefined) return labelOf(pin);
+    if (/^(VDD(A|IO|_\d+)?|VIO(_\d+)?|VCC|\+?3(V3|\.3V?))$/i.test(said)) return '3V3';
+    if (/^(VSS(A|_\d+)?|GND(_\d+)?|G)$/i.test(said)) return 'GND';
+  }
+  return undefined;
+}

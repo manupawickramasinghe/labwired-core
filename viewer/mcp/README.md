@@ -1,6 +1,6 @@
 # MCP server: let an AI agent test a board
 
-An AI agent can open a KiCad board or a SPICE circuit with an ESP32-C3, load a real program into it, run it, press its buttons, and measure. It is the simulator of the viewer, without the page. Everything stays on your computer.
+An AI agent can open a KiCad board or a SPICE circuit with an ESP32-C3, an STM32 or a CH32V, load a real program into it, run it, press its buttons, and measure. It is the simulator of the viewer, without the page. Everything stays on your computer.
 
 LabWired itself also offers a hosted MCP server, with other tools and more chips. This one needs no account and no network.
 
@@ -53,6 +53,6 @@ The whole is *pass* only if every test passed. It is *fail* if a test failed, or
 
 ## Limits
 
-- Only the ESP32-C3, as in the viewer. All limits of [your own circuit](../README.md#your-own-circuit) count here too.
+- Only the [chips that the viewer runs](../README.md#stm32-and-wch-chips). All limits of [your own circuit](../README.md#your-own-circuit) count here too.
 - One project at a time. `run` stops after 100 seconds of real time and can be called again.
 - A simulation does not show that a real board works, or that it is safe on mains.

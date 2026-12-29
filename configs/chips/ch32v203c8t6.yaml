@@ -61,6 +61,14 @@ arch: "riscv"
 core: "qingke-v4b"
 cpu_hz: 144_000_000
 
+# CH32V203 datasheet V2.7, table 4-19 "General-purpose I/O static characteristics", standard pins:
+#   VIL(max) = 0.28*(VDD - 1.8) + 0.6 V = 0.28*VDD + 0.096 V
+#   VIH(min) = 0.41*(VDD - 1.8) + 1.3 V = 0.41*VDD + 0.562 V
+# The FT pins allow a little more (at 3.3 V 1.03 V and 1.63 V, instead of 1.02 V and 1.92 V), so these
+# limits hold for all pins. These are the guaranteed limits, not the Schmitt trigger's own.
+io_voltage_v: 3.3
+gpio_input_thresholds: { vil: 0.28, vih: 0.41, vil_offset_v: 0.096, vih_offset_v: 0.562 }
+
 # Code flash at 0x08000000 is aliased at address 0 for reset fetch (BOOT0=0).
 flash:
   base: 0x08000000

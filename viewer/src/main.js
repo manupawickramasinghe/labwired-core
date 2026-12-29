@@ -4,6 +4,7 @@ import { deviceNote, isDisplay } from './board-devices.js';
 import { CopperPanel } from './copper-panel.js';
 import { ProbePanel } from './probe-panel.js';
 import { BoardHeatPanel } from './board-heat-panel.js';
+import { labelOf } from './chips.js';
 import { circuitError } from './circuit.js';
 import { programs } from './programs.js';
 import { SerialText } from './serial.js';
@@ -41,11 +42,11 @@ try {
 function pinRow(gpio) {
   const users = Object.values(model.parts).filter((p) => p.gpio === gpio).map((p) => p.name);
   const row = element('fieldset', { className: 'pin' },
-    element('legend', { textContent: `GPIO${gpio}` }),
+    element('legend', { textContent: labelOf(gpio) }),
     ...(users.length ? [element('span', { className: 'use', textContent: users.join(', ') })] : []),
     element('span', { className: 'levels' }, ...levels.map(([text, level]) => element('label', {},
       element('input', { type: 'radio', name: `gpio${gpio}`, checked: level === null, onchange: () => board.setLevel(gpio, level) }), text))));
-  row.dataset.pin = model.pins.find((p) => p.gpio === gpio)?.name ?? `GPIO${gpio}`;
+  row.dataset.pin = model.pins.find((p) => p.gpio === gpio)?.name ?? labelOf(gpio);
   return row;
 }
 
@@ -231,7 +232,7 @@ worker.onmessage = ({ data }) => {
     const own = program.files?.circuit;
     fail((own && circuitError(data.message, own.text)) || `The program could not run: ${data.message}`);
   } else if (data.type === 'state' && ['running', 'paused'].includes(state) && !pressed?.restart) {
-    for (const [gpio, level] of Object.entries(data.levels)) board.setLevel(Number(gpio), level);
+    for (const gpio of board.gpios) if (gpio in data.levels) board.setLevel(gpio, data.levels[gpio]);
     const ms = (data.cycles / program.clockHz) * 1000;
     $('time').textContent = ms < 100 ? `${ms.toFixed(2)} ms of chip time` : `${(ms / 1000).toFixed(2)} s of chip time`;
     showCircuit(data);
@@ -595,7 +596,7 @@ export function chooseById(id) {
 export function chooseBoard(id) {
   const { title } = catalog.models.find((m) => m.id === id);
   const own = programs.some((p) => p.board === id);
-  if (program.id !== `board/${id}`) choose({ id: `board/${id}`, title: own ? 'No program' : title, board: id, note: own ? 'Choose a program above, or open your own.' : 'Programs run on the ESP32-C3 for now. On this board you can look around and set pins by hand.' });
+  if (program.id !== `board/${id}`) choose({ id: `board/${id}`, title: own ? 'No program' : title, board: id, note: own ? 'Choose a program above, or open your own.' : 'This chip cannot run programs here yet. You can look around and set pins by hand.' });
   scene.draw();
 }
 export function chooseFile(opened) {
