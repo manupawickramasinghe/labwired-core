@@ -184,7 +184,8 @@ use std::path::{Path, PathBuf};
 /// configured I2C controller and its attached display to check rendered pixels.
 /// These are test-only observations; no production path gains a downcast.
 /// 200 → 199: instruction fetch uses the XIP capability instead of downcasting.
-const MAX_AS_ANY: usize = 199;
+// 199 → 198: the bus reaches a declarative peripheral in one place.
+const MAX_AS_ANY: usize = 198;
 // GPIO schedule migration removes four concrete sensor downcasts.
 // 195 → 196: `tests/session/sim_input_reachability.rs` reads the ADXL345 back out of
 // `Rp2040I2c` by downcast, the same independent-witness reach every other
@@ -194,7 +195,8 @@ const MAX_AS_ANY: usize = 199;
 // harness.
 // The same two test-only controller/display observations as MAX_AS_ANY.
 // 200 → 199: the same XIP instruction fetch change.
-const MAX_DOWNCAST_REF: usize = 199;
+// 199 → 198: the same as MAX_AS_ANY.
+const MAX_DOWNCAST_REF: usize = 198;
 
 /// The MUTABLE half of the same reach, counted from the day it started being
 /// counted. Until then the scan matched only `as_any()` and `downcast_ref`,
