@@ -629,6 +629,11 @@ impl Esp32c3Gpio {
     }
 
     fn io_mux_pullup_mask(&self) -> u32 {
+        self.io_mux_mask(super::io_mux::FUN_WPU)
+    }
+
+    /// Pads whose IO_MUX word has `bit` set.
+    fn io_mux_mask(&self, bit: u32) -> u32 {
         let Some(controls) = &self.pad_controls else {
             return 0;
         };
@@ -638,7 +643,7 @@ impl Esp32c3Gpio {
             .iter()
             .enumerate()
             .fold(0, |mask, (pin, word)| {
-                if word & (1 << 8) != 0 {
+                if word & bit != 0 {
                     mask | (1 << pin)
                 } else {
                     mask
@@ -747,7 +752,7 @@ impl Esp32c3Gpio {
     /// routed to a peripheral that publishes nothing has no known drive
     /// (`None`), so a world refuses it. Otherwise ENABLE drives the latch and
     /// an open-drain (`PAD_DRIVER`) 1 is released. The pull is the IO_MUX
-    /// `FUN_WPU` bit.
+    /// `FUN_WPU` or `FUN_WPD` bit; with both on, the pull-up is reported.
     fn pad_driver(&self, pin: u8) -> Option<crate::pins::PadDriver> {
         use crate::pins::{PadDriver, Pull};
         if pin >= self.pin_count {
@@ -756,6 +761,8 @@ impl Esp32c3Gpio {
         let mask = 1u32 << pin;
         let pull = if self.io_mux_pullup_mask() & mask != 0 {
             Pull::Up
+        } else if self.io_mux_mask(super::io_mux::FUN_WPD) & mask != 0 {
+            Pull::Down
         } else {
             Pull::None
         };
@@ -1739,6 +1746,70 @@ chip: "../chips/esp32c3.yaml"
                 drive: Some(crate::logic_capture::PadDrive::Driven),
             }]
         );
+    }
+
+    /// A circuit that holds the pad's voltage has to know about the pad's own
+    /// pull resistor, on whatever the outside holds the pad at.
+    #[test]
+    fn a_circuit_sees_the_internal_pull_the_firmware_switches_on() {
+        use crate::cosim::{CosimSignalValue, CosimSignals, SignalRouter};
+        use labwired_config::{CosimAdapter, CosimModelConfig};
+
+        const IO_MUX_GPIO4: u64 = 0x6000_9000 + 0x04 + 4 * 4;
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let chip = ChipDescriptor::from_file(root.join("../../configs/chips/esp32c3.yaml"))
+            .expect("read esp32c3 chip yaml");
+        let manifest: SystemManifest = serde_yaml::from_str(
+            r#"
+name: "esp32c3-pull-route-test"
+chip: "../chips/esp32c3.yaml"
+"#,
+        )
+        .expect("parse system yaml");
+        let mut bus = SystemBus::from_config(&chip, &manifest).expect("construct C3 bus");
+        let model = CosimModelConfig {
+            id: "pulls".into(),
+            adapter: CosimAdapter::Mock,
+            model: None,
+            step_ns: 100_000,
+            inputs: ["gpio_pull_up", "gpio_pull_down", "gpio_driven"]
+                .into_iter()
+                .map(|kind| (kind.into(), format!("board.{kind}.gpio4")))
+                .collect(),
+            outputs: [("pin".into(), "board.gpio_in.gpio4".into())].into(),
+            config: Default::default(),
+        };
+        let (mut router, errors) = SignalRouter::bind(&[model], &bus);
+        assert!(errors.is_empty(), "{errors:?}");
+
+        // FUN_WPD is bit 7 and FUN_WPU bit 8 of the pad's IO_MUX word
+        for (word, up, down) in [
+            (0x0000_1a02u32, false, false),
+            (0x0000_1a02 | 1 << 8, true, false),
+            (0x0000_1a02 | 1 << 7, false, true),
+        ] {
+            crate::Bus::write_u32(&mut bus, IO_MUX_GPIO4, word).unwrap();
+            for outside in [0.0, 3.3] {
+                let mut signals = CosimSignals::from([(
+                    "board.gpio_in.gpio4".to_string(),
+                    CosimSignalValue::F64(outside),
+                )]);
+                assert!(router.apply(&mut bus, &signals, 0).is_empty());
+                router.sample(&bus, &mut signals);
+                let read = |kind: &str| signals[&format!("board.{kind}.gpio4")].clone();
+                assert_eq!(
+                    read("gpio_pull_up"),
+                    CosimSignalValue::Bool(up),
+                    "{word:#x}"
+                );
+                assert_eq!(
+                    read("gpio_pull_down"),
+                    CosimSignalValue::Bool(down),
+                    "{word:#x}"
+                );
+                assert_eq!(read("gpio_driven"), CosimSignalValue::Bool(false));
+            }
+        }
     }
 
     #[test]
