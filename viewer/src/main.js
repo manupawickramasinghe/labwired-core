@@ -161,7 +161,7 @@ const clear = () => {
   $('program-error').hidden = true;
   allOff();
   litUntil = 0;
-  program.circuit?.lamps.forEach(({ led }) => led && board.setGlow(`led_${led}`, 0));
+  board.forgetGlow();
   showLeds();
 };
 
@@ -335,7 +335,7 @@ function showCircuit({ waves: samples, held }) {
   }, REFRESH_MS);
 }
 let heldNow = [];
-const HEAT_MS = 400; // temperatures are averages, and do not hurry
+const HEAT_MS = 1000; // temperatures are averages, and do not hurry
 let heatDrawn = 0;
 function drawHeat(circuit) {
   heatDrawn = performance.now();
@@ -361,6 +361,7 @@ $('air').addEventListener('input', () => program.circuit && drawHeat(program.cir
 let litUntil = 0; // the chip's time up to which the LEDs show their current
 function drawLamps(lamps) {
   const { waves } = instruments;
+  if (!waves) return; // another program was chosen meanwhile
   if (waves.end < litUntil) litUntil = 0; // started again
   const passed = waves.end > litUntil;
   lamps.forEach(({ gpio, led, wire, visible }, i) => {

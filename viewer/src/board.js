@@ -53,6 +53,10 @@ export class Board {
     this.#glow.set(key, level);
   }
 
+  forgetGlow() {
+    this.#glow.clear();
+  }
+
   /** 0 to 1 */
   brightness(led) {
     return this.#glow.get(led.key) ?? (this.isLit(led) ? 1 : 0);
