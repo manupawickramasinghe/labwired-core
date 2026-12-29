@@ -47,7 +47,7 @@ Tests run on GitHub's own runners, which are free for public repositories. Self-
 2. Changes to the Rust code need more memory than many computers have. Collect them, then start `fork-rust` and `fork-engine` **once** for the lot: `gh workflow run fork-rust.yml --ref <branch>`.
 3. Before a release, start `fork-docker` once on `main`.
 
-Upstream's `fast-gate`, `fmt-autofix`, `deploy-docs` and `publish-model-catalog` are switched off in this repository's Actions settings.
+The same goes for upstream's own workflows here. When upstream changes the `on:` part of one, keep this fork's version.
 
 Two of upstream's workflows publish on every change to `main`: its documentation site (`deploy-docs`) and its model catalog (`publish-model-catalog`). They are limited to upstream's own repository, so this fork does not publish LabWired's site under its name.
 
