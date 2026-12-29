@@ -1442,7 +1442,9 @@ impl SignalRouter {
             ReadBinding::Input { peripheral, bit } | ReadBinding::Output { peripheral, bit } => {
                 peripheral == index && bit == pin
             }
-            ReadBinding::MotorBackEmf { .. } | ReadBinding::MotorPhaseBackEmf { .. } => false,
+            ReadBinding::MotorBackEmf { .. }
+            | ReadBinding::MotorPhaseBackEmf { .. }
+            | ReadBinding::ChipCurrent => false,
         }) || self.writes.iter().any(|(_, binding)| match *binding {
             WriteBinding::PadInput {
                 peripheral, pad, ..
