@@ -1,16 +1,25 @@
 // Turns the parts of a KiCad board into a SPICE circuit. A part that is not known for certain is left out and listed.
 
+import { isC3, isNamedTwice, namesOf, pinByName, pinByNumber } from './kicad-chip.js';
+
 const SCALES = { f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, µ: 1e-6, μ: 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9 };
 
-/** "4k7", "100n C0G", "4.7M" or "10 µF" as a number, else null. Here M is mega, unlike in SPICE */
+// sizes of parts, which people also write in front of the value or in its place: "0402 100n", "1206"
+const SIZE = /^(0\d+|1206|1210|1812|2010|2512)$/;
+
+/** "4k7", "100n C0G", "4.7M", "0.1uf", "10k_1%" or "10 µF" as a number, else null. Here M is mega, unlike in SPICE */
 export function readValue(text) {
-  const said = text.trim().replace(/^(\d+),(\d)/, '$1.$2');
-  const end = String.raw`(?:[FHΩΩ]|R|[oO]hms?)?(?=$|[\s/;@(])`;
-  const inside = new RegExp(String.raw`^(\d+)([fpnuµμmkKMGR])(\d+)${end}`).exec(said);
-  const [, digits, scale] = inside
-    ? [, `${inside[1]}.${inside[3]}`, inside[2]]
+  const said = text.trim().replace(/^(\d+),(\d)/, '$1.$2')
+    .replace(/^([\d.]+\s*)([UNP])(?=([FH]?|\d\d?)(?![A-Z\d]))/i, (_, digits, scale) => digits + scale.toLowerCase()); // 10UF and 4U7, not 1N4148
+  const end = String.raw`([FHfhΩΩ]|R|[oO]hms?)?(?=$|[\s/;@(_,±])`;
+  const inside = new RegExp(String.raw`^(\d+)([fpnuµμmkKMGR])(\d{1,3})${end}`).exec(said);
+  const [whole, digits, scale = '', unit = ''] = inside
+    ? [inside[0], `${inside[1]}.${inside[3]}`, inside[2], inside[4]]
     : new RegExp(String.raw`^(\d+\.?\d*|\.\d+)\s*([fpnuµμmkKMG])?${end}`).exec(said) ?? [];
-  return digits === undefined ? null : Number((Number(digits) * (SCALES[scale] ?? 1)).toPrecision(12));
+  if (digits === undefined) return null;
+  if (/[kKMG]/.test(scale) && /[fh]/i.test(unit)) return null; // no part has a thousand farad
+  if (!scale && !unit && (SIZE.test(digits) || /[_,]/.test(said[whole.length]))) return null;
+  return Number((Number(digits) * (SCALES[scale] ?? 1)).toPrecision(12));
 }
 
 const MODELS = {
@@ -143,19 +152,17 @@ Object.assign(LETTERS, { MOV: LETTERS.RV, P: LETTERS.J, CN: LETTERS.J });
 const NOT_A_PART = /^(TP|H|MH|FID|G|LOGO)\d*$/i;
 
 // ---- the chip ----
-const C3 = /ESP32-?C3/i;
 const OTHER_CHIP = /ESP-?(01|07|12)|ESP8266|ESP32|STM32|RP2040|RP2350|NRF5|ATMEGA|ATTINY/i;
-const SUPERMINI = ['5V', 'GND', '3V3', 'GPIO4', 'GPIO3', 'GPIO2', 'GPIO1', 'GPIO0', 'GPIO5', 'GPIO6', 'GPIO7', 'GPIO8', 'GPIO9', 'GPIO10', 'GPIO20', 'GPIO21'];
 
-/** 'GPIO10', '3V3', 'GND' or undefined: from the pin's name, else the name KiCad gives an unused pin, else the known board */
+/** 'GPIO10', '3V3', 'GND' or undefined: from the pin's name, else the name KiCad gives an unused pin, else the number of the pad */
 function chipPin(chip, pad) {
-  for (const said of [pad.name, /^unconnected-\((.*)-Pad/.exec(pad.net)?.[1].slice(chip.ref.length + 1)]) {
-    const gpio = /(?:^|\W)(?:GP)?IO(\d+)(?!\d)/i.exec(said ?? '');
-    if (gpio) return `GPIO${gpio[1]}`;
+  for (const said of namesOf(chip, pad)) {
+    const pin = pinByName(chip, said);
+    if (pin) return isNamedTwice(chip, pad, pin) ? undefined : pin;
     if (/^\+?3(V3|\.3V)$|^VDD3P3/i.test(said)) return '3V3';
     if (/^GND$/i.test(said)) return 'GND';
   }
-  return /SuperMini/i.test(chip.id) ? SUPERMINI[pad.number - 1] : undefined;
+  return pinByNumber(chip, pad);
 }
 
 /**
@@ -167,7 +174,7 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
     .map((p) => ({ ...p, id: `${p.value} ${p.fields.MPN ?? ''} ${p.footprint}`, pads: p.pads.map((pad) => ({ ...pad })) }))
     .filter((p) => !NOT_A_PART.test(p.ref) && p.pads.some((pad) => pad.net));
   const isChip = (p) => /^[UMA]/i.test(p.ref);
-  const chips = parts.filter((p) => isChip(p) && C3.test(p.id));
+  const chips = parts.filter(isC3).sort((a, b) => isChip(b) - isChip(a)); // U1 before a socket
   const chip = chips.find((p) => p.ref === wanted) ?? chips[0];
 
   // nets become nodes: without the characters that SPICE uses itself, and no two alike
@@ -191,10 +198,10 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
   const names = new Set();
   /** Why a part is not on this board at all */
   const absent = (p) => {
-    if (isChip(p) && (C3.test(p.id) || OTHER_CHIP.test(p.id))) return 'another chip, not used here';
+    if (isC3(p) || (isChip(p) && OTHER_CHIP.test(p.id))) return 'another chip, not used here';
     if (p.dnp) return 'not fitted (DNP)';
     const fits = p.fields['Fit with'];
-    return chip && fits && OTHER_CHIP.test(fits) && !C3.test(fits) ? `only for ${fits.replace(/ only$/i, '')}` : undefined;
+    return chip && fits && OTHER_CHIP.test(fits) && !/C3/i.test(fits) ? `only for ${fits.replace(/ only$/i, '')}` : undefined;
   };
   /** Adds the part to the circuit, or says why not */
   const simulate = (p) => {
