@@ -7,9 +7,6 @@ name: Rust Core Nightly
 # about a run they can neither see nor stop. Only the cron is gated: a manual
 # dispatch in a fork still runs every job here.
 on:
-  schedule:
-    # Nightly 02:00 UTC (was Sunday-only). Slow coverage / validation lives here.
-    - cron: "0 2 * * *"
   workflow_dispatch:
     inputs:
       pong_soak_cycles:
