@@ -160,7 +160,7 @@ function chipPin(chip, pad) {
 
 /**
  * board: from readBoard(). chip: the reference of the ESP32-C3 to use, if there are more.
- * -> { text, left: [{ ref, value, why }], chip: its reference or null, chips: [reference] }
+ * -> { text, left: [{ ref, value, why, fitted: is it on the board? }], chip: its reference or null, chips: [reference] }
  */
 export function circuitFromBoard(board, { chip: wanted } = {}) {
   const parts = board.parts
@@ -189,11 +189,15 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
   const left = [];
   const models = new Set();
   const names = new Set();
-  const why = (p) => {
+  /** Why a part is not on this board at all */
+  const absent = (p) => {
     if (isChip(p) && (C3.test(p.id) || OTHER_CHIP.test(p.id))) return 'another chip, not used here';
     if (p.dnp) return 'not fitted (DNP)';
     const fits = p.fields['Fit with'];
-    if (chip && fits && OTHER_CHIP.test(fits) && !C3.test(fits)) return `only for ${fits.replace(/ only$/i, '')}`;
+    return chip && fits && OTHER_CHIP.test(fits) && !C3.test(fits) ? `only for ${fits.replace(/ only$/i, '')}` : undefined;
+  };
+  /** Adds the part to the circuit, or says why not */
+  const simulate = (p) => {
     const letters = /^[A-Z]*/i.exec(p.ref)[0].toUpperCase();
     const build = KNOWN.find(([name]) => name.test(`${p.value} ${p.fields.MPN ?? ''}`))?.[1] ?? LETTERS[letters];
     if (!build) return 'type of part not known';
@@ -212,8 +216,10 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
     return build(p, add);
   };
   for (const p of parts) {
-    const reason = p === chip ? undefined : why(p);
-    if (reason) left.push({ ref: p.ref, value: p.value, why: reason });
+    if (p === chip) continue;
+    const missing = absent(p);
+    const why = missing ?? simulate(p);
+    if (why) left.push({ ref: p.ref, value: p.value, why, fitted: !missing });
   }
 
   const used = new Set(lines.filter((l) => !l.startsWith('*')).flatMap((l) => l.split(' ').slice(1)));

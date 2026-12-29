@@ -3,7 +3,8 @@
 // A pin connects by the name of its node: GPIO8. A circuit with other names, such as one made from a KiCad
 // board, says what belongs together in comments: "* pin GPIO8 = LED" and "* pin 3V3 = VCC".
 
-const PINS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 19, 20, 21]; // GPIO11 to 17 are used by the flash memory
+/** The pins of the ESP32-C3 that a circuit can use */
+export const PINS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 19, 20, 21]; // GPIO11 to 17 are used by the flash memory
 const ADC = [0, 1, 2, 3, 4];
 const SUPPLY = /^\+?(3v3|3\.3v|v3v3|v33|vdd3v3)$/i;
 // From the ESP32-C3 datasheet v2.5. Table 5-4: 45 kohm pull resistors; with its strongest setting (40 mA) a pin gives
