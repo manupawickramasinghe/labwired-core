@@ -12,7 +12,7 @@ const SHA = '0123456789abcdef0123456789abcdef01234567';
 const pads = (nets) => Object.entries(nets).map(([n, net]) => `(pad "${n}" smd rect (at 0 0) (size 1 1) (layers "F.Cu") (net "${net}"))`).join(' ');
 const part = (ref, value, nets) => `(footprint "x:${value}" (layer "F.Cu") (at 0 0) (property "Reference" "${ref}") (property "Value" "${value}") ${pads(nets)})`;
 const board = (...parts) => Buffer.from(`(kicad_pcb (version 20260206) (title_block (title "Small board")) ${parts.join('\n')})`);
-const C3 = board(part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3', 5: 'SENSE' }), part('R1', '10k', { 1: '+3V3', 2: 'SENSE' }), part('R2', '20k', { 1: 'SENSE', 2: 'GND' }), part('J1', 'plug', { 1: '+3V3', 2: 'GND' }));
+const C3 = board(part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3', 6: 'unconnected-(U1-IO2-Pad6)', 9: 'unconnected-(U1-IO5-Pad9)', 5: 'SENSE' }), part('R1', '10k', { 1: '+3V3', 2: 'SENSE' }), part('R2', '20k', { 1: 'SENSE', 2: 'GND' }), part('J1', 'plug', { 1: '+3V3', 2: 'GND' }));
 
 /** repos: { 'owner/repo': { path: bytes } }. -> the requests that reached GitHub */
 async function github(page, repos, releases = []) {
@@ -73,12 +73,13 @@ test('several files: the person chooses, a wrong choice is explained, and file n
   await github(page, { 'a/all': { [odd]: board(part('R1', '10k', { 1: 'A', 2: 'B' })), 'v2/good.kicad_pcb': C3, 'fw/one.elf': BLINK, 'fw/two.elf': BLINK, 'fw/<b>arm</b>.elf': OTHER } });
   await page.goto('/');
   await ask(page, 'a/all');
-  await expect(page.locator('#import-hw-file option')).toHaveText([/^v1\/<img src=x onerror=alert\(1\)>\.kicad_pcb \(/, /^v2\/good/, /^No board of my own/]);
+  await expect(page.locator('#import-hw-file option')).toHaveText([/^v2\/good/, /^v1\/<img src=x onerror=alert\(1\)>\.kicad_pcb \(1 kB, no ESP32-C3\)$/, /^No board of my own/]);
   await expect(page.locator('#import-fw-file option')).toHaveText([/^fw\/one\.elf/, /^fw\/two\.elf/, /^No program yet/]);
   await expect(page.locator('#import-found')).toHaveText('a/all, commit 0123456: 5 files');
   await page.getByText('1 program file cannot run here').click();
   await expect(page.locator('#import-notes li')).toHaveText('fw/<b>arm</b>.elf: This program is for another kind of processor, not the ESP32-C3');
   expect(await page.locator('#import img, #import b').count()).toBe(0);
+  await page.locator('#import-hw-file').selectOption(odd);
   await page.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(page.locator('#import-error')).toHaveText(/^<img src=x onerror=alert\(1\)>\.kicad_pcb: No ESP32-C3 was found on this board/);
   await page.locator('#import-hw-file').selectOption('v2/good.kicad_pcb');
@@ -116,7 +117,7 @@ test('what goes wrong is said in plain words', async ({ page }) => {
   await expect(error).toContainText('no public repository a/secret');
   await ask(page, 'a/empty');
   await expect(page.locator('#import-notes')).toContainText('No KiCad board (.kicad_pcb) was found.');
-  await expect(page.locator('#import-build')).toContainText('No Arduino, PlatformIO or ESP-IDF project was found either');
+  await expect(page.locator('#import-build')).toContainText('No Arduino, PlatformIO, ESP-IDF or ESPHome project was found either');
   await page.route('https://api.github.com/**', (route) => route.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-ratelimit-remaining, x-ratelimit-reset', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1798546083' }, body: '{}' }));
   await ask(page, 'a/empty');
   await expect(error).toContainText(/60 questions an hour.*download the repository from GitHub as a \.zip/);

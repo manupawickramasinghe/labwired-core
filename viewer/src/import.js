@@ -1,5 +1,5 @@
 // The part of the start page that brings in a whole project: from GitHub, a .zip or a folder.
-import { boardsIn, checkFirmware, firmwareIn, howToBuild, readProgram, sourcesIn } from './candidates.js';
+import { boardsIn, checkFirmware, esphomeIn, firmwareIn, howToBuild, readProgram, sourcesIn, withC3First } from './candidates.js';
 import { addressOf, downloads, nameOf, openRepository, pageOf, readAddress, readFile } from './github.js';
 import { circuitOfBoard } from './programs.js';
 
@@ -78,19 +78,22 @@ export function setUpImport(use) {
   }
   const pick = (source, path) => (path ? { path, place: placeOf(source, path), read: source.read } : undefined);
 
-  const options = (files, none) => [...files.map((f) => make('option', { value: f.path, textContent: `${f.path} (${size(f.size)})` })), make('option', { value: '', textContent: none })];
+  const options = (files, none) => [...files.map((f) => make('option', { value: f.path, textContent: `${f.path} (${size(f.size)}${f.c3 === false ? ', no ESP32-C3' : ''})` })), make('option', { value: '', textContent: none })];
 
   /** Look through the files, then go on if there is nothing to decide */
   async function choose(hw, fw, current, one) {
     [hardware, firmware] = [hw, fw];
     say('Looking through the files…');
-    const boards = hw ? boardsIn(hw.files, hw.path) : [];
+    let boards = hw ? boardsIn(hw.files, hw.path) : [];
     // in one shared repository the link leads to the board, so the program can be anywhere in it
     const path = one && !/\.(bin|elf)$/i.test(fw.path) ? undefined : fw.path;
     const found = firmwareIn(fw.files, path, boards);
-    const { good, bad, unchecked } = await checkFirmware(fw, found);
+    const [{ good, bad, unchecked }, looked] = await Promise.all([checkFirmware(fw, found), boards.length > 1 ? withC3First(hw, boards) : boards]);
     if (!current()) return;
-    if (boards.length === 1 && good.length === 1) return load(pick(hw, boards[0].path), pick(fw, good[0].path), current);
+    boards = looked;
+    // the only board that can run is no choice
+    const able = boards.every((b) => b.c3 !== undefined) ? boards.filter((b) => b.c3) : boards;
+    if (able.length === 1 && good.length === 1) return load(pick(hw, able[0].path), pick(fw, good[0].path), current);
     if (!hw?.place && !boards.length && good.length === 1) return load(undefined, pick(fw, good[0].path), current);
 
     const parts = [hw, ...(one ? [] : [fw])].filter(Boolean);
@@ -100,6 +103,7 @@ export function setUpImport(use) {
     $('import-found').replaceChildren(...parts.map((s) => make('p', {}, s.place ? link(pageOf(s.place, 'tree'), `${s.name}, commit ${s.place.commit.slice(0, 7)}`) : make('b', { textContent: s.name }), `: ${s.files.length} files`)));
     $('import-notes').replaceChildren(...[
       ...(hw && !boards.length ? ['No KiCad board (.kicad_pcb) was found.'] : []),
+      ...(boards.length && !able.length ? ['None of the boards has an ESP32-C3, and only boards with that chip can run for now.'] : []),
       ...(good.length ? [] : ['No ready-built ESP32-C3 program was found.']),
       ...(unchecked ? [`Only the ${found.length - unchecked} likeliest of ${found.length} program files were checked. To see others, import a link to their folder.`] : []),
       ...(parts.some((s) => s.cut) ? ['GitHub did not list all files, because there are too many. Import a link to the right folder instead.'] : []),
@@ -114,12 +118,13 @@ export function setUpImport(use) {
 
   /** There is no program to run, so say how to get one */
   async function help(source, path, current) {
-    const [project, ...others] = sourcesIn(source.files, path);
+    const [project, ...others] = [...sourcesIn(source.files, path), ...await esphomeIn(source, path)];
+    if (!current()) return;
     const place = source.place;
     // both answers are extras: without them the rest still helps
     const [ready, about] = await Promise.all([
       place ? downloads(place).catch(() => []) : [],
-      project?.about ? source.read(project.about, { most: 1e6 }).then((b) => new TextDecoder().decode(b)).catch(() => '') : '',
+      project?.text ?? (project?.about ? source.read(project.about, { most: 1e6 }).then((b) => new TextDecoder().decode(b)).catch(() => '') : ''),
     ]);
     if (!current()) return;
     const parts = [];
@@ -131,14 +136,14 @@ export function setUpImport(use) {
     }
     if (project) {
       const { commands, file, notes } = howToBuild(project, about, place && { url: `${pageOf({ ...place, commit: undefined })}.git`, folder: place.repo, commit: place.commit });
-      parts.push(make('h3', { textContent: `Source code for ${project.kind}${project.folder ? ` in ${project.folder}` : ''}` }),
+      parts.push(make('h3', { textContent: `Source code for ${project.kind}${project.folder || project.text ? ` in ${project.text ? project.about : project.folder}` : ''}` }),
         make('p', { textContent: 'This page cannot turn source code into a program. You can do that on your own computer, in a terminal on Linux, macOS or WSL. It runs the project\'s own build scripts, so do it only if you trust the project.' }),
         make('pre', { textContent: commands.join('\n'), tabIndex: 0 }),
         make('p', { textContent: `Then open this file below: ${file}` }),
         ...notes.map((t) => make('p', { className: 'hint', textContent: t })));
-      if (others.length) parts.push(make('p', { className: 'hint', textContent: `Other projects here: ${others.slice(0, SHOWN).map((p) => `${p.folder || 'top folder'} (${p.kind})`).join(', ')}${others.length > SHOWN ? ` and ${others.length - SHOWN} more` : ''}. For one of these, import a link to its folder.` }));
+      if (others.length) parts.push(make('p', { className: 'hint', textContent: `Other projects here: ${others.slice(0, SHOWN).map((p) => `${(p.text ? p.about : p.folder) || 'top folder'} (${p.kind})`).join(', ')}${others.length > SHOWN ? ` and ${others.length - SHOWN} more` : ''}. For one of these, import a link to its folder.` }));
     }
-    if (!project && !ready.length) parts.push(make('p', { textContent: 'No Arduino, PlatformIO or ESP-IDF project was found either. If you have the program as a file, open it below.' }));
+    if (!project && !ready.length) parts.push(make('p', { textContent: 'No Arduino, PlatformIO, ESP-IDF or ESPHome project was found either. If you have the program as a file, open it below.' }));
     parts.push(make('button', { type: 'button', textContent: 'Open the program file…', onclick: () => $('file').click() }));
     $('import-build').replaceChildren(...parts);
     missing = true;
