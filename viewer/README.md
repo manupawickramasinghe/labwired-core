@@ -73,11 +73,18 @@ R2 GPIO8 0 1meg
 
 | | Current at 3.3 V | From the ESP32-C3 datasheet v2.5 |
 |---|---|---|
-| Running | 28 mA | Table 5-8, 160 MHz, all peripherals on |
+| The processor runs | 28 mA | Table 5-8, 160 MHz, all peripherals on |
+| It waits for an interrupt (`wfi`) | 21 mA | Table 5-8, "CPU is idle" |
 | Wi-Fi burst, 1 ms | 335 mA more | Table 5-7, 802.11b at 21 dBm, the highest of all |
 | Below the reset voltage | 1 µA | Table 5-9, switched off |
 
-It is an estimate: the current does not follow what the program does, such as sleeping. The button stands in for the radio, which is not simulated.
+The current follows the program: the simulator counts for how long the processor ran and waited in each calculation step, and takes the average. A program that waits half of the time draws (28 + 21) / 2 = 24.5 mA. FreeRTOS lets the processor wait whenever no task has work, so an ESP-IDF or Arduino program that only sits in `delay()` draws about 21 mA.
+
+It is an estimate:
+
+- The simulator does not model light sleep, deep sleep or a changed processor clock, so they do not lower the current. The processor always runs at 160 MHz here.
+- The figures are for all peripherals switched on. What a program switches off makes no difference.
+- The button stands in for the radio, which is not simulated.
 
 **Too much voltage.** If the circuit puts more than 3.6 V or less than -0.3 V on the chip's supply or on a connected pin, a message above the board names the pin, the voltage and for how long. It stays until the program starts again. This also works for KiCad boards and for the ESPurna project.
 

@@ -32,6 +32,13 @@ supply_monitor:
     level6: { falling_v: 2.64, rising_v: 2.64 }
     level7: { falling_v: 2.51, rising_v: 2.51 }
   bor_level: level7
+  # ESP32-C3 datasheet v2.5. Table 5-8, Modem-sleep, all peripheral clocks enabled: "CPU is running" and
+  # "CPU is idle". Table 5-9: "Power off". The radio, light sleep and deep sleep are not modelled.
+  current:
+    active:
+      - { cpu_hz: 160000000, running_a: 0.028, waiting_a: 0.021 }
+      - { cpu_hz: 80000000, running_a: 0.022, waiting_a: 0.018 }
+    reset_a: 0.000001
 gpio_input_thresholds:
   vil: 0.25
   vih: 0.75

@@ -15,7 +15,7 @@ Two rules follow:
 | Firmware and nonlinear circuit side by side | Works. The ESPurna board agrees with ngspice within 1 % |
 | Accurate 3D boards from CAD | Works, seven boards |
 | Your own circuit, step 4 | Works in the viewer, as text and from a KiCad board file. The ESPurna board agrees with the hand-made circuit within 0.2 % |
-| The chip's current and its reset, step 1 | Works, with fixed currents: running, sending and off. Current that follows the program is still to come |
+| The chip's current and its reset, step 1 | Works. The current follows the processor: running, waiting or in reset. Sending is a button. Light sleep, deep sleep and other clock speeds are not simulated |
 | Real pins, step 2 | Drive strength and pull resistors work for the ESP32-C3. A warning above 3.6 V and below -0.3 V works in the viewer |
 | Everything else below | Not started |
 

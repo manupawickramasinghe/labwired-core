@@ -176,6 +176,11 @@ pub trait Cpu: Send {
     /// Exchange this CPU's World-node boot session (thread-local thunk state)
     /// with the thread's active slots. Only Arduino-ESP32 World nodes own one.
     fn swap_world_session(&mut self) {}
+    /// Cycles this CPU has spent waiting for an interrupt since it was made.
+    /// `None` on a core that does not count them.
+    fn waited_cycles(&self) -> Option<u64> {
+        None
+    }
     /// JIT engine counters for this CPU, if it ran a JIT that was created.
     /// Default `None` (interpreter-only CPUs / non-JIT builds). Lets generic
     /// `C: Cpu` callers — e.g. the CLI oracle loop — assert the compiled path
@@ -640,6 +645,9 @@ impl Cpu for Box<dyn Cpu> {
     }
     fn uses_elf_entry_point(&self) -> bool {
         (**self).uses_elf_entry_point()
+    }
+    fn waited_cycles(&self) -> Option<u64> {
+        (**self).waited_cycles()
     }
     fn try_apply_snapshot(&mut self, s: &snapshot::CpuSnapshot) -> SimResult<()> {
         (**self).try_apply_snapshot(s)

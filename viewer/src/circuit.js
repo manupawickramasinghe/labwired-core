@@ -12,8 +12,9 @@ const SUPPLY = /^\+?(3v3|3\.3v|v3v3|v33|vdd3v3)$/i;
 // each pin starts with. A pin of 20 mA is taken as twice the resistance, and one of 10 mA as four times.
 const PULL_OHMS = 45_000;
 const ohmsOf = (gpio) => ({ 2: 68, 3: 68, 4: 68, 5: 68, 18: 17, 19: 17 }[gpio] ?? 34);
-// Tables 5-7 to 5-9: 28 mA with the processor at 160 MHz and all peripherals on, 335 mA at most while the radio
-// sends, 1 uA when switched off. Taken as resistances at 3.3 V, so that an empty supply gives no current.
+// Table 5-7: 335 mA at most while the radio sends. Table 5-9: 1 uA when switched off. What the processor takes is in
+// configs/chips/esp32c3.yaml, and the simulator says how much it was in each step. All are taken as resistances at
+// 3.3 V, so that an empty supply gives no current.
 const AMPS = { run: 0.028, send: 0.335, off: 1e-6 };
 const RESET_VOLTS = 2.51; // supply_monitor in configs/chips/esp32c3.yaml
 const SEND_SECONDS = 0.001; // about one short frame at 1 Mbit/s
@@ -133,10 +134,17 @@ const pinParts = (gpio, node, rail) => [
 ];
 
 const ohms = (amps) => Number((3.3 / amps).toPrecision(4));
+/**
+ * Makes Rlw_run follow the current: 3.3 V / amps. The simulator can set a resistance by a power law, which it calls a
+ * photoresistor: ohms = r_ref_ohms * (input / reference_lux) ^ -gamma. With gamma 1, that is what is needed here.
+ */
+const FOLLOW = { lw_amps: { resistor: 'Rlw_run', r_ref_ohms: ohms(AMPS.run), reference_lux: AMPS.run, gamma: 1, min_lux: AMPS.off / 2, max_lux: 1 } };
 /** The chip as a load on its supply. Below the reset voltage it stops, so a weak supply recovers and it starts again */
 const chipParts = (rail) => [
   `Vlw_chip ${rail} lw_chip 0`,
-  `Slw_run lw_chip 0 ${rail} 0 vt=${RESET_VOLTS} vh=0.05 ron=${ohms(AMPS.run)} roff=${ohms(AMPS.off)}`,
+  `Slw_run lw_chip lw_run ${rail} 0 vt=${RESET_VOLTS} vh=0.05 ron=0.01 roff=1e9`,
+  `Rlw_run lw_run 0 ${ohms(AMPS.run)}`,
+  `Rlw_off lw_chip 0 ${ohms(AMPS.off)}`,
   `Slw_send lw_chip 0 lw_send ron=${ohms(AMPS.send)} roff=1e12`,
 ];
 
@@ -171,6 +179,7 @@ export function connectCircuit(text) {
     probes.lw_vdd = `v(${supply})`;
     parts.push(...chipParts(supply));
     inputs.lw_send = 'ui.lw_send.on';
+    inputs.lw_amps = 'board.chip.current_a';
   }
   for (const control of controls) inputs[control] = `ui.${control}.on`;
   if (!Object.keys(probes).length) probes.lw_first = `v(${nodes[0]})`; // the simulator wants at least one
@@ -187,7 +196,7 @@ export function connectCircuit(text) {
     step_ns: Math.round(Math.min(Math.max(step, 1e-6), 1e-4) * 1e9),
     inputs,
     outputs,
-    config: { netlist_text: [...lines, ...parts, '.end'].join('\n'), vdd: 3.3, substeps: 1, probes, trace: [...new Set([...seen.map(([kind, name]) => `${kind}(${name})`), ...limits.map(([node]) => `v(${node})`), ...(fed ? ['i(Vlw_chip)'] : [])])] },
+    config: { netlist_text: [...lines, ...parts, '.end'].join('\n'), vdd: 3.3, substeps: 1, ...(fed ? { photoresistors: FOLLOW } : {}), probes, trace: [...new Set([...seen.map(([kind, name]) => `${kind}(${name})`), ...limits.map(([node]) => `v(${node})`), ...(fed ? ['i(Vlw_chip)'] : [])])] },
   };
   const pin = [...pins.values()].find((node) => node !== '0') ?? nodes[0];
   const other = nodes.find((node) => node !== pin && node !== supply && !names.has(node));

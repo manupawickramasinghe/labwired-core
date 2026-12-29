@@ -2621,6 +2621,21 @@ impl<C: Cpu> Machine<C> {
         self.bus.supply.set_vdd(volts);
     }
 
+    /// Bring [`crate::power::ChipActivity`] up to date, for
+    /// `board.chip.current_a`. An error on a CPU that does not count the
+    /// cycles it waits: it would seem to run all the time.
+    pub(crate) fn note_activity(&mut self) -> SimResult<()> {
+        let Some(waiting) = self.cpu.waited_cycles() else {
+            return Err(SimulationError::NotImplemented(
+                "board.chip.current_a: this CPU model does not count waiting cycles".into(),
+            ));
+        };
+        let activity = &mut self.bus.supply.activity;
+        activity.total = self.total_cycles;
+        activity.waiting = waiting;
+        Ok(())
+    }
+
     /// Act on a release the supply supervisor has decided: restart the core
     /// through its reset vector (what `SYSRESETREQ` does) and let each
     /// peripheral record the reset cause.

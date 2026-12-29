@@ -394,6 +394,7 @@ pub fn load_basket(bus: &mut SystemBus, artifacts: BasketArtifacts) -> SimResult
             pdr_falling_v: 2.7,
             bor_levels: BTreeMap::new(),
             bor_level: None,
+            current: None,
         }));
         bus.supply.attach();
         for (address, name) in [

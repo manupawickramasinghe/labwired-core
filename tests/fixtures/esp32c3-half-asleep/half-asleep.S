@@ -4,7 +4,7 @@
  * A program without boot ROM or bootloader for the ESP32-C3 that waits for an
  * interrupt half of the time: every millisecond the system timer wakes it, and
  * it counts for 80,000 cycles, half a millisecond at 160 MHz. Used to check the
- * current of the chip (crates/core/tests/analog/chip_current.rs and
+ * current of the chip (crates/core/tests/analog/supply_chip_current.rs and
  * viewer/test-engine/current.test.js).
  *
  * Interrupts stay off in mstatus: wfi ends anyway, and no handler is needed.
