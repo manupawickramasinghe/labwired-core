@@ -113,3 +113,36 @@ test('a Wi-Fi burst on a weak supply resets the chip, and a capacitor cures it',
   await expect.poll(seconds, { timeout: 20_000 }).toBeGreaterThan(then + 0.03); // the burst takes 0.001 s
   await expect(page.locator('#chip-state')).toHaveText('Running.');
 });
+
+const pads = (nets) => Object.entries(nets).map(([n, net]) => `(pad "${n}" smd rect (at 0 0) (size 1 1) (layers "F.Cu") (net "${net}"))`).join(' ');
+const part = (ref, value, nets) => `(footprint "x:${value}" (layer "F.Cu") (at 0 0) (property "Reference" "${ref}") (property "Value" "${value}") ${pads(nets)})`;
+const board = (...parts) => ({ name: 'small.kicad_pcb', mimeType: '', buffer: Buffer.from(`(kicad_pcb (version 20260206) (title_block (title "Small board")) ${parts.join('\n')})`) });
+
+test('a KiCad board opens as a circuit, says what is missing, and runs', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#file').setInputFiles(board(
+    part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3', 5: 'SENSE', 12: 'LED_K' }),
+    part('R1', '10k', { 1: '+3V3', 2: 'SENSE' }), part('R2', '20k', { 1: 'SENSE', 2: 'GND' }),
+    part('R3', '330', { 1: '+3V3', 2: 'LED_A' }), part('D1', 'LED', { 1: 'LED_K', 2: 'LED_A' }),
+    part('J1', 'plug', { 1: '+3V3', 2: 'GND' }), part('U2', 'BME280', { 1: '+3V3', 2: 'GND' })));
+  const editor = page.locator('#circuit-editor');
+  await expect(editor).toBeVisible();
+  await expect(page.locator('#circuit-left-title')).toHaveText('2 parts of small.kicad_pcb not simulated');
+  await expect(page.locator('#circuit-left-list li')).toHaveText(['J1 plug: connector: add what is plugged in here', 'U2 BME280: type of part not known']);
+  await expect(page.getByLabel('Circuit', { exact: true })).toHaveValue(/\* pin GPIO3 = SENSE\n[\s\S]*R2 SENSE 0 20000/);
+  await page.getByRole('button', { name: 'Use this circuit' }).click();
+  await expect(page.locator('#project-name')).toHaveText('small.cir');
+  await page.getByRole('button', { name: 'Run' }).click();
+  const meter = page.getByRole('region', { name: 'Voltmeter 1' });
+  await expect(meter.getByLabel('Red lead').locator('option:checked')).toHaveText('SENSE (GPIO3)');
+  await expect(reads(page, 'Voltmeter 1')).toHaveText('2.200 V', { timeout: 30_000 });
+});
+
+test('a KiCad file that cannot be used says why', async ({ page }) => {
+  await page.goto('/');
+  const file = page.locator('#file');
+  await file.setInputFiles({ name: 'a.kicad_sch', mimeType: '', buffer: Buffer.from('(kicad_sch (version 1))') });
+  await expect(page.locator('#start-error')).toContainText('Open the board file (.kicad_pcb) instead');
+  await file.setInputFiles(board(part('R1', '10k', { 1: 'A', 2: 'B' })));
+  await expect(page.locator('#start-error')).toContainText('small.kicad_pcb: No ESP32-C3 was found on this board');
+});

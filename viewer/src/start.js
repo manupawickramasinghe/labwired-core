@@ -1,6 +1,6 @@
 // The start page, the settings, and the way from one project to another. The 3D part loads when it is needed.
 import catalog from '../../models3d/models.json';
-import { isCircuit, newCircuit, openProject, programs } from './programs.js';
+import { circuitOfBoard, isBoard, isCircuit, newCircuit, openProject, programs } from './programs.js';
 import { defaults, readSettings, saveSettings } from './settings.js';
 import './style.css';
 
@@ -27,7 +27,7 @@ const card = ({ href, onclick, picture, title, text, tags = [] }) => make(href ?
 
 $('cards').append(
   ...programs.map((p) => card({ href: `#/${p.id}`, picture: p.picture ?? pictureOf(p.board), title: p.title, text: p.summary, tags: p.tags })),
-  card({ onclick: () => useOwn({ circuit: newCircuit, ...own?.files }, !own?.files.circuit), title: 'Your own circuit', text: 'Write it as a SPICE circuit, or open one. The pins of the chip connect by name, and every wire can be measured.', tags: ['.cir', 'instruments'] }),
+  card({ onclick: () => useOwn({ circuit: newCircuit, ...own?.files }, !own?.files.circuit), title: 'Your own circuit', text: 'Write it as a SPICE circuit, or open one, or open a KiCad board. The pins of the chip connect by name, and every wire can be measured.', tags: ['.cir', '.kicad_pcb'] }),
   card({ onclick: () => $('file').click(), title: 'Your own firmware', text: 'Open an ESP32-C3 program from Arduino or ESP-IDF, or drop it here. It stays on this device.', tags: ['.bin', '.elf'] }),
 );
 $('boards').append(...catalog.models.map((m) => card({
@@ -71,14 +71,18 @@ async function open(list) {
   // a new program keeps the circuit that is open, and the other way round
   const files = location.hash === '#/own' && own ? { ...own.files } : {};
   let name;
+  let fromBoard = false;
   try {
     for (const file of list) {
       name = file.name;
-      if (isCircuit(name)) files.circuit = { name, text: await file.text() };
+      if (isBoard(name)) {
+        files.circuit = circuitOfBoard(name, await file.text());
+        fromBoard = true;
+      } else if (isCircuit(name)) files.circuit = { name, text: await file.text() };
       else files.firmware = { name, bytes: new Uint8Array(await file.arrayBuffer()) };
       openProject(files); // so that the message names the right file
     }
-    useOwn(files);
+    useOwn(files, fromBoard); // a board needs a look: what is not simulated, and what is plugged in
   } catch (error) {
     place.textContent = `${name}: ${error.message}`;
     place.hidden = false;
@@ -87,7 +91,11 @@ async function open(list) {
 
 // ---- the circuit as text ----
 function editCircuit() {
-  const { name, text } = own.files.circuit ?? newCircuit;
+  const { name, text, left = [], from } = own.files.circuit ?? newCircuit;
+  $('circuit-left').hidden = !left.length;
+  $('circuit-left').open = Boolean(left.length);
+  $('circuit-left-title').textContent = `${left.length} ${left.length === 1 ? 'part' : 'parts'} of ${from} not simulated`;
+  $('circuit-left-list').replaceChildren(...left.map((p) => make('li', {}, make('b', { textContent: p.ref }), ` ${p.value}: ${p.why}`)));
   $('circuit-name').textContent = name;
   $('circuit-text').value = text;
   $('circuit-error').hidden = true;
@@ -97,7 +105,7 @@ $('edit-circuit').addEventListener('click', editCircuit);
 $('add-circuit').addEventListener('click', () => useOwn({ ...(location.hash === '#/own' ? own?.files : {}), circuit: newCircuit }, true));
 $('circuit-use').addEventListener('click', () => {
   try {
-    useOwn({ ...own.files, circuit: { name: $('circuit-name').textContent, text: $('circuit-text').value } });
+    useOwn({ ...own.files, circuit: { ...own.files.circuit, name: $('circuit-name').textContent, text: $('circuit-text').value } });
     $('circuit-editor').close();
   } catch (error) {
     $('circuit-error').textContent = error.message;

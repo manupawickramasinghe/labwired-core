@@ -53,6 +53,12 @@ It is a SPICE circuit, one part a line. The page connects it to the chip:
 
 A pin drives through a resistance and takes its current from the supply node, so a weak supply sags. The resistance is worked out from the ESP32-C3 datasheet for the strength each pin starts with: 68 ohm for GPIO2 to 5, 17 ohm for GPIO18 and 19, and 34 ohm for the others. A program that sets another strength is not followed. The internal pull resistors are 45 kohm, the datasheet's typical value.
 
+**From a KiCad board.** Open the `.kicad_pcb` file of a board with an ESP32-C3. The page reads the parts, their values and what they are connected to, and turns them into such a circuit. The pins of the chip connect by themselves. The editor then lists the parts that are *not* simulated, with the reason, and you add what is plugged in from outside, such as `VMAINS LINE NEUTRAL SIN(0 325 50)`.
+
+It knows resistors, capacitors, coils, ferrite beads, fuses, push buttons, common diodes, LEDs and small transistors, and AMS1117, MCP1700, MCP6001, BAV199DW, ACS712, HLK-PM01 and SRD-05VDC. Anything else is left out and listed, never guessed. To teach it a part, add it to `src/kicad-parts.js`. Part models are typical values from datasheets, not the makers' own models. The tracks count as perfect wires.
+
+The ESPurna-H v2 board opened this way gives the same readings as the circuit drawn by hand, within 1 %. A test checks this with the board's real file and firmware.
+
 **The chip's own current** flows from the supply node too, so you can see whether a regulator, cable or capacitor is good enough. The ammeter calls it *The chip*. *Wi-Fi burst* adds what the radio takes while it sends. Try this circuit with an ESP-IDF or Arduino program: the burst resets the chip. Then add `C1 3V3 0 1000u ic=3.2`, and it survives.
 
 ```
@@ -101,6 +107,7 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/engine.worker.js` | Runs the chip off the page's own thread, at the chosen speed |
 | `src/programs.js` | The example, and files that people open |
 | `src/circuit.js` | Reads a circuit file and connects it to the chip's pins |
+| `src/kicad.js`, `src/kicad-parts.js`, `src/sexpr.js` | Turn a KiCad board into a circuit |
 | `src/firmware.js` | Tells what kind of file it is, or what to do instead |
 | `src/instruments.js` | The panel with the meters and the oscilloscope |
 | `src/supply.js` | What the supply does to the chip, in words |

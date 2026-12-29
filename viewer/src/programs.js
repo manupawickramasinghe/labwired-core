@@ -11,6 +11,8 @@ import espurnaSystem from '../projects/espurna-v2/system.yaml?raw';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
 import { EXAMPLE, connectCircuit } from './circuit.js';
 import { identify } from './firmware.js';
+import { circuitFromBoard } from './kicad-parts.js';
+import { readBoard } from './kicad.js';
 
 async function get(url) {
   const reply = await fetch(url);
@@ -98,6 +100,15 @@ export const programs = [
 
 /** Files that hold a circuit, not a program */
 export const isCircuit = (name) => /\.(cir|ckt|net|sp|spi|spice)$/i.test(name);
+export const isBoard = (name) => /\.kicad_(pcb|sch|pro)$/i.test(name);
+
+/** A KiCad board becomes a circuit that can be edited. left: the parts that are not simulated, and why */
+export function circuitOfBoard(name, text) {
+  const board = readBoard(text);
+  const { text: circuit, left, chip } = circuitFromBoard(board);
+  if (!chip) throw new Error('No ESP32-C3 was found on this board. For now, only boards with that chip can run.');
+  return { name: name.replace(/\.[^.]*$/, '.cir'), text: circuit, left, from: name };
+}
 export const newCircuit = { name: 'my-circuit.cir', text: EXAMPLE };
 
 /**

@@ -34,7 +34,7 @@
     <div id="boards"></div>
     <p class="hint">Free and open source. <a href="https://github.com/manupawickramasinghe/labwired-core">Source code</a>, <a href="https://github.com/manupawickramasinghe/labwired-core/blob/main/FORK.md">plan</a>. A simulation cannot show that a board is safe on mains voltage.</p>
   </main>
-  <input type="file" id="file" accept=".bin,.elf,.cir,.ckt,.net,.sp,.spi,.spice" multiple hidden aria-label="Program or circuit file">
+  <input type="file" id="file" accept=".bin,.elf,.cir,.ckt,.net,.sp,.spi,.spice,.kicad_pcb,.kicad_sch,.kicad_pro" multiple hidden aria-label="Program or circuit file">
 
   <div id="bench">
     <aside id="project" aria-label="Project">
@@ -107,6 +107,7 @@
   <dialog id="circuit-editor" aria-labelledby="circuit-name">
     <h2 id="circuit-name"></h2>
     <p class="hint">A SPICE circuit, one part a line. A node called <code>GPIO0</code> to <code>GPIO21</code> is that pin of the chip, <code>3V3</code> is its supply and <code>0</code> is ground. A 0 V source in a wire measures its current: <code>V2 a b 0</code>.</p>
+    <details id="circuit-left" hidden><summary id="circuit-left-title"></summary><ul id="circuit-left-list"></ul></details>
     <textarea id="circuit-text" spellcheck="false" autocapitalize="off" aria-label="Circuit"></textarea>
     <p id="circuit-error" role="alert" hidden></p>
     <div class="row"><button type="button" id="circuit-save">Save to a file</button><button type="button" id="circuit-cancel">Cancel</button><button type="button" id="circuit-use" class="main">Use this circuit</button></div>
