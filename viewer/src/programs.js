@@ -138,13 +138,14 @@ export const newCircuit = { name: 'my-circuit.cir', text: EXAMPLE };
 /**
  * A project from the visitor's own files. They stay in the browser.
  * firmware: { name, bytes }, circuit: { name, text }. One of them may be missing: without firmware, Blink runs.
+ * from: where the files came from, if not from this device
  */
-export function openProject({ firmware, circuit }) {
+export function openProject({ firmware, circuit }, from) {
   const kind = firmware && identify(firmware.bytes); // refuses programs for other chips
   const { system, circuit: around } = circuit ? connectCircuit(circuit.text, { restarts: kind === 'flash' }) : { system: 'name: opened-file\nchip: esp32c3\nexternal_devices: []\n' };
   const notes = [
     ...(circuit?.board?.problem ? [`Your board is not shown in 3D: ${circuit.board.problem}`] : []),
-    'Your files stay on this device.',
+    from ? `${from}. The address of this page opens the same files again.` : 'Your files stay on this device.',
     ...(firmware ? [] : ['The chip runs the Blink example, which switches GPIO8 on and off. Open your own program with "Open file".']),
     circuit
       ? 'Pins are connected to the circuit nodes with their names. Other pins are not connected.'

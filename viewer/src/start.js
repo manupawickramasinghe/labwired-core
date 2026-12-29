@@ -1,5 +1,7 @@
 // The start page, the settings, and the way from one project to another. The 3D part loads when it is needed.
 import catalog from '../../models3d/models.json';
+import { openFolder, openZip } from './files.js';
+import { setUpImport } from './import.js';
 import { circuitOfBoard, isBoard, isCircuit, newCircuit, openProject, programs } from './programs.js';
 import { defaults, readSettings, saveSettings } from './settings.js';
 import './style.css';
@@ -29,6 +31,7 @@ $('cards').append(
   ...programs.map((p) => card({ href: `#/${p.id}`, picture: p.picture ?? pictureOf(p.board), title: p.title, text: p.summary, tags: p.tags })),
   card({ onclick: () => useOwn({ circuit: newCircuit, ...own?.files }, !own?.files.circuit), title: 'Your own circuit', text: 'Write it as a SPICE circuit, or open one, or open a KiCad board. The pins of the chip connect by name, and every wire can be measured.', tags: ['.cir', '.kicad_pcb'] }),
   card({ onclick: () => $('file').click(), title: 'Your own firmware', text: 'Open an ESP32-C3 program from Arduino or ESP-IDF, or drop it here. It stays on this device.', tags: ['.bin', '.elf'] }),
+  card({ onclick: () => { $('import').scrollIntoView(); $('import-hw').focus({ preventScroll: true }); }, title: 'A project from GitHub', text: 'Bring in a KiCad board and its program from public repositories, a .zip or a folder.', tags: ['GitHub', '.zip'] }),
 );
 $('boards').append(...catalog.models.map((m) => card({
   href: `#/board/${m.id}`, picture: pictureOf(m.id), title: m.title, text: `${m.board_mm[0]} × ${m.board_mm[1]} mm`,
@@ -36,17 +39,26 @@ $('boards').append(...catalog.models.map((m) => card({
 })));
 
 // ---- which page ----
+function startPage() {
+  document.body.dataset.page = 'start';
+  document.title = 'LabWired: run real firmware on a 3D board';
+  bench?.leave();
+}
 async function show() {
   const id = location.hash.replace(/^#\/?/, '');
-  const known = programs.some((p) => p.id === id);
-  const boardId = catalog.models.find((m) => id === `board/${m.id}`)?.id;
-  if (!known && !boardId && !(id === 'own' && own)) {
-    if (id) history.replaceState(null, '', '#/');
-    document.body.dataset.page = 'start';
-    document.title = 'LabWired: run real firmware on a 3D board';
-    bench?.leave();
+  if (id.startsWith('import?') && own?.address !== location.hash) {
+    startPage();
+    importer.address(location.hash);
     return;
   }
+  const known = programs.some((p) => p.id === id);
+  const boardId = catalog.models.find((m) => id === `board/${m.id}`)?.id;
+  if (!known && !boardId && !((id === 'own' || own?.address === location.hash) && own)) {
+    if (id) history.replaceState(null, '', '#/');
+    startPage();
+    return;
+  }
+  importer.stop(); // the visitor has moved on
   document.body.dataset.page = 'bench';
   bench ??= await import('./main.js');
   bench.apply(settings);
@@ -57,22 +69,30 @@ async function show() {
 addEventListener('hashchange', show);
 
 /** Show a project made from the visitor's files. Throws if the files cannot be used */
-function useOwn(files, edit = false) {
-  own = openProject(files);
+function useOwn(files, edit = false, { address = '#/own', from } = {}) {
+  own = { ...openProject(files, from), address };
   $('program-error').hidden = $('start-error').hidden = true;
   if (edit) editCircuit();
-  if (location.hash === '#/own') show();
-  else location.hash = '#/own';
+  if (location.hash === address) show();
+  else if (document.body.dataset.page === 'start' && location.hash.startsWith('#/import')) location.replace(address); // the way back leads to the start page
+  else location.hash = address;
 }
+const importer = setUpImport((files, source) => useOwn(files, Boolean(files.circuit?.from), source));
+/** On the page of the visitor's own files, imported or not */
+const onOwn = () => own && ['#/own', own.address].includes(location.hash);
 
 async function open(list) {
   if (!list.length) return;
   const place = document.body.dataset.page === 'bench' ? $('program-error') : $('start-error');
   // a new program keeps the circuit that is open, and the other way round
-  const files = location.hash === '#/own' && own ? { ...own.files } : {};
+  const files = onOwn() ? { ...own.files } : {};
   let name;
   let fromBoard = false;
   try {
+    const zip = list.find((f) => /\.zip$/i.test(f.name));
+    if (zip) return importFiles(openZip(zip));
+    if (place === $('start-error')) files.circuit = await importer.board();
+    fromBoard = Boolean(files.circuit?.from) && place === $('start-error');
     for (const file of list) {
       name = file.name;
       if (isBoard(name)) {
@@ -84,10 +104,22 @@ async function open(list) {
     }
     useOwn(files, fromBoard); // a board needs a look: what is not simulated, and what is plugged in
   } catch (error) {
-    place.textContent = `${name}: ${error.message}`;
+    place.textContent = name ? `${name}: ${error.message}` : error.message;
     place.hidden = false;
   }
 }
+
+function importFiles(source) {
+  const working = importer.files(source); // before the page changes, because that stops an import
+  if (document.body.dataset.page === 'bench') location.hash = '#/';
+  return working;
+}
+$('import-folder').addEventListener('click', () => $('folder').click());
+$('import-zip').addEventListener('click', () => $('file').click());
+$('folder').addEventListener('change', (e) => {
+  if (e.target.files.length) importFiles(openFolder([...e.target.files]));
+  e.target.value = '';
+});
 
 // ---- the circuit as text ----
 function editCircuit() {
@@ -102,8 +134,9 @@ function editCircuit() {
   $('circuit-editor').showModal();
 }
 $('edit-circuit').addEventListener('click', editCircuit);
-$('add-circuit').addEventListener('click', () => useOwn({ ...(location.hash === '#/own' ? own?.files : {}), circuit: newCircuit }, true));
+$('add-circuit').addEventListener('click', () => useOwn({ ...(onOwn() ? own.files : {}), circuit: newCircuit }, true));
 $('circuit-use').addEventListener('click', () => {
+  if ($('circuit-text').value === own.files.circuit.text) return $('circuit-editor').close(); // an imported project keeps its address
   try {
     useOwn({ ...own.files, circuit: { ...own.files.circuit, name: $('circuit-name').textContent, text: $('circuit-text').value } });
     $('circuit-editor').close();

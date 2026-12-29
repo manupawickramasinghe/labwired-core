@@ -32,6 +32,22 @@ It has to be built for the ESP32-C3. ESP-IDF and Arduino programs start from Esp
 
 Without a circuit, only the chip is simulated. A pin that nothing drives reads low, so a button that needs an outside pull-up looks pressed, and the analog inputs give fixed values. The next section adds a circuit.
 
+## Importing a project from GitHub
+
+On the start page, under **Import from GitHub**, paste a link to a public repository with a KiCad board, and a second one if the program is somewhere else. `owner/repository` is enough, and a link to a branch, a folder or a file works too. If there is one board and one program for the ESP32-C3, they open by themselves. If there are more, you choose.
+
+![Choosing a board and a program from two repositories](docs/import.jpg)
+
+- **A program is recognised by its contents**, not by its name. If a repository holds what a PlatformIO or ESP-IDF build leaves behind, the page joins the bootloader, the partition table and the app into the one file that the chip needs.
+- **Source code is not compiled here.** The page says what kind of project it is and shows the commands that make the right file on your own computer, with ESP-IDF's Docker image, PlatformIO or arduino-cli. Then open that file, and the board that was found is kept. These commands run the project's own build scripts, so use them only for a project that you trust.
+- **Files of a release** are listed as links. GitHub does not let other pages read them, so you download and open them yourself.
+- **The address can be shared.** It names the files and their exact commit, such as `#/import?hw=owner/repo/board.kicad_pcb@<commit>&fw=…`, so it opens the same files later. If you change the circuit, it is your own project and has no such address.
+- **A `.zip` or a folder** from your computer works the same way, also for a private project. Nothing of it leaves your browser.
+
+What leaves your browser: requests to `api.github.com` for the list of files and releases, and to `raw.githubusercontent.com` for the files themselves. They name the repository and nothing about you, but GitHub sees your IP address, as when you visit its site. The page sends nothing else, and asks nothing before you press *Import* or open such an address.
+
+Limits: GitHub answers 60 questions an hour without an account, and an import takes two or three for each repository. An address that names the files takes none. Of many programs, only the 24 likeliest are looked into. Files kept in Git LFS, boards over 64 MB and private repositories have to come from your computer.
+
 ## Your own circuit
 
 Press **Your own circuit** on the start page, or open a `.cir`, `.ckt`, `.net`, `.sp`, `.spi` or `.spice` file. Open a circuit and a program together, or one after the other. *Edit circuit* changes the circuit as text, and saves it to a file.
@@ -113,7 +129,11 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/circuit.js` | Reads a circuit file and connects it to the chip's pins |
 | `src/kicad.js`, `src/kicad-parts.js`, `src/sexpr.js` | Turn a KiCad board into a circuit |
 | `src/kicad-shape.js`, `src/kicad-draw.js`, `src/kicad-model.js` | Turn a KiCad board into a 3D model |
-| `src/firmware.js` | Tells what kind of file it is, or what to do instead |
+| `src/firmware.js` | Tells what kind of file it is, or what to do instead. Joins the parts of a program |
+| `src/import.js` | The import on the start page |
+| `src/github.js` | Checks links and addresses, and gets files from public repositories |
+| `src/files.js` | The same for a `.zip` or a folder |
+| `src/candidates.js` | Finds the boards, the programs and the source code in a list of files |
 | `src/instruments.js` | The panel with the meters and the oscilloscope |
 | `src/supply.js` | What the supply does to the chip, in words |
 | `src/heat.js` | Where part temperatures settle, from their power |
