@@ -17,15 +17,16 @@ export class Waves {
     return this.samples.at(-1)?.t ?? 0;
   }
 
+  /** The samples of the last `seconds`, or null as long as there are not so many */
+  last(seconds) {
+    const first = this.samples.findIndex((s) => s.t > this.end - seconds);
+    return first > 0 && this.samples.length - first > 2 ? this.samples.slice(first) : null;
+  }
+
   /** Values over the last `seconds` between two leads. Without a second lead: against the board's ground */
   between(red, black, seconds = this.keep) {
-    const place = (name) => {
-      const i = this.channels.indexOf(name);
-      if (i === -1) throw new Error(`the circuit has no waveform "${name}"`);
-      return i;
-    };
-    const a = place(red);
-    const b = black ? place(black) : -1;
+    const a = this.#place(red);
+    const b = black ? this.#place(black) : -1;
     const first = Math.max(0, this.samples.findIndex((s) => s.t > this.end - seconds));
     const t = [];
     const v = [];
@@ -34,6 +35,24 @@ export class Waves {
       v.push(s.values[a] - (b === -1 ? 0 : s.values[b]));
     }
     return { t, v };
+  }
+
+  /** The average of f(value, value, ...) of these channels over the samples after `from`; null without samples. A channel null is ground */
+  average(channels, f, from = -Infinity) {
+    const [a, b, c] = channels.map((name) => (name === null ? -1 : this.#place(name)));
+    let sum = 0;
+    let count = 0;
+    for (let i = this.samples.length - 1; i >= 0 && this.samples[i].t > from; i--, count++) {
+      const { values } = this.samples[i];
+      sum += f(values[a] ?? 0, values[b] ?? 0, values[c] ?? 0);
+    }
+    return count ? sum / count : null;
+  }
+
+  #place(name) {
+    const i = this.channels.indexOf(name);
+    if (i === -1) throw new Error(`the circuit has no waveform "${name}"`);
+    return i;
   }
 }
 

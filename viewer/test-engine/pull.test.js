@@ -43,6 +43,12 @@ test('a pin with its pull-up on idles high, and a button takes it low', () => {
   assert.ok(volts(machine) > 3.2);
 });
 
+test('a pin that has no pull-up after a reset leaves a voltage divider alone', () => {
+  const divider = system(3).replace('Rleak pin 0 100meg', 'V5 five 0 5\n        R1 five pin 10k\n        R2 pin 0 10k');
+  const machine = new Machine(WasmSimulator, { system: divider, chip, firmware: read('examples/esp32c3-blinky/firmware/esp32c3_blinky.elf') }, [8]);
+  assert.ok(Math.abs(volts(machine) - 2.5) < 0.001);
+});
+
 test('the pull-up is gone once the firmware switches it off', () => {
   // the ESPurna program sets GPIO6 up as an input without a pull-up: its board has a resistor
   const machine = new Machine(WasmSimulator, {

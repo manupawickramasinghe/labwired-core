@@ -20,12 +20,25 @@ const DATE: u64 = 0xfc;
 /// GPIO25 exist in the separate 26-bit GPIO block but have no IO_MUX pad word.
 const PAD_COUNT: usize = 22;
 const PIN_CTRL_RESET: u32 = 0x07ff;
-const PAD_RESET: u32 = 0x0000_0b00;
+/// The descriptor's reset word, without its pull-up: the SVD gives every pad
+/// the same 0x0b00, but the datasheet does not (see [`PULLED_UP_AT_RESET`]).
+const PAD_RESET: u32 = 0x0000_0a00;
+/// Pads whose weak pull-up is on after a reset, ESP32-C3 datasheet v2.5,
+/// table 2-1 "Pin Overview": GPIO6 (MTCK, with the default eFuses), GPIO9,
+/// the flash pads GPIO12-17, and the UART pads GPIO20 and GPIO21.
+const PULLED_UP_AT_RESET: u32 = 1 << 6 | 1 << 9 | 0b11_1111 << 12 | 0b11 << 20;
 const DATE_RESET: u32 = 0x0200_6050;
 pub(crate) const FUN_WPD: u32 = 1 << 7;
 pub(crate) const FUN_WPU: u32 = 1 << 8;
 /// `FUN_IE` — the pad's input buffer enable, bit 9.
 pub(crate) const FUN_IE: u32 = 1 << 9;
+
+fn pads_at_reset() -> [u32; PAD_COUNT] {
+    std::array::from_fn(|pin| {
+        let pulled_up = PULLED_UP_AT_RESET >> pin & 1 != 0;
+        PAD_RESET | if pulled_up { FUN_WPU } else { 0 }
+    })
+}
 
 /// The behavioral model replaces the declarative peripheral, but debugger and
 /// inspect clients still need its original register contract. Keep the schema
@@ -55,11 +68,10 @@ impl Esp32c3IoMux {
     pub fn new() -> Self {
         Self {
             pin_ctrl: PIN_CTRL_RESET,
-            // Keep the descriptor's raw cold-reset state observable. In
-            // particular, FUN_WPU is already set at reset, so GPIO's electrical
-            // input view must see the raw pull-up directly rather than a
-            // simulator-only "written" activation convention.
-            pads: Arc::new(RwLock::new([PAD_RESET; PAD_COUNT])),
+            // The raw reset state is observable: some pads have FUN_WPU set
+            // already, and GPIO's electrical input view sees that bit directly
+            // rather than a simulator-only "written" activation convention.
+            pads: Arc::new(RwLock::new(pads_at_reset())),
             date: DATE_RESET,
         }
     }
@@ -283,10 +295,11 @@ chip: "../chips/esp32c3.yaml"
 
         assert_eq!(io_mux.read_u32(PIN_CTRL).unwrap(), PIN_CTRL_RESET);
         for pin in 0..22u64 {
+            let pulled_up = matches!(pin, 6 | 9 | 12..=17 | 20 | 21);
             assert_eq!(
                 io_mux.read_u32(GPIO0 + pin * 4).unwrap(),
-                0x0000_0b00,
-                "GPIO{pin} must retain the descriptor cold reset"
+                if pulled_up { 0x0b00 } else { 0x0a00 },
+                "GPIO{pin}: pull-up after reset as in datasheet table 2-1"
             );
         }
         for pin in 22..26u64 {
