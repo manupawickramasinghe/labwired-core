@@ -45,6 +45,11 @@ h1 { font-size: 19px; margin: 0; } h2 { font-size: 15px; margin: 18px 0 6px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 6px; }
 .tags i { font-style: normal; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); }
 #boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; } #boards .card { padding: 0 12px 12px; } #boards img { width: calc(100% + 24px); margin: 0 -12px 6px; aspect-ratio: 1; background: #3b434d; }
+#import { margin-top: 36px; scroll-margin-top: 16px; padding: 4px 20px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; } #start #import h2 { margin-top: 14px; }
+#import form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; } #import label { flex: 1 1 300px; min-width: 0; font-weight: 600; }
+#import input, #import select { display: block; width: 100%; margin-top: 4px; padding: 7px 10px; font: inherit; font-weight: 400; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+#import-status:empty { display: none; } #import-choice { margin-top: 10px; } #import :is(#import-found, #import-notes, #import-build) p { margin: 6px 0; } #import ul { margin: 6px 0; padding-left: 20px; font-size: 13px; overflow-wrap: anywhere; }
+#import h3 { font-size: 15px; margin: 16px 0 4px; overflow-wrap: anywhere; } #import pre { overflow: auto; margin: 8px 0; padding: 10px 14px; background: #10151a; color: #d5e6d8; border-radius: 6px; font: 13px/1.6 ui-monospace, monospace; }
 
 /* workbench */
 #bench { min-height: 0; display: grid; grid-template: "project stage instruments" minmax(0, 1fr) "project serial instruments" auto / auto minmax(0, 1fr) auto; }
