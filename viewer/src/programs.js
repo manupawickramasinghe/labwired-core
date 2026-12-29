@@ -8,6 +8,7 @@ import espurnaPicture from '../projects/espurna-v2/picture.jpg';
 import espurnaFlash from '../projects/espurna-v2/firmware.bin?url';
 import espurnaSystem from '../projects/espurna-v2/system.yaml?raw';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
+import { devicesOf, idOf, inputsOf, isDisplay, mayShow } from './board-devices.js';
 import { EXAMPLE, PINS, connectCircuit } from './circuit.js';
 import { identify } from './firmware.js';
 import { whyNoChip } from './kicad-chip.js';
@@ -15,6 +16,10 @@ import { circuitFromBoard, joinsOf } from './kicad-parts.js';
 import { readShape } from './kicad-shape.js';
 import { readBoard } from './kicad.js';
 import { partsOf } from './own-board.js';
+
+// LabWired's own descriptions of the sensors: what can be set on each
+const sensors = import.meta.glob('../../configs/devices/{bme280,bmp280,bme680,sht30,sht31,sht40,aht20,dht20,scd41,sgp40,sgp41,sps30,ens160,mpu6050,mpu9250,icm42688,icm20948,bmi160,bmi270,bno055,adxl345,bh1750,veml7700,tsl2591,vl53l0x,mlx90614,as5600,ds3231,tmp117}.yaml', { query: '?raw', import: 'default', eager: true });
+const withInputs = (circuit) => ({ ...circuit, devices: circuit.devices.map((d) => ({ ...d, inputs: isDisplay(d.type) ? [] : inputsOf(sensors[`../../configs/devices/${d.type}.yaml`]) })) });
 
 async function get(url) {
   const reply = await fetch(url);
@@ -111,9 +116,19 @@ export const isBoard = (name) => /\.kicad_(pcb|sch|pro)$/i.test(name);
 /** A KiCad board becomes a circuit that can be edited. left: the parts that are not simulated, and why */
 export function circuitOfBoard(name, text) {
   const board = readBoard(text);
-  const { text: circuit, left, chip, made, nodes, owners } = circuitFromBoard(board);
+  const simulated = circuitFromBoard(board);
+  const { chip, made, nodes, owners } = simulated;
   if (!chip) throw new Error(whyNoChip(board.parts));
-  return { name: name.replace(/\.[^.]*$/, '.cir'), text: circuit, left, from: name, copper: { file: text, nodes, owners, chip, joins: joinsOf(board.parts, left) }, board: boardOf(name, text, board, made, left.filter((p) => !p.fitted).map((p) => p.ref)) };
+  const { lines, left } = devicesOf(board, simulated);
+  const circuit = simulated.text.replace(/\.end$/, () => [...lines, '.end'].join('\n'));
+  return {
+    name: name.replace(/\.[^.]*$/, '.cir'),
+    text: circuit,
+    left,
+    from: name,
+    copper: { file: text, nodes, owners, chip, joins: joinsOf(board.parts, left) },
+    board: boardOf(name, text, board, made, left.filter((p) => !p.fitted).map((p) => p.ref)),
+  };
 }
 
 let opened = 0;
@@ -123,6 +138,7 @@ function boardOf(name, text, board, made, absent) {
     const shape = readShape(text);
     shape.parts = shape.parts.filter((p) => !absent.includes(p.ref));
     const { leds, warm, parts } = partsOf(board, made, shape.parts);
+    for (const part of board.parts.filter((p) => mayShow(p) && !absent.includes(p.ref))) parts[`display_${idOf(part)}`] = { name: `${part.ref} ${part.value}`, turn: part.at[2] };
     const mm = (v) => Number(v.toFixed(2));
     return {
       model: {
@@ -151,7 +167,8 @@ export const newCircuit = { name: 'my-circuit.cir', text: EXAMPLE };
  */
 export function openProject({ firmware, circuit }, from) {
   const kind = firmware && identify(firmware.bytes); // refuses programs for other chips
-  const { system, circuit: around, ...alone } = circuit ? connectCircuit(circuit.text, { restarts: kind === 'flash', leds: circuit.board?.leds, warm: circuit.board?.warm }) : bare;
+  const connecting = { restarts: kind === 'flash', leds: circuit?.board?.leds, warm: circuit?.board?.warm };
+  const { system, circuit: around, ...alone } = circuit ? connectCircuit(circuit.text, connecting) : bare;
   const notes = [
     ...(circuit?.board?.problem ? [`Your board is not shown in 3D: ${circuit.board.problem}`] : []),
     from ? `${from}. The address of this page opens the same files again.` : 'Your files stay on this device.',
@@ -168,9 +185,9 @@ export function openProject({ firmware, circuit }, from) {
     note: notes.join(' '),
     files: { firmware, circuit },
     system,
-    circuit: around,
+    circuit: around && withInputs(around),
     ...alone,
-    copper: circuit?.copper && { ...circuit.copper, text: circuit.text, restarts: kind === 'flash' },
+    copper: circuit?.copper && { ...circuit.copper, text: circuit.text, ...connecting },
     chip: c3,
     clockHz: 160_000_000,
     slowMotion: 200_000,

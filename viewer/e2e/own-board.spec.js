@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { board, ledColour, openBoard, part } from './helpers.js';
 
-const chip = part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3', 12: 'BLINK', 13: 'BOOT' }, { at: [-14, -8], size: 3 });
+const chip = part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3', 6: 'unconnected-(U1-IO2-Pad6)', 9: 'unconnected-(U1-IO5-Pad9)', 12: 'BLINK', 13: 'BOOT' }, { at: [-14, -8], size: 3 });
 
 test('LEDs light from the current through them, in their own colour', async ({ page }) => {
   const problems = [];

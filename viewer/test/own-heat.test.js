@@ -8,7 +8,7 @@ import { partsOf } from '../src/own-board.js';
 import { Waves } from '../src/waves.js';
 
 const part = (ref, value, footprint, nets) => `(footprint "x:${footprint}" (layer "F.Cu") (at 0 0) (property "Reference" "${ref}") (property "Value" "${value}") ${Object.entries(nets).map(([n, net]) => `(pad "${n}" smd rect (at 0 0) (size 1 1) (layers "F.Cu") (net "${net}"))`).join(' ')})`;
-const chip = part('U1', 'ESP32-C3 SuperMini', 'module', { 1: '+5V', 2: 'GND', 3: '+3V3', 14: 'OUT' });
+const chip = part('U1', 'ESP32-C3 SuperMini', 'module', { 1: '+5V', 2: 'GND', 3: '+3V3', 6: 'unconnected-(U1-IO2-Pad6)', 9: 'unconnected-(U1-IO5-Pad9)', 14: 'OUT' });
 const open = (...parts) => {
   const board = readBoard(`(kicad_pcb (version 20260206) ${[chip, ...parts].join(' ')})`);
   const { text, made } = circuitFromBoard(board);

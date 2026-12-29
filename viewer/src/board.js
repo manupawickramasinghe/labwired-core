@@ -48,6 +48,10 @@ export class Board {
     return Object.entries(this.model.parts).filter(([key]) => key.startsWith('button_')).map(([, part]) => part);
   }
 
+  get displays() {
+    return Object.entries(this.model.parts).filter(([key]) => key.startsWith('display_')).map(([key, part]) => ({ id: key.slice('display_'.length), ...part }));
+  }
+
   /** level: 0 to 1, for an LED that follows its simulated current and not a pin */
   setGlow(key, level) {
     this.#glow.set(key, level);

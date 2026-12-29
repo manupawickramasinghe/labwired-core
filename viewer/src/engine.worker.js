@@ -7,6 +7,9 @@ const WORK_MS = 12; // leave time to hear "pause"
 let engine, machine, program, gpios, speed, timer, last;
 let held = []; // [{ signal, until }]: pressed buttons, and the cycle at which each is let go
 let values = {}; // what the page set for good, such as the supply; it lasts through a restart
+let measured = new Map(); // 'component channel' -> { component, channel, value }; it lasts through a restart too
+let shown = new Map(); // display -> the generation of the picture that the page has
+let looked = 0;
 let id; // of the run that the page asked for last; replies carry it, so the page can ignore late ones
 
 async function load(message) {
@@ -18,6 +21,7 @@ async function load(message) {
   }
   if (message.id !== id) return; // another program was asked for meanwhile
   ({ program, gpios, values } = message);
+  measured = new Map((message.measured ?? []).map((m) => [`${m.component} ${m.channel}`, m]));
   restart();
 }
 
@@ -27,7 +31,22 @@ function restart() {
   held = [];
   machine = new Machine(engine.WasmSimulator, program, gpios);
   for (const [signal, value] of Object.entries(values)) machine.set(signal, value);
+  machine.measure([...measured.values()]);
+  shown = new Map((program.displays ?? []).map((name) => [name, null]));
   postMessage({ type: 'ready', id, waveforms: machine.waveforms });
+}
+
+const LOOK_MS = 100;
+/** The pictures that changed: [{ name, width, height, bytes }] */
+function pictures() {
+  if (!shown.size || performance.now() - looked < LOOK_MS) return [];
+  looked = performance.now();
+  return [...shown].flatMap(([name, generation]) => {
+    const picture = machine.display(name, generation);
+    if (!picture) return [];
+    shown.set(name, picture.generation);
+    return [{ name, ...picture }];
+  });
 }
 
 function tick() {
@@ -46,7 +65,7 @@ function tick() {
     for (const { signal } of held.filter((h) => h.until <= machine.cycles)) machine.set(signal, values[signal] ?? 0);
     held = held.filter((h) => h.until > machine.cycles);
   }
-  postMessage({ type: 'state', id, cycles: machine.cycles, text, levels, waves: machine.waves(), held: held.map((h) => h.signal), supply: machine.supply() });
+  postMessage({ type: 'state', id, cycles: machine.cycles, text, levels, waves: machine.waves(), held: held.map((h) => h.signal), pictures: pictures(), supply: machine.supply() });
 }
 
 function pause() {
@@ -75,6 +94,10 @@ onmessage = guarded(async ({ data }) => {
   if (data.type === 'set') {
     values[data.signal] = data.value;
     if (!held.some((h) => h.signal === data.signal)) machine?.set(data.signal, data.value);
+  }
+  if (data.type === 'measure') {
+    measured.set(`${data.component} ${data.channel}`, { component: data.component, channel: data.channel, value: data.value });
+    machine?.measure([measured.get(`${data.component} ${data.channel}`)]);
   }
   if (data.type === 'run') {
     speed = data.cyclesPerSecond;

@@ -10,6 +10,7 @@ const LIGHT = 0.00006; // of a bright LED on the parts around it
 export class BoardScene {
   #leds = new Map();
   #plungers = new Map(); // of the buttons, by the name of the part
+  #screens = new Map(); // the pictures on the displays, by the name of the device
   #heat = null; // colours by part while the heat view is on
   #plain = new Map(); // each mesh's own material meanwhile
   #painted = []; // the materials of the heat view
@@ -90,6 +91,11 @@ export class BoardScene {
       this.#plungers.set(name, { plunger, material: plunger.material, at: box.getCenter(new THREE.Vector3()), up: plunger.position.clone(), down: plunger.parent.worldToLocal(down), pressed: false });
     }
 
+    for (const { id, name, turn } of board.displays) {
+      const part = meshes.find((m) => m.userData.name === `${name}, part`);
+      if (part) this.#screens.set(id, { box: new THREE.Box3().setFromObject(part), side: part.userData.side, turn });
+    }
+
     const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
     this.controls.target.set(0, 0.001, 0);
     this.controls.maxDistance = Math.max(0.2, size.length() * 5);
@@ -121,6 +127,8 @@ export class BoardScene {
     this.#own = [];
     this.#leds.clear();
     this.#plungers.clear();
+    for (const { picture } of this.#screens.values()) picture?.material.map.dispose();
+    this.#screens.clear();
     this.model = null;
   }
 
@@ -136,6 +144,33 @@ export class BoardScene {
     glow.material.opacity = level;
     light.intensity = LIGHT * level;
     glow.visible = light.visible = level > 0 && !this.#heat; // the heat view shows heat only
+    this.draw();
+  }
+
+  /** Show what a display shows on its part. canvas: the picture, or null for none */
+  setPicture(id, canvas) {
+    const screen = this.#screens.get(id);
+    if (!screen) return;
+    if (!canvas) {
+      if (screen.picture) screen.picture.visible = false;
+      return this.draw();
+    }
+    if (!screen.picture) {
+      const { box, side, turn } = screen;
+      const size = box.getSize(new THREE.Vector3());
+      const [across, down] = Math.round(turn / 90) % 2 ? [size.z, size.x] : [size.x, size.z];
+      const width = 0.94 * Math.min(across, (down * canvas.width) / canvas.height);
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = 8;
+      screen.picture = new THREE.Mesh(new THREE.PlaneGeometry(width, (width * canvas.height) / canvas.width), new THREE.MeshBasicMaterial({ map, toneMapped: false }));
+      screen.picture.rotation.set((-side * Math.PI) / 2, 0, (side * turn * Math.PI) / 180, 'YXZ');
+      box.getCenter(screen.picture.position).y = side > 0 ? box.max.y + 0.00005 : box.min.y - 0.00005;
+      this.#own.push(screen.picture);
+      this.scene.add(screen.picture);
+    }
+    screen.picture.visible = !this.#heat;
+    screen.picture.material.map.needsUpdate = true;
     this.draw();
   }
 
@@ -174,6 +209,7 @@ export class BoardScene {
         mesh.material = own.find(([start]) => mesh.userData.name.startsWith(start))?.[1] ?? grey;
       }
     }
+    for (const { picture } of this.#screens.values()) if (picture) picture.visible = !colours;
     for (const [key, { level }] of this.#leds) this.setLed(key, level);
     this.draw();
   }

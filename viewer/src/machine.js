@@ -1,6 +1,8 @@
 // One simulated chip: run it for a while, then see what it printed and what its pins do.
 import { plain } from './plain.js';
+import { UsbText } from './serial.js';
 
+const USB_CYCLES = 8_000_000; // 50 ms between two looks at the USB port
 const LEVEL = { 0: 0, 1: 1 }; // "z" (not driven) and "x" (two drivers disagree) have no level
 
 export class Machine {
@@ -9,6 +11,8 @@ export class Machine {
   #cursor = 0;
   #waveCursor = 0;
   #decoder = new TextDecoder();
+  #usb = new UsbText();
+  #usbAt = 0;
   cycles = 0;
 
   /**
@@ -31,6 +35,19 @@ export class Machine {
   /** Tell the circuit something from outside, such as a pressed button */
   set(signal, value) {
     this.#sim.set_cosim_signal(signal, value);
+  }
+
+  /** Measured values, such as the temperature at a sensor: [{ component, channel, value }] */
+  measure(values) {
+    if (values.length) this.#sim.set_inputs(values);
+  }
+
+  /** What a display shows, { width, height, bytes, generation }, or null if that has not changed since `generation` */
+  display(id, generation) {
+    const now = plain(this.#sim.get_display(id, false))?.meta.generation;
+    if (!now || now === generation) return null;
+    const { width, height, bytes } = plain(this.#sim.get_display(id, true));
+    return { width, height, bytes, generation: now };
   }
 
   /** { routed, vdd_volts, held_in_reset, brown_out_resets, power_on_resets, reset_volts, ... }; routed is false without a circuit that feeds the chip */
@@ -57,7 +74,16 @@ export class Machine {
     this.#cursor = seen.cursor;
     const levels = {};
     for (const edge of seen.edges) levels[this.#gpios[edge.ch]] = LEVEL[edge.state] ?? null;
-    return { text: this.#decoder.decode(this.#sim.drain_uart_output(), { stream: true }), levels };
+    return { text: this.#text(), levels };
+  }
+
+  /** From UART0, and what the program says on the USB port only */
+  #text() {
+    const text = this.#decoder.decode(this.#sim.drain_uart_output(), { stream: true });
+    this.#usb.uart(text);
+    if (this.cycles - this.#usbAt < USB_CYCLES) return text;
+    this.#usbAt = this.cycles;
+    return text + this.#usb.read(new TextDecoder().decode(this.#sim.unheard_console_output()));
   }
 
   free() {
