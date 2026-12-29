@@ -1,0 +1,48 @@
+// Finding the ESP32-C3 on real boards, and which of its pins is behind which pad.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { circuitFromBoard } from '../src/kicad-parts.js';
+import { readBoard } from '../src/kicad.js';
+
+/** pads: { 1: 'GND', 2: ['OUT', 'its name'] } */
+const part = (ref, value, footprint, pads) => `(footprint "lib:${footprint}" (layer "F.Cu") (at 0 0) (property "Reference" "${ref}") (property "Value" "${value}")
+  ${Object.entries(pads).map(([n, net]) => `(pad "${n}" smd rect (at 0 0) (size 1 1) (layers "F.Cu") ${[net].flat()[0] ? `(net "${[net].flat()[0]}")` : ''} ${Array.isArray(net) ? `(pinfunction "${net[1]}")` : ''})`).join('\n')})`;
+const board = (...parts) => readBoard(`(kicad_pcb (version 20260206) ${parts.join('\n')})`);
+/** Every net of the chip gets a resistor to ground, so that each known pin counts. -> { pin: net } */
+function pinsOf(chip, options) {
+  const nets = [...new Set(board(chip).parts[0].pads.map((p) => p.net))].filter((n) => n && n !== 'GND' && !n.startsWith('unconnected-'));
+  const { text } = circuitFromBoard(board(chip, ...nets.map((net, i) => part(`R${i + 1}`, '1k', 'R', { 1: net, 2: 'GND' }))), options);
+  return Object.fromEntries([...text.matchAll(/^\* pin (\S+) = (\S+)$/gm)].map(([, pin, net]) => [pin, net]));
+}
+/** A chip whose pads 1 to n lie on nets P1, P2..., except those of the supply and ground */
+const numbered = (value, footprint, n, supply, ground) => part('U1', value, footprint, Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, ground.includes(i + 1) ? 'GND' : supply.includes(i + 1) ? '+3V3' : `P${i + 1}`])));
+const gpios = (text) => Object.fromEntries(text.split(' ').map((s) => s.split('=')).map(([gpio, pad]) => [`GPIO${gpio}`, `P${pad}`]));
+
+test('a board without pin names: the numbers of the pads, as in the datasheets', () => {
+  // GPIO = pad, copied by hand from the documents that kicad-chip.js names, in the order of the GPIOs
+  for (const [chip, wanted] of [
+    [numbered('XIAO ESP32C3', 'XIAO-ESP32-C3-SMD', 14, [12], [13]), '2=1 3=2 4=3 5=4 6=5 7=6 8=9 9=10 10=11 20=8 21=7'],
+    [numbered('ESP32-C3-WROOM-02-N4', 'ESP32-C3-WROOM-02', 19, [1], [9, 19]), '0=18 1=17 2=16 3=15 4=3 5=4 6=5 7=6 8=7 9=8 10=10 18=13 19=14 20=11 21=12'],
+    [numbered('ESP32-C3-MINI-1U-H4', 'ESP32-C3-MINI-1U', 53, [3], [1, 2, 11, 14, 36, 53]), '0=12 1=13 2=5 3=6 4=18 5=19 6=20 7=21 8=22 9=23 10=16 18=26 19=27 20=30 21=31'],
+    [numbered('ESP32-C3FH4', 'QFN-32-1EP_5x5mm_P0.5mm', 33, [2, 3, 11, 17], [33]), '0=4 1=5 2=6 3=8 4=9 5=10 6=12 7=13 8=14 9=15 10=16 18=25 19=26 20=27 21=28'],
+  ]) assert.deepEqual(pinsOf(chip), { ...gpios(wanted), '3V3': '+3V3' }, chip.slice(0, 80));
+});
+
+test('numbers do not count where they are not certain', () => {
+  const none = (chip) => assert.deepEqual(pinsOf(chip), {}, chip.slice(0, 90));
+  none(numbered('ESP32-C3-WROOM-02', 'ESP32-C3-WROOM-02', 19, [12], [10])); // ground is not where the datasheet has it
+  none(numbered('XIAO ESP32C3', 'XIAO', 14, [], [12, 13])); // the 3.3 V pad on ground
+  none(numbered('ESP32-C3-DevKitM-1', 'devkit', 30, [2], [1, 30])); // another board, with its own numbers
+  none(numbered('ESP32-C3', 'my-module', 19, [1], [9, 19]));
+  // a board that names one GPIO is taken at its word for all of them
+  const named = part('U1', 'ESP32-C3-WROOM-02', 'ESP32-C3-WROOM-02', { 1: '+3V3', 3: 'A', 4: ['B', 'IO5'], 9: 'GND' });
+  assert.deepEqual(pinsOf(named), { GPIO5: 'B' });
+});
+
+test('names of pins as the makers write them', () => {
+  const xiao = part('U1', 'Seeed XIAO ESP32-C3', 'x', { 1: ['A', 'D0'], 5: ['B', 'PA8_A4_D4_SDA'], 7: ['C', 'D6/TX'], 11: ['D', 'D10'], 12: ['+3V3', '3V3_OUT'], 13: ['GND', 'GND'] });
+  assert.deepEqual(pinsOf(xiao), { GPIO2: 'A', GPIO6: 'B', GPIO21: 'C', GPIO10: 'D', '3V3': '+3V3' });
+  const bare = part('U1', 'ESP32-C3', 'QFN-32', { 4: ['A', 'XTAL_32K_P'], 9: ['B', 'MTMS'], 13: ['C', 'MTDO'], 14: ['D', 'IO_8'], 17: ['+3V3', 'VDD3P3_CPU'], 23: ['E', 'GPIO16'], 27: ['F', 'U0RXD'] });
+  assert.deepEqual(pinsOf(bare), { GPIO0: 'A', GPIO4: 'B', GPIO7: 'C', GPIO8: 'D', GPIO20: 'F', '3V3': '+3V3' }); // GPIO16 belongs to the flash
+  assert.deepEqual(pinsOf(part('U1', 'ESP32-C3-DevKit', 'x', { 1: ['A', 'D4'], 2: 'GND' })), {}); // D4 only means something on a XIAO
+});
