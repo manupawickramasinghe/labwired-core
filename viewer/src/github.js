@@ -137,9 +137,11 @@ export async function openRepository(link) {
   return { name: nameOf(place), place, path, ...found, read: (file, limits) => readFile({ ...place, path: file }, limits) };
 }
 
-/** Programs that the authors offer as a download. This page cannot fetch those: GitHub lets other pages read only the files in a repository */
+/** What the authors offer as a download with their latest release that has a program, or else a .zip. This page cannot fetch those: GitHub lets other pages read only the files in a repository */
 export async function downloads(place) {
   const releases = await (await api(place, 'releases?per_page=5')).json();
-  return releases.flatMap((r) => r.assets).filter((a) => /\.(bin|elf|zip)$/i.test(a.name) && a.browser_download_url.startsWith('https://github.com/'))
-    .map((a) => ({ name: a.name, url: a.browser_download_url }));
+  const from = (kind) => releases.map((r) => r.assets.filter((a) => kind.test(a.name) && a.browser_download_url.startsWith('https://github.com/'))).find((a) => a.length) ?? [];
+  const programs = from(/\.(bin|elf)$/i);
+  return (programs.length ? programs : from(/\.zip$/i)).map((a) => ({ name: a.name, url: a.browser_download_url }))
+    .sort((a, b) => /c3|merged|factory/i.test(b.name) - /c3|merged|factory/i.test(a.name));
 }

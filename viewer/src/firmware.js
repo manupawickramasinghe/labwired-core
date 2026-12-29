@@ -19,6 +19,28 @@ function find(bytes, mark) {
   return -1;
 }
 
+const isImage = (bytes) => bytes[0] === 0xe9 && (bytes[12] | (bytes[13] << 8)) === C3;
+
+/** An ESP32-C3 app without its bootloader and partition table */
+export const isAppOnly = (bytes) => isImage(bytes) && has(bytes, 0x20, APP_MARK) && !has(bytes, PARTITIONS_AT, [0xaa, 0x50]);
+
+/** The three files that a build leaves, put where the chip expects them */
+export function merge(bootloader, table, app) {
+  if (!isImage(bootloader) || bootloader.length > PARTITIONS_AT || !has(table, 0, [0xaa, 0x50])) throw new Error('The bootloader or the partition table next to this program is not for an ESP32-C3.');
+  let at = APP_AT;
+  for (let i = 0; has(table, i, [0xaa, 0x50]); i += 32) {
+    if (table[i + 2] !== 0) continue; // not a place for an app
+    at = new DataView(table.buffer, table.byteOffset).getUint32(i + 4, true);
+    break;
+  }
+  if (at < APP_AT || at + app.length > MAX_BYTES) throw new Error('The partition table next to this program does not fit it.');
+  const flash = new Uint8Array(at + app.length).fill(0xff);
+  flash.set(bootloader);
+  flash.set(table, PARTITIONS_AT);
+  flash.set(app, at);
+  return flash;
+}
+
 /** -> 'flash' (a merged flash image) or 'elf' (a program without an operating system). Throws with what to do instead. */
 export function identify(bytes) {
   if (bytes.length > MAX_BYTES) throw new Error('This file is larger than 16 MB, the most an ESP32-C3 can hold.');

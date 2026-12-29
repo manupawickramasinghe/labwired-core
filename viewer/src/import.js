@@ -1,10 +1,8 @@
 // The part of the start page that brings in a whole project: from GitHub, a .zip or a folder.
-import { boardsIn, checkFirmware, firmwareIn, howToBuild, sourcesIn } from './candidates.js';
-import { identify } from './firmware.js';
+import { boardsIn, checkFirmware, firmwareIn, howToBuild, readProgram, sourcesIn } from './candidates.js';
 import { addressOf, downloads, nameOf, openRepository, pageOf, readAddress, readFile } from './github.js';
 import { circuitOfBoard } from './programs.js';
 
-const FIRMWARE_MOST = 16 * 1024 * 1024;
 const SHOWN = 8; // of a long list
 const $ = (id) => document.getElementById(id);
 const fileName = (path) => path.split('/').at(-1);
@@ -60,29 +58,25 @@ export function setUpImport(use) {
 
   // a problem with one file has to say which one
   const named = (f, action) => action().catch((error) => { throw new Error(`${fileName(f.path)}: ${error.message}`); });
-  const circuitFrom = (hw) => named(hw, async () => circuitOfBoard(fileName(hw.path), new TextDecoder().decode(await hw.read())));
+  const circuitFrom = (hw) => named(hw, async () => circuitOfBoard(fileName(hw.path), new TextDecoder().decode(await hw.read(hw.path))));
   const waiting = () => (missing ? pick(hardware, $('import-hw-file').value) : undefined);
 
-  /** hw, fw: { path, read(limits), place }, or undefined */
+  /** hw, fw: { path, place, read(path, limits) }, or undefined */
   async function load(hw, fw, current) {
     say(`Getting ${[hw, fw].filter(Boolean).map((f) => fileName(f.path)).join(' and ')}…`);
     const [circuit, program] = await Promise.all([
       hw ? circuitFrom(hw) : kept,
-      fw && named(fw, async () => {
-        const bytes = await fw.read({ most: FIRMWARE_MOST });
-        identify(bytes); // refuses what cannot run
-        return { name: fileName(fw.path), bytes };
-      }),
+      fw && named(fw, () => readProgram(fw)),
     ]);
     if (!current()) return;
-    const files = { ...(circuit && { circuit }), ...(program && { firmware: program }) };
+    const files = { ...(circuit && { circuit }), ...(program && { firmware: { name: fileName(fw.path), bytes: program.bytes } }) };
     const places = { hw: hw?.place, fw: fw?.place };
     // an address can only bring back what is on GitHub
     const all = (hw ? hw.place : !kept) && (!fw || fw.place);
-    use(files, { address: all ? addressOf(places) : undefined, from: [...said('Board', places.hw), ...said('Program', places.fw)].join('. ') });
+    use(files, { address: all ? addressOf(places) : undefined, from: [...said('Board', places.hw), ...said(program?.merged ? 'Program, joined with the bootloader and partition table next to it,' : 'Program', places.fw)].join('. ') });
     say('');
   }
-  const pick = (source, path) => (path ? { path, place: placeOf(source, path), read: (limits) => source.read(path, limits) } : undefined);
+  const pick = (source, path) => (path ? { path, place: placeOf(source, path), read: source.read } : undefined);
 
   const options = (files, none) => [...files.map((f) => make('option', { value: f.path, textContent: `${f.path} (${size(f.size)})` })), make('option', { value: '', textContent: none })];
 
@@ -130,9 +124,8 @@ export function setUpImport(use) {
     if (!current()) return;
     const parts = [];
     if (ready.length) {
-      ready.sort((a, b) => /c3/i.test(b.name) - /c3/i.test(a.name));
-      parts.push(make('h3', { textContent: 'Ready-built files to download' }),
-        make('p', { textContent: 'The authors offer these with their releases. GitHub does not let this page fetch them, so download the one for the ESP32-C3, then open it below.' }),
+      parts.push(make('h3', { textContent: 'Files from the latest release' }),
+        make('p', { textContent: 'If there is a program for the ESP32-C3 among these, download it, then open it below. GitHub does not let this page fetch it for you.' }),
         list(ready.slice(0, SHOWN).map((a) => link(a.url, a.name))));
       if (ready.length > SHOWN) parts.push(make('p', {}, link(`${pageOf({ ...place, commit: undefined })}/releases`, `All ${ready.length} files`)));
     }
@@ -186,7 +179,7 @@ export function setUpImport(use) {
       clear();
       return step('Getting the files from GitHub…', async (current) => {
         const { hw, fw } = readAddress(hash);
-        const at = (place) => place && { path: place.path, place, read: (limits) => readFile(place, limits) };
+        const at = (place) => place && { path: place.path, place, read: (path, limits) => readFile({ ...place, path }, limits) };
         await load(at(hw), at(fw), current);
       });
     },

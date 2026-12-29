@@ -1,9 +1,10 @@
 // Which files of a project can be opened here: boards, ready-built programs, and the source code of programs.
-import { identify } from './firmware.js';
+import { identify, isAppOnly, merge } from './firmware.js';
 
 const CHECKED = 24; // programs to look into, because a repository can hold hundreds of .bin files
 const FIRMWARE_MOST = 16 * 1024 * 1024;
 const START = 0x10001; // enough of a flash image to tell what it is
+const START_ELF = 1024 * 1024; // and of an .elf
 
 const folderOf = (path) => path.slice(0, path.lastIndexOf('/') + 1);
 const inside = (files, path) => files.filter((f) => !path || f.path === path || f.path.startsWith(`${path}/`));
@@ -29,24 +30,43 @@ export function boardsIn(files, path) {
 const COMMON = new Set(['bin', 'elf', 'board', 'boards', 'pcb', 'kicad', 'hardware', 'firmware', 'esp32', 'esp', 'the', 'main', 'src', 'project', 'projects', 'build']);
 const words = (text) => new Set(text.toLowerCase().split(/[^a-z\d]+/).filter((w) => w.length > 2 && !COMMON.has(w)));
 
+const PART = /(^|\/)(bootloader|partitions?|partition-table|boot_app0|ota_data_initial|spiffs|littlefs)\.(bin|elf)$|(^|\/)CMakeFiles\//i;
+
 /** The likeliest first: names shared with the board, then this chip, then whole flash images */
 export function firmwareIn(files, path, boards = []) {
   const known = words(boards.map((b) => b.path).join(' '));
   const score = ({ path: p }) => 3 * [...words(p)].filter((w) => known.has(w)).length
     + (/c3/i.test(p) ? 2 : 0) + (/merged|factory|flash/i.test(p) ? 1 : 0)
-    - (/bootloader|partition|boot_app|ota_data|spiffs|littlefs/i.test(p) ? 9 : 0)
     - (/esp8266|esp32-?(s\d|c[25-9]|h\d|p\d)|stm32|rp2040|nrf5|avr/i.test(p) ? 4 : 0) - (/(^|\/)(tests?|fixtures)\//i.test(p) ? 1 : 0);
-  return near(files, path, (f) => /\.(bin|elf)$/i.test(f.path)).map((f) => ({ ...f, score: score(f) })).sort((a, b) => b.score - a.score || byPath(a, b));
+  return near(files, path, (f) => /\.(bin|elf)$/i.test(f.path) && !PART.test(f.path)).map((f) => ({ ...f, score: score(f) })).sort((a, b) => b.score - a.score || byPath(a, b));
+}
+
+/** Where PlatformIO and ESP-IDF leave the bootloader and the partition table that belong to an app */
+const besides = (path) => [['bootloader.bin', 'partitions.bin'], ['bootloader/bootloader.bin', 'partition_table/partition-table.bin']].map((names) => names.map((n) => folderOf(path) + n));
+
+/** A program that can run, if need be put together from the files next to it. -> { bytes, merged } */
+export async function readProgram({ path, read }) {
+  const bytes = await read(path, { most: FIRMWARE_MOST });
+  if (isAppOnly(bytes)) {
+    for (const names of besides(path)) {
+      const parts = await Promise.all(names.map((n) => read(n, { most: START }))).catch(() => null);
+      if (parts) return { bytes: merge(...parts, bytes), merged: true };
+    }
+  }
+  identify(bytes); // refuses what cannot run
+  return { bytes, merged: false };
 }
 
 /** Look into the files, because a name says nothing sure. -> { good, bad: [{ path, why }], unchecked } */
 export async function checkFirmware(source, list) {
   const some = list.slice(0, CHECKED);
+  const has = new Set(source.files.map((f) => f.path));
   const results = await Promise.all(some.map(async (f) => {
     try {
       if (f.size > FIRMWARE_MOST) throw new Error('This file is larger than 16 MB, the most an ESP32-C3 can hold.');
-      // the mark of an .elf that lacks its bootloader can be anywhere in it
-      if (identify(await source.read(f.path, { only: START })) === 'elf') identify(await source.read(f.path, { most: FIRMWARE_MOST }));
+      const start = await source.read(f.path, { only: START });
+      if (isAppOnly(start) && besides(f.path).some((names) => names.every((n) => has.has(n)))) return f;
+      if (identify(start) === 'elf') identify(await source.read(f.path, { only: START_ELF }));
       return f;
     } catch (error) {
       return { ...f, why: error.message };
