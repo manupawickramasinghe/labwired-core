@@ -4,11 +4,7 @@ name: Rust Core CI
 # Post-merge backstops (core-integrity, scheduler-observable lanes, runner-image
 # smoke, core-full) and the main-branch cache warm run in core-nightly.yml.
 on:
-  # Nightly on main (owner decision 2026-12-20). The one required PR check is
-  # fast-gate.yml; fmt-autofix.yml still formats PR branches.
-  schedule:
-    - cron: "30 2 * * *"
-  workflow_dispatch:
+  workflow_dispatch: # by hand only in this fork: see "Continuous integration" in FORK.md
 
 concurrency:
   group: core-ci-${{ github.event.pull_request.number || github.ref }}

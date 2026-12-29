@@ -2,26 +2,7 @@
 name: fork-engine
 
 on:
-  pull_request:
-    paths: &engine
-      - 'crates/core/**'
-      - 'crates/config/**'
-      - 'crates/loader/**'
-      - 'crates/gdbstub/**'
-      - 'crates/wasm/**'
-      - 'configs/**'
-      - 'Cargo.*'
-      - 'viewer/build-engine.sh'
-      - 'viewer/test-engine/**'
-      - 'viewer/projects/**'
-      - 'viewer/src/machine.js'
-      - 'viewer/src/waves.js'
-      - 'viewer/src/plain.js'
-      - '.github/workflows/fork-engine.yml'
-  push:
-    branches: [main]
-    paths: *engine
-  workflow_dispatch:
+  workflow_dispatch: # by hand only: see "Continuous integration" in FORK.md
 
 permissions:
   contents: read

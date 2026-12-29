@@ -9,9 +9,7 @@
 name: fast-gate
 
 on:
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
+  workflow_dispatch: # by hand only in this fork: see "Continuous integration" in FORK.md
 
 permissions:
   contents: read
