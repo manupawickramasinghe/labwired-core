@@ -30,17 +30,18 @@ test('the ACS712 noise shows up in the reading by the amount calculated by hand'
       esp32c3_drom: read('crates/core/roms/esp32c3/esp32c3_drom.bin'),
     },
   }, [10]);
-  /** Run until the firmware has measured for another 200 ms: -> { amps, mean (mV), volts: { signal: [samples] } } */
+  /** Run until the firmware has measured for another 200 ms: -> { amps, relay, mean: mV at GPIO4, sensor, pin: mV RMS } */
   const measure = () => {
     let text = '';
     const samples = [];
-    while (!/ relay=.*\n/.test(text)) {
-      text += m.step(160_000).text; // 1 ms: a change made between two readings is in place for the whole next one
+    while (!/ relay=.* t=\S+s\s/.test(text)) {
+      text += m.step(160_000).text; // 1 ms, so that a change made between two readings counts for nearly all of the next
       samples.push(...m.waves());
     }
     const [, amps, relay, mean] = / I=(\S+) .* relay=(\S+) .* imean=(\S+)mV/.exec(text);
     const rms = (signal) => {
-      const values = samples.map((s) => s.values[m.waveforms.indexOf(signal)]);
+      const place = m.waveforms.indexOf(signal);
+      const values = samples.map((s) => s.values[place]);
       const middle = values.reduce((a, b) => a + b) / values.length;
       return Math.sqrt(values.reduce((a, b) => a + (b - middle) ** 2, 0) / values.length) * 1000;
     };
