@@ -692,7 +692,7 @@ impl Esp32c3Gpio {
 
     /// Firmware-visible input word. An explicit external drive always beats a
     /// weak internal pull-up; otherwise the raw IO_MUX `FUN_WPU` bit supplies
-    /// the released level, including its descriptor-defined cold reset. A pad
+    /// the released level, including its state after a reset. A pad
     /// whose output driver is on and whose input buffer (`FUN_IE`) is enabled
     /// samples the level it drives itself, so `digitalRead()` on an OUTPUT pin
     /// (Arduino sets `FUN_IE` for it) reads back the driven level.
@@ -1667,14 +1667,15 @@ chip: "../chips/esp32c3.yaml"
                 .and_then(|any| any.downcast_mut::<Esp32c3Gpio>())
                 .expect("C3 GPIO model");
             assert_eq!(
-                gpio.read_gpio_input(4),
+                gpio.read_gpio_input(9),
                 Some(true),
-                "the cold IO_MUX FUN_WPU bit releases a floating GPIO4"
+                "the cold IO_MUX FUN_WPU bit releases a floating GPIO9"
             );
-            assert_eq!(gpio.read_gpio_pad(4), Some(true));
+            assert_eq!(gpio.read_gpio_pad(9), Some(true));
+            assert_eq!(gpio.read_gpio_input(4), Some(false), "GPIO4 has no pull");
         }
 
-        assert_eq!(bus.read_u32(IO_MUX_GPIO4).unwrap(), 0x0000_0b00);
+        assert_eq!(bus.read_u32(IO_MUX_GPIO4).unwrap(), 0x0000_0a00);
         bus.write_u32(IO_MUX_GPIO4, 0x0000_1a02)
             .expect("emulate Arduino pinMode(GPIO4, INPUT)");
 
@@ -1953,7 +1954,7 @@ chip: "../chips/esp32c3.yaml"
     #[test]
     fn fresh_machine_runtime_snapshot_restores_io_mux_state_and_gpio_wiring() {
         const IO_MUX_PIN_CTRL: u64 = 0x6000_9000;
-        const IO_MUX_GPIO4: u64 = 0x6000_9000 + 0x04 + 4 * 4;
+        const IO_MUX_GPIO9: u64 = 0x6000_9000 + 0x04 + 9 * 4;
         const IO_MUX_DATE: u64 = 0x6000_90fc;
         const GPIO_IN: u64 = 0x6000_4000 + IN;
 
@@ -1974,8 +1975,8 @@ chip: "../chips/esp32c3.yaml"
         let mut source = crate::Machine::new(source_cpu, source_bus);
         source
             .bus
-            .write_u32(IO_MUX_GPIO4, 0xfeed_1a02)
-            .expect("set source GPIO4 INPUT without FUN_WPU");
+            .write_u32(IO_MUX_GPIO9, 0xfeed_1a02)
+            .expect("set source GPIO9 INPUT without FUN_WPU");
         source
             .bus
             .write_u32(IO_MUX_PIN_CTRL, 0xa5a5_f123)
@@ -1984,7 +1985,7 @@ chip: "../chips/esp32c3.yaml"
             .bus
             .write_u32(IO_MUX_DATE, 0x0bad_c0de)
             .expect("write source IO_MUX DATE");
-        assert_eq!(source.bus.read_u32(GPIO_IN).unwrap() & (1 << 4), 0);
+        assert_eq!(source.bus.read_u32(GPIO_IN).unwrap() & (1 << 9), 0);
         let snapshot = source
             .take_runtime_snapshot()
             .expect("the C3's RISC-V core models a runtime snapshot");
@@ -1994,17 +1995,17 @@ chip: "../chips/esp32c3.yaml"
         let resumed_cpu = crate::system::riscv::configure_riscv(&mut resumed_bus);
         let mut resumed = crate::Machine::new(resumed_cpu, resumed_bus);
         assert_ne!(
-            resumed.bus.read_u32(GPIO_IN).unwrap() & (1 << 4),
+            resumed.bus.read_u32(GPIO_IN).unwrap() & (1 << 9),
             0,
-            "fresh C3 IO_MUX starts with its descriptor FUN_WPU reset"
+            "fresh C3 IO_MUX starts with the pull-up of GPIO9 on"
         );
 
         resumed
             .apply_runtime_snapshot(&snapshot)
             .expect("restore runtime snapshot into fresh machine");
-        assert_eq!(resumed.bus.read_u32(GPIO_IN).unwrap() & (1 << 4), 0);
+        assert_eq!(resumed.bus.read_u32(GPIO_IN).unwrap() & (1 << 9), 0);
         assert_eq!(
-            resumed.bus.read_u32(IO_MUX_GPIO4).unwrap(),
+            resumed.bus.read_u32(IO_MUX_GPIO9).unwrap(),
             0xfeed_1a02,
             "the restored IO_MUX state remains shared with GPIO"
         );
