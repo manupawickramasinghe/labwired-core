@@ -121,7 +121,7 @@ const board = (...parts) => ({ name: 'small.kicad_pcb', mimeType: '', buffer: Bu
 test('a KiCad board opens as a circuit, says what is missing, and runs', async ({ page }) => {
   await page.goto('/');
   await page.locator('#file').setInputFiles(board(
-    part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3', 5: 'SENSE', 12: 'LED_K' }),
+    part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3', 6: 'unconnected-(U1-IO2-Pad6)', 9: 'unconnected-(U1-IO5-Pad9)', 5: 'SENSE', 12: 'LED_K' }),
     part('R1', '10k', { 1: '+3V3', 2: 'SENSE' }), part('R2', '20k', { 1: 'SENSE', 2: 'GND' }),
     part('R3', '330', { 1: '+3V3', 2: 'LED_A' }), part('D1', 'LED', { 1: 'LED_K', 2: 'LED_A' }),
     part('J1', 'plug', { 1: '+3V3', 2: 'GND' }), part('U2', 'BME280', { 1: '+3V3', 2: 'GND' })));
@@ -152,7 +152,7 @@ test('the opened board itself is on show in 3D, with the names of its parts', as
   page.on('pageerror', (e) => problems.push(e.message));
   const placed = (text, at, side = 'F') => text.replace('(layer "F.Cu") (at 0 0)', `(layer "${side}.Cu") (at ${at})`).replaceAll('(at 0 0) (size 1 1) (layers "F.Cu")', `(at 0 0) (size 12 12) (layers "${side}.Cu")`);
   const parts = [
-    placed(part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3', 5: 'SENSE' }), '100 100'),
+    placed(part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3', 6: 'unconnected-(U1-IO2-Pad6)', 9: 'unconnected-(U1-IO5-Pad9)', 5: 'SENSE' }), '100 100'),
     placed(part('R1', '10k', { 1: '+3V3', 2: 'SENSE' }), '100 100', 'B'),
     placed(part('U9', 'ESP-12F', { 1: 'SENSE', 2: 'GND' }), '100 100'),
   ];

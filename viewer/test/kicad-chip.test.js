@@ -34,9 +34,21 @@ test('numbers do not count where they are not certain', () => {
   none(numbered('XIAO ESP32C3', 'XIAO', 14, [], [12, 13])); // the 3.3 V pad on ground
   none(numbered('ESP32-C3-DevKitM-1', 'devkit', 30, [2], [1, 30])); // another board, with its own numbers
   none(numbered('ESP32-C3', 'my-module', 19, [1], [9, 19]));
-  // a board that names one GPIO is taken at its word for all of them
-  const named = part('U1', 'ESP32-C3-WROOM-02', 'ESP32-C3-WROOM-02', { 1: '+3V3', 3: 'A', 4: ['B', 'IO5'], 9: 'GND' });
-  assert.deepEqual(pinsOf(named), { GPIO5: 'B' });
+  // names win: if one of them does not fit the table, the table is not used at all
+  const named = (name) => part('U1', 'ESP32-C3-WROOM-02', 'ESP32-C3-WROOM-02', { 3: 'A', 4: ['B', name], 9: 'GND' });
+  assert.deepEqual(pinsOf(named('IO5')), { GPIO4: 'A', GPIO5: 'B' });
+  assert.deepEqual(pinsOf(named('IO6')), { GPIO6: 'B' });
+});
+
+test('a SuperMini is numbered in many ways, so its names decide', () => {
+  const mini = (pads) => part('U1', 'ESP32-C3 SuperMini', 'x', pads);
+  assert.deepEqual(pinsOf(mini({ 2: 'GND', 3: '+3V3', 4: 'A', 14: 'B' })), {}); // no names at all
+  // KiCad names the unused pins. Here they prove the numbers of the others, in both rows
+  assert.deepEqual(pinsOf(mini({ 2: 'GND', 3: '+3V3', 4: 'A', 6: 'unconnected-(U1-IO2-Pad6)', 9: 'unconnected-(U1-IO5-Pad9)', 14: 'B' })), { '3V3': '+3V3', GPIO4: 'A', GPIO10: 'B' });
+  assert.deepEqual(pinsOf(mini({ 2: 'GND', 3: '+3V3', 4: 'A', 6: 'unconnected-(U1-IO2-Pad6)', 14: 'B' })), {}); // only one row
+  // other numberings from real boards
+  assert.deepEqual(pinsOf(mini({ 1: ['A', 'GPIO5'], 9: ['B', 'GPIO0'], 12: 'C', 14: ['+3V3', '3V3'], 15: 'GND' })), { GPIO5: 'A', GPIO0: 'B', '3V3': '+3V3' });
+  assert.deepEqual(pinsOf(mini({ 0: ['A', 'GPIO0_0'], 7: ['B', 'GPIO7_7'], 3.3: ['+3V3', '3V3'], G: 'GND' })), { GPIO0: 'A', GPIO7: 'B', '3V3': '+3V3' });
 });
 
 test('names of pins as the makers write them', () => {

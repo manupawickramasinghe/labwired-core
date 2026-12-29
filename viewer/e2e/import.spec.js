@@ -12,7 +12,7 @@ const SHA = '0123456789abcdef0123456789abcdef01234567';
 const pads = (nets) => Object.entries(nets).map(([n, net]) => `(pad "${n}" smd rect (at 0 0) (size 1 1) (layers "F.Cu") (net "${net}"))`).join(' ');
 const part = (ref, value, nets) => `(footprint "x:${value}" (layer "F.Cu") (at 0 0) (property "Reference" "${ref}") (property "Value" "${value}") ${pads(nets)})`;
 const board = (...parts) => Buffer.from(`(kicad_pcb (version 20260206) (title_block (title "Small board")) ${parts.join('\n')})`);
-const C3 = board(part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3', 5: 'SENSE' }), part('R1', '10k', { 1: '+3V3', 2: 'SENSE' }), part('R2', '20k', { 1: 'SENSE', 2: 'GND' }), part('J1', 'plug', { 1: '+3V3', 2: 'GND' }));
+const C3 = board(part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3', 6: 'unconnected-(U1-IO2-Pad6)', 9: 'unconnected-(U1-IO5-Pad9)', 5: 'SENSE' }), part('R1', '10k', { 1: '+3V3', 2: 'SENSE' }), part('R2', '20k', { 1: 'SENSE', 2: 'GND' }), part('J1', 'plug', { 1: '+3V3', 2: 'GND' }));
 
 /** repos: { 'owner/repo': { path: bytes } }. -> the requests that reached GitHub */
 async function github(page, repos, releases = []) {

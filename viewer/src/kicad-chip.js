@@ -33,6 +33,14 @@ const PACKAGES = [
     supply: [2, 3, 11, 17],
     ground: [33],
   },
+  {
+    // No maker's document, and people number this board in at least five ways: see `sure` below
+    name: /Super[-_ ]?Mini/i,
+    gpio: { ...column(4, 4, 3, 2, 1, 0), ...column(9, 5, 6, 7, 8, 9, 10, 20, 21) },
+    supply: [3],
+    ground: [2],
+    sure: [[4, 8], [9, 16]], // only if the board itself names a pin in each of its two rows
+  },
 ];
 // the same tables name these pins by their first function
 const FUNCTIONS = { XTAL_32K_P: 0, XTAL_32K_N: 1, MTMS: 4, MTDI: 5, MTCK: 6, MTDO: 7, U0RXD: 20, RXD0: 20, U0TXD: 21, TXD0: 21 };
@@ -50,14 +58,19 @@ export function pinByName(chip, said = '') {
   return PINS.includes(found) ? `GPIO${found}` : undefined;
 }
 
-/** The same by the number of the pad, also '3V3' and 'GND'. Only if the board names no GPIO, and has ground where the table has it */
+/**
+ * The same by the number of the pad, also '3V3' and 'GND', for pads without a name.
+ * Only if the board has ground where the table has it, and no name on it says otherwise
+ */
 export function pinByNumber(chip, pad) {
-  if (chip.pads.some((p) => namesOf(chip, p).some((said) => /^GPIO/.test(pinByName(chip, said))))) return undefined;
   const named = (text) => PACKAGES.find((p) => p.name.test(text));
   const known = named(chip.footprint) ?? named(chip.value);
   const nets = (numbers) => chip.pads.filter((p) => p.net && numbers.includes(Number(p.number))).map((p) => p.net);
   const isGround = (net) => /GND|VSS/i.test(net);
   if (!known || !nets(known.ground).some(isGround) || nets(known.supply).some(isGround)) return undefined;
+  const said = chip.pads.map((p) => ({ number: Number(p.number), pin: namesOf(chip, p).map((name) => pinByName(chip, name)).find((pin) => /^GPIO/.test(pin)) })).filter((p) => p.pin);
+  if (said.some((p) => p.pin !== `GPIO${known.gpio[p.number]}`)) return undefined;
+  if (known.sure?.some(([from, to]) => !said.some((p) => p.number >= from && p.number <= to))) return undefined;
   const number = Number(pad.number);
   if (known.supply.includes(number)) return '3V3';
   return known.ground.includes(number) ? 'GND' : known.gpio[number] === undefined ? undefined : `GPIO${known.gpio[number]}`;

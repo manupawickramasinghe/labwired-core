@@ -9,7 +9,7 @@ const part = (ref, value, footprint, pads, more = '') => `(footprint "lib:${foot
   (property "Reference" "${ref}" (at 0 0)) (property "Value" "${value}" (at 0 0)) ${more}
   ${Object.entries(pads).map(([n, net]) => `(pad "${n}" smd rect (at 0 0) (size 1 1) (layers "F.Cu") ${[net].flat()[0] ? `(net "${[net].flat()[0]}")` : ''} ${Array.isArray(net) ? `(pinfunction "${net[1]}")` : ''})`).join('\n')})`;
 const board = (...parts) => readBoard(`(kicad_pcb (version 20260206) (title_block (title "Test")) ${parts.join('\n')})`);
-const chip = (pads = {}, more) => part('U1', 'ESP32-C3 SuperMini', 'module', { 2: 'GND', 3: '+3V3', 14: 'RELAY', ...pads }, more);
+const chip = (pads = {}, more) => part('U1', 'ESP32-C3 SuperMini', 'module', { 2: 'GND', 3: '+3V3', 6: 'unconnected-(U1-IO2-Pad6)', 9: 'unconnected-(U1-IO5-Pad9)', 14: 'RELAY', ...pads }, more);
 const from = (...parts) => circuitFromBoard(board(...parts));
 const lines = (text) => text.split('\n').filter((l) => !l.startsWith('*'));
 
@@ -49,7 +49,7 @@ test('values are read as people write them on a schematic', () => {
 test('the pins of the chip: by name, by the name of an unused net, or by the known board', () => {
   const pinsOf = (text) => [...readCircuit(text).pins];
   const load = (net, i = 1) => part(`R${i}`, '1k', 'R_0603', { 1: net, 2: 'GND' });
-  assert.deepEqual(pinsOf(from(chip({ 5: 'V' }), load('RELAY'), load('V', 2)).text), [[3, 'V'], [10, 'RELAY']]); // the SuperMini's own table
+  assert.deepEqual(pinsOf(from(chip({ 5: 'V' }), load('RELAY'), load('V', 2)).text), [[3, 'V'], [10, 'RELAY']]); // unused pins with names prove how it is numbered
   const module = part('U1', 'ESP32-C3-MINI-1', 'x', { 1: 'GND', 3: ['+3V3', '3V3'], 6: ['LED', 'GPIO8/IO8'], 7: ['TX', 'U0TXD/GPIO21'], 8: ['EN', 'EN'], 9: 'unconnected-(U1-IO5-Pad9)' });
   assert.deepEqual(pinsOf(from(module, load('LED'), load('TX', 2), load('+3V3', 3)).text), [[8, 'LED'], [21, 'TX']]);
   assert.equal(readCircuit(from(module, load('LED'), load('TX', 2), load('+3V3', 3)).text).supply, '+3V3');

@@ -154,7 +154,6 @@ const NOT_A_PART = /^(TP|H|MH|FID|G|LOGO)\d*$/i;
 // ---- the chip ----
 const C3 = /ESP32-?C3/i;
 const OTHER_CHIP = /ESP-?(01|07|12)|ESP8266|ESP32|STM32|RP2040|RP2350|NRF5|ATMEGA|ATTINY/i;
-const SUPERMINI = ['5V', 'GND', '3V3', 'GPIO4', 'GPIO3', 'GPIO2', 'GPIO1', 'GPIO0', 'GPIO5', 'GPIO6', 'GPIO7', 'GPIO8', 'GPIO9', 'GPIO10', 'GPIO20', 'GPIO21'];
 
 /** 'GPIO10', '3V3', 'GND' or undefined: from the pin's name, else the name KiCad gives an unused pin, else the number of the pad */
 function chipPin(chip, pad) {
@@ -164,7 +163,7 @@ function chipPin(chip, pad) {
     if (/^\+?3(V3|\.3V)$|^VDD3P3/i.test(said)) return '3V3';
     if (/^GND$/i.test(said)) return 'GND';
   }
-  return /SuperMini/i.test(chip.id) ? SUPERMINI[pad.number - 1] : pinByNumber(chip, pad);
+  return pinByNumber(chip, pad);
 }
 
 /**
