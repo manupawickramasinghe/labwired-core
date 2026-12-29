@@ -1,0 +1,155 @@
+// The Copper part of the instruments panel: what the tracks of the board resist and lose.
+import { CopperCircuit, LEAST_VOLTS } from './copper-circuit.js';
+import { connectCircuit } from './circuit.js';
+import { withUnit } from './waves.js';
+
+const FEW = 6; // nets shown at first
+const REFRESH_MS = 700;
+
+const cell = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
+const pinsOf = ({ ref, pads }) => (pads.length === 1 && pads[0] ? `${ref}.${pads[0]}` : ref);
+const degrees = (d) => (d > 100 ? 'over 100 °C' : d < 1 ? 'under 1 °C' : `about ${d.toFixed(0)} °C`);
+const size = (v) => `${v < 1 ? v.toFixed(2) : v.toFixed(1)} mm`;
+
+/** What to say about a net in small letters */
+function about(net, loss) {
+  if (net.unfilled && !net.area) return 'It has a copper area that is not filled in the file. Press B in KiCad, save, and open the board again.';
+  const made = [net.length && `${net.length.toFixed(0)} mm of track`, net.area && `${net.area.toFixed(0)} mm² of area`].filter(Boolean).join(' and ');
+  const [from, to] = net.most.map((i) => pinsOf(net.terminals[i]));
+  return [
+    from === to ? 'No copper between its pads.' : `${from} to ${to}. ${made || 'Pads and vias'}${net.narrowest ? `, ${size(net.narrowest)} at the narrowest place on that way` : ''}.`,
+    net.unfilled && 'One of its areas is not filled in the file and does not count.',
+    net.apart && 'Not all its pads are joined by copper.',
+    loss?.unknown?.length && `Its currents are not known: the simulator does not show them for ${loss.unknown.join(', ')}.`,
+    loss?.degrees > 0.5 && `Its warmest place, ${size(loss.width)} wide, gets ${degrees(loss.degrees)} warmer than the board.`,
+  ].filter(Boolean).join(' ');
+}
+
+/** Rounded up to 1, 2 or 5 with zeros */
+const roundUp = (v) => { const power = 10 ** Math.floor(Math.log10(v)); return [1, 2, 5, 10].map((n) => n * power).find((n) => n >= v * 0.999); };
+
+export class CopperPanel {
+  #worker = null;
+  #id = 0;
+  #nets = []; // from copper.worker.js
+  #losses = new Map(); // net name -> { watts, volts, degrees, width } or { unknown }
+  #worst = new Map(); // net name -> the most volts lost since the project was opened
+  #circuit = null;
+  #busy = false;
+  #next = 0;
+  #all = false;
+
+  /** where: elements { section, rows, more, put, said, note, toggle, view, key, full }. paint(lines or null, full) colours the board */
+  constructor(where, paint) {
+    Object.assign(this, { where, paint });
+    where.more.onclick = () => { this.#all = !this.#all; this.#draw(); };
+    where.put.onchange = () => this.#say('');
+    where.view.onchange = () => {
+      this.#next = 0;
+      where.key.hidden = !where.view.checked;
+      if (!where.view.checked) this.paint(null);
+      else if (!this.#circuit) this.paint(new Float32Array(), 1);
+    };
+  }
+
+  /** source: { file, nodes, owners, chip, apart, text, restarts } of a project from a KiCad board, or undefined */
+  open(source) {
+    const { section, put, view, key, toggle } = this.where;
+    section.hidden = toggle.hidden = !source;
+    put.checked = view.checked = false;
+    key.hidden = true;
+    const same = source && source.file === this.source?.file && this.#nets.length;
+    this.source = source;
+    this.#circuit = null;
+    this.#losses.clear();
+    this.#worst.clear();
+    this.#busy = false;
+    if (!source) return;
+    this.#id += 1; // answers for the project before are too late
+    if (same) return this.#draw();
+    this.#nets = [];
+    this.where.rows.replaceChildren();
+    this.where.more.hidden = true;
+    this.where.note.textContent = 'Working out the copper…';
+    this.#worker ??= Object.assign(new Worker(new URL('./copper.worker.js', import.meta.url), { type: 'module' }), { onmessage: ({ data }) => this.#hear(data) });
+    this.#worker.postMessage({ type: 'open', id: this.#id, text: source.file, apart: source.apart });
+  }
+
+  #hear(data) {
+    if (data.id !== this.#id) return;
+    this.#busy = false;
+    if (data.type === 'error') this.where.note.textContent = `The copper could not be worked out: ${data.message}`;
+    if (data.type === 'nets') {
+      this.#nets = data.nets.filter((net) => !net.name.startsWith('unconnected-'));
+      this.where.note.textContent = data.assumed ? 'The file does not say how thick the copper is, so it counts as 35 µm.' : '';
+      if (this.channels) this.start(this.channels);
+    }
+    if (data.type === 'losses') {
+      for (const [name, loss] of data.losses) {
+        this.#losses.set(name, loss);
+        this.#worst.set(name, Math.max(loss.volts, this.#worst.get(name) ?? 0));
+      }
+      if (data.lines && this.where.view.checked) {
+        let densest = 0;
+        for (let i = 6; i < data.lines.length; i += 7) densest = Math.max(densest, data.lines[i]);
+        const full = roundUp(Math.max(densest, 0.1));
+        this.where.full.textContent = `${full} A/mm²`;
+        this.paint(data.lines, full);
+      }
+    }
+    if (data.type !== 'error') this.#draw();
+  }
+
+  /** The circuit for the simulator, with the copper if that is chosen; otherwise null */
+  system() {
+    const { put } = this.where;
+    this.channels = null;
+    this.#circuit = null;
+    if (!this.source || !put.checked || !this.#nets.length) return null;
+    const { text, included, full } = new CopperCircuit(this.source.text, this.source, this.#nets).withCopper(this.#worst);
+    if (!included.length) return void this.#say(`No net has lost ${LEAST_VOLTS * 1000} mV yet. Run the program with everything switched on, and then press Restart.`) ?? null;
+    this.#say(`In the circuit now: ${included.join(', ')}.${full.length ? ` No room for ${full.join(', ')}: the simulator solves at most 128 unknowns.` : ''}`);
+    return connectCircuit(text, { restarts: this.source.restarts }).system;
+  }
+
+  #say(text) {
+    this.where.said.textContent = text || (this.where.put.checked ? `From the next start. Only nets that have lost ${LEAST_VOLTS * 1000} mV or more by then.` : '');
+  }
+
+  /** A program started. channels: the names of its waveforms */
+  start(channels) {
+    this.channels = channels;
+    if (!this.source || !this.#nets.length) return;
+    this.#circuit = new CopperCircuit(this.source.text, this.source, this.#nets);
+    this.#circuit.follow(channels);
+    this.#losses = new Map([...this.#circuit.nets.values()].filter((net) => net.unknown.length).map((net) => [net.name, { unknown: net.unknown }]));
+  }
+
+  /** Looks at the last period of the waves, now and then */
+  update(waves, hz) {
+    if (!this.#circuit || this.#busy || performance.now() < this.#next || !(this.where.section.open || this.where.view.checked)) return;
+    const samples = waves.last(1 / hz);
+    if (!samples) return;
+    this.#next = performance.now() + REFRESH_MS;
+    this.#busy = true;
+    this.#worker.postMessage({ type: 'currents', id: this.#id, squares: this.#circuit.squares(samples), lines: this.where.view.checked });
+  }
+
+  #draw() {
+    const { rows, more } = this.where;
+    const lost = (net) => this.#losses.get(net.name)?.watts ?? 0;
+    const ohms = (net) => net.ohms[net.most[0]][net.most[1]];
+    const sorted = this.#nets.toSorted((a, b) => lost(b) - lost(a) || ohms(b) - ohms(a));
+    rows.replaceChildren(...sorted.slice(0, this.#all ? undefined : FEW).flatMap((net) => {
+      const loss = this.#losses.get(net.name);
+      const row = cell('tr', '');
+      const known = loss?.watts !== undefined;
+      row.append(cell('th', net.name), cell('td', withUnit(ohms(net), 'Ω')), cell('td', known ? withUnit(loss.volts, 'V') : '–'), cell('td', known ? withUnit(loss.watts, 'W') : '–'));
+      const small = cell('tr', '', 'small');
+      small.append(Object.assign(cell('td', about(net, loss)), { colSpan: 4 }));
+      return [row, small];
+    }));
+    more.hidden = this.#nets.length <= FEW;
+    more.textContent = this.#all ? 'Show fewer nets' : `Show all ${this.#nets.length} nets`;
+  }
+}

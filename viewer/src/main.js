@@ -1,5 +1,6 @@
 import catalog from '../../models3d/models.json';
 import { Board } from './board.js';
+import { CopperPanel } from './copper-panel.js';
 import { circuitError } from './circuit.js';
 import { programs } from './programs.js';
 import { SerialText } from './serial.js';
@@ -117,6 +118,10 @@ const instruments = new Instruments({ meters: $('meters'), scope: $('scope'), ch
 $('add-voltmeter').addEventListener('click', () => instruments.addMeter('V'));
 $('add-ammeter').addEventListener('click', () => instruments.addMeter('A'));
 $('add-channel').addEventListener('click', () => instruments.addTrace());
+const copper = new CopperPanel({
+  section: $('copper'), rows: $('copper-rows'), more: $('copper-more'), put: $('copper-put'), said: $('copper-said'), note: $('copper-note'),
+  toggle: $('copper-toggle'), view: $('show-copper'), key: $('copper-key'), full: $('copper-full'),
+}, (lines, full) => scene.board === board && scene.showCopper(lines, full));
 let serial = new SerialText();
 let runId = 0;
 const worker = new Worker(new URL('./engine.worker.js', import.meta.url), { type: 'module' });
@@ -155,6 +160,7 @@ worker.onmessage = ({ data }) => {
   if (data.id !== runId) return; // from a program that was replaced
   if (data.type === 'ready') {
     if (program.circuit) instruments.start(data.waveforms);
+    copper.start(data.waveforms);
     show('running');
     run();
   } else if (data.type === 'error') {
@@ -179,6 +185,7 @@ worker.onerror = (e) => fail(`The program could not run: ${e.message}`);
 // ---- the circuit around the chip ----
 function buildCircuit() {
   const { circuit } = program;
+  copper.open(program.copper);
   $('heat-toggle').hidden = !circuit?.heat;
   $('heat-key').hidden = !circuit?.heat || !$('show-heat').checked;
   $('circuit').hidden = !circuit;
@@ -259,7 +266,7 @@ function drawHeat(circuit) {
   });
   if (scene.board === board) scene.setHeat($('show-heat').checked && circuit.heat ? colours : null);
 }
-$('scale').style.background = `linear-gradient(to right, ${SCALE.colours.join(', ')})`;
+$('scale').style.background = $('copper-scale').style.background = `linear-gradient(to right, ${SCALE.colours.join(', ')})`;
 $('show-heat').addEventListener('change', () => {
   $('heat-key').hidden = !$('show-heat').checked;
   if (program.circuit) drawHeat(program.circuit);
@@ -267,6 +274,7 @@ $('show-heat').addEventListener('change', () => {
 $('air').addEventListener('input', () => program.circuit && drawHeat(program.circuit));
 function drawCircuit(circuit, held) {
   instruments.draw();
+  copper.update(instruments.waves, circuit.hz);
   drawHeat(circuit);
   circuit.lamps.forEach(({ gpio }, i) => ($('lamps').children[i].lastChild.textContent = board.level(gpio) === 1 ? 'On' : 'Off'));
   circuit.buttons.forEach(({ signal }, i) => $('circuit-buttons').children[i].setAttribute('aria-pressed', held.includes(signal) || Boolean(switched[signal])));
@@ -293,35 +301,37 @@ $('choice').addEventListener('change', (e) => {
   const next = programs[e.target.selectedIndex];
   if (next) location.hash = `#/${next.id}`;
 });
-$('run').addEventListener('click', async () => {
+async function start() {
+  clear();
+  show('loading');
+  try {
+    const chosen = program;
+    const parts = await chosen.parts();
+    if (chosen !== program || state !== 'loading') return; // another file was opened meanwhile
+    worker.postMessage({
+      type: 'load',
+      id: ++runId,
+      engineUrl: new URL('engine/', document.baseURI).href,
+      gpios: board.gpios,
+      values: { ...switched, ...dropped() },
+      program: { system: copper.system() ?? program.system, chip: program.chip, ...parts },
+    });
+  } catch (error) {
+    fail(error.message);
+  }
+}
+$('run').addEventListener('click', () => {
   if (state === 'running') {
     worker.postMessage({ type: 'pause' });
     show('paused');
   } else if (state === 'paused') {
     show('running');
     run();
-  } else {
-    clear();
-    show('loading');
-    try {
-      const chosen = program;
-      const parts = await chosen.parts();
-      if (chosen !== program || state !== 'loading') return; // another file was opened meanwhile
-      worker.postMessage({
-        type: 'load',
-        id: ++runId,
-        engineUrl: new URL('engine/', document.baseURI).href,
-        gpios: board.gpios,
-        values: { ...switched, ...dropped() },
-        program: { system: program.system, chip: program.chip, ...parts },
-      });
-    } catch (error) {
-      fail(error.message);
-    }
-  }
+  } else start();
 });
 $('restart').addEventListener('click', () => {
   worker.postMessage({ type: 'pause' });
+  if (program.copper) return void start(); // the copper may go into the circuit now, or out of it
   show('loading');
   clear();
   worker.postMessage({ type: 'restart', id: ++runId });

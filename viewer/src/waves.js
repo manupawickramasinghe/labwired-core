@@ -17,6 +17,12 @@ export class Waves {
     return this.samples.at(-1)?.t ?? 0;
   }
 
+  /** The samples of the last `seconds`, or null as long as there are not so many */
+  last(seconds) {
+    const first = this.samples.findIndex((s) => s.t > this.end - seconds);
+    return first > 0 && this.samples.length - first > 2 ? this.samples.slice(first) : null;
+  }
+
   /** Values over the last `seconds` between two leads. Without a second lead: against the board's ground */
   between(red, black, seconds = this.keep) {
     const place = (name) => {

@@ -103,7 +103,7 @@ function lettering(item, text, at) {
 }
 
 /**
- * -> { width, height, thickness, outline, holes, drills: [{ x, y, w, h, angle }], front, back, parts }
+ * -> { width, height, thickness, middle: where 0, 0 is in the file, outline, holes, drills: [{ x, y, w, h, angle }], front, back, parts }
  * front and back: { copper: [{ points, width }], pads: [polygon], zones: [polygon], silk: [{ points, width, closed, fill } or { text, at, size, ... }] }
  * parts: [{ ref, value, footprint, side, box: [x1, y1, x2, y2] }]
  */
@@ -198,6 +198,7 @@ export function readShape(text) {
     width: x2 - x1,
     height: y2 - y1,
     thickness: list(one(board, 'general'), 'thickness')[0] ?? 1.6,
+    middle,
     outline: outline.map(move),
     holes: holes.map((h) => h.map(move)),
     drills: drills.map((d) => ({ ...d, x: d.x - middle[0], y: d.y - middle[1] })),
