@@ -41,12 +41,13 @@ test('numbers do not count where they are not certain', () => {
   assert.deepEqual(pinsOf(named('IO6')), { GPIO6: 'B' });
 });
 
-test('a SuperMini is numbered in many ways, so its names decide', () => {
+test('a SuperMini is numbered in many ways, so its names and its supply decide', () => {
   const mini = (pads) => part('U1', 'ESP32-C3 SuperMini', 'x', pads);
-  assert.deepEqual(pinsOf(mini({ 2: 'GND', 3: '+3V3', 4: 'A', 14: 'B' })), {}); // no names at all
+  // no names at all: ground and 3.3 V show one row, and nothing shows which way the other one runs
+  assert.deepEqual(pinsOf(mini({ 2: 'GND', 3: '+3V3', 4: 'A', 14: 'B' })), { '3V3': '+3V3', GPIO4: 'A' });
+  assert.deepEqual(pinsOf(mini({ 1: '+3V3', 2: 'GND', 3: 'SEL', 4: 'A' })), {}); // somebody's own numbers
   // KiCad names the unused pins. Here they prove the numbers of the others, in both rows
   assert.deepEqual(pinsOf(mini({ 2: 'GND', 3: '+3V3', 4: 'A', 6: 'unconnected-(U1-IO2-Pad6)', 9: 'unconnected-(U1-IO5-Pad9)', 14: 'B' })), { '3V3': '+3V3', GPIO4: 'A', GPIO10: 'B' });
-  assert.deepEqual(pinsOf(mini({ 2: 'GND', 3: '+3V3', 4: 'A', 6: 'unconnected-(U1-IO2-Pad6)', 14: 'B' })), {}); // only one row
   // other numberings from real boards: the names of a few unused pins and the place of ground settle the rest
   const free = (pins) => Object.fromEntries(pins.map(([pad, pin]) => [pad, `unconnected-(U1-${pin}-Pad${pad})`]));
   assert.deepEqual(pinsOf(mini({ ...free([[1, 'IO5'], [4, 'IO8']]), 2: 'A', 12: 'B', 13: 'C', 14: '+3V3', 15: 'GND' })), { GPIO6: 'A', GPIO3: 'B', GPIO4: 'C', '3V3': '+3V3' });

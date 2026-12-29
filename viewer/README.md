@@ -72,7 +72,7 @@ A pin drives through a resistance and takes its current from the supply node, so
 
 **From a KiCad board.** Open the `.kicad_pcb` file of a board with an ESP32-C3. The page reads the parts, their values and what they are connected to, and turns them into such a circuit. The pins of the chip connect by themselves. The editor then lists the parts that are *not* simulated, with the reason, and you add what is plugged in from outside, such as `VMAINS LINE NEUTRAL SIN(0 325 50)`.
 
-**Which pin is which.** The names of the pins in the board file decide. Many files have none. Then the page goes by the pad numbers of the XIAO ESP32-C3, the ESP32-C3-WROOM-02, the ESP32-C3-MINI-1 and the bare chip, from the makers' own tables (named in `src/kicad-chip.js`), but only if ground is where the table has it and no name says otherwise. A SuperMini is numbered in many ways, so its board file has to name at least one pin of the row with GPIO5 to GPIO21. A pin that is not certain stays unconnected.
+**Which pin is which.** The names of the pins in the board file decide. Many files have none. Then the page goes by the pad numbers of the XIAO ESP32-C3, the ESP32-C3-WROOM-02, the ESP32-C3-MINI-1 and the bare chip, from the makers' own tables (named in `src/kicad-chip.js`), but only if ground is where the table has it and no name says otherwise. A SuperMini is numbered in many ways. Ground and 3.3 V show how the row with GPIO0 to GPIO4 runs, and for the row with GPIO5 to GPIO21 the board file has to name at least one of its pins. A pin that is not certain stays unconnected.
 
 The value of a part says which chip it is, not its footprint. Files of KiCad 5 have to be opened and saved in a newer KiCad first.
 

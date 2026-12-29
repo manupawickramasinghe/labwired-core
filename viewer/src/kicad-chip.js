@@ -110,10 +110,11 @@ function numbering(chip) {
   const fits = (pins) => named.every((p) => p.pin === pins[p.number])
     && said.some((p) => pins[p.number] === 'GND' && isGround(p.net)) && !said.some((p) => pins[p.number] === '3V3' && isGround(p.net));
   if (SUPERMINI.test(chip.id)) {
-    // its ground shows how one row runs. For the other, the board has to name at least one pin
-    if (!named.some((p) => ROWS[1].includes(p.pin))) return undefined;
-    const possible = LAYOUTS.map((pins) => Object.fromEntries(pins.map((pin, i) => [i + 1, pin]))).filter(fits);
-    return possible.length === 1 ? possible[0] : undefined;
+    // ground and 3.3 V side by side show how one row runs. For the other, the board has to name at least one pin
+    const possible = LAYOUTS.map((pins) => Object.fromEntries(pins.map((pin, i) => [i + 1, pin]))).filter(fits)
+      .filter((pins) => named.length || said.some((p) => pins[p.number] === '3V3' && /3[V.]3|VCC|VDD/i.test(p.net)));
+    // a pin counts if every way that is still possible has it on this pad
+    return possible.length ? Object.fromEntries(Object.entries(possible[0]).filter(([pad, pin]) => possible.every((pins) => pins[pad] === pin))) : undefined;
   }
   const called = (text) => PACKAGES.find((p) => p.name.test(text));
   const known = called(chip.footprint) ?? called(chip.value);
