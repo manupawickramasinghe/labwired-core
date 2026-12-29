@@ -5,6 +5,7 @@ import { programs } from './programs.js';
 import { SerialText } from './serial.js';
 import { SCALE, degreesText, heatColour, heatOf, powerText } from './heat.js';
 import { Instruments } from './instruments.js';
+import { Limits, limitText } from './limits.js';
 import { supplyText } from './supply.js';
 import { BoardScene } from './scene.js';
 
@@ -142,6 +143,8 @@ const clear = () => {
   $('serial').textContent = '';
   serial = new SerialText();
   $('program-error').hidden = true;
+  limits = null;
+  showDanger();
   allOff();
 };
 
@@ -154,7 +157,10 @@ function fail(message) {
 worker.onmessage = ({ data }) => {
   if (data.id !== runId) return; // from a program that was replaced
   if (data.type === 'ready') {
-    if (program.circuit) instruments.start(data.waveforms);
+    if (program.circuit) {
+      instruments.start(data.waveforms);
+      limits = new Limits(data.waveforms, program.circuit.limits);
+    }
     show('running');
     run();
   } else if (data.type === 'error') {
@@ -232,12 +238,24 @@ function showSupply(supply) {
   }
 }
 
+// ---- more voltage than the chip can take ----
+let limits = null;
+/** Stays until the program is started again */
+function showDanger() {
+  const found = limits?.found ?? [];
+  $('danger').hidden = !found.length;
+  const title = found.length ? 'This voltage could damage a real chip' : '';
+  if ($('danger-title').textContent !== title) $('danger-title').textContent = title; // said aloud once, not at each change
+  $('danger-list').replaceChildren(...found.map((f) => element('li', { textContent: limitText(f) })));
+}
+
 const REFRESH_MS = 66;
 let refresh;
 /** The chip reports 60 times a second. Reading and drawing 15 times is enough, and leaves a phone time to breathe */
 function showCircuit({ waves: samples, held }) {
   if (!program.circuit) return;
   instruments.add(samples);
+  limits.add(samples);
   heldNow = held;
   refresh ??= setTimeout(() => {
     refresh = undefined;
@@ -267,6 +285,7 @@ $('show-heat').addEventListener('change', () => {
 $('air').addEventListener('input', () => program.circuit && drawHeat(program.circuit));
 function drawCircuit(circuit, held) {
   instruments.draw();
+  showDanger();
   drawHeat(circuit);
   circuit.lamps.forEach(({ gpio }, i) => ($('lamps').children[i].lastChild.textContent = board.level(gpio) === 1 ? 'On' : 'Off'));
   circuit.buttons.forEach(({ signal }, i) => $('circuit-buttons').children[i].setAttribute('aria-pressed', held.includes(signal) || Boolean(switched[signal])));

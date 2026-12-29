@@ -67,6 +67,7 @@ export const programs = [
       supply: { signal: 'ui.supply.drop', volts: 3.3 }, // the signal takes volts off the chip's supply
       hz: 50,
       heat: espurnaHeat,
+      limits: [['board.v(v33)', 'Supply of the chip'], ['board.v(ad)', 'GPIO3'], ['board.v(isns)', 'GPIO4'], ['board.v(btn)', 'GPIO6'], ['board.v(rly)', 'GPIO10']],
       nodes: [
         ['board.v(l)', 'Mains live'],
         ['board.v(nn)', 'Mains neutral'],

@@ -79,6 +79,14 @@ R2 GPIO8 0 1meg
 
 It is an estimate: the current does not follow what the program does, such as sleeping. The button stands in for the radio, which is not simulated.
 
+**Too much voltage.** If the circuit puts more than 3.6 V or less than -0.3 V on the chip's supply or on a connected pin, a message above the board names the pin, the voltage and for how long. It stays until the program starts again. This also works for KiCad boards and for the ESPurna project.
+
+![The warning about 5 V on GPIO3](docs/too-much-voltage.jpg)
+
+- The limits come from the ESP32-C3 datasheet v2.5: Table 5-1 for the supply. That table has no line for the other pins, so they get Table 5-4's limit for an input: 0.3 V above the supply, which is 3.6 V for a chip on 3.3 V. With a lower supply the real limit is lower too, and that is not checked.
+- The voltage must be too high for three calculation steps in a row, 30 µs at the usual 10 µs. A wrong value of the calculation lasts one step, and ringing changes sides at every step. A real spike shorter than that can harm a chip too, but is not reported.
+- Protection inside the chip is not simulated. A weak source, such as 5 V through 100 kohm, shows its full 5 V here.
+
 Limits:
 
 - The parts are [those of LabWired's own solver](../crates/core/src/analog/netlist.rs). `.subckt` and `.include` need ngspice, which only the command line has. The page says which line is the problem.
@@ -115,6 +123,7 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/kicad-shape.js`, `src/kicad-draw.js`, `src/kicad-model.js` | Turn a KiCad board into a 3D model |
 | `src/firmware.js` | Tells what kind of file it is, or what to do instead |
 | `src/instruments.js` | The panel with the meters and the oscilloscope |
+| `src/limits.js` | Finds voltages that a real chip could not take |
 | `src/supply.js` | What the supply does to the chip, in words |
 | `src/heat.js` | Where part temperatures settle, from their power |
 | `src/waves.js` | The circuit's last 100 ms, and what a meter and a scope show for it |

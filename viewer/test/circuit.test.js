@@ -96,6 +96,14 @@ test('the chip is a load on its supply, and only if the circuit feeds it', () =>
   }
 });
 
+test('the supply and every connected pin are watched for too much voltage, also in a large circuit', () => {
+  const many = Array.from({ length: 70 }, (_, i) => `R${i} n${i} 0 1k`).join('\n');
+  const { system, circuit } = connectCircuit(`${many}\nV1 VCC 0 3.3\nRa BUS VCC 1k\nRb 0 VCC 1k\n* pin 3V3 = VCC\n* pin GPIO4 = BUS\n* pin GPIO5 = GND\n`);
+  assert.deepEqual(circuit.limits, [['board.v(VCC)', 'Supply of the chip'], ['board.v(BUS)', 'GPIO4']]);
+  const { trace } = JSON.parse(system).cosim_models[0].config;
+  for (const wave of ['v(VCC)', 'v(BUS)']) assert.equal(trace.filter((t) => t === wave).length, 1);
+});
+
 test('the time step stays within what the simulator can use', () => {
   const step = (text) => parts(`R1 a 0 1\n${text}\n`).step_ns;
   assert.equal(step(''), 10_000);

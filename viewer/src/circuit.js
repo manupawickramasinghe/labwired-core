@@ -180,6 +180,8 @@ export function connectCircuit(text, { restarts = true } = {}) {
 
   const names = new Map([...pins].map(([gpio, node]) => [node, `GPIO${gpio}`]));
   const seen = [...nodes.map((node) => ['v', node]), ...wires.map((wire) => ['i', wire])].slice(0, MOST_WAVES);
+  // the voltages that must not be too high for the chip, also in a circuit with too many nodes to show them all
+  const limits = [...(supply ? [[supply, 'Supply of the chip']] : []), ...[...pins].map(([gpio, node]) => [node, `GPIO${gpio}`])].filter(([node]) => node !== '0');
   const label = (node) => (names.has(node) && names.get(node).toLowerCase() !== node.toLowerCase() ? `${node} (${names.get(node)})` : node);
   const shown = (kind) => seen.filter(([k]) => k === kind).map(([k, name]) => [`board.${k}(${name})`, k === 'v' ? label(name) : name]);
   const board = {
@@ -188,7 +190,7 @@ export function connectCircuit(text, { restarts = true } = {}) {
     step_ns: Math.round(Math.min(Math.max(step, 1e-6), 1e-4) * 1e9),
     inputs,
     outputs,
-    config: { netlist_text: [...lines, ...parts, '.end'].join('\n'), vdd: 3.3, substeps: 1, probes, trace: [...seen.map(([kind, name]) => `${kind}(${name})`), ...(fed ? ['i(Vlw_chip)'] : [])] },
+    config: { netlist_text: [...lines, ...parts, '.end'].join('\n'), vdd: 3.3, substeps: 1, probes, trace: [...new Set([...seen.map(([kind, name]) => `${kind}(${name})`), ...limits.map(([node]) => `v(${node})`), ...(fed ? ['i(Vlw_chip)'] : [])])] },
   };
   const pin = [...pins.values()].find((node) => node !== '0') ?? nodes[0];
   const other = nodes.find((node) => node !== pin && node !== supply && !names.has(node));
@@ -202,6 +204,7 @@ export function connectCircuit(text, { restarts = true } = {}) {
       }), ...(fed ? [{ label: 'Wi-Fi burst: 335 mA for 1 ms', signal: 'ui.lw_send.on', seconds: SEND_SECONDS }] : [])],
       lamps: [],
       supply: fed ? { volts: 3.3 } : undefined,
+      limits: limits.map(([node, name]) => [`board.v(${node})`, name]),
       hz: hz >= 20 && hz <= 1000 ? hz : 500, // the meters look at one period of this
       nodes: shown('v'),
       wires: [...(fed ? [['board.i(Vlw_chip)', 'The chip']] : []), ...shown('i')],
