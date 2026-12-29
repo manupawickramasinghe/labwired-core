@@ -1,5 +1,5 @@
 // The part of the start page that brings in a whole project: from GitHub, a .zip or a folder.
-import { boardsIn, checkFirmware, firmwareIn, howToBuild, readProgram, sourcesIn, withC3First } from './candidates.js';
+import { boardsIn, checkFirmware, esphomeIn, firmwareIn, howToBuild, readProgram, sourcesIn, withC3First } from './candidates.js';
 import { addressOf, downloads, nameOf, openRepository, pageOf, readAddress, readFile } from './github.js';
 import { circuitOfBoard } from './programs.js';
 
@@ -118,12 +118,13 @@ export function setUpImport(use) {
 
   /** There is no program to run, so say how to get one */
   async function help(source, path, current) {
-    const [project, ...others] = sourcesIn(source.files, path);
+    const [project, ...others] = [...sourcesIn(source.files, path), ...await esphomeIn(source, path)];
+    if (!current()) return;
     const place = source.place;
     // both answers are extras: without them the rest still helps
     const [ready, about] = await Promise.all([
       place ? downloads(place).catch(() => []) : [],
-      project?.about ? source.read(project.about, { most: 1e6 }).then((b) => new TextDecoder().decode(b)).catch(() => '') : '',
+      project?.text ?? (project?.about ? source.read(project.about, { most: 1e6 }).then((b) => new TextDecoder().decode(b)).catch(() => '') : ''),
     ]);
     if (!current()) return;
     const parts = [];
@@ -135,14 +136,14 @@ export function setUpImport(use) {
     }
     if (project) {
       const { commands, file, notes } = howToBuild(project, about, place && { url: `${pageOf({ ...place, commit: undefined })}.git`, folder: place.repo, commit: place.commit });
-      parts.push(make('h3', { textContent: `Source code for ${project.kind}${project.folder ? ` in ${project.folder}` : ''}` }),
+      parts.push(make('h3', { textContent: `Source code for ${project.kind}${project.folder || project.text ? ` in ${project.text ? project.about : project.folder}` : ''}` }),
         make('p', { textContent: 'This page cannot turn source code into a program. You can do that on your own computer, in a terminal on Linux, macOS or WSL. It runs the project\'s own build scripts, so do it only if you trust the project.' }),
         make('pre', { textContent: commands.join('\n'), tabIndex: 0 }),
         make('p', { textContent: `Then open this file below: ${file}` }),
         ...notes.map((t) => make('p', { className: 'hint', textContent: t })));
-      if (others.length) parts.push(make('p', { className: 'hint', textContent: `Other projects here: ${others.slice(0, SHOWN).map((p) => `${p.folder || 'top folder'} (${p.kind})`).join(', ')}${others.length > SHOWN ? ` and ${others.length - SHOWN} more` : ''}. For one of these, import a link to its folder.` }));
+      if (others.length) parts.push(make('p', { className: 'hint', textContent: `Other projects here: ${others.slice(0, SHOWN).map((p) => `${(p.text ? p.about : p.folder) || 'top folder'} (${p.kind})`).join(', ')}${others.length > SHOWN ? ` and ${others.length - SHOWN} more` : ''}. For one of these, import a link to its folder.` }));
     }
-    if (!project && !ready.length) parts.push(make('p', { textContent: 'No Arduino, PlatformIO or ESP-IDF project was found either. If you have the program as a file, open it below.' }));
+    if (!project && !ready.length) parts.push(make('p', { textContent: 'No Arduino, PlatformIO, ESP-IDF or ESPHome project was found either. If you have the program as a file, open it below.' }));
     parts.push(make('button', { type: 'button', textContent: 'Open the program file…', onclick: () => $('file').click() }));
     $('import-build').replaceChildren(...parts);
     missing = true;

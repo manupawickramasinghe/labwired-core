@@ -117,7 +117,7 @@ test('what goes wrong is said in plain words', async ({ page }) => {
   await expect(error).toContainText('no public repository a/secret');
   await ask(page, 'a/empty');
   await expect(page.locator('#import-notes')).toContainText('No KiCad board (.kicad_pcb) was found.');
-  await expect(page.locator('#import-build')).toContainText('No Arduino, PlatformIO or ESP-IDF project was found either');
+  await expect(page.locator('#import-build')).toContainText('No Arduino, PlatformIO, ESP-IDF or ESPHome project was found either');
   await page.route('https://api.github.com/**', (route) => route.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-ratelimit-remaining, x-ratelimit-reset', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1798546083' }, body: '{}' }));
   await ask(page, 'a/empty');
   await expect(error).toContainText(/60 questions an hour.*download the repository from GitHub as a \.zip/);

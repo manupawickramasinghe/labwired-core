@@ -120,6 +120,18 @@ export function sourcesIn(files, path) {
   return [...found.values()].sort((a, b) => c3(a) - c3(b) || depth(a.folder) - depth(b.folder) || a.folder.localeCompare(b.folder));
 }
 
+const YAMLS = 12; // to look into, because .yaml files are used for many other things
+const YAML_MOST = 200_000;
+
+/** ESPHome projects: a .yaml that says esphome: and names an ESP32. In the same form as above, with the text of the file */
+export async function esphomeIn(source, path) {
+  const c3 = (text) => (/c3/i.test(text) ? 0 : 1);
+  const list = near(source.files, path, (f) => /\.ya?ml$/i.test(f.path) && f.size < YAML_MOST && !/(^|\/)\.|secrets\.|compose|kibot|mkdocs/i.test(f.path))
+    .sort((a, b) => c3(a.path) - c3(b.path) || byPath(a, b)).slice(0, YAMLS);
+  const found = await Promise.all(list.map(async (f) => ({ kind: 'ESPHome', folder: folderOf(f.path), about: f.path, text: await source.read(f.path, { most: YAML_MOST }).then((b) => new TextDecoder().decode(b)).catch(() => '') })));
+  return found.filter(({ text }) => /^esphome:/m.test(text) && /^esp32:|^\s+platform:\s*ESP32\b/im.test(text)).sort((a, b) => c3(a.text) - c3(b.text));
+}
+
 /** Names from a repository end up in commands that people paste into a terminal */
 export const quoted = (text) => (/^[\w./][\w./-]*$/.test(text) ? text : `'${text.replaceAll('\'', '\'\\\'\'')}'`);
 
@@ -127,7 +139,7 @@ const DOCKER = 'espressif/idf:release-v5.5';
 const chipName = (id) => id.toUpperCase().replace(/^ESP32(?=[A-Z])/, 'ESP32-');
 
 /** How to make the file on one's own computer. text: the project's `about` file, clone: how to get the files if they are not there yet */
-export function howToBuild({ kind, folder }, text = '', clone) {
+export function howToBuild({ kind, folder, about }, text = '', clone) {
   const start = clone ? [`git clone --recursive ${clone.url}`, `cd ${quoted(clone.folder)}`, `git checkout ${clone.commit}`] : [];
   const at = folder ? quoted(folder.replace(/\/$/, '')) : '';
   const cd = at ? [`cd ./${at}`] : [];
@@ -139,6 +151,15 @@ export function howToBuild({ kind, folder }, text = '', clone) {
       file: result('build/merged-binary.bin'),
       notes: [...(chip && chip !== 'esp32c3' ? [`Its settings name the ${chipName(chip)}, so it probably does not fit an ESP32-C3.`] : []),
         'This uses Espressif\'s official Docker image. If the project asks for another version of ESP-IDF, put that in place of v5.5.'],
+    };
+  }
+  if (kind === 'ESPHome') {
+    const chip = /^\s+variant:\s*["']?(\w+)/m.exec(text)?.[1].toLowerCase() ?? /^\s+board:\s*.*?(c3|c6|s2|s3|h2)/im.exec(text)?.[1].toLowerCase().replace(/^/, 'esp32');
+    return {
+      commands: [...start, `docker run --rm -v "$PWD"${at && `/${at}`}:/config ghcr.io/esphome/esphome compile ./${quoted(about.slice(folder.length))}`, `find ./${at && `${at}/`}.esphome -name '*.factory.bin'`],
+      file: 'the one that the last command names',
+      notes: [...(chip && chip !== 'esp32c3' ? [`It names the ${chipName(chip)}, so it probably does not fit an ESP32-C3.`] : []),
+        'This uses ESPHome\'s official Docker image. If the file has lines with !secret, first write secrets.yaml next to it, with those names and values.'],
     };
   }
   if (kind === 'PlatformIO') {

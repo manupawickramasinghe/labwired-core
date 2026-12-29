@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 import { deflateRawSync } from 'node:zlib';
-import { boardsIn, checkFirmware, firmwareIn, howToBuild, quoted, readProgram, sourcesIn, withC3First } from '../src/candidates.js';
+import { boardsIn, checkFirmware, esphomeIn, firmwareIn, howToBuild, quoted, readProgram, sourcesIn, withC3First } from '../src/candidates.js';
 import { openFolder, openZip, take } from '../src/files.js';
 import { addressOf, downloads, openRepository, pageOf, parseLink, readAddress, readFile } from '../src/github.js';
 
@@ -173,6 +173,19 @@ test('source code: what kind of project it is, and where', () => {
   assert.deepEqual(kinds('blink/blink.ino', 'c3/c3.ino'), ['Arduino:c3/', 'Arduino:blink/']);
   assert.deepEqual(kinds('CMakeLists.txt', 'main/CMakeLists.txt', 'components/a/CMakeLists.txt', 'components/a/sdkconfig'), ['ESP-IDF:']);
   assert.deepEqual(kinds('CMakeLists.txt', 'README.md'), []); // some other C program
+});
+
+test('ESPHome projects are told from other .yaml files, those for this chip first', async () => {
+  const config = (chip) => `substitutions:\n  name: x\nesphome:\n  name: \${name}\nesp32:\n  variant: ${chip}\n`;
+  const contents = { 'a/six.yaml': config('esp32c6'), 'b/my c3.yaml': config('esp32c3'), 'old.yml': 'esphome:\n  name: x\n  platform: ESP32\n  board: esp32dev\n', 'esp8266.yaml': 'esphome:\n  name: x\nesp8266:\n  board: d1_mini\n', 'other.yaml': 'services:\n  esphome:\n    image: x\n', '.github/ci.yaml': config('esp32c3'), 'b/x.txt': '' };
+  const source = { files: files(...Object.keys(contents)), read: async (path) => new TextEncoder().encode(contents[path]) };
+  const found = await esphomeIn(source);
+  assert.deepEqual(found.map((p) => p.about), ['b/my c3.yaml', 'old.yml', 'a/six.yaml']);
+  assert.deepEqual((await esphomeIn(source, 'a')).map((p) => p.about), ['a/six.yaml']);
+  const { commands, notes } = howToBuild(found[0], found[0].text);
+  assert.deepEqual(commands, ['docker run --rm -v "$PWD"/b:/config ghcr.io/esphome/esphome compile ./\'my c3.yaml\'', 'find ./b/.esphome -name \'*.factory.bin\'']);
+  assert.equal(notes.length, 1);
+  assert.match(howToBuild(found[2], found[2].text).notes[0], /names the ESP32-C6/);
 });
 
 test('the commands fit the project, and names from a repository cannot run anything', () => {
