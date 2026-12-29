@@ -86,7 +86,7 @@ export function setUpImport(use) {
     say('Looking through the files…');
     const boards = hw ? boardsIn(hw.files, hw.path) : [];
     // in one shared repository the link leads to the board, so the program can be anywhere in it
-    const path = one ? undefined : fw.path;
+    const path = one && !/\.(bin|elf)$/i.test(fw.path) ? undefined : fw.path;
     const found = firmwareIn(fw.files, path, boards);
     const { good, bad, unchecked } = await checkFirmware(fw, found);
     if (!current()) return;
@@ -124,7 +124,7 @@ export function setUpImport(use) {
     if (!current()) return;
     const parts = [];
     if (ready.length) {
-      parts.push(make('h3', { textContent: 'Files from the latest release' }),
+      parts.push(make('h3', { textContent: 'Files from the releases' }),
         make('p', { textContent: 'If there is a program for the ESP32-C3 among these, download it, then open it below. GitHub does not let this page fetch it for you.' }),
         list(ready.slice(0, SHOWN).map((a) => link(a.url, a.name))));
       if (ready.length > SHOWN) parts.push(make('p', {}, link(`${pageOf({ ...place, commit: undefined })}/releases`, `All ${ready.length} files`)));

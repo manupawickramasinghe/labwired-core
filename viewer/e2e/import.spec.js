@@ -94,7 +94,7 @@ test('only source code: says how to build it, links the downloads, and takes the
   await page.goto('/');
   await ask(page, 'a/src');
   const help = page.locator('#import-build');
-  await expect(help.getByRole('heading')).toHaveText(['Files from the latest release', 'Source code for PlatformIO in fw/']);
+  await expect(help.getByRole('heading')).toHaveText(['Files from the releases', 'Source code for PlatformIO in fw/']);
   await expect(help).toContainText('This page cannot turn source code into a program');
   await expect(help.locator('pre')).toContainText(`git clone --recursive https://github.com/a/src.git\ncd src\ngit checkout ${SHA}\ncd ./fw\npio run -e mini\npio pkg exec`);
   await expect(help.getByRole('link', { name: 'board-c3.bin' })).toHaveAttribute('href', 'https://github.com/a/src/releases/download/v1/board-c3.bin');

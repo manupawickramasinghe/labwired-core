@@ -42,7 +42,10 @@ export function firmwareIn(files, path, boards = []) {
 }
 
 /** Where PlatformIO and ESP-IDF leave the bootloader and the partition table that belong to an app */
-const besides = (path) => [['bootloader.bin', 'partitions.bin'], ['bootloader/bootloader.bin', 'partition_table/partition-table.bin']].map((names) => names.map((n) => folderOf(path) + n));
+const besides = (path) => {
+  const sets = [['bootloader.bin', 'partitions.bin'], ['bootloader/bootloader.bin', 'partition_table/partition-table.bin']].map((names) => names.map((n) => folderOf(path) + n));
+  return path.includes('.pio/') ? sets : sets.reverse(); // the likelier first
+};
 
 /** A program that can run, if need be put together from the files next to it. -> { bytes, merged } */
 export async function readProgram({ path, read }) {
