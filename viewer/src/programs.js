@@ -9,9 +9,10 @@ import espurnaPicture from '../projects/espurna-v2/picture.jpg';
 import espurnaFlash from '../projects/espurna-v2/firmware.bin?url';
 import espurnaSystem from '../projects/espurna-v2/system.yaml?raw';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
-import { EXAMPLE, connectCircuit } from './circuit.js';
+import { EXAMPLE, PINS, connectCircuit } from './circuit.js';
 import { identify } from './firmware.js';
 import { circuitFromBoard } from './kicad-parts.js';
+import { readShape } from './kicad-shape.js';
 import { readBoard } from './kicad.js';
 
 async function get(url) {
@@ -107,7 +108,30 @@ export function circuitOfBoard(name, text) {
   const board = readBoard(text);
   const { text: circuit, left, chip } = circuitFromBoard(board);
   if (!chip) throw new Error('No ESP32-C3 was found on this board. For now, only boards with that chip can run.');
-  return { name: name.replace(/\.[^.]*$/, '.cir'), text: circuit, left, from: name };
+  return { name: name.replace(/\.[^.]*$/, '.cir'), text: circuit, left, from: name, board: boardOf(name, text, board.title, left.filter((p) => !p.fitted).map((p) => p.ref)) };
+}
+
+let opened = 0;
+/** What the 3D view needs to show the board itself, or the reason why it cannot */
+function boardOf(name, text, title, absent) {
+  try {
+    const shape = readShape(text);
+    const mm = (v) => Number(v.toFixed(2));
+    return {
+      model: {
+        id: `own/${(opened += 1)}`, // each file is another board, whatever its name
+        title: title || name.replace(/\.[^.]*$/, ''),
+        board_mm: [mm(shape.width), mm(shape.height), shape.thickness],
+        source: { credit: `Drawn from ${name}. Parts are simple blocks` },
+        parts: {},
+        pins: [],
+        gpios: PINS,
+      },
+      build: async () => (await import('./kicad-model.js')).modelOf(shape, absent),
+    };
+  } catch (error) {
+    return { problem: error.message };
+  }
 }
 export const newCircuit = { name: 'my-circuit.cir', text: EXAMPLE };
 
@@ -119,6 +143,7 @@ export function openProject({ firmware, circuit }) {
   const kind = firmware && identify(firmware.bytes); // refuses programs for other chips
   const { system, circuit: around } = circuit ? connectCircuit(circuit.text, { restarts: kind === 'flash' }) : { system: 'name: opened-file\nchip: esp32c3\nexternal_devices: []\n' };
   const notes = [
+    ...(circuit?.board?.problem ? [`Your board is not shown in 3D: ${circuit.board.problem}`] : []),
     'Your files stay on this device.',
     ...(firmware ? [] : ['The chip runs the Blink example, which switches GPIO8 on and off. Open your own program with "Open file".']),
     circuit
@@ -128,7 +153,8 @@ export function openProject({ firmware, circuit }) {
   ];
   return {
     title: [firmware?.name, circuit?.name].filter(Boolean).join(' + '),
-    board: 'esp32-c3-supermini',
+    board: circuit?.board?.model?.id ?? 'esp32-c3-supermini',
+    ownBoard: circuit?.board?.model && circuit.board,
     note: notes.join(' '),
     files: { firmware, circuit },
     system,

@@ -57,6 +57,10 @@ A pin drives through a resistance and takes its current from the supply node, so
 
 It knows resistors, capacitors, coils, ferrite beads, fuses, push buttons, common diodes, LEDs and small transistors, and AMS1117, MCP1700, MCP6001, BAV199DW, ACS712, HLK-PM01 and SRD-05VDC. Anything else is left out and listed, never guessed. To teach it a part, add it to `src/kicad-parts.js`. Part models are typical values from datasheets, not the makers' own models. The tracks count as perfect wires.
 
+The board itself is shown in 3D: its real outline, holes, tracks, pads and lettering on both sides. Its parts are simple blocks in the right place, with the size drawn in the footprint and a usual height, because the file only names the exact 3D models. Point at one for its name. Parts that are not fitted are not shown.
+
+![The ESPurna-H v2 board, opened from its KiCad file, with its heater on](docs/own-board.jpg)
+
 The ESPurna-H v2 board opened this way gives the same readings as the circuit drawn by hand, within 1 %. A test checks this with the board's real file and firmware.
 
 **The chip's own current** flows from the supply node too, so you can see whether a regulator, cable or capacitor is good enough. The ammeter calls it *The chip*. *Wi-Fi burst* adds what the radio takes while it sends. Try this circuit with an ESP-IDF or Arduino program: the burst resets the chip. Then add `C1 3V3 0 1000u ic=3.2`, and it survives.
@@ -108,6 +112,7 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/programs.js` | The example, and files that people open |
 | `src/circuit.js` | Reads a circuit file and connects it to the chip's pins |
 | `src/kicad.js`, `src/kicad-parts.js`, `src/sexpr.js` | Turn a KiCad board into a circuit |
+| `src/kicad-shape.js`, `src/kicad-draw.js`, `src/kicad-model.js` | Turn a KiCad board into a 3D model |
 | `src/firmware.js` | Tells what kind of file it is, or what to do instead |
 | `src/instruments.js` | The panel with the meters and the oscilloscope |
 | `src/supply.js` | What the supply does to the chip, in words |

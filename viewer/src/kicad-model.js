@@ -1,0 +1,72 @@
+// A 3D board from a KiCad file: the real outline, copper and lettering, and a simple block for each part.
+import * as THREE from 'three';
+import { drawSide } from './kicad-draw.js';
+
+const LARGEST = 2048; // pixels along the longest side of the board
+const SMALLEST_DRILL = 0.7; // mm; smaller ones are only drawn
+
+// Usual heights in mm, by the name of the footprint. Real heights are in the part models, which the file only names.
+const HEIGHTS = [
+  [/PinHeader|PinSocket/i, 8.5], [/USB/i, 3.2], [/Relay/i, 15], [/HLK|Converter_ACDC/i, 15], [/Terminal/i, 10], [/ESP|WROOM|MINI|SuperMini/i, 3.2],
+  [/SOT-?223/i, 1.8], [/SOT|SC-70/i, 1.1], [/SO-|SOIC|SOP/i, 1.75], [/QF[NP]|DFN/i, 0.9], [/SOD/i, 1.1], [/SW_|Button/i, 2],
+  [/^[^:]*:?(CP|C_Elec)/i, 2.8], [/0201/, 0.3], [/0402/, 0.5], [/R_0603|R_0805|R_1206/, 0.5], [/0603|0805|1206|1808/, 0.9], [/Fuse|Varistor/i, 6],
+];
+const COLOURS = [[/^(C|CP)\d/, '#b99b6b'], [/^L\d/, '#4a4a4e'], [/^(J|P|K)\d/, '#2c5fa8'], [/^(RV|MOV)\d/, '#2d62b5'], [/^(LED)/, '#e9e4d4'], [/^SW/, '#c9ccd0']];
+
+/** Height of the block for a part, in mm */
+export function heightOf({ footprint, box: [x1, y1, x2, y2] }) {
+  const known = HEIGHTS.find(([name]) => name.test(footprint))?.[1];
+  return known ?? Math.min(Math.max(Math.min(x2 - x1, y2 - y1) * 0.5, 0.4), 12);
+}
+
+const M = 0.001; // the file is in mm, the scene in metres
+const path = (points, Kind) => new Kind(points.map(([x, y]) => new THREE.Vector2(x * M, -y * M)));
+const ellipse = ({ x, y, w, h, angle = 0 }) => {
+  const turn = (angle * Math.PI) / 180;
+  return Array.from({ length: 20 }, (_, i) => {
+    const a = (i / 20) * 2 * Math.PI;
+    const [px, py] = [(Math.cos(a) * w) / 2, (Math.sin(a) * h) / 2];
+    return [x + px * Math.cos(turn) + py * Math.sin(turn), y - px * Math.sin(turn) + py * Math.cos(turn)];
+  });
+};
+
+function face(shape, side) {
+  const scale = LARGEST / Math.max(shape.width, shape.height);
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(shape.width * scale), height: Math.round(shape.height * scale) });
+  drawSide(canvas.getContext('2d'), shape, side, scale);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  // the geometry gives positions in metres as texture coordinates
+  map.repeat.set(1 / (shape.width * M), 1 / (shape.height * M));
+  map.offset.set(0.5, 0.5);
+  return new THREE.MeshStandardMaterial({ map, roughness: 0.45, metalness: 0.05, side: side === 'back' ? THREE.BackSide : THREE.FrontSide });
+}
+
+const named = (mesh, name) => Object.assign(mesh, { name, userData: { name } });
+
+/** shape: from readShape(). absent: references of the parts that are not fitted */
+export function modelOf(shape, absent = []) {
+  const group = new THREE.Group();
+  const outline = path(shape.outline, THREE.Shape);
+  outline.holes = [...shape.holes, ...shape.drills.filter((d) => Math.min(d.w, d.h) >= SMALLEST_DRILL).map(ellipse)].map((points) => path(points, THREE.Path));
+  const thickness = shape.thickness * M;
+  const flat = () => new THREE.ShapeGeometry(outline).rotateX(-Math.PI / 2);
+  const front = named(new THREE.Mesh(flat().translate(0, thickness, 0), face(shape, 'front')), 'Board, front');
+  const back = named(new THREE.Mesh(flat(), face(shape, 'back')), 'Board, back');
+  const edge = named(new THREE.Mesh(
+    new THREE.ExtrudeGeometry(outline, { depth: thickness, bevelEnabled: false }).rotateX(-Math.PI / 2),
+    [new THREE.MeshBasicMaterial({ visible: false }), new THREE.MeshStandardMaterial({ color: '#8f8a5c', roughness: 0.8 })],
+  ), 'Board, edge');
+  group.add(front, back, edge);
+  for (const part of shape.parts) {
+    if (absent.includes(part.ref)) continue;
+    const [x1, y1, x2, y2] = part.box;
+    const height = heightOf(part) * M;
+    const material = new THREE.MeshStandardMaterial({ color: COLOURS.find(([ref]) => ref.test(part.ref))?.[1] ?? '#26282b', roughness: 0.6 });
+    const block = new THREE.Mesh(new THREE.BoxGeometry((x2 - x1) * M, height, (y2 - y1) * M), material);
+    block.position.set(((x1 + x2) / 2) * M, part.side === 'front' ? thickness + height / 2 : -height / 2, ((y1 + y2) / 2) * M);
+    group.add(named(block, `${part.ref} ${part.value}, part`));
+  }
+  return group;
+}

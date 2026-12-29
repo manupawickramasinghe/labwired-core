@@ -41,10 +41,13 @@ export class BoardScene {
     new ResizeObserver(() => this.#resize()).observe(canvas);
   }
 
-  /** Show this board in place of the one before. -> false if another was asked for before it had loaded */
-  async load(board, url) {
+  /**
+   * Show this board in place of the one before. from: the address of a .glb file, or a function that makes the model.
+   * -> false if another was asked for before it had loaded
+   */
+  async load(board, from) {
     const turn = (this.#turn += 1);
-    const { scene: model } = await new GLTFLoader().loadAsync(url);
+    const model = typeof from === 'function' ? await from() : (await new GLTFLoader().loadAsync(from)).scene;
     if (turn !== this.#turn) return false; // another board was chosen meanwhile
     this.#clear();
     this.board = board;
@@ -90,7 +93,10 @@ export class BoardScene {
     this.setHeat(null);
     for (const mesh of this.#meshes()) {
       mesh.geometry.dispose();
-      mesh.material.dispose();
+      for (const material of [mesh.material].flat()) {
+        material.map?.dispose();
+        material.dispose();
+      }
     }
     for (const thing of this.#own) {
       thing.geometry?.dispose();

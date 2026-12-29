@@ -146,3 +146,40 @@ test('a KiCad file that cannot be used says why', async ({ page }) => {
   await file.setInputFiles(board(part('R1', '10k', { 1: 'A', 2: 'B' })));
   await expect(page.locator('#start-error')).toContainText('small.kicad_pcb: No ESP32-C3 was found on this board');
 });
+
+test('the opened board itself is on show in 3D, with the names of its parts', async ({ page }) => {
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  const placed = (text, at, side = 'F') => text.replace('(layer "F.Cu") (at 0 0)', `(layer "${side}.Cu") (at ${at})`).replaceAll('(at 0 0) (size 1 1) (layers "F.Cu")', `(at 0 0) (size 12 12) (layers "${side}.Cu")`);
+  const parts = [
+    placed(part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3', 5: 'SENSE' }), '100 100'),
+    placed(part('R1', '10k', { 1: '+3V3', 2: 'SENSE' }), '100 100', 'B'),
+    placed(part('U9', 'ESP-12F', { 1: 'SENSE', 2: 'GND' }), '100 100'),
+  ];
+  const file = page.locator('#file');
+  const useIt = page.getByRole('button', { name: 'Use this circuit' });
+  await page.goto('/');
+  await file.setInputFiles(board('(gr_rect (start 80 85) (end 120 115) (layer "Edge.Cuts") (stroke (width 0.1)))', ...parts));
+  await useIt.click();
+  await ready(page);
+  await expect(page.locator('#title')).toHaveText('Small board');
+  await expect(page.locator('#size')).toHaveText('40 × 30 mm');
+  await expect(page.locator('#credit')).toHaveText('Drawn from small.kicad_pcb. Parts are simple blocks');
+  const box = await page.locator('#view').boundingBox();
+  const middle = () => page.mouse.move(box.x + box.width / 2 + Math.random(), box.y + box.height / 2);
+  await middle();
+  await expect(page.locator('#part')).toHaveText('U1 ESP32-C3 SuperMini'); // not U9, which is not fitted
+  await page.getByRole('button', { name: 'Turn over' }).click();
+  await middle();
+  await expect(page.locator('#part')).toHaveText('R1 10k');
+
+  // without an outline there is no board to show, but the circuit still works
+  await file.setInputFiles(board(...parts));
+  await useIt.click();
+  await expect(page.locator('#program-note')).toContainText('Your board is not shown in 3D: This board has no outline.');
+  await expect(page.locator('#title')).toHaveText('ESP32-C3 SuperMini');
+  await ready(page);
+  await page.getByRole('button', { name: 'Run' }).click();
+  await expect(page.locator('#serial')).toContainText('LED ON', { timeout: 30_000 });
+  expect(problems).toEqual([]);
+});
