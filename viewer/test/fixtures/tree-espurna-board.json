@@ -1,0 +1,10 @@
+{ "sha": "afb29e053ed6655c972d0bd08f117070b9fe6a68", "truncated": false, "tree": [
+  {"path": "README.md", "type": "blob", "size": 7790},
+  {"path": "espurna-h", "type": "tree"},
+  {"path": "espurna-h/v0.8/espurna-h.brd", "type": "blob", "size": 385229},
+  {"path": "espurna-h/v0.8/kicad/espurna-h.kicad_pcb", "type": "blob", "size": 408494},
+  {"path": "espurna-h/v2.0/README.md", "type": "blob", "size": 12772},
+  {"path": "espurna-h/v2.0/kicad", "type": "tree"},
+  {"path": "espurna-h/v2.0/kicad/espurna-v2.kicad_pcb", "type": "blob", "size": 682264},
+  {"path": "espurna-h/v2.0/kicad/espurna-v2.kicad_sch", "type": "blob", "size": 366224}
+] }
