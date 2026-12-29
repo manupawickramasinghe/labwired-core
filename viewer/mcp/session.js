@@ -10,7 +10,7 @@ import { identify } from '../src/firmware.js';
 import { heatOf } from '../src/heat.js';
 import { whyNoChip } from '../src/kicad-chip.js';
 import { readCopper } from '../src/kicad-copper.js';
-import { circuitFromBoard, joinsOf } from '../src/kicad-parts.js';
+import { circuitFromBoard, isPlug, joinsOf } from '../src/kicad-parts.js';
 import { readBoard } from '../src/kicad.js';
 import { Limits, limitText } from '../src/limits.js';
 import { Machine } from '../src/machine.js';
@@ -184,11 +184,11 @@ export class Session {
     return `board.i(${own})`;
   }
 
-  /** Parts on this node that are on the real board but have no model, so they are missing in every measurement here */
+  /** Parts on this node that are on the real board but have no model, so they are missing in every measurement here. A connector takes no current itself */
   missingAt(node) {
     const { left, parts, made } = this.project;
     if (!parts || node === '0') return [];
-    return left.filter((l) => l.fitted && parts.some((p) => p.ref === l.ref && p.pads.some((pad) => made.nodes[pad.net] === node))).map((l) => l.ref);
+    return left.filter((l) => l.fitted && !isPlug(l.ref) && parts.some((p) => p.ref === l.ref && p.pads.some((pad) => made.nodes[pad.net] === node))).map((l) => l.ref);
   }
 
   // ---- measuring ----

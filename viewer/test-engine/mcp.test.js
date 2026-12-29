@@ -37,7 +37,7 @@ const part = (ref, value, pads, at) => `(footprint "x:y" (layer "F.Cu") (at ${at
   ${Object.entries(pads).map(([n, net], i) => `(pad "${n}" smd rect (at ${i * 2} 0) (size 1 1) (layers "F.Cu") (net "${net}")${/^U1$/.test(ref) ? ` (pinfunction "${{ 2: 'GND', 3: '3V3', 7: 'IO3', 12: 'IO8' }[n]}")` : ''})`).join(' ')})`;
 writeFileSync(join(root, 'board.kicad_pcb'), `(kicad_pcb (version 20260206) (general (thickness 1.6)) (layers (0 "F.Cu" signal) (2 "B.Cu" signal)) (setup)
   ${part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3', 7: 'MID', 12: 'LED' }, '0 0')} ${part('R1', '10k', { 1: '+3V3', 2: 'MID' }, '0 10')} ${part('R2', '20k', { 1: 'MID', 2: 'GND' }, '0 20')}
-  ${part('R3', '330', { 1: 'LED', 2: 'GND' }, '0 30')} ${part('U7', 'XYZ1234', { 1: 'LED', 2: 'GND' }, '0 40')}
+  ${part('R3', '330', { 1: 'LED', 2: 'GND' }, '0 30')} ${part('U7', 'XYZ1234', { 1: 'LED', 2: 'GND' }, '0 40')} ${part('J1', 'plug', { 1: 'MID', 2: 'GND' }, '0 50')}
   (segment (start 2 10) (end 4 0) (width 0.2) (layer "F.Cu") (net "MID")) (segment (start 2 10) (end 0 20) (width 0.2) (layer "F.Cu") (net "MID")))`);
 copyFileSync(here('../../examples/esp32c3-blinky/firmware/esp32c3_blinky.elf'), join(root, 'blink.elf'));
 writeFileSync(join(root, 'button.cir'), '* button\nV1 3V3 0 3.3\nS1 GPIO9 0 press_BOOT ron=0.05 roff=1e9\nS2 3V3 lamp lamp_on ron=1 roff=1e9\nR1 lamp 0 1k\nR2 five GPIO3 100\nV5 five 0 dc 0\n.tran 10u\n');
@@ -49,7 +49,7 @@ test('a board is opened, run, measured and probed', async () => {
     ['set_control', { control: 'x', on: true }], ['set_sensor', { id: 'U2', channel: 'x', value: 1 }], ['copper'], ['heat'], ['check', { tests: [{ type: 'pins' }] }]]) assert.match(await use(name, args), /No project is open/, name);
   const open = await use('open_project', { board: 'board.kicad_pcb', firmware: 'blink.elf' });
   assert.deepEqual(open.pins, [{ pin: 'GPIO3', node: 'MID' }, { pin: 'GPIO8', node: 'LED' }]);
-  assert.deepEqual(open.not_simulated.map((p) => p.ref), ['U7']);
+  assert.deepEqual(open.not_simulated.map((p) => p.ref).sort(), ['J1', 'U7']);
   assert.match(await use('measure', { red: 'MID' }), /Run at least/);
   assert.equal((await use('run', { ms: 20 })).ran_ms, 20);
   near((await use('measure', { red: 'GPIO3' })).value, 2.2, 0.002); // 3.3 V x 20 / 30
