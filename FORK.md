@@ -41,6 +41,14 @@ Slabvolt and Velxio have good ideas, but both are AGPL-3.0 and this project is M
 
 Tests run on GitHub's own runners, which are free for public repositories. Self-hosted runners are deliberately not used: on a public repository, a stranger's pull request could run commands on the machine behind them. GitHub [advises against it](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners).
 
+**Nothing runs by itself.** Pushes, pull requests and merges start no workflow, so that this project uses little of what GitHub gives away. Only a release tag does. The routine is:
+
+1. Test on your own computer: `npm test`, `npm run test:engine`, `npm run build` and `npm run e2e` in `viewer/`, and `python3 -m pytest models3d tools/cosim`.
+2. Changes to the Rust code need more memory than many computers have. Collect them, then start `fork-rust` and `fork-engine` **once** for the lot: `gh workflow run fork-rust.yml --ref <branch>`.
+3. Before a release, start `fork-docker` once on `main`.
+
+The same goes for upstream's own workflows here. When upstream changes the `on:` part of one, keep this fork's version.
+
 Two of upstream's workflows publish on every change to `main`: its documentation site (`deploy-docs`) and its model catalog (`publish-model-catalog`). They are limited to upstream's own repository, so this fork does not publish LabWired's site under its name.
 
 ## Taking changes from upstream
@@ -52,12 +60,12 @@ git switch -c sync/upstream-$(date +%F) origin/main
 git merge upstream/main
 ```
 
-Open that branch as a pull request, so CI runs before it is merged. To keep merges easy, new work goes in its own files and folders where it can.
+Open that branch as a pull request, and start `fork-rust`, `fork-engine` and `fork-ci` once on it before merging. To keep merges easy, new work goes in its own files and folders where it can.
 
 ## Releases
 
-1. Write what is new in `fork/releases/<version>.md` and merge it. The pull request rehearses the release with the newest image.
-2. Wait until `fork-docker` has published the image of that commit on `main`.
+1. Write what is new in `fork/releases/<version>.md` and merge it.
+2. Start `fork-docker` on `main` and wait until it has published the image of that commit.
 3. Push the tag: `git tag fork-v0.1.0 <commit> && git push origin fork-v0.1.0`.
 
 `fork-release` then gives that same, already tested image its version number and `latest`, and attaches the viewer as a zip file. Tags start with `fork-v`, because upstream's own release workflows start on `v*` and publish to upstream's places.

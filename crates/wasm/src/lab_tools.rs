@@ -1046,7 +1046,9 @@ mod tests {
             {"at_cycle": 500, "kind": "register_bit_flip", "register": "pc", "bit": 28}]}"#;
         let r: serde_json::Value =
             serde_json::from_str(&sim.fault_experiment_s(pc, true).unwrap()).unwrap();
-        assert_eq!(r["verdict"], "crashed");
+        // The fetch faults, and the core enters the firmware's fault handler as
+        // on silicon: the machine runs on, and its console falls silent.
+        assert_eq!(r["verdict"], "output_changed");
         assert_eq!(
             sim.machine_s().unwrap().total_cycles,
             200,

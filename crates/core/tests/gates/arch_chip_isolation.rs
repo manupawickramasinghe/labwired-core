@@ -30,6 +30,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "peripherals::esp32::spi::",
         "test-only: shared SPI register-bit constants",
     ),
+    (
+        "esp32c3/bt_tests.rs",
+        "peripherals::nrf52::radio::",
+        "test-only: a C3 and a Nordic radio talk to each other over the shared BLE air",
+    ),
     // ⚠️ NOT a test helper and NOT generic infra — a PRODUCTION peripheral model
     // shared across two CPU architectures. `esp32s3::wifi_mac` is a type alias
     // of `Esp32c3WifiMac` (#1019), so an edit to `esp32c3/wifi_mac.rs` ALSO
