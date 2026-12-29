@@ -5,6 +5,8 @@ import { programs } from './programs.js';
 import { SerialText } from './serial.js';
 import { SCALE, degreesText, heatColour, heatOf, powerText } from './heat.js';
 import { Instruments } from './instruments.js';
+import { brightness } from './own-board.js';
+import { withUnit } from './waves.js';
 import { supplyText } from './supply.js';
 import { BoardScene } from './scene.js';
 
@@ -40,6 +42,9 @@ function pinRow(gpio) {
   return row;
 }
 
+/** A program may start to drive pins before its 3D board is there */
+const showLeds = () => scene.board === board && board.leds.forEach((led) => scene.setLed(led.key, board.brightness(led)));
+
 /** Put another board on the bench: its pins, its names and its 3D model */
 async function useBoard({ board: id, ownBoard }) {
   if (model?.id === id) return;
@@ -55,11 +60,10 @@ async function useBoard({ board: id, ownBoard }) {
   $('pins').replaceChildren(...board.gpios.map(pinRow));
   $('labels').replaceChildren();
   labels = [];
-  // a program may start to drive pins before its 3D board is there
-  const showLeds = () => scene.board === next && next.leds.forEach((led) => scene.setLed(led.key, next.isLit(led)));
   next.onChange((gpio, level) => {
+    if (board !== next) return;
     showLeds();
-    if (board === next) document.getElementsByName(`gpio${gpio}`)[levels.findIndex(([, l]) => l === level)].checked = true;
+    document.getElementsByName(`gpio${gpio}`)[levels.findIndex(([, l]) => l === level)].checked = true;
   });
   $('status').textContent = 'Loading the 3D board…';
   $('status').hidden = false;
@@ -143,6 +147,9 @@ const clear = () => {
   serial = new SerialText();
   $('program-error').hidden = true;
   allOff();
+  litUntil = 0;
+  program.circuit?.lamps.forEach(({ led }) => led && board.setGlow(`led_${led}`, 0));
+  showLeds();
 };
 
 function fail(message) {
@@ -228,7 +235,7 @@ function showSupply(supply) {
   const text = supplyText(supply);
   if ($('chip-state').textContent !== text) {
     $('chip-state').textContent = text;
-    board.leds.forEach((led) => scene.board === board && scene.setLed(led.key, board.isLit(led)));
+    showLeds();
   }
 }
 
@@ -265,10 +272,28 @@ $('show-heat').addEventListener('change', () => {
   if (program.circuit) drawHeat(program.circuit);
 });
 $('air').addEventListener('input', () => program.circuit && drawHeat(program.circuit));
+let litUntil = 0; // the chip's time up to which the LEDs show their current
+function drawLamps(lamps) {
+  const { waves } = instruments;
+  if (waves.end < litUntil) litUntil = 0; // started again
+  const passed = waves.end > litUntil;
+  lamps.forEach(({ gpio, led, wire, visible }, i) => {
+    const text = $('lamps').children[i].lastChild;
+    if (!wire) return void (text.textContent = board.level(gpio) === 1 ? 'On' : 'Off');
+    if (!passed) return;
+    // the average since the last look, as an eye would see it: fast PWM looks dim, a slow blink blinks
+    const amps = waves.average([wire], (i) => Math.max(i, 0), litUntil);
+    const level = brightness(amps);
+    board.setGlow(`led_${led}`, visible ? level : 0);
+    text.textContent = level ? withUnit(amps, 'A') : 'Off';
+  });
+  if (passed) litUntil = waves.end;
+  if (lamps.some(({ wire }) => wire)) showLeds();
+}
 function drawCircuit(circuit, held) {
   instruments.draw();
   drawHeat(circuit);
-  circuit.lamps.forEach(({ gpio }, i) => ($('lamps').children[i].lastChild.textContent = board.level(gpio) === 1 ? 'On' : 'Off'));
+  drawLamps(circuit.lamps);
   circuit.buttons.forEach(({ signal }, i) => $('circuit-buttons').children[i].setAttribute('aria-pressed', held.includes(signal) || Boolean(switched[signal])));
 }
 

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { ledColour } from './helpers.js';
 
 let problems;
 test.beforeEach(async ({ page }) => {
@@ -9,20 +10,6 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('html[data-ready=true]')).toBeAttached({ timeout: 40_000 });
 });
 test.afterEach(() => expect(problems).toEqual([]));
-
-/** Mean colour of the board around an LED (a 61 px square), which its light falls on. */
-const ledColour = (page, key) => page.evaluate(async (key) => {
-  const { scene } = window.labwiredViewer;
-  const { x, y } = scene.ledOnScreen(key);
-  scene.renderer.render(scene.scene, scene.camera); // the buffer is only readable right after drawing
-  const c = Object.assign(document.createElement('canvas'), { width: scene.canvas.width, height: scene.canvas.height });
-  const g = c.getContext('2d');
-  g.drawImage(scene.canvas, 0, 0);
-  const r = devicePixelRatio, d = g.getImageData(x * r - 30, y * r - 30, 61, 61).data;
-  const sum = [0, 0, 0];
-  for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += d[i + k];
-  return sum.map((s) => Math.round(s / (d.length / 4)));
-}, key);
 
 const setPin = (page, gpio, level) => page.locator(`fieldset[data-pin^="IO${gpio}"]`).first().getByLabel(level).check();
 

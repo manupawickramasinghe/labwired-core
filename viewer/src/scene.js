@@ -5,6 +5,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { partName, pinPosition } from './board.js';
 
+const LIGHT = 0.00006; // of a bright LED on the parts around it
+
 export class BoardScene {
   #leds = new Map();
   #heat = null; // colours by part while the heat view is on
@@ -63,17 +65,17 @@ export class BoardScene {
       const box = new THREE.Box3().setFromObject(lens);
       const at = box.getCenter(new THREE.Vector3());
       // parts are drawn with z up from their board: 1 on the upper side, -1 on the lower
-      const side = Math.sign(new THREE.Vector3().setFromMatrixColumn(lens.matrixWorld, 2).y) || 1;
+      const side = lens.userData.side || Math.sign(new THREE.Vector3().setFromMatrixColumn(lens.matrixWorld, 2).y) || 1;
       // light falling on the board: a flat disc just above it, so taller parts still hide it
       const glow = new THREE.Mesh(new THREE.CircleGeometry(0.0042, 48).rotateX((side * -Math.PI) / 2), new THREE.MeshBasicMaterial({
         map: glowTexture(), color: led.color ?? '#ffffff', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false,
       }));
-      glow.position.set(at.x, side > 0 ? board.model.board_mm[2] / 1000 + 0.00012 : box.max.y, at.z);
-      const light = new THREE.PointLight(led.color ?? '#ffffff', 0.00006, 0.02, 2);
+      glow.position.set(at.x, side > 0 ? board.model.board_mm[2] / 1000 + 0.00012 : Math.min(box.max.y, -0.00012), at.z);
+      const light = new THREE.PointLight(led.color ?? '#ffffff', LIGHT, 0.02, 2);
       light.position.copy(at).y += side * 0.0009;
       this.#own.push(glow, light);
       this.scene.add(glow, light);
-      this.#leds.set(led.key, { lens, material: lens.material, lit: false, glow, light, base: lens.material.color.clone(), color: new THREE.Color(led.color ?? '#ffffff') });
+      this.#leds.set(led.key, { lens, material: lens.material, level: 0, glow, light, base: lens.material.color.clone(), color: new THREE.Color(led.color ?? '#ffffff') });
     }
 
     const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
@@ -109,14 +111,18 @@ export class BoardScene {
     this.model = null;
   }
 
+  /** lit: from 0, dark, to 1, as bright as it gets */
   setLed(key, lit) {
+    const level = Number(lit);
     const led = this.#leds.get(key);
     const { material, glow, light, base, color } = led;
-    led.lit = lit;
-    material.color.copy(lit ? color : base);
-    material.emissive.copy(lit ? color : new THREE.Color(0));
-    material.emissiveIntensity = lit ? 2.2 : 0;
-    glow.visible = light.visible = lit && !this.#heat; // the heat view shows heat only
+    led.level = level;
+    material.color.copy(base).lerp(color, level);
+    material.emissive.copy(level ? color : new THREE.Color(0));
+    material.emissiveIntensity = 2.2 * level;
+    glow.material.opacity = level;
+    light.intensity = LIGHT * level;
+    glow.visible = light.visible = level > 0 && !this.#heat; // the heat view shows heat only
     this.draw();
   }
 
@@ -145,7 +151,7 @@ export class BoardScene {
         mesh.material = own.find(([start]) => mesh.userData.name.startsWith(start))?.[1] ?? grey;
       }
     }
-    for (const [key, { lit }] of this.#leds) this.setLed(key, lit);
+    for (const [key, { level }] of this.#leds) this.setLed(key, level);
     this.draw();
   }
 

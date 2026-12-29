@@ -2,6 +2,7 @@
 //
 // A pin connects by the name of its node: GPIO8. A circuit with other names, such as one made from a KiCad
 // board, says what belongs together in comments: "* pin GPIO8 = LED" and "* pin 3V3 = VCC".
+import { colourText } from './own-board.js';
 
 /** The pins of the ESP32-C3 that a circuit can use */
 export const PINS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 19, 20, 21]; // GPIO11 to 17 are used by the flash memory
@@ -69,13 +70,14 @@ function partOf(tokens) {
 const isGround = (node) => /^(0|gnd|ground)$/i.test(node);
 
 /**
- * -> { lines, nodes: [name], wires: [name], pins: Map(gpio -> node), supply: node or null, controls: [name], step: seconds, hz }
+ * -> { lines, nodes: [name], wires: [name], elements: Map(name in lower case -> words of its line), pins: Map(gpio -> node), supply: node or null, controls: [name], step: seconds, hz }
  * Only what the page needs to know. The simulator reads the circuit itself, and is the one to say what is wrong in it.
  */
 export function readCircuit(text) {
   const lines = tidy(text);
   const nodes = new Map(); // in lower case -> as first written: SPICE does not mind capitals
   const wires = [];
+  const elements = new Map();
   const controls = new Map();
   const said = [];
   let step = DEFAULT_STEP;
@@ -91,6 +93,7 @@ export function readCircuit(text) {
     if (/^lw_/i.test(tokens[0])) throw new Error(`Line ${i + 1}: names that start with "lw_" are used by the viewer. Please choose another.`);
     const { nodes: own, control } = partOf(tokens);
     for (const node of own) if (!isGround(node) && !nodes.has(node.toLowerCase())) nodes.set(node.toLowerCase(), node);
+    elements.set(tokens[0].toLowerCase(), tokens);
     if (control) controls.set(control.toLowerCase(), control);
     if (/^[VLEHD]/i.test(tokens[0])) wires.push(tokens[0]);
     const sine = /\bsin\s*\(\s*\S+\s+\S+\s+([^\s)]+)/i.exec(code);
@@ -120,7 +123,7 @@ export function readCircuit(text) {
       else if (SUPPLY.test(node)) supply ??= node;
     }
   }
-  return { lines, nodes: [...nodes.values()], wires, pins, supply, controls: [...controls.values()], step, hz };
+  return { lines, nodes: [...nodes.values()], wires, elements, pins, supply, controls: [...controls.values()], step, hz };
 }
 
 /** Parts that stand for one pin: it drives high, drives low or lets go, and has a pull-up and a pull-down */
@@ -143,9 +146,10 @@ const chipParts = (rail) => [
 /**
  * -> { system, circuit }: a description for the simulator, and one for the instruments.
  * restarts: the program can start again after the chip had no power. Otherwise the chip does not follow its supply
+ * leds: [{ ref, element, word }] of an own board, see own-board.js
  */
-export function connectCircuit(text, { restarts = true } = {}) {
-  const { lines, nodes, wires, pins, supply, controls, step, hz } = readCircuit(text);
+export function connectCircuit(text, { restarts = true, leds = [] } = {}) {
+  const { lines, nodes, wires, elements, pins, supply, controls, step, hz } = readCircuit(text);
   const rail = supply ?? 'lw_rail';
   const inputs = {};
   const outputs = {};
@@ -179,7 +183,14 @@ export function connectCircuit(text, { restarts = true } = {}) {
   if (!Object.keys(probes).length) probes.lw_first = `v(${nodes[0]})`; // the simulator wants at least one
 
   const names = new Map([...pins].map(([gpio, node]) => [node, `GPIO${gpio}`]));
-  const seen = [...nodes.map((node) => ['v', node]), ...wires.map((wire) => ['i', wire])].slice(0, MOST_WAVES);
+  const lamps = leds.filter((led) => elements.has(led.element.toLowerCase()))
+    .map((led) => ({ led: led.ref, label: `${led.ref} LED, ${colourText(led)}`, wire: elements.get(led.element.toLowerCase())[0], visible: led.word !== 'infrared' }));
+  // what the 3D board needs comes first; the rest as far as there is room
+  const needed = new Set(lamps.map(({ wire }) => wire));
+  const all = [...nodes.map((node) => ['v', node]), ...wires.map((wire) => ['i', wire])];
+  const first = all.filter(([kind, name]) => kind === 'i' && needed.has(name));
+  const kept = new Set([...new Set([...first, ...all])].slice(0, MOST_WAVES));
+  const seen = all.filter((wave) => kept.has(wave));
   const label = (node) => (names.has(node) && names.get(node).toLowerCase() !== node.toLowerCase() ? `${node} (${names.get(node)})` : node);
   const shown = (kind) => seen.filter(([k]) => k === kind).map(([k, name]) => [`board.${k}(${name})`, k === 'v' ? label(name) : name]);
   const board = {
@@ -200,7 +211,7 @@ export function connectCircuit(text, { restarts = true } = {}) {
         const press = /^press_?/i.test(name);
         return { label: press ? `Press ${name.replace(/^press_?/i, '') || 'button'}` : name, signal: `ui.${name}.on`, ...(press ? { seconds: 0.1 } : { stays: true }) };
       }), ...(fed ? [{ label: 'Wi-Fi burst: 335 mA for 1 ms', signal: 'ui.lw_send.on', seconds: SEND_SECONDS }] : [])],
-      lamps: [],
+      lamps: lamps.map((lamp) => ({ ...lamp, wire: `board.i(${lamp.wire})` })),
       supply: fed ? { volts: 3.3 } : undefined,
       hz: hz >= 20 && hz <= 1000 ? hz : 500, // the meters look at one period of this
       nodes: shown('v'),

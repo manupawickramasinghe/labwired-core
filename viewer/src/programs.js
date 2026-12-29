@@ -14,6 +14,7 @@ import { identify } from './firmware.js';
 import { circuitFromBoard } from './kicad-parts.js';
 import { readShape } from './kicad-shape.js';
 import { readBoard } from './kicad.js';
+import { partsOf } from './own-board.js';
 
 async function get(url) {
   const reply = await fetch(url);
@@ -106,28 +107,31 @@ export const isBoard = (name) => /\.kicad_(pcb|sch|pro)$/i.test(name);
 /** A KiCad board becomes a circuit that can be edited. left: the parts that are not simulated, and why */
 export function circuitOfBoard(name, text) {
   const board = readBoard(text);
-  const { text: circuit, left, chip } = circuitFromBoard(board);
+  const { text: circuit, left, chip, made } = circuitFromBoard(board);
   if (!chip) throw new Error('No ESP32-C3 was found on this board. For now, only boards with that chip can run.');
-  return { name: name.replace(/\.[^.]*$/, '.cir'), text: circuit, left, from: name, board: boardOf(name, text, board.title, left.filter((p) => !p.fitted).map((p) => p.ref)) };
+  return { name: name.replace(/\.[^.]*$/, '.cir'), text: circuit, left, from: name, board: boardOf(name, text, board, made, left.filter((p) => !p.fitted).map((p) => p.ref)) };
 }
 
 let opened = 0;
 /** What the 3D view needs to show the board itself, or the reason why it cannot */
-function boardOf(name, text, title, absent) {
+function boardOf(name, text, board, made, absent) {
   try {
     const shape = readShape(text);
+    shape.parts = shape.parts.filter((p) => !absent.includes(p.ref));
+    const { leds, parts } = partsOf(board, made, shape.parts);
     const mm = (v) => Number(v.toFixed(2));
     return {
       model: {
         id: `own/${(opened += 1)}`, // each file is another board, whatever its name
-        title: title || name.replace(/\.[^.]*$/, ''),
+        title: board.title || name.replace(/\.[^.]*$/, ''),
         board_mm: [mm(shape.width), mm(shape.height), shape.thickness],
         source: { credit: `Drawn from ${name}. Parts are simple blocks` },
-        parts: {},
+        parts,
         pins: [],
         gpios: PINS,
       },
-      build: async () => (await import('./kicad-model.js')).modelOf(shape, absent),
+      leds,
+      build: async () => (await import('./kicad-model.js')).modelOf(shape),
     };
   } catch (error) {
     return { problem: error.message };
@@ -141,7 +145,7 @@ export const newCircuit = { name: 'my-circuit.cir', text: EXAMPLE };
  */
 export function openProject({ firmware, circuit }) {
   const kind = firmware && identify(firmware.bytes); // refuses programs for other chips
-  const { system, circuit: around } = circuit ? connectCircuit(circuit.text, { restarts: kind === 'flash' }) : { system: 'name: opened-file\nchip: esp32c3\nexternal_devices: []\n' };
+  const { system, circuit: around } = circuit ? connectCircuit(circuit.text, { restarts: kind === 'flash', leds: circuit.board?.leds }) : { system: 'name: opened-file\nchip: esp32c3\nexternal_devices: []\n' };
   const notes = [
     ...(circuit?.board?.problem ? [`Your board is not shown in 3D: ${circuit.board.problem}`] : []),
     'Your files stay on this device.',
