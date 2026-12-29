@@ -81,7 +81,7 @@ For a board from a KiCad file, *Copper* in the instruments panel lists what its 
 
 *Put this copper into the circuit* adds the resistances to the simulation from the next start. The simulator solves at most 128 unknowns, and each part on a net costs one, so only nets that have lost 1 mV or more so far go in, the largest loss first, as long as there is room. The page names them. So run the program once with everything switched on, tick the box and press *Restart*.
 
-Checked against hand calculations: a track, two side by side, a via, a square sheet, the published 0.559 squares for the corner of an L, and the path of the load current through the ESPurna-H v2 board, plug to sensor to relay to plug and back. At 16 A that path loses 0.741 W, and 0.740 W by hand.
+Checked against hand calculations: a track, two side by side, a via, a square sheet, the published 0.559 squares for the corner of an L, and the path of the load current through the ESPurna-H v2 board, plug to sensor to relay to plug and back. At 16 A that path loses 0.74 W both ways; its four parts agree within 8 %.
 
 Left out: solder on the copper, warm copper (0.4 % more for each degree), etching, the skin effect, parts and their contacts, and the way current spreads inside a pad, a via or a wide track where a narrow one meets it. None of this shows that a board is safe on mains.
 

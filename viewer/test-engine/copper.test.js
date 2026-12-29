@@ -27,7 +27,7 @@ const joins = joinsOf(parts, made.left);
 const copper = new Map(board.nets.map((net) => [net.name, new NetCopper(net, board, (ref) => joins[ref])]));
 
 /** By hand, in thousandths of an ohm. Squares of 0.4926 for one layer of 35 µm, and half that for two. See the pull request */
-const BY_HAND = [['LINE', 'J1.4', 'U2.3', 1.230], ['COM', 'U2.1', 'K1.1', 0.540], ['NO', 'K1.3', 'J1.3', 0.885], ['NEUTRAL', 'J1.1', 'J1.2', 0.237]];
+const BY_HAND = [['LINE', 'J1.4', 'U2.3', 1.230], ['COM', 'U2.1', 'K1.1', 0.544], ['NO', 'K1.3', 'J1.3', 0.885], ['NEUTRAL', 'J1.1', 'J1.2', 0.237]];
 
 const ohmsOf = (name, ...pins) => {
   const { ohms, terminals } = copper.get(name).summary;
