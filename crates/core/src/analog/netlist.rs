@@ -55,8 +55,9 @@
 //!
 //! `<source>` is `[dc] <value>`, `SIN(vo va freq [td [theta]])`,
 //! `PULSE(v1 v2 [td [tr [tf [pw [per]]]]])`, `EXP(v1 v2 td1 tau1 td2 tau2)`,
-//! `PWL(t1 v1 [t2 v2 ...])`, `SFFM(vo va fc mdi fm [td [phasem [phasec]]])` or
-//! `AM(vo vmo vma fm fc [td [phasem [phasec]]])`,
+//! `PWL(t1 v1 [t2 v2 ...])`, `SFFM(vo va fc mdi fm [td [phasem [phasec]]])`,
+//! `AM(vo vmo vma fm fc [td [phasem [phasec]]])` or
+//! `[[dc] <value>] TRNOISE(na nt [0 0 [0 0 0]])`,
 //! spelled as in SPICE. A source that
 //! carries a function is driven by the clock, so it cannot also be a routed
 //! input — [`super::adapter`] rejects a manifest that wires one.
@@ -157,6 +158,8 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+
+use crate::peripherals::noise::{channel_seed, SplitMix64};
 
 /// A node reference: `None` is ground, `Some(i)` indexes [`Circuit::node_name`].
 pub type NodeRef = Option<usize>;
@@ -556,6 +559,37 @@ pub enum Waveform {
         /// `phasec`: phase of the carrier, degrees.
         carrier_phase: f64,
     },
+    /// `[[dc] <value>] TRNOISE(na nt)`: white Gaussian noise, as in ngspice. A
+    /// new sample is drawn every `nt` seconds, and the source follows a
+    /// straight line from one sample to the next. The sample at `t = 0` is 0,
+    /// so the operating point sees no noise.
+    Noise {
+        /// DC value the noise is added to.
+        offset: f64,
+        /// RMS value of the samples.
+        rms: f64,
+        /// Time between two samples, seconds.
+        interval: f64,
+        /// Which random numbers, from the source's name and the seed; see
+        /// [`Circuit::seed_noise`].
+        stream: u64,
+    },
+}
+
+/// Sample `index` of a noise stream: Gaussian, mean 0, RMS 1.
+///
+/// It is computed from the index alone, so a time can be evaluated twice, or
+/// after stepping back, and gives the same value.
+fn noise_sample(stream: u64, index: u64) -> f64 {
+    if index == 0 {
+        return 0.0;
+    }
+    // SplitMix64 adds a constant for each number it draws, so it can start at
+    // any place: each sample takes two numbers.
+    let skipped = index.wrapping_mul(2).wrapping_mul(SplitMix64::INCREMENT);
+    let mut numbers = SplitMix64::new(stream.wrapping_add(skipped));
+    let radius = libm::sqrt(-2.0 * libm::log(numbers.next_f64_open01()));
+    radius * libm::cos(2.0 * core::f64::consts::PI * numbers.next_f64_open01())
 }
 
 /// A SPICE phase in degrees, in radians, with ngspice's arithmetic.
@@ -598,6 +632,18 @@ impl Waveform {
                 Self::pwl_slack(t, points),
             ),
             Self::Dc(value) => value,
+            Self::Noise {
+                offset,
+                rms,
+                interval,
+                stream,
+            } => {
+                let position = t.max(0.0) / interval;
+                let index = libm::floor(position);
+                let from = noise_sample(stream, index as u64);
+                let to = noise_sample(stream, index as u64 + 1);
+                offset + rms * (from + (to - from) * (position - index))
+            }
             Self::Sffm {
                 offset,
                 amplitude,
@@ -723,6 +769,10 @@ impl Waveform {
         }
         match *self {
             Self::Dc(_) => false,
+            // Every sample is a corner. ngspice sets a breakpoint there too.
+            Self::Noise { interval, .. } => {
+                libm::floor(from / interval) != libm::floor(to / interval)
+            }
             // Smooth for `t > td`. ngspice sets no breakpoint at the step
             // from the operating point to `vo` at `td = 0`, so neither does
             // this engine. A later start is a corner, as for a delayed sine.
@@ -2649,6 +2699,35 @@ impl Circuit {
         self.voltage_sources.iter().any(|s| !s.wave.is_constant())
             || self.current_sources.iter().any(|s| !s.wave.is_constant())
     }
+
+    /// Choose the random numbers of every `TRNOISE` source. Each source gets
+    /// its own from its name, in any case, so adding a source does not change
+    /// the others. [`parse_netlist`] uses seed 0.
+    pub fn seed_noise(&mut self, seed: u64) {
+        let voltages = self.voltage_sources.iter_mut();
+        let currents = self.current_sources.iter_mut();
+        for (name, wave) in voltages
+            .map(|s| (&s.name, &mut s.wave))
+            .chain(currents.map(|s| (&s.name, &mut s.wave)))
+        {
+            if let Waveform::Noise { stream, .. } = wave {
+                *stream = channel_seed(seed, &name.to_ascii_lowercase(), "trnoise");
+            }
+        }
+    }
+
+    /// The name and sample time of the `TRNOISE` source with the shortest one.
+    pub fn fastest_noise(&self) -> Option<(&str, f64)> {
+        let voltages = self.voltage_sources.iter().map(|s| (&s.name, &s.wave));
+        let currents = self.current_sources.iter().map(|s| (&s.name, &s.wave));
+        voltages
+            .chain(currents)
+            .filter_map(|(name, wave)| match wave {
+                Waveform::Noise { interval, .. } => Some((name.as_str(), *interval)),
+                _ => None,
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+    }
 }
 
 fn is_ground(lowercased: &str) -> bool {
@@ -3536,6 +3615,7 @@ pub fn parse_netlist(text: &str) -> Result<Circuit, AnalogError> {
         .retain(|item| used_models.contains(&item.model.to_ascii_lowercase()));
     bind_models(&mut circuit, &models, pending)?;
     bind_controls(&mut circuit, &controls)?;
+    circuit.seed_noise(0);
     Ok(circuit)
 }
 
@@ -4250,7 +4330,8 @@ fn bind_models(
 }
 
 /// Parse the value part of a `V`/`I` line: `[dc] <value>`, `SIN(...)`,
-/// `PULSE(...)`, `EXP(...)`, `PWL(...)`, `SFFM(...)` or `AM(...)`.
+/// `PULSE(...)`, `EXP(...)`, `PWL(...)`, `SFFM(...)`, `AM(...)` or
+/// `[[dc] <value>] TRNOISE(...)`.
 ///
 /// SPICE allows the argument list to be written with or without commas and
 /// with the parenthesis detached from the keyword (`SIN (0 5 1k)`), so the
@@ -4264,6 +4345,9 @@ fn parse_source(
 ) -> Result<Waveform, AnalogError> {
     let joined = tokens.join(" ");
     let upper = joined.trim().to_ascii_uppercase();
+    if let Some(at) = upper.find("TRNOISE") {
+        return parse_noise(ctx, &joined.trim()[..at], &joined.trim()[at + 7..]);
+    }
 
     for keyword in ["SIN", "PULSE", "EXP", "PWL", "SFFM", "AM"] {
         let Some(rest) = upper.strip_prefix(keyword) else {
@@ -4476,7 +4560,8 @@ fn parse_source(
                 "expected `{shape}`, where `<source>` is `[dc] <value>`, \
                  `SIN(vo va freq [td [theta]])`, `PULSE(v1 v2 [td [tr [tf [pw [per]]]]])`, \
                  `EXP(v1 v2 td1 tau1 td2 tau2)`, `PWL(t1 v1 [t2 v2 ...]) [r=t] [td=t]`, \
-                 `SFFM(vo va fm mdi fc)` or `AM(vo vmo vma fm fc)`"
+                 `SFFM(vo va fm mdi fc)`, `AM(vo vmo vma fm fc)` or \
+                 `[[dc] <value>] TRNOISE(na nt 0 0)`"
             )))
         }
     };
@@ -4485,6 +4570,53 @@ fn parse_source(
         return Err(ctx.parse_err("source value must be finite"));
     }
     Ok(Waveform::Dc(value))
+}
+
+/// Parse `[[dc] <value>] TRNOISE(na nt [nalpha namp [rtsam rtscapt rtsemt]])`.
+/// Only the white noise of `na` and `nt` is modelled; the others must be 0.
+fn parse_noise(ctx: &LineCtx<'_>, before: &str, after: &str) -> Result<Waveform, AnalogError> {
+    let shape = "expected `[[dc] <value>] TRNOISE(na nt 0 0)`";
+    let offset = match before.split_whitespace().collect::<Vec<_>>()[..] {
+        [] => 0.0,
+        [value] => ctx.value(value, "source value")?,
+        [dc, value] if dc.eq_ignore_ascii_case("dc") => ctx.value(value, "source value")?,
+        _ => return Err(ctx.parse_err(shape)),
+    };
+    let args = after
+        .trim()
+        .strip_prefix('(')
+        .and_then(|inner| inner.strip_suffix(')'))
+        .ok_or_else(|| ctx.parse_err(shape))?
+        .split([',', ' ', '\t'])
+        .filter(|token| !token.is_empty())
+        .map(|token| ctx.value(token, "source parameter"))
+        .collect::<Result<Vec<f64>, _>>()?;
+    if args.len() < 2 || args.len() > 7 {
+        return Err(ctx.parse_err(shape));
+    }
+    if !offset.is_finite() || args.iter().any(|value| !value.is_finite()) {
+        return Err(ctx.parse_err("TRNOISE parameters must be finite"));
+    }
+    if args[2..].iter().any(|&value| value != 0.0) {
+        return Err(ctx.parse_err(
+            "only the white noise of TRNOISE is simulated: its 1/f part (NALPHA, NAMP) and \
+             its random telegraph part (RTSAM, RTSCAPT, RTSEMT) must be 0",
+        ));
+    }
+    let (rms, interval) = (args[0], args[1]);
+    if rms < 0.0 || interval < 0.0 {
+        return Err(ctx.parse_err("TRNOISE NA and NT must not be negative"));
+    }
+    // As in ngspice, either of them at 0 switches the noise off.
+    if rms == 0.0 || interval == 0.0 {
+        return Ok(Waveform::Dc(offset));
+    }
+    Ok(Waveform::Noise {
+        offset,
+        rms,
+        interval,
+        stream: 0, // `parse_netlist` seeds it once it knows every source
+    })
 }
 
 /// Parse the `r=` and `td=` options that follow a PWL table, with the
