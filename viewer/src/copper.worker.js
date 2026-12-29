@@ -1,5 +1,6 @@
 // Works out the copper of a board off the page's own thread: a large ground area takes about a second.
 import { NetCopper } from './copper-loss.js';
+import { arrowsOf, lossesOf, strong } from './flow.js';
 import { readCopper } from './kicad-copper.js';
 import { currentAt, placeAt, touchable } from './probe.js';
 
@@ -35,7 +36,14 @@ onmessage = ({ data }) => {
         // the inner layers cannot be seen
         for (const { layer, line, width, density } of own) if (density > 0.01 && (layer === 0 || layer === last)) lines.push(layer && 1, ...line.flat(), width, density);
       }
-      postMessage({ type: 'losses', id, losses, lines: data.lines ? Float32Array.from(lines) : null });
+      // the arrows, and the voltage lost, need currents with a direction
+      const moments = [...(data.moments ?? [])].map(([name, { amps }]) => nets.get(name).flow(amps));
+      const drops = data.shows === 'lost' ? moments.flatMap((flow) => lossesOf(flow, last)) : null;
+      const arrows = data.shows === 'flow' ? moments.flatMap((flow) => arrowsOf(flow, last)) : [];
+      let densest = 0;
+      for (let i = 6; i < arrows.length; i += 7) densest = Math.max(densest, arrows[i]);
+      const shown = drops ?? lines;
+      postMessage({ type: 'losses', id, shows: data.shows, losses, lines: data.lines ? Float32Array.from(shown) : null, arrows: data.shows === 'flow' ? strong(arrows, densest) : null });
     }
   } catch (error) {
     postMessage({ type: 'error', id, message: error.message });

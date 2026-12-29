@@ -4,8 +4,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { partName, pinPosition } from './board.js';
+import { FlowArrows } from './flow-arrows.js';
 
 const LIGHT = 0.00006; // of a bright LED on the parts around it
+const FRAME_MS = 32; // between two pictures of moving arrows
 const NEEDLE = 0.011; // m, the length of a probe
 
 export class BoardScene {
@@ -21,6 +23,10 @@ export class BoardScene {
   #queued = false;
   #turn = 0;
   #needles = new Map(); // 'red' and 'black'
+  #flow = null;
+  #running = false;
+  #moving = false;
+  #moved = 0;
 
   constructor(canvas) {
     this.canvas = canvas;
@@ -113,6 +119,7 @@ export class BoardScene {
   #clear() {
     if (!this.model) return;
     this.setHeat(null);
+    this.#flow?.show(null);
     for (const mesh of this.#meshes()) {
       mesh.geometry.dispose();
       for (const material of [mesh.material].flat()) {
@@ -133,6 +140,43 @@ export class BoardScene {
     this.#screens.clear();
     this.model = null;
     this.#needles.clear();
+  }
+
+  /** Arrows that run over the copper while the program does. arrows: see arrowsOf() in flow.js, or null for none. middle: of the board in its file */
+  showFlow(arrows, full, middle) {
+    if (!arrows?.length || !this.model) {
+      this.#flow?.show(null);
+      return this.draw();
+    }
+    if (!this.#flow) {
+      this.#flow = new FlowArrows();
+      this.scene.add(this.#flow.mesh);
+    }
+    this.#flow.show(arrows, full, middle, this.board.model.board_mm);
+    this.draw();
+    this.#keepMoving();
+  }
+
+  setRunning(running) {
+    this.#running = running;
+    this.#keepMoving();
+  }
+
+  /** Draws again and again, but only while there is something that moves */
+  #keepMoving() {
+    if (this.#moving || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const step = (now) => {
+      this.#moving = this.#running && Boolean(this.#flow?.mesh.visible) && this.canvas.clientWidth > 0;
+      if (!this.#moving) return;
+      requestAnimationFrame(step);
+      if (now - this.#moved < FRAME_MS) return;
+      this.#flow.move((now - this.#moved) / 1000);
+      this.#moved = now;
+      this.draw();
+    };
+    this.#moving = true;
+    this.#moved = performance.now();
+    requestAnimationFrame(step);
   }
 
   /** lit: from 0, dark, to 1, as bright as it gets */

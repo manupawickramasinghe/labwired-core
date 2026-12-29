@@ -9,6 +9,7 @@ import { isPlug } from './kicad-parts.js';
 const MOST_UNKNOWNS = 128; // in crates/core/src/analog/mna.rs
 export const LEAST_VOLTS = 0.001; // a net goes into the circuit when its copper lost this much
 const TOUCHING = 1e-6; // ohm: pads that lie on each other are one node
+const TURNS = 0.05; // a current that also flows the other way with this share of its strength alternates
 const LEAST_OHMS = 1; // a smaller resistor drops too little voltage to tell its current from
 
 const isGround = (node) => /^(0|gnd|ground)$/i.test(node);
@@ -178,11 +179,8 @@ export class CopperCircuit {
     }
   }
 
-  /**
-   * samples: one or more whole periods. -> Map(net name -> the average of current i times current j for each two
-   * terminals, in A²), without the nets where some current is not known
-   */
-  squares(samples) {
+  /** -> Map(net name -> the current out of the copper into the part, for each terminal at each sample), without the nets where some current is not known */
+  #flows(samples) {
     const n = samples.length;
     const step = (samples.at(-1).t - samples[0].t) / (n - 1);
     const amps = new Map();
@@ -202,9 +200,38 @@ export class CopperCircuit {
       if (net.unknown.length) continue;
       const flows = net.terminals.map(() => new Float64Array(n));
       for (const { path, terminal, sign } of net.flows) amps.get(path).forEach((x, k) => { flows[terminal][k] += sign * x; });
-      found.set(net.name, flows.map((f) => flows.map((g) => f.reduce((sum, x, k) => sum + x * g[k], 0) / n)));
+      found.set(net.name, flows);
     }
     return found;
+  }
+
+  /**
+   * samples: one or more whole periods. -> Map(net name -> the average of current i times current j for each two
+   * terminals, in A²), without the nets where some current is not known
+   */
+  squares(samples) {
+    return new Map([...this.#flows(samples)].map(([name, flows]) => [name, flows.map((f) => flows.map((g) => f.reduce((sum, x, k) => sum + x * g[k], 0) / samples.length))]));
+  }
+
+  /**
+   * One picture of the currents, with their direction. Those that never turn are averaged. The others are taken at the
+   * moment when they are strongest, the same for all nets, so that the arrows of mains live and neutral fit together.
+   * -> Map(net name -> { amps: from the part into the copper, for each terminal, as NetCopper.flow() wants them, steady })
+   */
+  moment(samples) {
+    const flows = this.#flows(samples);
+    const turns = (f) => { const [low, high] = [Math.min(...f), Math.max(...f)]; return Math.min(-low, high) > TURNS * Math.max(-low, high); };
+    const alternating = new Set([...flows].filter(([, own]) => own.some(turns)).map(([name]) => name));
+    let [strongest, most] = [0, -1];
+    for (let k = 0; k < samples.length; k++) {
+      let sum = 0;
+      for (const name of alternating) for (const f of flows.get(name)) sum += Math.abs(f[k]);
+      if (sum > most) [strongest, most] = [k, sum];
+    }
+    return new Map([...flows].map(([name, own]) => {
+      const steady = !alternating.has(name);
+      return [name, { steady, amps: own.map((f) => -(steady ? f.reduce((sum, x) => sum + x, 0) / samples.length : f[strongest])) }];
+    }));
   }
 }
 

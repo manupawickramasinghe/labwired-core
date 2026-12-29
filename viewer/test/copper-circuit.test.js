@@ -79,3 +79,19 @@ test('the last moments of the waves, once there are enough', () => {
   waves.add(Array.from({ length: 40 }, (_, k) => ({ t: (k + 3) / 1000, values: [k] })));
   assert.equal(waves.last(0.02).length, 20);
 });
+
+test('one picture of currents that turn and of one that does not', () => {
+  // 10 V AC over 10 ohm, and 5 V DC over 5 ohm. The plug is where V1 and V2 are connected
+  const text = 'V1 A 0 SIN(0 10 50)\nR1 A 0 10\nV2 B 0 5\nR2 B 0 5\n';
+  const net = (name, ...refs) => ({ name, terminals: refs.map((ref) => ({ ref, pads: ['1'] })), ohms: refs.map((_, i) => refs.map((__, k) => (i === k ? 0 : 0.01))) });
+  const circuit = new CopperCircuit(text, { nodes: { A: 'A', B: 'B' }, owners: { r1: 'R1', r2: 'R2' }, chip: 'U1' }, [net('A', 'J1', 'R1'), net('B', 'J2', 'R2')]);
+  circuit.follow(['board.v(A)', 'board.v(B)', 'board.i(V1)', 'board.i(V2)']);
+  const samples = Array.from({ length: 200 }, (_, k) => { const v = 10 * Math.sin((2 * Math.PI * k) / 200 + 0.3); return { t: k * 1e-4, values: [v, 5, -v / 10, -1] }; });
+  const moment = circuit.moment(samples);
+  const rounded = (name) => moment.get(name).amps.map((x) => Math.round(Math.abs(x) * 1000) / 1000);
+  assert.equal(moment.get('A').steady, false);
+  assert.deepEqual(rounded('A'), [1, 1], 'at its peak');
+  assert.ok(Math.abs(moment.get('A').amps[0] + moment.get('A').amps[1]) < 1e-9, 'what goes in comes out');
+  assert.equal(moment.get('B').steady, true);
+  assert.deepEqual(moment.get('B').amps.map((x) => Math.round(x * 1000) / 1000), [1, -1], 'in at the plug, out into the resistor');
+});
