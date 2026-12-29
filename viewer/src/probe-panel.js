@@ -4,6 +4,7 @@ import { reading, withUnit } from './waves.js';
 
 const PIN_REACH = 1.3; // mm around the middle of a header pin
 const REFRESH_MS = 700;
+const SOME_AC = 0.01; // V
 const NAMES = { red: 'Red lead', black: 'Black lead' };
 const KINDS = { pad: 'pad', track: 'Track', via: 'Via', area: 'Copper area' };
 const isGround = (node) => /^(0|gnd|ground)$/i.test(node);
@@ -127,8 +128,10 @@ export class ProbePanel {
     const { label } = this.where;
     label.hidden = !found?.place;
     if (!found?.place) return;
-    const volts = this.#volts(found.wave, null, 'dc');
-    label.textContent = [found.place.kind === 'pin' ? '' : `${found.place.net}: `, what(found.place), volts === null ? '' : `, ${withUnit(volts, 'V')}`].join('');
+    // the average alone would say 0 V on mains
+    const [dc, ac] = ['dc', 'ac'].map((mode) => this.#volts(found.wave, null, mode));
+    const volts = dc === null ? '' : ac < SOME_AC ? `, ${withUnit(dc, 'V')}` : `, ${withUnit(dc, 'V')} DC and ${withUnit(ac, 'V')} AC`;
+    label.textContent = [found.place.kind === 'pin' ? '' : `${found.place.net}: `, what(found.place), volts].join('');
   }
 
   leave() {

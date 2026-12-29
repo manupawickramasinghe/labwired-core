@@ -92,6 +92,24 @@ test('voltage and current of a pad, a track and the other side', async ({ page }
   expect(problems).toEqual([]);
 });
 
+test('on mains the label says so: its average is 0 V', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({ name: 'mains.kicad_pcb', mimeType: '', buffer: Buffer.from(BOARD) });
+  const text = page.getByLabel('Circuit', { exact: true });
+  await text.fill((await text.inputValue()).replace(/\.end$/, 'V5 IN 0 SIN(0 325.27 50)'));
+  await page.getByRole('button', { name: 'Use this circuit' }).click();
+  await page.locator('html[data-ready=true]').waitFor({ state: 'attached', timeout: 40_000 });
+  await page.getByLabel('Speed').selectOption('full');
+  await page.getByRole('button', { name: 'Run' }).click();
+  await page.keyboard.press('p');
+  const over = await spot(page, 103, 100);
+  await expect(async () => {
+    await page.mouse.move(over.x + 1, over.y);
+    await page.mouse.move(over.x, over.y);
+    await expect(page.locator('#part')).toHaveText(/^IN: Track, 1\.00 mm wide, .* DC and 2(29|30)\.\d V AC$/, { timeout: 500 });
+  }).toPass({ timeout: 40_000 });
+});
+
 test('a CAD model has header pins to touch, and no tracks', async ({ page }) => {
   await page.goto('/');
   await page.locator('#file').setInputFiles({ name: 'pin.cir', mimeType: '', buffer: Buffer.from('* pin\nV1 3V3 0 3.3\nR1 3V3 GPIO5 1k\nR2 GPIO5 0 2k\n') });
