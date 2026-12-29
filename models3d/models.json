@@ -53,7 +53,7 @@
       "board_mm": [18.0, 23.5, 1.0],
       "parts": {
         "led_charge": { "name": "PD4 BAT LED blue", "color": "#4da3ff", "on": "never" },
-        "led_user": { "name": "LED1 IO48 LED red", "color": "#ff3b20", "gpio": 48 },
+        "led_user": { "name": "LED1 IO48 LED red", "color": "#ff3b20", "gpio": 48, "active": "high" },
         "led_rgb": { "name": "LE1 WS2812 RGB LED", "kind": "ws2812", "gpio": 48 },
         "button_boot": { "name": "K1 BOOT button" },
         "button_reset": { "name": "K2 RESET button" },
@@ -95,7 +95,7 @@
       "board_mm": [18.0, 26.04, 1.0],
       "parts": {
         "led_charge": { "name": "PD4 BAT LED green", "color": "#3ddc5a", "on": "never" },
-        "led_user": { "name": "PD2 IO15 LED blue", "color": "#4da3ff", "gpio": 15 },
+        "led_user": { "name": "PD2 IO15 LED blue", "color": "#4da3ff", "gpio": 15, "active": "high" },
         "led_rgb": { "name": "LED1 WS2812 RGB LED", "kind": "ws2812", "gpio": 8 },
         "button_boot": { "name": "BOOT button", "gpio": 9 },
         "button_reset": { "name": "RST button" },
@@ -139,7 +139,7 @@
       "board_mm": [18.0, 23.5, 1.0],
       "parts": {
         "led_charge": { "name": "PD4 BAT LED green", "color": "#3ddc5a", "on": "never" },
-        "led_user": { "name": "PD2 IO13 LED blue", "color": "#4da3ff", "gpio": 13 },
+        "led_user": { "name": "PD2 IO13 LED blue", "color": "#4da3ff", "gpio": 13, "active": "high" },
         "led_rgb": { "name": "LED1 WS2812 RGB LED", "kind": "ws2812", "gpio": 8 },
         "button_boot": { "name": "BOOT button", "gpio": 9 },
         "button_reset": { "name": "RST button" },
