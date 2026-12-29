@@ -77,7 +77,7 @@ A pin drives through a resistance and takes its current from the supply node, so
 
 The value of a part says which chip it is, not its footprint. Files of KiCad 5 have to be opened and saved in a newer KiCad first.
 
-It knows resistors, capacitors, coils, ferrite beads, fuses, push buttons, common diodes, LEDs and small transistors, and AMS1117, MCP1700, MCP6001, BAV199DW, ACS712, HLK-PM01 and SRD-05VDC. Anything else is left out and listed, never guessed. To teach it a part, add it to `src/kicad-parts.js`. Part models are typical values from datasheets, not the makers' own models. The tracks count as perfect wires.
+It knows resistors, capacitors, coils, ferrite beads, fuses, push buttons, common diodes, LEDs and small transistors, and AMS1117, MCP1700, MCP6001, BAV199DW, ACS712, HLK-PM01 and SRD-05VDC. Anything else is left out and listed, never guessed. To teach it a part, add it to `src/kicad-parts.js`. Part models are typical values from datasheets, not the makers' own models. The tracks count as perfect wires until you ask for their [copper](#the-copper).
 
 The board itself is shown in 3D: its real outline, holes, tracks, pads and lettering on both sides. Its parts are simple blocks in the right place, with the size drawn in the footprint and a usual height, because the file only names the exact 3D models. Point at one for its name. Parts that are not fitted are not shown.
 
@@ -92,6 +92,28 @@ The board itself is shown in 3D: its real outline, holes, tracks, pads and lette
 - **Heat** colours a part by its estimated temperature. The power comes from the simulated voltage and current; the degrees per watt come from datasheets, listed in [own-heat.js](src/own-heat.js). It knows chip resistors from 0402 to 2512, LEDs in 0603, diodes in SOD-123 and SMA, AMS1117, MCP1700, the coil of the SRD-05VDC relay and ACS712. For the chip, and for LEDs and diodes of other sizes, only the power is shown. Transistors, fuses, capacitors and all other parts stay grey, because their losses are not known.
 
 The ESPurna-H v2 board opened this way gives the same readings as the circuit drawn by hand, within 1 %. A test checks this with the board's real file and firmware.
+
+### The copper
+
+For a board from a KiCad file, *Copper* in the instruments panel lists what its tracks, vias and filled areas resist, and while a program runs also the voltage and power they lose. Tick *Copper* above the board to see where the current is: the parts step aside, and the copper takes the colour of its current for each mm² of its cross-section.
+
+![The copper of the ESPurna-H v2 board with a 4 A heater on](docs/copper.jpg)
+
+| | How it is worked out |
+|---|---|
+| Tracks and arcs | Length over width and thickness, in copper at 20 °C (1.724 µΩ cm). The thickness is that of the board's stackup, or 35 µm if the file has none, and the page says so |
+| Vias | A tube 20 µm thick, as long as the board between two layers |
+| Filled areas | The polygons saved in the file, on a grid of squares of 0.1 mm, or larger ones for a large area. On the ground area of the ESPurna board, with squares of 0.16 mm, that is within 7 % of a grid four times as dense. An area that is not filled in the file is reported, not guessed: press B in KiCad and save |
+| Pads | Perfect conductors, and so is the copper under them. Pads of one part on one net count as joined inside the part, except in a connector or a part that is not simulated |
+| Currents | From the simulator for sources, coils and diodes, from the voltage for resistors and capacitors, and otherwise because the currents at a node add up to zero. A net with a current that does not follow says so |
+| What you added to the circuit | Counts as on the connector of the net: the first line on its first pin, the next on its next |
+| Warming | IPC-2221, for the place with the most current for its size. A rule of thumb for one long track in still air: a short narrow place stays cooler, two warm layers above each other get warmer |
+
+*Put this copper into the circuit* adds the resistances to the simulation from the next start. The simulator solves at most 128 unknowns, and each part on a net costs one, so only nets that have lost 1 mV or more so far go in, the largest loss first, as long as there is room. The page names them. So run the program once with everything switched on, tick the box and press *Restart*.
+
+Checked against hand calculations: a track, two side by side, a via, a square sheet, the published 0.559 squares for the corner of an L, and the path of the load current through the ESPurna-H v2 board, plug to sensor to relay to plug and back. At 16 A that path loses 0.74 W both ways; its four parts agree within 8 %.
+
+Left out: solder on the copper, warm copper (0.4 % more for each degree), etching, the skin effect, parts and their contacts, and the way current spreads inside a pad, a via or a wide track where a narrow one meets it. None of this shows that a board is safe on mains.
 
 **The chip's own current** flows from the supply node too, so you can see whether a regulator, cable or capacitor is good enough. The ammeter calls it *The chip*. *Wi-Fi burst* adds what the radio takes while it sends. Try this circuit with an ESP-IDF or Arduino program: the burst resets the chip. Then add `C1 3V3 0 1000u ic=3.2`, and it survives.
 
@@ -146,6 +168,10 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/kicad-shape.js`, `src/kicad-draw.js`, `src/kicad-model.js` | Turn a KiCad board into a 3D model |
 | `src/own-board.js`, `src/own-heat.js` | What the LEDs, buttons and warm parts of a KiCad board are |
 | `src/press.js` | Which buttons of the 3D board can be pressed, and what a press does |
+| `src/kicad-copper.js`, `src/copper-net.js`, `src/plane.js` | Read the copper of a KiCad board, and work out its resistance between pads |
+| `src/copper-loss.js`, `src/copper.worker.js` | What currents lose in the copper, off the page's own thread |
+| `src/copper-circuit.js` | Which current flows into which pad, and the circuit with the copper in it |
+| `src/copper-panel.js` | The list of nets in the instruments panel |
 | `src/firmware.js` | Tells what kind of file it is, or what to do instead. Joins the parts of a program |
 | `src/import.js` | The import on the start page |
 | `src/github.js` | Checks links and addresses, and gets files from public repositories |

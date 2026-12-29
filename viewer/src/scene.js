@@ -178,6 +178,12 @@ export class BoardScene {
     this.draw();
   }
 
+  /** Show the copper of a board from a KiCad file coloured by its current, see kicad-model.js; without lines as it looks */
+  showCopper(lines, full) {
+    this.model?.userData.showCopper?.(lines, full);
+    this.draw();
+  }
+
   /** Where a pin or LED is on the canvas, in CSS pixels. `front` is false when it faces away. */
   project([x, y, z]) {
     const p = new THREE.Vector3(x, y, z);

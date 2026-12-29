@@ -1,4 +1,5 @@
 // Draws one side of a KiCad board flat, for the 3D board to wear.
+import { colourAt } from './heat.js';
 
 const COLOURS = { mask: '#0c5c33', copper: '#157a45', pad: '#cfa84f', silk: '#f2f2ee', drill: '#1b1d1f' };
 
@@ -58,4 +59,36 @@ export function drawSide(g, shape, side, scale, colours = COLOURS) {
     g.ellipse(x, y, w / 2, h / 2, (-angle * Math.PI) / 180, 0, 2 * Math.PI);
     g.fill();
   }
+}
+
+const QUIET = { mask: '#23282e', copper: '#59616b', pad: '#7b848e', silk: '#0000', drill: '#1b1d1f' };
+const STEPS = 32; // colours
+
+/**
+ * The same with the copper coloured by its current. lines: 7 numbers each, from copper.worker.js: 0 for the front or
+ * 1 for the back, x1, y1, x2, y2 in the file's own place, width, A/mm². full: the density that gets the last colour
+ */
+export function drawCopper(g, shape, side, scale, lines, full) {
+  drawSide(g, shape, side, scale, QUIET);
+  const wanted = side === 'front' ? 0 : 1;
+  const byColour = Array.from({ length: STEPS }, () => []);
+  for (let i = 0; i < lines.length; i += 7) {
+    const step = Math.min(STEPS - 1, Math.floor((lines[i + 6] / full) * STEPS));
+    if (lines[i] === wanted && step > 0) byColour[step].push(i); // next to none stays grey
+  }
+  g.save();
+  g.translate(-shape.middle[0], -shape.middle[1]);
+  byColour.forEach((own, step) => {
+    g.strokeStyle = colourAt(step / (STEPS - 1));
+    for (const i of own) {
+      const [, x1, y1, x2, y2, width] = lines.subarray(i, i + 6);
+      g.lineWidth = width;
+      g.lineCap = Math.abs(Math.hypot(x2 - x1, y2 - y1) - width) < 1e-4 ? 'butt' : 'round'; // a cell of a filled area, or a track
+      g.beginPath();
+      g.moveTo(x1, y1);
+      g.lineTo(x2, y2);
+      g.stroke();
+    }
+  });
+  g.restore();
 }

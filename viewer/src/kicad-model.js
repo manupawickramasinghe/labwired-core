@@ -1,6 +1,6 @@
 // A 3D board from a KiCad file: the real outline, copper and lettering, and a simple block for each part.
 import * as THREE from 'three';
-import { drawSide } from './kicad-draw.js';
+import { drawCopper, drawSide } from './kicad-draw.js';
 import { isButton, isLed } from './kicad-parts.js';
 
 const LARGEST = 2048; // pixels along the longest side of the board
@@ -36,32 +36,43 @@ const ellipse = ({ x, y, w, h, angle = 0 }) => {
 function face(shape, side) {
   const scale = LARGEST / Math.max(shape.width, shape.height);
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(shape.width * scale), height: Math.round(shape.height * scale) });
-  drawSide(canvas.getContext('2d'), shape, side, scale);
+  const g = canvas.getContext('2d');
+  drawSide(g, shape, side, scale);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
   // the geometry gives positions in metres as texture coordinates
   map.repeat.set(1 / (shape.width * M), 1 / (shape.height * M));
   map.offset.set(0.5, 0.5);
-  return new THREE.MeshStandardMaterial({ map, roughness: 0.45, metalness: 0.05, side: side === 'back' ? THREE.BackSide : THREE.FrontSide });
+  const material = new THREE.MeshStandardMaterial({ map, roughness: 0.45, metalness: 0.05, side: side === 'back' ? THREE.BackSide : THREE.FrontSide });
+  const paint = (lines, full) => {
+    if (lines) drawCopper(g, shape, side, scale, lines, full); else drawSide(g, shape, side, scale);
+    map.needsUpdate = true;
+  };
+  return { material, paint };
 }
 
 const named = (mesh, name, more) => Object.assign(mesh, { name, userData: { name, ...more } });
 
-/** shape: from readShape(), with only the parts that are fitted */
+/**
+ * shape: from readShape(), with only the parts that are fitted. The group has a userData.showCopper(lines,
+ * full), which shows the bare board with its copper coloured by current, see drawCopper(), or without lines as it looks
+ */
 export function modelOf(shape) {
   const group = new THREE.Group();
   const outline = path(shape.outline, THREE.Shape);
   outline.holes = [...shape.holes, ...shape.drills.filter((d) => Math.min(d.w, d.h) >= SMALLEST_DRILL).map(ellipse)].map((points) => path(points, THREE.Path));
   const thickness = shape.thickness * M;
   const flat = () => new THREE.ShapeGeometry(outline).rotateX(-Math.PI / 2);
-  const front = named(new THREE.Mesh(flat().translate(0, thickness, 0), face(shape, 'front')), 'Board, front');
-  const back = named(new THREE.Mesh(flat(), face(shape, 'back')), 'Board, back');
+  const faces = { front: face(shape, 'front'), back: face(shape, 'back') };
+  const front = named(new THREE.Mesh(flat().translate(0, thickness, 0), faces.front.material), 'Board, front');
+  const back = named(new THREE.Mesh(flat(), faces.back.material), 'Board, back');
   const edge = named(new THREE.Mesh(
     new THREE.ExtrudeGeometry(outline, { depth: thickness, bevelEnabled: false }).rotateX(-Math.PI / 2),
     [new THREE.MeshBasicMaterial({ visible: false }), new THREE.MeshStandardMaterial({ color: '#8f8a5c', roughness: 0.8 })],
   ), 'Board, edge');
   group.add(front, back, edge);
+  const blocks = [];
   for (const part of shape.parts) {
     const led = isLed(part);
     const [x1, y1, x2, y2] = part.box;
@@ -74,9 +85,14 @@ export function modelOf(shape) {
       const [size, side] = [Math.min(x2 - x1, y2 - y1) * M, part.side === 'front' ? 1 : -1];
       const plunger = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.3, size * 0.3, height / 3, 32), new THREE.MeshStandardMaterial({ color: PLUNGER, roughness: 0.5 }));
       plunger.position.copy(block.position).y += (side * (height + height / 3)) / 2;
-      group.add(named(plunger, `${part.ref} ${part.value}, plunger`, { side }));
+      blocks.push(named(plunger, `${part.ref} ${part.value}, plunger`, { side }));
     }
-    group.add(named(block, `${part.ref} ${part.value}, ${led ? 'led' : 'part'}`, { side: part.side === 'front' ? 1 : -1 }));
+    blocks.push(named(block, `${part.ref} ${part.value}, ${led ? 'led' : 'part'}`, { side: part.side === 'front' ? 1 : -1 }));
   }
+  if (blocks.length) group.add(...blocks);
+  group.userData.showCopper = (lines, full) => {
+    for (const { paint } of Object.values(faces)) paint(lines, full);
+    for (const block of blocks) block.visible = !lines;
+  };
   return group;
 }

@@ -7,7 +7,7 @@ const JOIN = 0.02; // mm between ends that belong together
 const isSilk = (layer) => /^[FB]\.Silk/i.test(layer);
 const sideOf = (layer) => (layer.startsWith('B') ? 'back' : 'front');
 const list = (item, name) => numbers(one(item, name));
-const layerOf = (item) => one(item, 'layer')[1] ?? '';
+export const layerOf = (item) => one(item, 'layer')[1] ?? '';
 
 /** A move and a turn, as KiCad means them: degrees against the clock on the screen, with y down */
 export const placed = ([x = 0, y = 0, angle = 0]) => {
@@ -15,7 +15,7 @@ export const placed = ([x = 0, y = 0, angle = 0]) => {
   return ([px, py]) => [x + px * c + py * s, y - px * s + py * c];
 };
 
-function arc([ax, ay], [bx, by], [cx, cy]) {
+export function arc([ax, ay], [bx, by], [cx, cy]) {
   const d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
   if (Math.abs(d) < 1e-9) return [[ax, ay], [cx, cy]];
   const [a, b, c] = [ax * ax + ay * ay, bx * bx + by * by, cx * cx + cy * cy];
@@ -27,12 +27,12 @@ function arc([ax, ay], [bx, by], [cx, cy]) {
   const sweep = past(Math.atan2(by - y, bx - x)) < end ? end : end - 2 * Math.PI;
   return round(x, y, Math.hypot(ax - x, ay - y), from, sweep);
 }
-function round(x, y, r, from = 0, sweep = 2 * Math.PI) {
+export function round(x, y, r, from = 0, sweep = 2 * Math.PI) {
   const steps = Math.max(2, Math.ceil(Math.abs(sweep) / (2 * Math.acos(Math.max(1 - SMOOTH / Math.max(r, SMOOTH), 0)))));
   return Array.from({ length: steps + 1 }, (_, i) => [x + r * Math.cos(from + (sweep * i) / steps), y + r * Math.sin(from + (sweep * i) / steps)]);
 }
 const box = ([x1, y1], [x2, y2]) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
-const pointsIn = (item) => one(item, 'pts').slice(1).flatMap((p) => (p[0] === 'arc' ? arc(list(p, 'start'), list(p, 'mid'), list(p, 'end')) : [numbers(p)]));
+export const pointsIn = (item) => one(item, 'pts').slice(1).flatMap((p) => (p[0] === 'arc' ? arc(list(p, 'start'), list(p, 'mid'), list(p, 'end')) : [numbers(p)]));
 
 /** A line, arc, circle, box or polygon, wherever it stands -> { points, closed, fill, width }, or null for something else */
 function drawing(item) {
@@ -80,7 +80,7 @@ function loops(pieces) {
 const bounds = (points) => points.reduce(([x1, y1, x2, y2], [x, y]) => [Math.min(x1, x), Math.min(y1, y), Math.max(x2, x), Math.max(y2, y)], [Infinity, Infinity, -Infinity, -Infinity]);
 
 /** The corners of a pad around its own middle, before it is turned */
-function padShapes(pad) {
+export function padShapes(pad) {
   const [w, h = w] = list(pad, 'size');
   const kind = pad[3];
   const corner = { circle: Math.min(w, h) / 2, oval: Math.min(w, h) / 2, roundrect: Math.min(w, h) * (list(pad, 'roundrect_rratio')[0] ?? 0.25) }[kind] ?? 0;
@@ -103,7 +103,7 @@ function lettering(item, text, at) {
 }
 
 /**
- * -> { width, height, thickness, outline, holes, drills: [{ x, y, w, h, angle }], front, back, parts }
+ * -> { width, height, thickness, middle: where 0, 0 is in the file, outline, holes, drills: [{ x, y, w, h, angle }], front, back, parts }
  * front and back: { copper: [{ points, width }], pads: [polygon], zones: [polygon], silk: [{ points, width, closed, fill } or { text, at, size, ... }] }
  * parts: [{ ref, value, footprint, side, box: [x1, y1, x2, y2] }]
  */
@@ -198,6 +198,7 @@ export function readShape(text) {
     width: x2 - x1,
     height: y2 - y1,
     thickness: list(one(board, 'general'), 'thickness')[0] ?? 1.6,
+    middle,
     outline: outline.map(move),
     holes: holes.map((h) => h.map(move)),
     drills: drills.map((d) => ({ ...d, x: d.x - middle[0], y: d.y - middle[1] })),

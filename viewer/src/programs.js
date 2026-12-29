@@ -11,7 +11,7 @@ import c3 from '../../configs/chips/esp32c3.yaml?raw';
 import { EXAMPLE, PINS, connectCircuit } from './circuit.js';
 import { identify } from './firmware.js';
 import { whyNoChip } from './kicad-chip.js';
-import { circuitFromBoard } from './kicad-parts.js';
+import { circuitFromBoard, joinsOf } from './kicad-parts.js';
 import { readShape } from './kicad-shape.js';
 import { readBoard } from './kicad.js';
 import { partsOf } from './own-board.js';
@@ -111,9 +111,9 @@ export const isBoard = (name) => /\.kicad_(pcb|sch|pro)$/i.test(name);
 /** A KiCad board becomes a circuit that can be edited. left: the parts that are not simulated, and why */
 export function circuitOfBoard(name, text) {
   const board = readBoard(text);
-  const { text: circuit, left, chip, made } = circuitFromBoard(board);
+  const { text: circuit, left, chip, made, nodes, owners } = circuitFromBoard(board);
   if (!chip) throw new Error(whyNoChip(board.parts));
-  return { name: name.replace(/\.[^.]*$/, '.cir'), text: circuit, left, from: name, board: boardOf(name, text, board, made, left.filter((p) => !p.fitted).map((p) => p.ref)) };
+  return { name: name.replace(/\.[^.]*$/, '.cir'), text: circuit, left, from: name, copper: { file: text, nodes, owners, chip, joins: joinsOf(board.parts, left) }, board: boardOf(name, text, board, made, left.filter((p) => !p.fitted).map((p) => p.ref)) };
 }
 
 let opened = 0;
@@ -170,6 +170,7 @@ export function openProject({ firmware, circuit }, from) {
     system,
     circuit: around,
     ...alone,
+    copper: circuit?.copper && { ...circuit.copper, text: circuit.text, restarts: kind === 'flash' },
     chip: c3,
     clockHz: 160_000_000,
     slowMotion: 200_000,
