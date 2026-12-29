@@ -49,6 +49,8 @@ test('each pin can drive, let go, pull up and pull down, and is read back', () =
   assert.equal(m.config.probes.lw_adc3, 'v(GPIO3)');
   const inputs = Object.keys(m.inputs);
   assert.equal(inputs.length, 8);
+  assert.match(m.config.netlist_text, /^Slw_high3 3V3 lw_out3 lw_level3 ron=68 /m); // GPIO3 starts weaker than GPIO10
+  assert.match(m.config.netlist_text, /^Slw_high10 3V3 lw_out10 lw_level10 ron=34 /m);
   assert.match(m.config.netlist_text, /^Rlw_leak\d GPIO3 0 1e12$/m); // a node in the air must not stop the simulation
   for (const signal of inputs) assert.match(m.config.netlist_text, new RegExp(`^Slw_\\w+ .* ${signal} ron=`, 'm'), signal);
 });

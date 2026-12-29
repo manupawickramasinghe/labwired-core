@@ -51,7 +51,7 @@ It is a SPICE circuit, one part a line. The page connects it to the chip:
 | `V2 a b 0` | A wire whose current you can measure |
 | `.tran 20u` | The time between two calculations: 1 to 100 µs, else 10 µs |
 
-A pin drives through 33 ohm and takes its current from the supply node, so a weak supply sags. That resistance is worked out from the ESP32-C3 datasheet, for the drive strength that chips start with. A program that sets another strength is not followed. The internal pull resistors are 45 kohm, the datasheet's typical value.
+A pin drives through a resistance and takes its current from the supply node, so a weak supply sags. The resistance is worked out from the ESP32-C3 datasheet for the strength each pin starts with: 68 ohm for GPIO2 to 5, 17 ohm for GPIO18 and 19, and 34 ohm for the others. A program that sets another strength is not followed. The internal pull resistors are 45 kohm, the datasheet's typical value.
 
 Limits:
 

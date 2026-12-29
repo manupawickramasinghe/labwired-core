@@ -6,10 +6,11 @@
 const PINS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 19, 20, 21]; // GPIO11 to 17 are used by the flash memory
 const ADC = [0, 1, 2, 3, 4];
 const SUPPLY = /^\+?(3v3|3\.3v|v3v3|v33|vdd3v3)$/i;
-// From the ESP32-C3 datasheet: 45 kohm pull resistors. A pin gives 40 mA at 0.66 V below the supply and takes
-// 28 mA at 0.495 V, about 17 ohm, with its strongest setting. Chips start with half of that strength.
+// From the ESP32-C3 datasheet v2.5. Table 5-4: 45 kohm pull resistors; with its strongest setting (40 mA) a pin gives
+// 40 mA at 0.66 V below the supply and takes 28 mA at 0.495 V, about 17 ohm. Table 2-1, note 4: the strength that
+// each pin starts with. A pin of 20 mA is taken as twice the resistance, and one of 10 mA as four times.
 const PULL_OHMS = 45_000;
-const PIN_OHMS = 33;
+const ohmsOf = (gpio) => ({ 2: 68, 3: 68, 4: 68, 5: 68, 18: 17, 19: 17 }[gpio] ?? 34);
 const DEFAULT_STEP = 1e-5;
 const MOST_WAVES = 64;
 const NODES = { R: 2, C: 2, L: 2, V: 2, I: 2, D: 2, K: 0, F: 2, H: 2, W: 2, Q: 3, J: 3, M: 4, E: 4, G: 4 };
@@ -118,8 +119,8 @@ export function readCircuit(text) {
 
 /** Parts that stand for one pin: it drives high, drives low or lets go, and has a pull-up and a pull-down */
 const pinParts = (gpio, node, rail) => [
-  `Slw_high${gpio} ${rail} lw_out${gpio} lw_level${gpio} ron=${PIN_OHMS} roff=1e12`,
-  `Slw_low${gpio} lw_out${gpio} 0 lw_level${gpio} ron=1e12 roff=${PIN_OHMS}`,
+  `Slw_high${gpio} ${rail} lw_out${gpio} lw_level${gpio} ron=${ohmsOf(gpio)} roff=1e12`,
+  `Slw_low${gpio} lw_out${gpio} 0 lw_level${gpio} ron=1e12 roff=${ohmsOf(gpio)}`,
   `Slw_drive${gpio} lw_out${gpio} ${node} lw_drives${gpio} ron=0.1 roff=1e12`,
   `Slw_up${gpio} ${rail} ${node} lw_pullup${gpio} ron=${PULL_OHMS} roff=1e12`,
   `Slw_down${gpio} ${node} 0 lw_pulldown${gpio} ron=${PULL_OHMS} roff=1e12`,

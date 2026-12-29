@@ -44,11 +44,11 @@ test('the example: GPIO8 lights the LED, the filter smooths it, and the button w
   c.run(20);
   const pin = c.wave('v(GPIO8)');
   const led = c.wave('i(D1)');
-  // high: nothing flows. Low: (3.3 V - LED) / (330 ohm + 33 ohm in the pin)
+  // high: nothing flows. Low: (3.3 V - LED) / (330 ohm + 34 ohm in the pin)
   near(Math.max(...pin), 3.3, 0.01);
   near(Math.min(...led), 0, 1e-4);
   near(Math.max(...led), 0.004, 0.0006);
-  near(Math.min(...pin), Math.max(...led) * 33, 0.01);
+  near(Math.min(...pin), Math.max(...led) * 34, 0.01);
   const smooth = c.wave('v(smooth)').slice(-600);
   assert.ok(Math.max(...smooth) < 3 && Math.min(...smooth) > 0.2, `${Math.min(...smooth)} to ${Math.max(...smooth)}`);
 
@@ -64,10 +64,10 @@ test('the example: GPIO8 lights the LED, the filter smooths it, and the button w
 test('a pin draws its current from the supply of the circuit', () => {
   const c = start('Vbat bat 0 3.3\nRbat bat 3V3 5\nR1 GPIO8 0 100\n');
   c.run(6);
-  // high: 3.3 V over 5 + 33 + 100 ohm
-  near(Math.max(...c.wave('v(GPIO8)')), (3.3 * 100) / 138, 0.03);
-  near(Math.min(...c.wave('v(3V3)')), 3.3 - (3.3 * 5) / 138, 0.01);
-  near(Math.min(...c.wave('i(Vbat)')), -3.3 / 138, 0.0005);
+  // high: 3.3 V over 5 + 34 + 100 ohm
+  near(Math.max(...c.wave('v(GPIO8)')), (3.3 * 100) / 139, 0.03);
+  near(Math.min(...c.wave('v(3V3)')), 3.3 - (3.3 * 5) / 139, 0.01);
+  near(Math.min(...c.wave('i(Vbat)')), -3.3 / 139, 0.0005);
 });
 
 test('a supply that is too low keeps the chip in reset', () => {
