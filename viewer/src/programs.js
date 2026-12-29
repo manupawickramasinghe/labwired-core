@@ -11,6 +11,7 @@ import espurnaSystem from '../projects/espurna-v2/system.yaml?raw';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
 import { EXAMPLE, PINS, connectCircuit } from './circuit.js';
 import { identify } from './firmware.js';
+import { whyNoChip } from './kicad-chip.js';
 import { circuitFromBoard } from './kicad-parts.js';
 import { readShape } from './kicad-shape.js';
 import { readBoard } from './kicad.js';
@@ -107,7 +108,7 @@ export const isBoard = (name) => /\.kicad_(pcb|sch|pro)$/i.test(name);
 export function circuitOfBoard(name, text) {
   const board = readBoard(text);
   const { text: circuit, left, chip } = circuitFromBoard(board);
-  if (!chip) throw new Error('No ESP32-C3 was found on this board. For now, only boards with that chip can run.');
+  if (!chip) throw new Error(whyNoChip(board.parts));
   return { name: name.replace(/\.[^.]*$/, '.cir'), text: circuit, left, from: name, board: boardOf(name, text, board.title, left.filter((p) => !p.fitted).map((p) => p.ref)) };
 }
 

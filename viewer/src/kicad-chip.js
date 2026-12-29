@@ -47,10 +47,26 @@ const FUNCTIONS = { XTAL_32K_P: 0, XTAL_32K_N: 1, MTMS: 4, MTDI: 5, MTCK: 6, MTD
 const [XIAO] = PACKAGES;
 
 const C3 = /(ESP(32)?|XIAO|WEMOS|LOLIN)[-_ ]?C3/i;
+// "ESP32" alone does not say which one
+const OTHER = /ESP32[-_ ]?([SHP]\d|C[24-9]|WROOM|WROVER|PICO|SOLO)|ESP8266|ESP-?(01|07|12)|STM32|RP2040|RP2350|NRF5|SAMD|ATMEGA|ATTINY/i;
 const CHIP_PADS = 14; // the smallest board with this chip, the XIAO, has so many
 
+/** The value says what is fitted. The footprint only counts if the value names no chip, because footprints are borrowed */
+const valueOf = (part) => `${part.value} ${part.fields.MPN ?? ''}`;
+const namesC3 = (part) => C3.test(valueOf(part)) || (C3.test(part.footprint) && !OTHER.test(valueOf(part)));
+const looksLikeChip = (part) => /^[UMA]/i.test(part.ref) || part.pads.length >= CHIP_PADS;
+
 /** Is this part an ESP32-C3, alone or on a small board? It can have any reference, but then it must look like one */
-export const isC3 = (part) => C3.test(part.id) && (/^[UMA]/i.test(part.ref) || part.pads.length >= CHIP_PADS);
+export const isC3 = (part) => namesC3(part) && looksLikeChip(part);
+
+/** Why a board has no chip that can run here */
+export function whyNoChip(parts) {
+  const other = parts.find((p) => looksLikeChip(p) && OTHER.test(valueOf(p)));
+  const only = 'For now, only boards with that chip can run.';
+  if (!other) return `No ESP32-C3 was found on this board. ${only}`;
+  const borrowed = C3.test(other.footprint) ? ', although its footprint is named after the ESP32-C3' : '';
+  return `No ESP32-C3 was found on this board: ${other.ref} is ${other.value || other.fields.MPN}${borrowed}. ${only}`;
+}
 
 /** The name of a pin, from the pad or from the net that KiCad makes for an unused pin */
 export const namesOf = (chip, pad) => [pad.name, /^unconnected-\((.*)-Pad/.exec(pad.net)?.[1].slice(chip.ref.length + 1)].filter(Boolean);

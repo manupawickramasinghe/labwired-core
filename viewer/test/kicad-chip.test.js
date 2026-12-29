@@ -1,6 +1,7 @@
 // Finding the ESP32-C3 on real boards, and which of its pins is behind which pad.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { whyNoChip } from '../src/kicad-chip.js';
 import { circuitFromBoard } from '../src/kicad-parts.js';
 import { readBoard } from '../src/kicad.js';
 
@@ -71,4 +72,16 @@ test('the chip is found by its value or footprint, whatever its reference and sp
   assert.equal(none.chip, null);
   const both = circuitFromBoard(board(part('J1', 'ESP32-C3 socket', 'x', pads), part('U3', 'ESP32-C3', 'QFN-32', pads)));
   assert.deepEqual([both.chip, both.chips], ['U3', ['U3', 'J1']]);
+});
+
+test('the value says which chip it is, not the footprint', () => {
+  const pads = { 1: 'GND', 3: '+3V3', 5: ['A', 'IO2'] };
+  const chipOf = (...parts) => circuitFromBoard(board(...parts)).chip;
+  const c6 = part('U1', 'ESP32-C6-MINI-1-N4', 'WIFIM-SMD_ESP32-C3-MINI-1', pads); // as on the RejsaCAN v6.0
+  assert.equal(chipOf(c6), null);
+  assert.equal(whyNoChip(board(c6).parts), 'No ESP32-C3 was found on this board: U1 is ESP32-C6-MINI-1-N4, although its footprint is named after the ESP32-C3. For now, only boards with that chip can run.');
+  assert.match(whyNoChip(board(part('U2', 'XIAO-RP2040-DIP', 'x', pads)).parts), /: U2 is XIAO-RP2040-DIP\. For now/);
+  assert.match(whyNoChip(board(part('R1', '1k', 'R', pads)).parts), /on this board\. For now/);
+  assert.equal(chipOf(part('U1', 'XIAO-ESP32-C3-SMD', 'XIAO-ESP32-C6-DIP', pads)), 'U1');
+  assert.equal(chipOf(part('U1', 'ESP32', 'ESP32-C3-MINI-1', pads)), 'U1'); // which ESP32 is not said
 });
