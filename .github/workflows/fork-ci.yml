@@ -4,10 +4,7 @@
 name: fork-ci
 
 on:
-  pull_request:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_dispatch: # by hand only: see "Continuous integration" in FORK.md
 
 permissions:
   contents: read
