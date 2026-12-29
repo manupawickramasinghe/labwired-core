@@ -227,6 +227,7 @@ steps the model against the pins the firmware is actually driving:
 | `board.gpio_pad.<pad>` | machine → model | bool | The live level a logic probe clipped to `<pad>` sees: the GPIO latch for a plain output, the peripheral's wire for an alternate-function pad, the input register for an input. |
 | `board.gpio_pad_volts.<pad>` | machine → model | volts | The live pad driver amplitude from the routed VDD, or the descriptor I/O voltage when VDD is not routed. Use a separate direction switch for high impedance. |
 | `board.gpio_driven.<pad>` | machine → model | bool | Whether the MCU's own output stage drives `<pad>`, through a GPIO output OR an alternate-function peripheral. False for an input, an analog pad, or a released open-drain line. |
+| `board.gpio_pull_up.<pad>`, `board.gpio_pull_down.<pad>` | machine → model | bool | Whether the firmware has switched on the pad's internal pull resistor. A circuit that sets the pad's voltage through `board.gpio_in.<pad>` must contain that resistor, or a button that relies on `INPUT_PULLUP` reads as pressed. False while the chip is held in reset. |
 | `board.gpio_in.<pad>` | model → machine | bool or volts | An externally held level on an input pad (also readable). A number is volts, turned into a level with the chip's input thresholds. |
 | `board.analog.<pad>_volts` | model → machine | number | The analog level on the ADC channel belonging to `<pad>`. |
 | `adc.<peripheral>.<channel>_volts` | model → machine | number | The analog level on an explicitly named ADC channel. |

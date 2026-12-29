@@ -168,6 +168,8 @@ impl InputThresholds {
 /// | `board.gpio_output.<pad>` | machine → model | `Bool` |
 /// | `board.gpio_pad.<pad>` | machine → model | `Bool` |
 /// | `board.gpio_driven.<pad>` | machine → model | `Bool` |
+/// | `board.gpio_pull_up.<pad>` | machine → model | `Bool` |
+/// | `board.gpio_pull_down.<pad>` | machine → model | `Bool` |
 /// | `board.gpio_in.<pad>` | model → machine (also readable) | `Bool`, or `F64` volts |
 /// | `board.analog.<pad>_volts` | model → machine | `F64` |
 /// | `adc.<peripheral>.<channel>_volts` | model → machine | `F64` |
@@ -230,6 +232,13 @@ pub enum SignalPath {
     /// for an input, an analog pad, a released open-drain line, or a pad nothing
     /// drives.
     GpioDriven { pad: String },
+    /// `board.gpio_pull_up.<pad>` and `board.gpio_pull_down.<pad>`: whether the
+    /// firmware has switched on the pad's internal pull resistor, whatever the
+    /// output stage does.
+    ///
+    /// A circuit that owns the pad's voltage must contain that resistor. Without
+    /// it, a button to ground that relies on `INPUT_PULLUP` reads as pressed.
+    GpioPull { pad: String, up: bool },
     /// `board.analog.<pad>_volts` — the analog level on the ADC input the chip
     /// descriptor assigns to `<pad>`, from `analog_pins:` or the pad's `adc`
     /// pin function.
@@ -294,6 +303,17 @@ impl SignalPath {
             return (!pad.is_empty()).then(|| Self::GpioDriven {
                 pad: pad.to_string(),
             });
+        }
+        for (prefix, up) in [
+            ("board.gpio_pull_up.", true),
+            ("board.gpio_pull_down.", false),
+        ] {
+            if let Some(pad) = path.strip_prefix(prefix) {
+                return (!pad.is_empty()).then(|| Self::GpioPull {
+                    pad: pad.to_string(),
+                    up,
+                });
+            }
         }
         if let Some(pad) = path.strip_prefix("board.gpio.") {
             return (!pad.is_empty()).then(|| Self::GpioOutput {
@@ -388,6 +408,7 @@ impl SignalPath {
                 | Self::GpioPad { .. }
                 | Self::GpioPadVolts { .. }
                 | Self::GpioDriven { .. }
+                | Self::GpioPull { .. }
                 | Self::MotorBackEmf { .. }
                 | Self::MotorPhaseBackEmf { .. }
         )
@@ -750,6 +771,13 @@ enum ReadBinding {
         peripheral: usize,
         pad: u8,
     },
+    /// Owning peripheral index + pad number; true while the pad's internal
+    /// pull-up (`up`) or pull-down is on.
+    Pull {
+        peripheral: usize,
+        pad: u8,
+        up: bool,
+    },
     /// Index of an `armature: circuit` motor; its back-EMF in volts.
     MotorBackEmf {
         motor: usize,
@@ -1096,6 +1124,20 @@ impl SignalRouter {
                     pad: pad_number,
                 })
             }
+            SignalPath::GpioPull { pad, up } => {
+                let (peripheral, pad_number) = resolve_pad_number(bus, pad, path)?;
+                if bus.peripherals[peripheral].dev.pins().is_none() {
+                    return Err(RoutingError::NoDirection {
+                        path: path.to_string(),
+                        pad: pad.clone(),
+                    });
+                }
+                Ok(ReadBinding::Pull {
+                    peripheral,
+                    pad: pad_number,
+                    up: *up,
+                })
+            }
             SignalPath::MotorBackEmf { motor } => Ok(ReadBinding::MotorBackEmf {
                 motor: circuit_motor(bus, motor, path)?,
             }),
@@ -1235,6 +1277,7 @@ impl SignalRouter {
             | SignalPath::GpioPad { .. }
             | SignalPath::GpioPadVolts { .. }
             | SignalPath::GpioDriven { .. }
+            | SignalPath::GpioPull { .. }
             | SignalPath::MotorBackEmf { .. }
             | SignalPath::MotorPhaseBackEmf { .. } => Err(RoutingError::NotWritable {
                 path: path.to_string(),
@@ -1310,7 +1353,10 @@ impl SignalRouter {
             ReadBinding::PadLevel { peripheral, pad }
             | ReadBinding::PadVolts { peripheral, pad }
             | ReadBinding::Direction { peripheral, pad }
-            | ReadBinding::Driven { peripheral, pad } => peripheral == index && pad == pin,
+            | ReadBinding::Driven { peripheral, pad }
+            | ReadBinding::Pull {
+                peripheral, pad, ..
+            } => peripheral == index && pad == pin,
             ReadBinding::Input { peripheral, bit } | ReadBinding::Output { peripheral, bit } => {
                 peripheral == index && bit == pin
             }
@@ -1396,6 +1442,19 @@ impl SignalRouter {
                     .and_then(|p| p.dev.pins())
                     .and_then(|port| crate::pins::own_drive(port, pad))
                     .map(|drive| matches!(drive, crate::logic_capture::PadDrive::Driven)),
+                ReadBinding::Pull { .. } if bus.supply.is_held() || bus.reset_input.is_held() => {
+                    Some(false)
+                }
+                ReadBinding::Pull {
+                    peripheral,
+                    pad,
+                    up,
+                } => bus
+                    .peripherals
+                    .get(peripheral)
+                    .and_then(|p| p.dev.pins())
+                    .and_then(|port| port.driver(pad))
+                    .map(|driver| driver.pull.level() == Some(up)),
                 ReadBinding::MotorBackEmf { .. }
                 | ReadBinding::MotorPhaseBackEmf { .. }
                 | ReadBinding::PadVolts { .. } => None,
@@ -2549,6 +2608,21 @@ mod tests {
                 pad: "pa5".to_string()
             })
         );
+        assert_eq!(
+            SignalPath::parse("board.gpio_pull_up.gpio9"),
+            Some(SignalPath::GpioPull {
+                pad: "gpio9".to_string(),
+                up: true
+            })
+        );
+        assert_eq!(
+            SignalPath::parse("board.gpio_pull_down.gpio9"),
+            Some(SignalPath::GpioPull {
+                pad: "gpio9".to_string(),
+                up: false
+            })
+        );
+        assert_eq!(SignalPath::parse("board.gpio_pull_up."), None);
         assert_eq!(
             SignalPath::parse("board.analog.pa0_volts"),
             Some(SignalPath::AnalogPad {
