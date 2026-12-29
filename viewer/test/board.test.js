@@ -82,5 +82,10 @@ test('every board: its LEDs, its pins and its hints work, and nothing is guessed
   }
   const hints = (id) => new Board(models.find((m) => m.id === id)).hints.join(' ');
   assert.equal(hints('esp32-c3-supermini'), 'The LED on GPIO8 lights when the pin is low.');
-  assert.match(hints('esp32-s3-supermini'), /GPIO48 stays dark here: it is not known.*RGB LED on GPIO48 needs data/);
+  assert.match(hints('esp32-s3-supermini'), /^The LED on GPIO48 lights when the pin is high\. The RGB LED on GPIO48 needs data/);
+  assert.match(hints('esp32-c6-supermini'), /^The LED on GPIO15 lights when the pin is high/);
+  assert.match(hints('esp32-h2-supermini'), /^The LED on GPIO13 lights when the pin is high/);
+  const unknown = structuredClone(models.find((m) => m.id === 'esp32-h2-supermini'));
+  delete unknown.parts.led_user.active;
+  assert.match(new Board(unknown).hints[0], /GPIO13 stays dark here: it is not known/);
 });
