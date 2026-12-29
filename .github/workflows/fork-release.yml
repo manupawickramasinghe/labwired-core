@@ -6,8 +6,7 @@ name: fork-release
 on:
   push:
     tags: ['fork-v[0-9]+.[0-9]+.[0-9]+']
-  pull_request: # a rehearsal with the newest image: everything but publishing
-    paths: ['.github/workflows/fork-release.yml', 'fork/releases/**']
+  workflow_dispatch: # a rehearsal with the newest image: everything but publishing
 
 permissions:
   contents: read
