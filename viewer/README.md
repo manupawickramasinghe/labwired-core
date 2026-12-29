@@ -26,6 +26,7 @@ Press **Open file…** or drop the file on the page. It never leaves your browse
 |---|---|
 | Arduino IDE (ESP32 core 3) | Sketch > Export Compiled Binary, then the file ending in `.merged.bin` |
 | ESP-IDF | Run `idf.py merge-bin`, then `build/merged-binary.bin` |
+| Zephyr | `build/zephyr/zephyr.bin`, if it was built without MCUboot. Its start-up was seen to work, no more than that |
 | No operating system | The `.elf` file |
 
 It has to be built for the ESP32-C3. ESP-IDF and Arduino programs start from Espressif's own boot ROM, which takes about a quarter of a second of chip time, or some seconds here.
@@ -34,12 +35,12 @@ Without a circuit, only the chip is simulated. A pin that nothing drives reads l
 
 ## Importing a project from GitHub
 
-On the start page, under **Import from GitHub**, paste a link to a public repository with a KiCad board, and a second one if the program is somewhere else. `owner/repository` is enough, and a link to a branch, a folder or a file works too. If there is one board and one program for the ESP32-C3, they open by themselves. If there are more, you choose.
+On the start page, under **Import from GitHub**, paste a link to a public repository with a KiCad board, and a second one if the program is somewhere else. `owner/repository` is enough, and a link to a branch, a folder or a file works too. If there is one board and one program for the ESP32-C3, they open by themselves. If there are more, you choose. The page looks into up to 8 boards and offers those with an ESP32-C3 first.
 
 ![Choosing a board and a program from two repositories](docs/import.jpg)
 
 - **A program is recognised by its contents**, not by its name. If a repository holds what a PlatformIO or ESP-IDF build leaves behind, the page joins the bootloader, the partition table and the app into the one file that the chip needs.
-- **Source code is not compiled here.** The page says what kind of project it is and shows the commands that make the right file on your own computer, with ESP-IDF's Docker image, PlatformIO or arduino-cli. Then open that file, and the board that was found is kept. These commands run the project's own build scripts, so use them only for a project that you trust.
+- **Source code is not compiled here.** The page says what kind of project it is and shows the commands that make the right file on your own computer, with the Docker images of ESP-IDF and ESPHome, PlatformIO or arduino-cli. Then open that file, and the board that was found is kept. These commands run the project's own build scripts, so use them only for a project that you trust.
 - **Files of a release** are listed as links. GitHub does not let other pages read them, so you download and open them yourself.
 - **The address can be shared.** It names the files and their exact commit, such as `#/import?hw=owner/repo/board.kicad_pcb@<commit>&fw=…`, so it opens the same files later. If you change the circuit, it is your own project and has no such address.
 - **A `.zip` or a folder** from your computer works the same way, also for a private project. Nothing of it leaves your browser.
@@ -70,6 +71,10 @@ It is a SPICE circuit, one part a line. The page connects it to the chip:
 A pin drives through a resistance and takes its current from the supply node, so a weak supply sags. The resistance is worked out from the ESP32-C3 datasheet for the strength each pin starts with: 68 ohm for GPIO2 to 5, 17 ohm for GPIO18 and 19, and 34 ohm for the others. A program that sets another strength is not followed. The internal pull resistors are 45 kohm, the datasheet's typical value.
 
 **From a KiCad board.** Open the `.kicad_pcb` file of a board with an ESP32-C3. The page reads the parts, their values and what they are connected to, and turns them into such a circuit. The pins of the chip connect by themselves. The editor then lists the parts that are *not* simulated, with the reason, and you add what is plugged in from outside, such as `VMAINS LINE NEUTRAL SIN(0 325 50)`.
+
+**Which pin is which.** The names of the pins in the board file decide. Many files have none. Then the page goes by the pad numbers of the XIAO ESP32-C3, the ESP32-C3-WROOM-02, the ESP32-C3-MINI-1 and the bare chip, from the makers' own tables (named in `src/kicad-chip.js`), but only if ground is where the table has it and no name says otherwise. A SuperMini is numbered in many ways, so its board file has to name at least one pin of the row with GPIO5 to GPIO21. A pin that is not certain stays unconnected.
+
+The value of a part says which chip it is, not its footprint. Files of KiCad 5 have to be opened and saved in a newer KiCad first.
 
 It knows resistors, capacitors, coils, ferrite beads, fuses, push buttons, common diodes, LEDs and small transistors, and AMS1117, MCP1700, MCP6001, BAV199DW, ACS712, HLK-PM01 and SRD-05VDC. Anything else is left out and listed, never guessed. To teach it a part, add it to `src/kicad-parts.js`. Part models are typical values from datasheets, not the makers' own models. The tracks count as perfect wires.
 
@@ -128,6 +133,7 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/programs.js` | The example, and files that people open |
 | `src/circuit.js` | Reads a circuit file and connects it to the chip's pins |
 | `src/kicad.js`, `src/kicad-parts.js`, `src/sexpr.js` | Turn a KiCad board into a circuit |
+| `src/kicad-chip.js` | Finds the ESP32-C3 on a KiCad board, and which pin is behind which pad |
 | `src/kicad-shape.js`, `src/kicad-draw.js`, `src/kicad-model.js` | Turn a KiCad board into a 3D model |
 | `src/firmware.js` | Tells what kind of file it is, or what to do instead. Joins the parts of a program |
 | `src/import.js` | The import on the start page |
