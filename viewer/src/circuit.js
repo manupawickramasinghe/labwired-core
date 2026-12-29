@@ -3,6 +3,7 @@
 // A pin connects by the name of its node: GPIO8. A circuit with other names, such as one made from a KiCad
 // board, says what belongs together in comments: "* pin GPIO8 = LED" and "* pin 3V3 = VCC".
 // "* pin EN = RESET" is the chip's enable pin: held low, it switches the chip off.
+import { externalDevices, readDevices } from './board-devices.js';
 import { colourText } from './own-board.js';
 import { heatParts, wavesOf } from './own-heat.js';
 
@@ -75,7 +76,7 @@ function partOf(tokens) {
 const isGround = (node) => /^(0|gnd|ground)$/i.test(node);
 
 /**
- * -> { lines, nodes: [name], wires: [name], elements: Map(name in lower case -> words of its line), pins: Map(gpio -> node), supply: node or null, enable: node or null, controls: [name], step: seconds, hz }
+ * -> { lines, devices: see board-devices.js, nodes: [name], wires: [name], elements: Map(name in lower case -> words of its line), pins: Map(gpio -> node), supply: node or null, enable: node or null, controls: [name], step: seconds, hz }
  * Only what the page needs to know. The simulator reads the circuit itself, and is the one to say what is wrong in it.
  */
 export function readCircuit(text) {
@@ -130,7 +131,7 @@ export function readCircuit(text) {
       else if (SUPPLY.test(node)) supply ??= node;
     }
   }
-  return { lines, nodes: [...nodes.values()], wires, elements, pins, supply, enable, controls: [...controls.values()], step, hz };
+  return { lines, devices: readDevices(lines, PINS), nodes: [...nodes.values()], wires, elements, pins, supply, enable, controls: [...controls.values()], step, hz };
 }
 
 /** Parts that stand for one pin: it drives high, drives low or lets go, and has a pull-up and a pull-down */
@@ -158,7 +159,7 @@ const chipParts = (rail, core, enable) => [
  * leds, warm: of an own board, from partsOf() in own-board.js
  */
 export function connectCircuit(text, { restarts = true, leds = [], warm = [] } = {}) {
-  const { lines, nodes, wires, elements, pins, supply, enable, controls, step, hz } = readCircuit(text);
+  const { lines, devices, nodes, wires, elements, pins, supply, enable, controls, step, hz } = readCircuit(text);
   const rail = supply ?? 'lw_rail';
   const inputs = {};
   const outputs = {};
@@ -223,12 +224,13 @@ export function connectCircuit(text, { restarts = true, leds = [], warm = [] } =
   const other = nodes.find((node) => node !== pin && node !== supply && !names.has(node));
   return {
     // JSON is YAML too
-    system: JSON.stringify({ name: 'own-circuit', chip: 'esp32c3', external_devices: [], cosim_models: [board] }),
+    system: JSON.stringify({ name: 'own-circuit', chip: 'esp32c3', external_devices: externalDevices(devices), cosim_models: [board] }),
     circuit: {
       buttons: [...controls.map((name) => {
         const press = /^press_?/i.test(name);
         return { label: press ? `Press ${name.replace(/^press_?/i, '') || 'button'}` : name, signal: `ui.${name}.on`, ...(press ? { seconds: 0.1 } : { stays: true }) };
       }), ...(fed ? [{ label: 'Wi-Fi burst: 335 mA for 1 ms', signal: 'ui.lw_send.on', seconds: SEND_SECONDS }] : [])],
+      devices,
       lamps: lamps.map((lamp) => ({ ...lamp, wire: `board.i(${lamp.wire})` })),
       supply: fed ? { volts: 3.3, enable: Boolean(enable) } : undefined,
       heat: heat.length ? heat : undefined,

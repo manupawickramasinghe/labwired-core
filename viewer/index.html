@@ -98,6 +98,11 @@
           <div id="circuit-buttons" class="row"></div>
           <dl id="lamps"></dl>
         </details>
+        <details open id="devices">
+          <summary>Sensors and displays</summary>
+          <div id="device-list"></div>
+          <p class="hint">Made up here, and handed to the program over I2C as the real part would. They always count as powered.</p>
+        </details>
         <details open id="supply">
           <summary>Supply</summary>
           <div id="supply-tools"><label id="rail"><span>3.3 V rail</span><input id="volts" type="range" min="0" max="3.6" step="0.05" value="3.3"><output id="volts-now">3.30 V</output></label>

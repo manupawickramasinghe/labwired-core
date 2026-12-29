@@ -14,9 +14,9 @@ export const ledColour = (page, key) => page.evaluate(async (key) => {
   return sum.map((s) => Math.round(s / (d.length / 4)));
 }, key);
 
-/** A small KiCad board, 40 x 30 mm. at: [x, y] in mm from its middle; nets: { pad: net } */
+/** A small KiCad board, 40 x 30 mm. at: [x, y] in mm from its middle; nets: { pad: net }. A pad with a word for a number has that name too */
 export const part = (ref, value, nets, { at = [0, 0], size = 1, footprint = 'x', side = 'F' } = {}) => `(footprint "x:${footprint}" (layer "${side}.Cu") (at ${100 + at[0]} ${100 + at[1]}) (property "Reference" "${ref}") (property "Value" "${value}")
-  ${Object.entries(nets).map(([n, net], i) => `(pad "${n}" smd rect (at ${i * size} 0) (size ${size} ${size}) (layers "${side}.Cu") (net "${net}"))`).join(' ')})`;
+  ${Object.entries(nets).map(([n, net], i) => `(pad "${n}" smd rect (at ${i * size} 0) (size ${size} ${size}) (layers "${side}.Cu") (net "${net}")${/^[A-Z]/.test(n) ? ` (pinfunction "${n}")` : ''})`).join(' ')})`;
 export const board = (...parts) => ({ name: 'small.kicad_pcb', mimeType: '', buffer: Buffer.from(`(kicad_pcb (version 20260206) (title_block (title "Small board"))
   (gr_rect (start 80 85) (end 120 115) (layer "Edge.Cuts") (stroke (width 0.1))) ${parts.join('\n')})`) });
 

@@ -170,7 +170,7 @@ function chipPin(chip, pad) {
 /**
  * board: from readBoard(). chip: the reference of the ESP32-C3 to use, if there are more.
  * -> { text, left: [{ ref, value, why, fitted: is it on the board? }], chip: its reference or null, chips: [reference],
- *      made: Map(reference -> [names of its parts in the circuit]) }
+ *      made: Map(reference -> [names of its parts in the circuit]), wired: Map(net -> the chip's pin on it) }
  */
 export function circuitFromBoard(board, { chip: wanted } = {}) {
   const parts = board.parts
@@ -265,5 +265,6 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
     chip: chip?.ref ?? null,
     chips: chips.map((p) => p.ref),
     made,
+    wired: new Map((chip?.pads ?? []).filter((pad) => pad.net).map((pad) => [pad.net, chipPin(chip, pad)]).reverse()),
   };
 }
