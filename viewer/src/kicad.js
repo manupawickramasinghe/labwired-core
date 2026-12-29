@@ -10,7 +10,7 @@ const KICAD_5 = 20171130; // the version of its board files. They call a footpri
 /** A net is (net "GND") since KiCad 10, and (net 3 "GND") before */
 const netOf = (pad) => one(pad, 'net').at(-1) || null;
 
-const unused = (net) => Boolean(net?.startsWith('unconnected-'));
+const unused = (net) => net === null || net.startsWith('unconnected-');
 
 function pads(footprint, ref) {
   const found = new Map();
@@ -20,7 +20,7 @@ function pads(footprint, ref) {
     const net = netOf(pad);
     const name = one(pad, 'pinfunction')[1] || null;
     const same = found.get(number);
-    // KiCad gives each unused pad a net of its own, so that is no contradiction
+    // KiCad gives each unused pad a net of its own, or none, so that is no contradiction
     if (same && unused(same.net)) same.net = net;
     if (same && same.net !== net && !unused(net)) throw new Error(`${ref} has two pads with the number ${number} on different nets: ${same.net ?? 'none'} and ${net ?? 'none'}.`);
     if (same) same.name ??= name;

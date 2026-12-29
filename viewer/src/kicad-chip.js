@@ -7,7 +7,7 @@ const PACKAGES = [
   {
     // Seeed's wiki, "Getting Started with Seeed Studio XIAO ESP32C3", table "Pin Map", says which GPIO D0 to D10 are.
     // Pads 1 to 11 are D0 to D10, 12 is 3V3 and 13 GND in Seeed's own KiCad library (Seeed-Studio/OPL_Kicad_Library)
-    name: /XIAO/i,
+    name: /XIAO|SEEED|113991054/i, // the last is Seeed's order number
     gpio: column(1, 2, 3, 4, 5, 6, 7, 21, 20, 8, 9, 10),
     supply: [12],
     ground: [13],
@@ -15,7 +15,7 @@ const PACKAGES = [
   {
     // Espressif, ESP32-C3-WROOM-02 & WROOM-02U Datasheet v1.7, table 3-1
     name: /C3[-_ ]?WROOM[-_ ]?02/i,
-    gpio: column(3, 4, 5, 6, 7, 8, 9, undefined, 10, 20, 21, 18, 19, 3, 2, 1, 0),
+    gpio: { ...column(3, 4, 5, 6, 7, 8, 9), ...column(10, 10, 20, 21, 18, 19, 3, 2, 1, 0) },
     supply: [1],
     ground: [9, 19],
   },
@@ -33,27 +33,26 @@ const PACKAGES = [
     supply: [2, 3, 11, 17],
     ground: [33],
   },
-  {
-    // No maker's document, and people number this board in at least five ways: see `sure` below
-    name: /Super[-_ ]?Mini/i,
-    gpio: { ...column(4, 4, 3, 2, 1, 0), ...column(9, 5, 6, 7, 8, 9, 10, 20, 21) },
-    supply: [3],
-    ground: [2],
-    sure: [[4, 8], [9, 16]], // only if the board itself names a pin in each of its two rows
-  },
 ];
 // the same tables name these pins by their first function
 const FUNCTIONS = { XTAL_32K_P: 0, XTAL_32K_N: 1, MTMS: 4, MTDI: 5, MTCK: 6, MTDO: 7, U0RXD: 20, RXD0: 20, U0TXD: 21, TXD0: 21 };
 const [XIAO] = PACKAGES;
+
+// No maker's document says how the pads of a SuperMini are numbered, and people do it in many ways.
+// Its two rows, from the USB socket on, are always the same, as printed on the board
+const SUPERMINI = /Super[-_ ]?Mini/i;
+const ROWS = [['5V', 'GND', '3V3', 'GPIO4', 'GPIO3', 'GPIO2', 'GPIO1', 'GPIO0'], ['GPIO5', 'GPIO6', 'GPIO7', 'GPIO8', 'GPIO9', 'GPIO10', 'GPIO20', 'GPIO21']];
+const LAYOUTS = [ROWS, ROWS.toReversed()].flatMap(([a, b]) => [a, a.toReversed()].flatMap((first) => [b, b.toReversed()].map((second) => [...first, ...second])));
 
 const C3 = /(ESP(32)?|XIAO|WEMOS|LOLIN)[-_ ]?C3/i;
 // "ESP32" alone does not say which one
 const OTHER = /ESP32[-_ ]?([SHP]\d|C[24-9]|WROOM|WROVER|PICO|SOLO)|ESP8266|ESP-?(01|07|12)|STM32|RP2040|RP2350|NRF5|SAMD|ATMEGA|ATTINY/i;
 const CHIP_PADS = 14; // the smallest board with this chip, the XIAO, has so many
 
+const footprintOf = (part) => part.footprint.split(':').at(-1); // without the name of its library
 /** The value says what is fitted. The footprint only counts if the value names no chip, because footprints are borrowed */
 const valueOf = (part) => `${part.value} ${part.fields.MPN ?? ''}`;
-const namesC3 = (part) => C3.test(valueOf(part)) || (C3.test(part.footprint) && !OTHER.test(valueOf(part)));
+const namesC3 = (part) => C3.test(valueOf(part)) || (C3.test(footprintOf(part)) && !OTHER.test(valueOf(part)));
 const looksLikeChip = (part) => /^[UMA]/i.test(part.ref) || part.pads.length >= CHIP_PADS;
 
 /** Is this part an ESP32-C3, alone or on a small board? It can have any reference, but then it must look like one */
@@ -64,36 +63,60 @@ export function whyNoChip(parts) {
   const other = parts.find((p) => looksLikeChip(p) && OTHER.test(valueOf(p)));
   const only = 'For now, only boards with that chip can run.';
   if (!other) return `No ESP32-C3 was found on this board. ${only}`;
-  const borrowed = C3.test(other.footprint) ? ', although its footprint is named after the ESP32-C3' : '';
+  const borrowed = C3.test(footprintOf(other)) ? ', although its footprint is named after the ESP32-C3' : '';
   return `No ESP32-C3 was found on this board: ${other.ref} is ${other.value || other.fields.MPN}${borrowed}. ${only}`;
 }
 
-/** The name of a pin, from the pad or from the net that KiCad makes for an unused pin */
-export const namesOf = (chip, pad) => [pad.name, /^unconnected-\((.*)-Pad/.exec(pad.net)?.[1].slice(chip.ref.length + 1)].filter(Boolean);
+const isGround = (net) => /GND|VSS/i.test(net);
+const unused = (chip, pad) => /^unconnected-\((.*)-Pad/.exec(pad.net)?.[1].slice(chip.ref.length + 1);
 
-/** 'IO8', 'GPIO8/LED', 'MTDO', and on a XIAO also 'D5' -> 'GPIO8', or undefined */
-export function pinByName(chip, said = '') {
-  if (/^\+?3V3_OUT$/i.test(said)) return '3V3'; // Seeed's name for it
-  const gpio = /(?:^|[^A-Z\d])(?:GP)?IO_?(\d+)(?!\d)/i.exec(said)?.[1];
+/** The names of a pin: the pad's own, that in the net that KiCad makes for an unused pin, or a "number" such as IO3 */
+export const namesOf = (chip, pad) => [pad.name, unused(chip, pad), ...(/[A-Z]/i.test(pad.number) ? [pad.number] : [])].filter(Boolean);
+
+/** 'IO8', 'GPIO8/LED', 'G8', 'MTDO', and on a XIAO also 'D5' -> 'GPIO8', '3V3', 'GND' or undefined */
+export function pinByName(chip, said) {
+  if (/^(VCC_)?\+?3[V.]3V?(_OUT)?(_\d+)?$/i.test(said)) return '3V3';
+  if (/^G(ND)?(_\d+)?$/i.test(said)) return 'GND';
+  const gpio = /(?:^|[^A-Z\d])(?:GPIO|IO|GP)_?(\d+)(?!\d)|^G(\d+)$/i.exec(said);
   const d = XIAO.name.test(chip.id) && /(?:^|[/_ ])D(\d+)(?=$|[/_ ])/i.exec(said)?.[1];
-  const found = gpio !== undefined ? Number(gpio) : d ? XIAO.gpio[Number(d) + 1] : FUNCTIONS[said.toUpperCase()];
+  // D0 to D10 are printed on the XIAO. A GPIO beside it can be that of another XIAO, such as GPIO1_A0_D0 of the one with an ESP32-S3
+  const found = d ? XIAO.gpio[Number(d) + 1] : gpio ? Number(gpio[1] ?? gpio[2]) : FUNCTIONS[said.toUpperCase()];
   return PINS.includes(found) ? `GPIO${found}` : undefined;
 }
 
-/**
- * The same by the number of the pad, also '3V3' and 'GND', for pads without a name.
- * Only if the board has ground where the table has it, and no name on it says otherwise
- */
-export function pinByNumber(chip, pad) {
-  const named = (text) => PACKAGES.find((p) => p.name.test(text));
-  const known = named(chip.footprint) ?? named(chip.value);
-  const nets = (numbers) => chip.pads.filter((p) => p.net && numbers.includes(Number(p.number))).map((p) => p.net);
-  const isGround = (net) => /GND|VSS/i.test(net);
-  if (!known || !nets(known.ground).some(isGround) || nets(known.supply).some(isGround)) return undefined;
-  const said = chip.pads.map((p) => ({ number: Number(p.number), pin: namesOf(chip, p).map((name) => pinByName(chip, name)).find((pin) => /^GPIO/.test(pin)) })).filter((p) => p.pin);
-  if (said.some((p) => p.pin !== `GPIO${known.gpio[p.number]}`)) return undefined;
-  if (known.sure?.some(([from, to]) => !said.some((p) => p.number >= from && p.number <= to))) return undefined;
-  const number = Number(pad.number);
-  if (known.supply.includes(number)) return '3V3';
-  return known.ground.includes(number) ? 'GND' : known.gpio[number] === undefined ? undefined : `GPIO${known.gpio[number]}`;
+/** On many footprints of small boards, pads are called what is printed next to them: 5V, G, 3.3, and just 4 for GPIO4 */
+function pinByPrint(chip, pad) {
+  for (const label of [(p) => p.name?.replace(/_\d+$/, ''), (p) => p.number]) {
+    const all = chip.pads.map(label);
+    const has = (...names) => names.some((n) => all.includes(n));
+    // plain counting would have 11 to 17, which this chip keeps for its flash memory
+    if (!has('5V') || !has('3.3', '3.3V', '3V3') || !has('20', '21') || has('11', '12', '13', '14', '15', '16', '17')) continue;
+    const said = label(pad);
+    if (/^3[.V]3V?$/.test(said)) return '3V3';
+    if (/^\d+$/.test(said) && PINS.includes(Number(said))) return `GPIO${Number(said)}`;
+  }
+  return undefined;
 }
+
+/** { pad number: pin } for a chip whose pads are only numbered, or undefined if it is not certain how */
+function numbering(chip) {
+  const said = chip.pads.map((p) => ({ number: Number(p.number), net: p.net, pin: namesOf(chip, p).map((name) => pinByName(chip, name)).find((pin) => /^GPIO/.test(pin)) }));
+  const named = said.filter((p) => p.pin);
+  /** Ground is where it should be, and no name says otherwise */
+  const fits = (pins) => named.every((p) => p.pin === pins[p.number])
+    && said.some((p) => pins[p.number] === 'GND' && isGround(p.net)) && !said.some((p) => pins[p.number] === '3V3' && isGround(p.net));
+  if (SUPERMINI.test(chip.id)) {
+    // its ground shows how one row runs. For the other, the board has to name at least one pin
+    if (!named.some((p) => ROWS[1].includes(p.pin))) return undefined;
+    const possible = LAYOUTS.map((pins) => Object.fromEntries(pins.map((pin, i) => [i + 1, pin]))).filter(fits);
+    return possible.length === 1 ? possible[0] : undefined;
+  }
+  const called = (text) => PACKAGES.find((p) => p.name.test(text));
+  const known = called(chip.footprint) ?? called(chip.value);
+  if (!known) return undefined;
+  const pins = Object.fromEntries([...known.supply.map((n) => [n, '3V3']), ...known.ground.map((n) => [n, 'GND']), ...Object.entries(known.gpio).map(([n, gpio]) => [n, `GPIO${gpio}`])]);
+  return fits(pins) ? pins : undefined;
+}
+
+/** For pads without a name -> 'GPIO8', '3V3', 'GND', '5V' or undefined */
+export const pinByNumber = (chip, pad) => pinByPrint(chip, pad) ?? numbering(chip)?.[pad.number];
