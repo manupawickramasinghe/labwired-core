@@ -17,6 +17,8 @@ Two rules follow:
 | Your own circuit, step 4 | Works in the viewer, as text and from a KiCad board file. The ESPurna board agrees with the hand-made circuit within 0.2 % |
 | The chip's current and its reset, step 1 | Works, with fixed currents: running, sending and off. Current that follows the program is still to come |
 | Real pins, step 2 | Drive strength and pull resistors work for the ESP32-C3. No warning above 3.6 V yet |
+| Heat, step 6 | A first estimate: power from the simulated voltage and current, times a datasheet figure for each part. No heat spreading, and not fed back into the circuit |
+| LEDs, buttons and reset | LEDs of your own board light from their current. Its buttons can be pressed in 3D, also a reset button on the chip's EN pin |
 | Everything else below | Not started |
 
 ## Steps, in order
