@@ -222,7 +222,8 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
     if (why) left.push({ ref: p.ref, value: p.value, why, fitted: !missing });
   }
 
-  const used = new Set(lines.filter((l) => !l.startsWith('*')).flatMap((l) => l.split(' ').slice(1)));
+  // the last word may be a model, and a net may have the same name
+  const used = new Set(lines.filter((l) => !l.startsWith('*')).flatMap((l) => { const words = l.split(' ').slice(1); return MODELS[words.at(-1)] ? words.slice(0, -1) : words; }));
   const pins = new Map();
   for (const pad of chip?.pads ?? []) {
     const pin = pad.net && !/^unconnected-/.test(pad.net) ? chipPin(chip, pad) : undefined;
