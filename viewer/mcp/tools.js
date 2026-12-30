@@ -310,7 +310,7 @@ const listFor = (session) => [
       const ends = args.wire === undefined ? [args.red, args.black].filter((n) => n !== undefined).map((n) => session.nodeOf(n)) : session.endsOf(args.wire);
       const missing = [...new Set(ends.flatMap((node) => session.missingAt(node)))];
       return say([`${withUnit(value, unit)} (${args.mode ?? 'dc'})${peak ? ` at ${peak.at_ms.toFixed(2)} ms, of all since ${round(peak.since_ms)} ms` : ''}`,
-        peak?.brief && `It lasted one or two steps of the calculation only: ${peak.coil ? `the coil ${peak.coil} makes it when its current is switched off, and it is real, but its height depends on the step` : 'a rounding, or real'}.${peak.held === null ? '' : ` For three steps it was ${withUnit(peak.held, unit)}.`}`,
+        peak?.brief && `It lasted one or two steps of the calculation only: ${peak.coil ? `the coil ${peak.coil} is there, which makes such peaks when its current is switched off. So it counts as real, but its height depends on the step` : 'a rounding, or real'}.${peak.held === null ? '' : ` For three steps it was ${withUnit(peak.held, unit)}.`}`,
         peak?.early && 'It may have been just before "since". Use a time at which a run ended.', missing.length && `Careful: the current of ${missing.join(', ')} on this net is not simulated.`], { value: round(value), unit, mode: args.mode ?? 'dc', ...(peak ? { at_ms: round(peak.at_ms), since_ms: round(peak.since_ms), brief: peak.brief } : {}), not_simulated_here: missing });
     },
   },

@@ -19,7 +19,7 @@ function complete(session, t, names) {
   const missing = names.flatMap((name) => session.missingAt(session.nodeOf(name))).filter((ref) => !(t.ignore ?? []).includes(ref));
   if (missing.length) throw new NotChecked(`the current of ${[...new Set(missing)].join(', ')} on this net is not simulated`);
 }
-const when = ({ value, at_ms: ms, coil, brief }, unit) => `${withUnit(value, unit)} at ${ms.toFixed(2)} ms${coil && brief ? `, when the current of the coil ${coil} is switched off` : ''}`;
+const when = ({ value, at_ms: ms, coil, brief }, unit) => `${withUnit(value, unit)} at ${ms.toFixed(2)} ms${coil && brief && unit === 'V' ? `, for one or two steps, at the coil ${coil}. A coil makes such peaks when its current is switched off` : ''}`;
 /** Modes min and max: the furthest value since the start or since "since", so a peak counts however long ago it was */
 function furthest(session, t, unit) {
   if (t.min === undefined && t.max === undefined) throw new NotChecked('the test says no "min" and no "max"');

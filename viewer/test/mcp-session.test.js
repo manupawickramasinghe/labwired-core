@@ -88,7 +88,7 @@ const LIMIT = { type: 'volts', red: 'LOW', mode: 'max', max: 30 };
 
 test('the highest voltage of the run: a spike at a coil fails, elsewhere it is not checked, and never a pass', async () => {
   const [atCoil] = (await check(peaked({ coil: 'K1' }), LIMIT)).tests;
-  assert.deepEqual([atCoil.result, atCoil.at_ms, atCoil.found], ['fail', 550.08, '361.3 V at 550.08 ms, when the current of the coil K1 is switched off']);
+  assert.deepEqual([atCoil.result, atCoil.at_ms, atCoil.found], ['fail', 550.08, '361.3 V at 550.08 ms, for one or two steps, at the coil K1. A coil makes such peaks when its current is switched off']);
   const [elsewhere] = (await check(peaked({}), LIMIT)).tests;
   assert.equal(elsewhere.result, 'not checked');
   assert.match(elsewhere.why, /361\.3 V at 550\.08 ms for one or two steps/);
