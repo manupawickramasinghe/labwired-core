@@ -147,6 +147,14 @@ Currents are RMS values over the last period, from the same calculation as [the 
 
 Current that never turns is shown as its average. Alternating current is shown at the moment when it is strongest, the same moment for all nets. A net on which some current is not known has no arrows; the *Copper* list says why. If your device asks for less motion, the arrows stand still.
 
+### Heat flow
+
+**Heat flow** colours a KiCad board by its temperature, with arrows that show where the heat goes. The parts turn to glass, so that the place stays visible. Next to the scale you see the warmest place, the power that it comes from, and the parts that are missing because their power is not known.
+
+The board counts as one layer of cells, at most 120 along its longer side. Heat flows between them through the copper of all layers (390 W/(m K)) and the glass fibre (0.3), and leaves on both sides to the air: 10 W for each m² and degree in still air, 25 in a light draught. These are usual round figures. The heat comes from the parts and from the losses in the copper.
+
+What it does not know: a case, a heat sink, other warm things nearby, and parts that give their heat to the air by themselves, which would make the board cooler. It shows the state after some minutes, not the way there. The *Temperature* list and the *Heat* view are another estimate, of the parts themselves, with figures from datasheets that already contain a board. The two are not added up. Neither has been compared with a measured board.
+
 ### The copper
 
 For a board from a KiCad file, *Copper* in the instruments panel lists what its tracks, vias and filled areas resist, and while a program runs also the voltage and power they lose. Tick *Copper* above the board to see where the current is: the parts step aside, and the copper takes the colour of its current for each mm² of its cross-section.

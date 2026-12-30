@@ -3,6 +3,7 @@ import { Board } from './board.js';
 import { deviceNote, isDisplay } from './board-devices.js';
 import { CopperPanel } from './copper-panel.js';
 import { ProbePanel } from './probe-panel.js';
+import { BoardHeatPanel } from './board-heat-panel.js';
 import { circuitError } from './circuit.js';
 import { programs } from './programs.js';
 import { SerialText } from './serial.js';
@@ -139,6 +140,25 @@ const copper = new CopperPanel({
   toggle: $('copper-toggle'), view: $('show-copper'), key: $('copper-key'), full: $('copper-full'),
   what: $('copper-what'), flow: $('flow-toggle'), about: $('copper-about'),
 }, (lines, full) => scene.board === board && scene.showCopper(lines, full), (arrows, full) => scene.board === board && scene.showFlow(arrows, full, program.ownBoard?.middle));
+const boardHeat = new BoardHeatPanel({
+  toggle: $('warm-toggle'), key: $('warm-key'), low: $('warm-low'), high: $('warm-high'), said: $('warm-said'), wind: $('wind'), air: $('air'),
+}, {
+  copper,
+  show: (map, full, arrows) => scene.board === board && scene.showBoardHeat(map, full, arrows),
+  others: () => { for (const view of [$('show-heat'), $('show-copper')]) if (view.checked) view.click(); },
+});
+// only one of the coloured views at a time
+for (const [view, other] of [[$('show-heat'), $('show-copper')], [$('show-copper'), $('show-heat')]]) {
+  view.addEventListener('click', () => {
+    if (!view.checked) return;
+    if (boardHeat.on) boardHeat.turn(false);
+    if (other.checked) other.click();
+  }, { capture: true });
+}
+$('flow-toggle').addEventListener('click', () => {
+  if (boardHeat.on) boardHeat.turn(false);
+  if ($('show-heat').checked) $('show-heat').click();
+}, { capture: true });
 const probe = new ProbePanel({
   toggle: $('probe-toggle'), box: $('probe'), leads: $('probe-leads'), volts: $('probe-volts'), current: $('probe-current'), note: $('probe-note'),
   black: $('probe-black'), clear: $('probe-clear'), keep: $('probe-keep'), label: $('part'), view: $('view'),
@@ -204,6 +224,7 @@ worker.onmessage = ({ data }) => {
       limits = new Limits(data.waveforms, program.circuit.limits);
     }
     copper.start(data.waveforms);
+    boardHeat.start();
     show('running');
     run();
   } else if (data.type === 'error') {
@@ -315,6 +336,7 @@ function buildCircuit() {
   const { circuit } = program;
   copper.open(program.copper);
   probe.open();
+  boardHeat.open(program);
   $('heat-toggle').hidden = !circuit?.heat;
   $('heat-key').hidden = !circuit?.heat || !$('show-heat').checked;
   $('circuit').hidden = !circuit;
@@ -466,7 +488,7 @@ function drawHeat(circuit) {
   });
   if (scene.board === board) scene.setHeat($('show-heat').checked && circuit.heat ? colours : null);
 }
-$('scale').style.background = $('copper-scale').style.background = `linear-gradient(to right, ${SCALE.colours.join(', ')})`;
+$('scale').style.background = $('copper-scale').style.background = $('warm-scale').style.background = `linear-gradient(to right, ${SCALE.colours.join(', ')})`;
 $('show-heat').addEventListener('change', () => {
   $('heat-key').hidden = !$('show-heat').checked;
   if (program.circuit) drawHeat(program.circuit);
@@ -494,6 +516,7 @@ function drawLamps(lamps) {
 function drawCircuit(circuit, held) {
   instruments.draw();
   probe.update();
+  boardHeat.update(instruments.waves, circuit, (gpio) => board.level(gpio), program.files?.circuit?.left);
   showDanger();
   copper.update(instruments.waves, circuit.hz);
   if (performance.now() - heatDrawn > HEAT_MS) drawHeat(circuit);

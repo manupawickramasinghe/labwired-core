@@ -267,6 +267,14 @@ export class BoardScene {
     this.draw();
   }
 
+  /** Show the board of a KiCad file by its temperature, see drawHeat() in kicad-draw.js. null goes back to normal */
+  showBoardHeat(map, full, arrows) {
+    this.model?.userData.showHeat?.(map, full);
+    this.showFlow(arrows?.list ?? null, arrows?.full, [0, 0]);
+    for (const { glow, light, level } of this.#leds.values()) glow.visible = light.visible = !map && level > 0;
+    this.draw();
+  }
+
   /** Where a pin or LED is on the canvas, in CSS pixels. `front` is false when it faces away. */
   project([x, y, z]) {
     const p = new THREE.Vector3(x, y, z);

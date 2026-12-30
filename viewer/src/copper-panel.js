@@ -183,7 +183,7 @@ export class CopperPanel {
   }
 
   // ---- for the probe ----
-  #ask(question) {
+  #ask(question) { // an answer for a project that was closed meanwhile is null
     return new Promise((answer) => {
       this.#asked.set((this.#turn += 1), answer);
       this.#worker.postMessage({ ...question, id: this.#id, turn: this.#turn });
@@ -193,6 +193,11 @@ export class CopperPanel {
   /** at: [x, y] in the file. side: 'front' or 'back'. ref: the part that was touched. -> see placeAt() in probe.js */
   find(at, side, ref) {
     return this.source && this.#worker ? this.#ask({ type: 'find', at, side, ref }) : Promise.resolve(null);
+  }
+
+  /** A temperature map of the board, see copper.worker.js. parts: [{ ref, watts }]. wind: W/(m² K) */
+  boardHeat(parts, samples, wind) {
+    return this.source && this.#circuit ? this.#ask({ type: 'heat', parts, wind, squares: this.#circuit.squares(samples) }) : Promise.resolve(null);
   }
 
   /** The current at a place of the copper over these samples -> { amps?, density? } in A and A/mm², or { why } */

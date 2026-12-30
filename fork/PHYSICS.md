@@ -18,7 +18,7 @@ Two rules follow:
 | The chip's current and its reset, step 1 | Works. The current follows the processor: running, waiting or in reset. Sending is a button. Light sleep, deep sleep and other clock speeds are not simulated |
 | Real pins, step 2 | Drive strength and pull resistors work for the ESP32-C3. A warning above 3.6 V and below -0.3 V works in the viewer |
 | Sensor noise, step 3 | Works, for white noise. The ACS712 of the ESPurna board has the noise of its datasheet, and the reading changes by the amount calculated by hand. Other parts, the supply and the ADC itself have none yet |
-| Heat, step 6 | A first estimate: power from the simulated voltage and current, times a datasheet figure for each part. No heat spreading, and not fed back into the circuit |
+| Heat, step 6 | Two estimates. Each part: its simulated power, times a datasheet figure. The board: how heat spreads through copper and glass fibre into still air, checked against textbook formulas, with arrows for its flow. Neither is compared with a measurement or fed back into the circuit |
 | LEDs, buttons and reset | LEDs of your own board light from their current. Its buttons can be pressed in 3D, also a reset button on the chip's EN pin |
 | Copper, step 5 | Resistance of tracks, vias and filled areas, their losses, and the same in the circuit. The ESPurna's load path at 16 A loses 0.74 W, as by hand; its four parts agree within 8 %. Direct current only |
 | Sensors and displays of your own board | Work over I2C, with values that you set. The bus itself is not a circuit: missing pull-ups are only reported by the page |
