@@ -37,6 +37,18 @@ export class Waves {
     return { t, v };
   }
 
+  /** The wave between two times, with one sample more on each side, so that a line can go to the edge of a screen */
+  window(red, black, from, to) {
+    const [a, b] = [this.#place(red), black ? this.#place(black) : -1];
+    const after = (time) => { // the first sample later than that
+      let [low, high] = [0, this.samples.length];
+      while (low < high) { const half = (low + high) >> 1; if (this.samples[half].t > time) high = half; else low = half + 1; }
+      return low;
+    };
+    const part = this.samples.slice(Math.max(0, after(from) - 1), after(to) + 1);
+    return { t: part.map((s) => s.t), v: part.map((s) => s.values[a] - (b === -1 ? 0 : s.values[b])) };
+  }
+
   /** The average of f(value, value, ...) of these channels over the samples after `from`; null without samples. A channel null is ground */
   average(channels, f, from = -Infinity) {
     const [a, b, c] = channels.map((name) => (name === null ? -1 : this.#place(name)));
@@ -105,34 +117,4 @@ export function thin(values, most) {
     if (low !== high) points.push(Math.max(low, high));
   }
   return points; // positions in `values`
-}
-
-/** Draws traces like an oscilloscope: 10 by 8 divisions. -> the step per division of each trace */
-export function drawScope(canvas, waves, traces, seconds) {
-  const ratio = globalThis.devicePixelRatio ?? 1;
-  const [w, h] = [canvas.clientWidth, canvas.clientHeight];
-  if (!w || !h) return [];
-  const size = [Math.round(w * ratio), Math.round(h * ratio)];
-  if (canvas.width !== size[0] || canvas.height !== size[1]) [canvas.width, canvas.height] = size;
-  const g = canvas.getContext('2d', { willReadFrequently: true }); // short lines: quicker without the graphics card
-  g.setTransform(ratio, 0, 0, ratio, 0, 0);
-  g.clearRect(0, 0, w, h);
-  g.fillStyle = '#ffffff1c';
-  for (let i = 1; i < 10; i++) g.fillRect((w * i) / 10, 0, i === 5 ? 2 : 1, h);
-  for (let i = 1; i < 8; i++) g.fillRect(0, (h * i) / 8, w, i === 4 ? 2 : 1);
-  return traces.map(({ red, black, color }) => {
-    const { t, v } = waves.between(red, black, seconds);
-    if (v.length < 2) return null;
-    const { step, middle } = scale(Math.min(...v), Math.max(...v));
-    g.strokeStyle = color;
-    g.lineWidth = 1.6;
-    g.beginPath();
-    thin(v, w).forEach((i, n) => {
-      const x = w - ((waves.end - t[i]) / seconds) * w;
-      const y = h / 2 - (((v[i] - middle) / step) * h) / 8;
-      if (n) g.lineTo(x, y); else g.moveTo(x, y);
-    });
-    g.stroke();
-    return step;
-  });
 }
