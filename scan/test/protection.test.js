@@ -89,6 +89,13 @@ test('a gate that nobody holds while the chip starts', () => {
   assert.match(odd.notChecked.find((n) => n.check === 'protection/gate').why, /U9/);
 });
 
+test('two transistors in one case: each gate counts', () => {
+  const pair = (more) => look(`U1 ESP32-C3-WROOM-02 x: 1/3V3=+3V3 9/GND=GND 5/IO6=ONE 6/IO7=TWO\nQ2 2N7002DW SOT-363: 1/S=GND 2/G=ONE 3/D=A 4/S=GND 5/G=TWO 6/D=B\nR1 10k x: 1=ONE 2=GND${more}`);
+  const r = pair('');
+  assert.deepEqual([said(r), r.findings[0].nets], [['fail protection/gate-floats Q2'], ['TWO']]);
+  assert.deepEqual(said(pair('\nR2 10k x: 1=TWO 2=GND')), []);
+});
+
 const BUTTON = `U1 ESP32-C3-WROOM-02 x: 1/3V3=+3V3 9/GND=GND 5/IO5=BTN
 R1 1k R_0603: 1=BTN 2=WIRE
 R2 10k R_0603: 1=BTN 2=+3V3
@@ -148,6 +155,20 @@ test('USB data lines without a part against static electricity', () => {
   const usb = (more) => `J1 USB_C_Receptacle USB: A4/VBUS=VBUS A6/D+=DP A7/D-=DM A1/GND=GND\nU1 ESP32-C3-WROOM-02 x: 1/3V3=+3V3 9/GND=GND 13/IO18=DM 14/IO19=DP${more}`;
   assert.deepEqual(said(look(usb(''))), ['warning protection/usb-without-esd J1']);
   assert.deepEqual(said(look(usb('\nU5 USBLC6-2SC6 SOT-23-6: 1/I/O1=DP 3/I/O2=DM 2/GND=GND 5/VBUS=VBUS'))), []);
+});
+
+test('a pin of the chip on the output for a load of 24 V', () => {
+  const valve = `U1 ESP32-C3-WROOM-02 x: 1/3V3=+3V3 9/GND=GND 5/IO5=DRIVE 6/IO4=OUT
+R2 10k R_0603: 1=DRIVE 2=GND
+Q1 STN3NF06 x: 1/G_1=DRIVE 2/D_2=OUT 3/S_3=GND
+D4 1N4148 x: 1/K=+24V 2/A=OUT`;
+  assert.deepEqual(said(look(valve)), ['fail protection/pin-on-load D4,Q1,U1']);
+  assert.deepEqual(said(look(valve.replace(' 6/IO4=OUT', ''))), []);
+  assert.deepEqual(said(look(valve.replace('+24V', '+5V'))), []);
+});
+
+test('BT1 can be a button', () => {
+  assert.deepEqual(said(look('U1 ESP32-C3-WROOM-02 x: 1/3V3=+3V3 9/GND=GND 5/IO5=BTN\nBT1 SW_PUSH my:Tactile-6x6: 1=BTN 2=GND')), ['warning protection/input-floats BT1,U1']);
 });
 
 test('what it does not look for is said', () => {

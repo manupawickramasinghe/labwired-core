@@ -7,15 +7,22 @@ const ENGINE = new URL('../viewer/public/engine/', import.meta.url);
 const SEVERITY = { error: ['fail', 'high'], warning: ['warning', 'medium'], advice: ['warning', 'low'] };
 const nameOf = (check) => `circuit/${check.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
+/** The simulator, or null if it is not here */
+export async function engine() {
+  if (!existsSync(new URL('labwired_wasm_bg.wasm', ENGINE))) return null;
+  const { WasmSimulator, initSync } = await import(new URL('labwired_wasm.js', ENGINE));
+  initSync({ module: readFileSync(new URL('labwired_wasm_bg.wasm', ENGINE)) });
+  return WasmSimulator;
+}
+
 /** board: path of a .kicad_pcb. firmware: path or undefined -> { findings, notChecked, assumptions } as in kicad.js */
 export async function circuitChecks(board, firmware) {
   const none = (why) => ({ findings: [], notChecked: [{ check: 'circuit', why, important: true }], assumptions: [] });
-  if (!existsSync(new URL('labwired_wasm_bg.wasm', ENGINE))) return none('the simulator is not built yet. Run "npm run fetch-engine" in the folder viewer');
+  const WasmSimulator = await engine();
+  if (!WasmSimulator) return none('the simulator is not built yet. Run "npm run fetch-engine" in the folder viewer');
   let project;
   let session;
   try {
-    const { WasmSimulator, initSync } = await import(new URL('labwired_wasm.js', ENGINE));
-    initSync({ module: readFileSync(new URL('labwired_wasm_bg.wasm', ENGINE)) });
     session = new Session(WasmSimulator, '/'); // the person named these files, so they may be anywhere
     session.open({ board, firmware });
     project = session.project;

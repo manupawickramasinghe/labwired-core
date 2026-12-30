@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { together } from '../result.js';
+
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const made = [];
 after(() => { for (const folder of made) rmSync(folder, { recursive: true, force: true }); });
@@ -198,6 +200,17 @@ test('wrong use ends with 2, and an old report does not stay behind', async () =
   writeFileSync(join(first.folder, 'boardscan.yaml'), 'wrong: 1\n');
   assert.equal((await run([first.folder, '--report', join(first.folder, 'out')])).code, 2);
   assert.deepEqual(readdirSync(join(first.folder, 'out')), []);
+});
+
+test('a missing protection and what it does to a part are one fault', () => {
+  const fault = (rule, parts, nets, more) => ({ rule, result: 'fail', parts, nets, why: 'Why.', basis: 'a rule', found: 'x', limit: null, ...more });
+  const cause = fault('protection/coil-without-diode', ['K1', 'Q1'], ['+5V', 'COIL']);
+  const seen = fault('limits/voltage', ['Q1'], ['COIL', 'GND'], { found: 'Q1, AO3400A, gets 361.5 V drain to source.', limit: '30 V', basis: 'its datasheet' });
+  const other = fault('limits/power', ['R1'], ['COIL']);
+  const all = together([cause], [seen, other]);
+  assert.deepEqual(rules(all), ['protection/coil-without-diode', 'limits/power']);
+  assert.match(all[0].why, /361\.5 V drain to source, and may have 30 V/);
+  assert.match(all[0].basis, /datasheet/);
 });
 
 test('no output claims more than a check can', async () => {

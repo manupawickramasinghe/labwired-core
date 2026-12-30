@@ -33,7 +33,9 @@ export const CHIPS = [
   { id: 'ch32v003f4', name: 'CH32V003F4', file: 'ch32v003f4p6', family: 'wch', part: /CH32V003F4/i, ram: 2 * 1024, clockHz: 48_000_000, pins: ['PA1', 'PA2', ...port('C', ...range(0, 7)), ...port('D', ...range(0, 7))], adc: ['PA1', 'PA2', 'PC4', 'PD2', 'PD3', 'PD4', 'PD5', 'PD6'], pull: 45_000, drive: usual },
 ];
 export const C3 = CHIPS[0];
-export const chipCalled = (text) => CHIPS.find((chip) => chip.part.test(text));
+/** For a board or a circuit without a chip that is known here: only the circuit runs. It has no pins. See no-chip.js for what the simulator runs meanwhile */
+export const NO_CHIP = { id: 'none', name: 'none', file: 'ch32v003f4p6', pins: [], adc: [], clockHz: 1_000_000 };
+export const chipCalled = (text) => (/^none$/i.test(text) ? NO_CHIP : CHIPS.find((chip) => chip.part.test(text)));
 export const names = CHIPS.map((chip) => chip.name);
 /** 'A, B and C' */
 export const listOf = (words) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words.join(''));

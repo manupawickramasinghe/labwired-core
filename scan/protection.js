@@ -1,7 +1,9 @@
 // Rules for protection and supply, from the board file alone. Each one is short, and says "not checked" where it cannot tell.
+import { voltsOfNet } from '../viewer/src/net-names.js';
 import { Parts, isGround, isRail } from './parts.js';
 
 const HOLDS = 1e6; // ohm: a larger resistor does not hold a gate
+const PIN_MOST = 5.5; // V: more than any pin of a usual microcontroller takes
 const PULLS = 1e5; // ohm: a larger one is no pull-up
 const MAINS = /^(AC_?)?(LINE|LIVE|PHASE|NEUTRAL|MAINS)(_\w+)?$|^AC_?[LN]$|^[LN]_?AC$/i;
 const OPTO = /PC8[1-5]7|TLP\d|LTV-?\d|EL8[1-5]7|H11AA|MOC30|6N13|ISO\d/i;
@@ -71,12 +73,12 @@ function gates(b, answer) {
     if (isRail(q.gate)) continue;
     const near = b.reach(q.gate, (p) => p.kind === 'resistor' && !(p.value > HOLDS));
     if (near.has(q.low) || [...near].some(isRail)) continue;
-    const others = sorted([...near].flatMap((net) => b.at(net).filter((p) => p !== q && !(p.kind === 'mosfet' && p.gate === net) && !['resistor', 'capacitor', 'clamp', 'diode', 'led'].includes(p.kind))));
+    const others = sorted([...near].flatMap((net) => b.at(net).filter((p) => p.ref !== q.ref && !(p.kind === 'mosfet' && p.gate === net) && !['resistor', 'capacitor', 'clamp', 'diode', 'led'].includes(p.kind))));
     const chip = others.find((p) => p.kind === 'chip');
     const unsure = others.filter((p) => p.kind !== 'chip');
     if (unsure.length) { answer.gap('protection/gate', `${q.ref} ${q.value}: it is not known whether ${and(unsure.map((p) => p.ref))} ${unsure.length > 1 ? 'hold' : 'holds'} its gate at all times`, false); continue; }
     // with nothing but a pull-up at its drain it only switches a signal
-    const signal = !isRail(q.high) && b.at(q.high).every((p) => p === q || ['other', 'chip', 'capacitor'].includes(p.kind) || (p.kind === 'resistor' && p.value >= 1000));
+    const signal = q.high && !isRail(q.high) && b.at(q.high).every((p) => p === q || ['other', 'chip', 'capacitor'].includes(p.kind) || (p.kind === 'resistor' && p.value >= 1000));
     answer[signal ? 'warn' : 'fail']('protection/gate-floats', [q.ref], [q.gate], `Nothing holds the gate of ${q.ref} ${chip ? `while ${chip.ref} starts or is in reset` : 'at all'}.`,
       signal ? `${q.high} can then have any level.` : `${q.ref} can then switch on by itself or halfway, where it gets hot.`, `Add a resistor of about 10 kohm from the gate of ${q.ref} to its source, ${q.low}.`);
   }
@@ -107,6 +109,20 @@ function inputs(b, answer) {
       if (filtered && button) {
         answer.fail('protection/input-floats', [chip.ref], [net], says, 'The wire to the button works as an antenna, so the input changes by itself. The resistor inside a chip is weak for a wire, and only there if the program turns it on.', fix);
       } else if (filtered || button) answer.gap('protection/input', `${net}: whether something outside pulls this input up or down is not known`, false);
+    }
+  }
+}
+
+/** A pin on the output that a transistor switches for a load with more volts: when the transistor is off, the load pulls it up to them */
+function pinsOnLoads(b, answer) {
+  for (const chip of b.of('chip')) {
+    for (const { net, name } of chip.pads) {
+      if (!net || isRail(net)) continue;
+      const by = b.at(net, 'mosfet', 'bipolar').find((q) => q.high === net && isGround(q.low));
+      const high = by && b.at(net, 'diode').filter((d) => d.certain && d.a === net).map((d) => ({ d, volts: voltsOfNet(d.k) })).find(({ volts }) => volts > PIN_MOST);
+      if (!high) continue;
+      answer.fail('protection/pin-on-load', [chip.ref, by.ref, high.d.ref], [net, high.d.k], `${name ? `${name} of ` : ''}${chip.ref} is directly on ${net}, which ${by.ref} switches for a load at ${high.d.k}.`,
+        `When ${by.ref} is off, a load that is plugged in pulls the pin up to ${high.volts} V.`, `Take the pin off ${net}, or put a divider before it.`, `${RULE}: ${high.d.ref} leads from ${net} to ${high.d.k}. A pin of such a chip takes ${PIN_MOST} V at most`);
     }
   }
 }
@@ -192,6 +208,7 @@ export function protectionChecks(board, { mains: named = [], marks } = {}) {
   coils(b, answer);
   gates(b, answer);
   inputs(b, answer);
+  pinsOnLoads(b, answer);
   mains(b, answer, named);
   regulators(b, answer);
   usb(b, answer);
