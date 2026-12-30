@@ -84,6 +84,36 @@ export class NetCopper {
     };
   }
 
+  /** For each point the number of the piece of copper that it belongs to */
+  get #pieces() {
+    const { points, links } = this.network;
+    const piece = Int32Array.from({ length: points }, (_, i) => i);
+    const root = (i) => { while (piece[i] !== i) i = piece[i] = piece[piece[i]]; return i; };
+    for (const [a, b] of links) piece[root(a)] = root(b);
+    return piece.map((_, i) => root(i));
+  }
+
+  /** The currents with their direction, and the voltage lost up to each place, for steady currents into the terminals. See flow.js */
+  flow(amps) {
+    const { tracks, cells, links } = this.network;
+    const v = this.volts(amps);
+    const [through] = this.#flows([amps]);
+    const pieces = (this.pieces ??= this.#pieces);
+    const high = new Map();
+    v.forEach((volts, i) => high.set(pieces[i], Math.max(volts, high.get(pieces[i]) ?? -Infinity)));
+    const lost = (point) => high.get(pieces[point]) - v[point];
+    const thick = (layer) => this.board.layers[layer].thickness;
+    const half = (i, k) => ((through[i] ?? 0) + (through[k] ?? 0)) / 2;
+    return {
+      tracks: tracks.map(({ layer, line, width, links: [i] }) => ({ layer, line, width, amps: through[i], density: Math.abs(through[i]) / width / thick(layer), volts: links[i].slice(0, 2).map(lost) })),
+      // the links of a cell go from left to right and from up to down
+      cells: cells.map(({ layer, at, size, links: [left, right, up, down], point }) => {
+        const vector = [half(left, right) / size, half(up, down) / size];
+        return { layer, at, size, vector, density: Math.hypot(...vector) / thick(layer), volts: lost(point) };
+      }),
+    };
+  }
+
   /**
    * -> { watts, volts, degrees: how much warmer than the board the warmest place gets, width: of that place }
    * lines: true for { layer, line, width, density } of all copper too, with the density in A/mm²

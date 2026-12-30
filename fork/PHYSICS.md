@@ -23,6 +23,7 @@ Two rules follow:
 | Copper, step 5 | Resistance of tracks, vias and filled areas, their losses, and the same in the circuit. The ESPurna's load path at 16 A loses 0.74 W, as by hand; its four parts agree within 8 %. Direct current only |
 | Sensors and displays of your own board | Work over I2C, with values that you set. The bus itself is not a circuit: missing pull-ups are only reported by the page |
 | Measuring on the board itself | Two leads on the 3D board: voltage of any pad, track or area of a KiCad board, and the current there if it is known |
+| Current flow | Arrows on the 3D board show direction and strength of the current, and colours the voltage lost, from the same calculation as the copper losses |
 | Checks for AI agents, step 8 | Works, as a local MCP server in `viewer/mcp`. A part without a model on the measured net gives "not checked" |
 | Everything else below | Not started |
 

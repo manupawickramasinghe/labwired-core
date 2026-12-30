@@ -80,11 +80,12 @@
       <p id="status" role="status">Loading the board…</p>
       <output id="part" hidden></output>
       <div id="heat-key" class="key" hidden><span>Estimate:</span><span>20 °C</span><span id="scale" class="scale"></span><span>100 °C</span><span>Grey: not worked out</span></div>
-      <div id="copper-key" class="key" hidden><span>0</span><span id="copper-scale" class="scale"></span><span id="copper-full">–</span><span>Current in the copper</span></div>
+      <div id="copper-key" class="key" hidden><span>0</span><span id="copper-scale" class="scale"></span><span id="copper-full">–</span><select id="copper-what" aria-label="What the copper shows" autocomplete="off"><option value="density">Current density</option><option value="flow">Current flow</option><option value="lost">Voltage lost</option></select><span id="copper-about">Current in the copper</span></div>
       <div id="tools">
         <label id="names"><input type="checkbox" id="show-labels" autocomplete="off"> Pin names</label>
         <label id="heat-toggle" hidden><input type="checkbox" id="show-heat" autocomplete="off"> Heat</label>
         <label id="copper-toggle" hidden><input type="checkbox" id="show-copper" autocomplete="off"> Copper</label>
+        <button type="button" id="flow-toggle" aria-pressed="false" title="Show which way the current goes in the copper" hidden>Current flow</button>
         <button type="button" id="probe-toggle" aria-pressed="false" title="Measure on the board itself (P)" hidden>Probe</button>
         <button type="button" id="turn">Turn over</button>
         <button type="button" id="reset">Reset view</button>

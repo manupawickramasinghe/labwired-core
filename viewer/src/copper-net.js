@@ -255,7 +255,7 @@ export function networkOf(net, { layers, gaps }, terminals = terminalsOf(net), s
     terminals: ends.map((point) => points.find(point)),
     tracks: [...pieces.values()],
     cuts: own('cuts'),
-    cells: own('cells'),
+    cells: own('cells').map((cell) => ({ ...cell, point: points.find(cell.point) })),
   };
 }
 

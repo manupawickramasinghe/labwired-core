@@ -5,6 +5,11 @@ import { withUnit } from './waves.js';
 
 const FEW = 6; // nets shown at first
 const REFRESH_MS = 700;
+const ABOUT = {
+  density: 'Current in the copper',
+  flow: 'Arrows go from plus to minus. Alternating current is shown at the moment when it is strongest',
+  lost: 'Voltage lost since the highest place of each net. Alternating current: at the moment when it is strongest',
+};
 
 const cell = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
 const pinsOf = ({ ref, pads }) => (pads.length === 1 && pads[0] ? `${ref}.${pads[0]}` : ref);
@@ -38,30 +43,56 @@ export class CopperPanel {
   #busy = false;
   #next = 0;
   #all = false;
+  #shows = 'density'; // or 'flow', 'lost'
   #asked = new Map(); // question of the probe -> what to do with the answer
   #turn = 0;
 
-  /** where: elements { section, rows, more, put, said, note, toggle, view, key, full }. paint(lines or null, full) colours the board */
-  constructor(where, paint) {
-    Object.assign(this, { where, paint });
+  /**
+   * where: elements { section, rows, more, put, said, note, toggle, view, key, full, what, flow, about }
+   * paint(lines or null, full) colours the board, and arrows(list or null, full) lets arrows run over it
+   */
+  constructor(where, paint, arrows) {
+    Object.assign(this, { where, paint, arrows });
+    where.what.onchange = () => this.show(where.what.value);
+    where.flow.onclick = () => {
+      const off = where.view.checked && this.#shows === 'flow';
+      where.view.checked = !off;
+      this.show('flow');
+    };
     where.more.onclick = () => { this.#all = !this.#all; this.#draw(); };
     where.put.onchange = () => this.#say('');
-    where.view.onchange = () => {
-      this.#next = 0;
-      where.key.hidden = !where.view.checked;
-      if (!where.view.checked) this.paint(null);
-      else if (!this.#circuit) this.paint(new Float32Array(), 1);
-    };
+    where.view.onchange = () => this.show(this.#shows);
+  }
+
+  /** what: 'density', 'flow' or 'lost', if the view of the copper is on */
+  show(what) {
+    const { view, key, flow, full, about } = this.where;
+    this.#shows = this.where.what.value = what;
+    this.#next = 0;
+    key.hidden = !view.checked;
+    flow.setAttribute('aria-pressed', view.checked && what === 'flow');
+    full.textContent = '–';
+    about.textContent = ABOUT[what];
+    this.arrows(null);
+    if (!view.checked) this.paint(null);
+    else {
+      this.paint(new Float32Array(), 1); // the bare copper, until there are currents
+      if (this.last) this.update(...this.last); // also while the program is paused
+    }
   }
 
   /** source: { file, nodes, owners, chip, joins, text } of a project from a KiCad board, or undefined */
   open(source) {
-    const { section, put, view, key, toggle } = this.where;
+    const { section, put, view, key, toggle, flow } = this.where;
     section.hidden = toggle.hidden = !source;
     put.checked = view.checked = false;
     key.hidden = true;
+    flow.hidden = !source;
+    flow.setAttribute('aria-pressed', false);
+    this.arrows(null);
     const same = source && source.file === this.source?.file && this.#nets.length;
     this.source = source;
+    this.last = null;
     this.channels = null; // of the program that runs
     this.#circuit = null;
     this.#losses.clear();
@@ -97,12 +128,14 @@ export class CopperPanel {
         this.#losses.set(name, loss);
         this.#worst.set(name, Math.max(loss.volts, this.#worst.get(name) ?? 0));
       }
-      if (data.lines && this.where.view.checked) {
-        let densest = 0;
-        for (let i = 6; i < data.lines.length; i += 7) densest = Math.max(densest, data.lines[i]);
-        const full = roundUp(Math.max(densest, 0.1));
-        this.where.full.textContent = `${full} A/mm²`;
+      if (data.lines && this.where.view.checked && data.shows === this.#shows) {
+        let most = 0;
+        for (let i = 6; i < data.lines.length; i += 7) most = Math.max(most, data.lines[i]);
+        const lost = data.shows === 'lost';
+        const full = roundUp(Math.max(most, lost ? 1e-4 : 0.1));
+        this.where.full.textContent = lost ? withUnit(full, 'V') : `${full} A/mm²`;
         this.paint(data.lines, full);
+        this.arrows(data.arrows, full);
       }
     }
     if (data.type !== 'error') this.#draw();
@@ -130,6 +163,7 @@ export class CopperPanel {
   /** A program started. channels: the names of its waveforms */
   start(channels) {
     this.channels = channels;
+    this.last = null;
     if (!this.source || !this.#nets.length) return;
     this.#circuit = new CopperCircuit(this.source.text, this.source, this.#nets);
     this.#circuit.follow(channels);
@@ -138,12 +172,14 @@ export class CopperPanel {
 
   /** Looks at the last period of the waves, now and then */
   update(waves, hz) {
+    this.last = [waves, hz];
     if (!this.#circuit || this.#busy || performance.now() < this.#next || !(this.where.section.open || this.where.view.checked)) return;
     const samples = waves.last(1 / hz);
     if (!samples) return;
     this.#next = performance.now() + REFRESH_MS;
     this.#busy = true;
-    this.#worker.postMessage({ type: 'currents', id: this.#id, squares: this.#circuit.squares(samples), lines: this.where.view.checked });
+    const lines = this.where.view.checked;
+    this.#worker.postMessage({ type: 'currents', id: this.#id, squares: this.#circuit.squares(samples), lines, shows: this.#shows, moments: lines && this.#shows !== 'density' ? this.#circuit.moment(samples) : null });
   }
 
   // ---- for the probe ----

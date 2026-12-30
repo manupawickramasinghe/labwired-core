@@ -141,6 +141,12 @@ Press **Probe** (or P) and touch the 3D board as with a multimeter. Under the po
 
 Currents are RMS values over the last period, from the same calculation as [the copper](#the-copper). The current of a single via is not worked out. If the simulator does not show the current of a part on the net, the panel names that part. A net counts as one point, so between two places on it the probe shows 0 V.
 
+### Current flow
+
+**Current flow** shows the copper of a KiCad board with arrows that run the way the current goes, from plus to minus. Colours show the density, and faster arrows a stronger current. Next to the scale you can switch to *Current density* alone or to *Voltage lost*, which colours each net by how much is lost since its highest place. Turn the board over for the other side; inner layers count, but cannot be seen.
+
+Current that never turns is shown as its average. Alternating current is shown at the moment when it is strongest, the same moment for all nets. A net on which some current is not known has no arrows; the *Copper* list says why. If your device asks for less motion, the arrows stand still.
+
 ### The copper
 
 For a board from a KiCad file, *Copper* in the instruments panel lists what its tracks, vias and filled areas resist, and while a program runs also the voltage and power they lose. Tick *Copper* above the board to see where the current is: the parts step aside, and the copper takes the colour of its current for each mm² of its cross-section.

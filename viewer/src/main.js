@@ -137,7 +137,8 @@ $('add-channel').addEventListener('click', () => instruments.addTrace());
 const copper = new CopperPanel({
   section: $('copper'), rows: $('copper-rows'), more: $('copper-more'), put: $('copper-put'), said: $('copper-said'), note: $('copper-note'),
   toggle: $('copper-toggle'), view: $('show-copper'), key: $('copper-key'), full: $('copper-full'),
-}, (lines, full) => scene.board === board && scene.showCopper(lines, full));
+  what: $('copper-what'), flow: $('flow-toggle'), about: $('copper-about'),
+}, (lines, full) => scene.board === board && scene.showCopper(lines, full), (arrows, full) => scene.board === board && scene.showFlow(arrows, full, program.ownBoard?.middle));
 const probe = new ProbePanel({
   toggle: $('probe-toggle'), box: $('probe'), leads: $('probe-leads'), volts: $('probe-volts'), current: $('probe-current'), note: $('probe-note'),
   black: $('probe-black'), clear: $('probe-clear'), keep: $('probe-keep'), label: $('part'), view: $('view'),
@@ -156,6 +157,7 @@ let state = 'idle'; // idle -> loading -> running <-> paused; error
 
 function show(next) {
   state = next;
+  scene.setRunning(state === 'running');
   $('run').textContent = { idle: 'Run', loading: 'Loading…', running: 'Pause', paused: 'Continue', error: 'Run' }[state];
   $('run').disabled = state === 'loading' || !program.parts;
   $('restart').disabled = !['running', 'paused'].includes(state);
