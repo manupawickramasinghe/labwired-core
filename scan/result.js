@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto';
 export const CODES = { 'no fault found': 0, 'faults found': 1, 'not checked': 2 };
 /** Checks of the plan that do not exist yet. As long as an important one is here, no board can get a 0 */
 export const LATER = [
-  ['part-limits', 'voltage, current and power of the parts are not compared with their limits yet', true],
   ['firmware', 'the program is not run yet', true],
   ['mains-spacing', 'distances to mains are not looked at by this program. Only the rules of the KiCad project count', false],
   ['matching', 'lengths and impedance of fast tracks are not looked at yet', false],
@@ -18,6 +17,21 @@ const fits = (entry, f) => entry.rule === f.rule && ['parts', 'nets'].every((key
 const nameOfEntry = (e) => [e.rule, ...(e.parts ?? []), ...(e.nets ?? [])].join(' ');
 /** Stays the same from run to run, so that a fault can be followed */
 const idOf = (f) => createHash('sha256').update(JSON.stringify([f.rule, f.parts, f.nets])).digest('hex').slice(0, 12);
+
+/**
+ * A part beyond its limits is what a missing protection does: then it is said there, as one fault. runs: findings of protection.js and limits.js
+ * -> the findings, with the voltages and currents that were seen in the ones that explain them
+ */
+export function together(protection, limits) {
+  const seen = new Map();
+  const rest = limits.filter((f) => {
+    const cause = f.rule !== 'limits/never-switches' && protection.find((p) => p.result === 'fail' && f.parts.every((ref) => p.parts.includes(ref)) && f.nets.some((net) => p.nets.includes(net)));
+    if (cause) seen.set(cause, [...(seen.get(cause) ?? []), f]);
+    return !cause;
+  });
+  const shown = (f) => `${f.found.replace(/\.$/, '')}, and may have ${f.limit}.`;
+  return [...protection.map((p) => (seen.has(p) ? { ...p, why: `${p.why} In the simulation ${seen.get(p).filter((f) => f.result === 'fail').map(shown).join(' ')}`.trim(), basis: `${p.basis}. ${[...new Set(seen.get(p).map((f) => f.basis))].join('. ')}` } : p)), ...rest];
+}
 
 /** runs: answers of kicadChecks() and circuitChecks(). settings: from readSettings() */
 export function resultOf({ version, board, files, kicad, settings, runs }) {
@@ -37,7 +51,7 @@ export function resultOf({ version, board, files, kicad, settings, runs }) {
     tool: 'boardscan', version, verdict, exit_code: CODES[verdict], board, files, kicad,
     ignored,
     assumptions: [...runs.flatMap((r) => r.assumptions), ...settings.ignore.filter((e) => !used.has(e)).map((e) => `The settings ignore ${nameOfEntry(e)} ("${e.reason}"), but there is nothing like that.`)],
-    not_checked: notChecked, findings, loads: runs.flatMap((r) => r.loads ?? []), note: NOTE,
+    not_checked: notChecked, findings, loads: runs.flatMap((r) => r.loads ?? []), part_loads: runs.flatMap((r) => r.checked ?? []), note: NOTE,
   };
 }
 

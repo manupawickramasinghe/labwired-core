@@ -6,6 +6,7 @@ import { circuitFromBoard, isLed, isPlug, pinsOf, readValue } from '../viewer/sr
 const MCU = /ESP-?(01|07|12)|ESP(8266|8285|8684|32)|STM(32|8)|CH32|GD32|AT32|RP2[03]\d0|NRF5|AT(MEGA|TINY|SAMD)|\bPIC\d|MSP430/i;
 const CLAMP = /TVS|ZENER|\bSM[ABCF]J|\bSMF\d|\bP[46]KE|ESD|USBLC|PRTR|SRV05|\bTPD\d|RCLAMP|\bSP05|\bBZ[XTV]|VARISTOR|BAV?99|BAV199|BAT54S/i;
 const CONNECTOR = /TERMINAL|SCREW|HEADER|PINHD|CONN|SOCKET|JST|(^|[^\d])\dX\d/i;
+export const BUTTON = /\bSW_|SW_?PUSH|TACT(ILE)?|PUSH_?BUTTON/i;
 const AC_DC = /\bHLK-|\bIRM-\d|AC[-_/]?DC/i;
 const GROUND = /^(GND\w*|[ADP]GND|VSS\w*|0V|EARTH)$/i;
 const SUPPLY = /^(\+.*|\d+V\d*|V(CC|DD|BUS|BAT|IN|SYS|USB)\w*|3V3\w*|VDD\w*)$/i;
@@ -78,7 +79,7 @@ function read(part, id, marked) {
     const k = part.pads.find((p) => p.number === marked)?.net;
     return { kind: 'diode', certain: Boolean(named || k), ...(named ?? { k: k ?? nets[0], a: nets.find((net) => net !== (k ?? nets[0])) }) };
   }
-  if (/^(SW|S|BTN|PB|KEY)$/.test(letters)) return { kind: 'button' };
+  if (/^(SW|S|BTN|PB|KEY)$/.test(letters) || BUTTON.test(`${part.value} ${part.footprint}`)) return { kind: 'button' };
   if (/^(K|RL|RLY|RELAY)$/.test(letters)) {
     const known = pinsOf(part, 'relay');
     const coil = known ? [known.coil1, known.coil2] : [...new Set(byName(part, /^(A[12]|COIL.*)$/i))];
@@ -113,7 +114,9 @@ export class Parts {
     this.absent = absent;
     this.all = board.parts.filter((p) => !absent.has(p.ref) && p.pads.some((pad) => pad.net)).map((p) => {
       const id = `${p.value} ${p.fields?.MPN ?? ''}`;
-      const pads = p.pads.map((pad) => ({ ...pad, node: pad.net }));
+      // some libraries write D_2 for pin 2 called D
+      const twice = p.pads.length > 1 && p.pads.every((pad) => pad.name?.endsWith(`_${pad.number}`));
+      const pads = p.pads.map((pad) => ({ ...pad, node: pad.net, ...(twice ? { name: pad.name.slice(0, -pad.number.length - 1) } : {}) }));
       return { ref: p.ref, value: p.value, id, pads, ...read({ ...p, pads, id }, id, marks.get(p.ref)) };
     });
     // a relay without names: its coil is between a supply and the transistor that switches it

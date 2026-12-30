@@ -150,6 +150,20 @@ test('USB data lines without a part against static electricity', () => {
   assert.deepEqual(said(look(usb('\nU5 USBLC6-2SC6 SOT-23-6: 1/I/O1=DP 3/I/O2=DM 2/GND=GND 5/VBUS=VBUS'))), []);
 });
 
+test('a pin of the chip on the output for a load of 24 V', () => {
+  const valve = `U1 ESP32-C3-WROOM-02 x: 1/3V3=+3V3 9/GND=GND 5/IO5=DRIVE 6/IO4=OUT
+R2 10k R_0603: 1=DRIVE 2=GND
+Q1 STN3NF06 x: 1/G_1=DRIVE 2/D_2=OUT 3/S_3=GND
+D4 1N4148 x: 1/K=+24V 2/A=OUT`;
+  assert.deepEqual(said(look(valve)), ['fail protection/pin-on-load D4,Q1,U1']);
+  assert.deepEqual(said(look(valve.replace(' 6/IO4=OUT', ''))), []);
+  assert.deepEqual(said(look(valve.replace('+24V', '+5V'))), []);
+});
+
+test('BT1 can be a button', () => {
+  assert.deepEqual(said(look('U1 ESP32-C3-WROOM-02 x: 1/3V3=+3V3 9/GND=GND 5/IO5=BTN\nBT1 SW_PUSH my:Tactile-6x6: 1=BTN 2=GND')), ['warning protection/input-floats BT1,U1']);
+});
+
 test('what it does not look for is said', () => {
   assert.ok(look(MAINS).notChecked.some((n) => n.important && /no microcontroller/.test(n.why)));
   assert.match(look(RELAY).notChecked.find((n) => n.check === 'protection/others').why, /polarity/);

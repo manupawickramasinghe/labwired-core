@@ -1,7 +1,9 @@
 // Rules for protection and supply, from the board file alone. Each one is short, and says "not checked" where it cannot tell.
+import { voltsOfNet } from '../viewer/src/net-names.js';
 import { Parts, isGround, isRail } from './parts.js';
 
 const HOLDS = 1e6; // ohm: a larger resistor does not hold a gate
+const PIN_MOST = 5.5; // V: more than any pin of a usual microcontroller takes
 const PULLS = 1e5; // ohm: a larger one is no pull-up
 const MAINS = /^(AC_?)?(LINE|LIVE|PHASE|NEUTRAL|MAINS)(_\w+)?$|^AC_?[LN]$|^[LN]_?AC$/i;
 const OPTO = /PC8[1-5]7|TLP\d|LTV-?\d|EL8[1-5]7|H11AA|MOC30|6N13|ISO\d/i;
@@ -111,6 +113,20 @@ function inputs(b, answer) {
   }
 }
 
+/** A pin on the output that a transistor switches for a load with more volts: when the transistor is off, the load pulls it up to them */
+function pinsOnLoads(b, answer) {
+  for (const chip of b.of('chip')) {
+    for (const { net, name } of chip.pads) {
+      if (!net || isRail(net)) continue;
+      const by = b.at(net, 'mosfet', 'bipolar').find((q) => q.high === net && isGround(q.low));
+      const high = by && b.at(net, 'diode').filter((d) => d.certain && d.a === net).map((d) => ({ d, volts: voltsOfNet(d.k) })).find(({ volts }) => volts > PIN_MOST);
+      if (!high) continue;
+      answer.fail('protection/pin-on-load', [chip.ref, by.ref, high.d.ref], [net, high.d.k], `${name ? `${name} of ` : ''}${chip.ref} is directly on ${net}, which ${by.ref} switches for a load at ${high.d.k}.`,
+        `When ${by.ref} is off, a load that is plugged in pulls the pin up to ${high.volts} V.`, `Take the pin off ${net}, or put a divider before it.`, `${RULE}: ${high.d.ref} leads from ${net} to ${high.d.k}. A pin of such a chip takes ${PIN_MOST} V at most`);
+    }
+  }
+}
+
 /** Mains: which nets carry it, a fuse before a supply, and a clamp before a chip */
 function mains(b, answer, named) {
   const start = new Set([...named, ...[...b.onNet.keys()].filter((net) => MAINS.test(net.replace(/^.*\//, ''))), ...b.of('ac-dc').filter((p) => !p.unread).flatMap((p) => [p.a, p.b])]);
@@ -192,6 +208,7 @@ export function protectionChecks(board, { mains: named = [], marks } = {}) {
   coils(b, answer);
   gates(b, answer);
   inputs(b, answer);
+  pinsOnLoads(b, answer);
   mains(b, answer, named);
   regulators(b, answer);
   usb(b, answer);

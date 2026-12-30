@@ -76,7 +76,7 @@ function saidBy(part, net) {
   const others = [...new Set(part.pads.map((p) => p.net).filter((n) => n && !n.startsWith('unconnected-')))];
   const only = others.length === 2; // this net, and the way back
   if (/USB/i.test(`${part.ref} ${about}`) && part.pads.some((p) => p.net === net && (p.name ? VBUS.test(p.name) : TYPE_C.test(p.number)))) return { volts: 5, why: `${part.ref} is a USB socket` };
-  if (BATTERY.test(part.ref) || /battery|18650|\bCR\d{4}/i.test(about)) {
+  if ((BATTERY.test(part.ref) && !/SW_|PUSH|TACT|BUTTON/i.test(about)) || /battery|18650|\bCR\d{4}/i.test(about)) {
     if (!only) return null;
     const [, volts, why] = CELLS.find(([name]) => name.test(about)) ?? [];
     const own = voltsSaid(part.value);

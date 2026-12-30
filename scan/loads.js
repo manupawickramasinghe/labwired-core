@@ -39,7 +39,7 @@ function beyond(part, net) {
 const makerAt = (b, net) => b.at(net).find((p) => (p.kind === 'ac-dc' && p.plus === net) || (['other', 'ac-dc'].includes(p.kind) && p.pads.some((x) => x.net === net && /^(VO|VOUT|OUT|\+VO|VO\+)$/i.test(x.name ?? '')) && !p.pads.some((x) => /^(IN)?[+-]$|^IN[+-]$/.test(x.name ?? ''))));
 
 /** -> { steps: [{ net, from, to }] in the way of the current: references of parts, through: [part] } */
-function routeOf(b, { from, to, feed, volts_ac: ac }) {
+export function routeOf(b, { from, to, feed, volts_ac: ac }) {
   for (const net of [from, to]) if (!b.onNet.has(net)) throw new Unknown(`there is no net ${net} on this board`);
   if (feed && !b.all.some((p) => p.ref === feed)) throw new Unknown(`there is no part ${feed} on this board`);
   const plugs = (net) => b.at(net, 'plug').map((p) => p.ref);

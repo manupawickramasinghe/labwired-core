@@ -44,7 +44,7 @@ const skip = !(KICAD_CLI && PLANTED) && 'KICAD_CLI and PLANTED are not set';
 test('the correct ESPurna v2 has no fault, and is still not let through', { skip }, async () => {
   const { code, findings, not_checked: gaps } = await scan(board('00'));
   assert.deepEqual([code, findings], [2, []]);
-  assert.ok(!gaps.some((g) => g.important && /^(kicad|circuit|protection|supply)/.test(g.check)));
+  assert.ok(!gaps.some((g) => g.important && /^(kicad|circuit|protection|supply|part-limits)/.test(g.check)));
 });
 test('the ESPurna v2 with a supply called +3.3V instead of +3V3 fails, and names U7', { skip }, async () => {
   const { code, findings } = await scan(board('07'));
@@ -62,10 +62,21 @@ for (const [start, rule, parts] of [
 }
 
 const heater = (amps) => (folder) => writeFileSync(join(folder, 'boardscan.yaml'), `loads:\n  - {from: NO, to: NEUTRAL, volts_ac: 230, amps: ${amps}}\n`);
+test('ESPurna v2 without D1: the 361 V at Q1 are said in the one fault', { skip }, async () => {
+  const { findings } = await scan(board('04'));
+  assert.equal(findings.length, 1);
+  assert.match(findings[0].why, /Q1, AO3400A, gets 36\d\.\d V drain to source, when RELAY switches off, and may have 30/);
+});
+test('ESPurna v2 with 1 Mohm before the gate: the relay never switches', { skip }, async () => {
+  const { code, findings } = await scan(board('12'));
+  assert.equal(code, 1);
+  assert.ok(findings.some((f) => f.rule === 'limits/never-switches' && f.parts[0] === 'Q1'));
+});
 test('ESPurna v2 with a heater of 5 A: no false alarm', { skip }, async () => {
-  const { findings, not_checked: gaps, loads } = await scan(board('00'), heater(5));
+  const { findings, not_checked: gaps, loads, part_loads: parts } = await scan(board('00'), heater(5));
+  assert.ok(parts.length > 80, String(parts.length));
   assert.deepEqual(findings, []);
-  assert.ok(!gaps.some((g) => g.important && /^(current|heat)/.test(g.check)));
+  assert.ok(!gaps.some((g) => g.important && /^(current|heat|part-limits)/.test(g.check)));
   assert.deepEqual(loads[0].way, ['J1', 'NO', 'K1', 'COM', 'U2', 'LINE', 'J1', 'NEUTRAL', 'J1']);
 });
 test('ESPurna v2 with 16 A fails, names U2, and loses 0.74 W in its copper', { skip }, async () => {
