@@ -8,6 +8,37 @@ node scan/boardscan.js ./my-board --firmware build/app.bin --report out/
 
 It needs Node 22, `kicad-cli` from KiCad, and the simulator engine (`npm run fetch-engine` in `viewer/`). It has no packages to install.
 
+### In a container
+
+For boards from strangers, and where KiCad is not installed:
+
+```sh
+docker build -f scan/Dockerfile -t boardscan .      # once, from the top folder. 3.7 GB, nearly all of it KiCad
+scan/in-docker.sh ./my-board --report out/
+```
+
+It has no network, can write to nothing but the report, and stops after 10 minutes (`BOARDSCAN_LIMIT`, in seconds).
+
+### For an agent
+
+- **MCP:** the server in [viewer/mcp](../viewer/mcp/README.md) has the tool `scan_board`.
+- **Skill:** copy [skill/SKILL.md](skill/SKILL.md) to `.claude/skills/boardscan/` in your project, or give its text to another agent.
+
+### In a pull request
+
+```yaml
+- uses: actions/checkout@v4
+- id: boardscan
+  uses: manupawickramasinghe/labwired-core/scan@main
+  with: { board: hardware/my-board }
+- uses: actions/upload-artifact@v4            # the report with its pictures
+  if: always()
+  with: { name: boardscan, path: "${{ steps.boardscan.outputs.report }}" }
+- uses: github/codeql-action/upload-sarif@v3  # shows each fault at its line. Needs "security-events: write"
+  if: always()
+  with: { sarif_file: "${{ steps.boardscan.outputs.report }}/report.sarif" }
+```
+
 | Exit code | Means |
 |---|---|
 | 0 | No fault was found, and everything important was checked |
@@ -57,14 +88,15 @@ It needs Node 22, `kicad-cli` from KiCad, and the simulator engine (`npm run fet
 
 ## What it writes
 
-The answer comes as text. With `--report FOLDER` there are two files as well:
+The answer comes as text. With `--report FOLDER` there are files as well:
 
+- `report.html`: for people. The verdict, what was not checked, each fault with its cause, what to do, where it is and the wave behind it, and pictures of the board. It is one file with everything inside, runs nothing and loads nothing.
 - `report.json`: every finding with its rule, parts, nets, place, reason and fix, and what it rests on.
 - `report.sarif`: the same for GitHub, which shows it in a pull request. Run the command from the top folder of the repository, so that the paths fit.
 
 A report starts with **what was ignored, what was assumed and what was not checked**, before the faults.
 
-With loads there are also pictures in `images/`: `heat.png`, `current.png` and `current-bottom.png`.
+The pictures lie in `images/` too: `3d.png`, drawn by KiCad, and with loads `heat.png`, `current.png` and `current-bottom.png`.
 
 ## Settings: boardscan.yaml
 
@@ -100,9 +132,8 @@ From the names of its pins, or from the printed bar in the drawing. The numbers 
 | Name | For |
 |---|---|
 | `KICAD_CLI` | Path of `kicad-cli`, if it is not found by itself |
+| `BOARDSCAN_FOLDER` | Folder of the board in its repository, if it is called otherwise here. `in-docker.sh` sets it |
 | `BOARDSCAN_SECONDS` | The longest that one check of KiCad may take, 120 if not given |
-
-Boards from strangers: run it where there is no network and nothing to lose. An image for that comes with a later step.
 
 ## Tests
 

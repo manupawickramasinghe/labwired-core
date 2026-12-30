@@ -5,6 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 const words = process.argv.slice(2);
 const kind = words[1];
 const input = words.at(-1);
+if (kind === 'render') process.exit(1); // no picture
 const plan = JSON.parse(readFileSync(process.env.FAKE_KICAD));
 const pro = input.replace(/\.kicad_\w+$/, '.kicad_pro');
 const own = (existsSync(pro) && /rule_severities|_exclusions/.test(readFileSync(pro, 'utf8'))) || existsSync(pro.replace(/pro$/, 'dru'));

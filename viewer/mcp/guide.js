@@ -30,6 +30,7 @@ export const topicText = (topic) => TOPICS[topic].parts.map(([name, heading, unt
 
 export const INSTRUCTIONS = `LabWired simulates a circuit board together with the program on its chip.
 Work in this order: open_project, describe, find_problems, run, then measure, probe, result or picture, and at last check.
+Before you call a KiCad board finished, run scan_board. It needs no open project.
 The chip runs slower than real time, and everything stands still between two calls.
 "Not checked", null and "not simulated" mean that the simulator cannot tell. Say so in your answer, and never call it a pass.
 A simulation never shows that a board is safe on mains.

@@ -34,7 +34,7 @@ test('every tool has a title, a description, both schemas and an example that is
 
 test('without a project, a tool says how to open one', async () => {
   const closed = Object.create(Session.prototype);
-  for (const tool of toolsFor(closed).filter((t) => !['help', 'open_project'].includes(t.name))) await assert.rejects(tool.handler({}), /No project is open\. Use open_project first, such as \{"example":"blue-pill"\}/, tool.name);
+  for (const tool of toolsFor(closed).filter((t) => !['help', 'open_project', 'scan_board'].includes(t.name))) await assert.rejects(tool.handler({}), /No project is open\. Use open_project first, such as \{"example":"blue-pill"\}/, tool.name);
   assert.match((await use('help', {}, closed)).text, /The way to work/);
   assert.match((await use('help', { topic: 'circuit' }, closed)).text, /VPLUG VBUS 0 5/);
 });
@@ -104,4 +104,13 @@ test('a board without anything to simulate, and a wrong example, say what to do'
   assert.throws(() => openPretended({ board: board(part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3' }), part('U9', 'XYZ1234', { 1: 'GND', 2: '+3V3' })) }), /No part next to the chip U1 can be simulated: U9 XYZ1234 .*in "add"/);
   assert.throws(() => session.open({ example: 'nothing' }), /There is no example "nothing"\. There are: blue-pill, ch32v003/);
   assert.throws(() => session.open({}), /"board", of a SPICE circuit as "circuit", or an "example"/);
+});
+
+test('a board can be scanned without an open project, but only one in the allowed folder', async () => {
+  const closed = Object.assign(Object.create(Session.prototype), { root: import.meta.dirname });
+  const scan = find('scan_board', closed);
+  assert.match(scan.description, /before you call a KiCad board finished/);
+  await assert.rejects(scan.handler({ board: '../../README.md' }), /outside the folder/);
+  await assert.rejects(scan.handler({ board: 'nothing.kicad_pcb' }), /There is no file/);
+  await assert.rejects(scan.handler({ board: 'mcp-tools.test.js' }), /looks at \.kicad_pcb files/);
 });
