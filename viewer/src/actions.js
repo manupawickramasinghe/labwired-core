@@ -69,7 +69,10 @@ export function actions(app) {
     { id: 'view.pin-names', title: 'Pin names', group: 'View', keys: 'N', icon: 'pin-names', hint: 'Names next to the header pins', args: { on: onOff }, enabled: open((b) => b.pinNames.any || 'This board has no header.'), checked: () => Boolean(bench()?.pinNames.on), run: ({ on = !bench().pinNames.on }) => bench().pinNames.turn(on) },
     dock('explorer', 'Explorer', 'E'),
     dock('inspector', 'Inspector', 'I'),
-    dock('console', 'Console', 'C', 'bottom'),
+    {
+      ...dock('console', 'Console', 'C', 'bottom'), hint: 'Bring it to the front, or fold the dock away',
+      run: ({ on = !app.docks.isShown('console') }) => (on ? app.docks.show('console') : app.docks.toggle('bottom', false)),
+    },
     panel('selection', 'Show the selection', 'part'),
     panel('instruments', 'Show the instruments', 'voltmeter'),
     panel('controls', 'Show the controls', 'button'),

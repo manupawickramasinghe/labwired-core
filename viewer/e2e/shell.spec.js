@@ -93,6 +93,9 @@ test('keys: views, probe and docks; they do nothing while somebody writes', asyn
   await page.keyboard.press('c');
   await expect(page.locator('#bottom')).toBeHidden();
   await page.keyboard.press('c');
+  await showPanel(page, 'Messages');
+  await page.keyboard.press('c'); // from another tab it comes to the front
+  await expect(page.locator('#serial')).toBeVisible();
   await page.locator('#filter').fill('');
   await page.keyboard.type('pet');
   await expect(page.locator('#filter')).toHaveValue('pet');
