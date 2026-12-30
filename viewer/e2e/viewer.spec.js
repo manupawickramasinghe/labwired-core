@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ledColour } from './helpers.js';
+import { ledColour, pinRow } from './helpers.js';
 
 let problems;
 test.beforeEach(async ({ page }) => {
@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
-const setPin = (page, gpio, level) => page.locator(`fieldset[data-pin^="IO${gpio}"]`).first().getByLabel(level).check();
+const setPin = (page, gpio, level) => page.locator(`#tree [data-pin^="IO${gpio}"]`).first().getByLabel(level).check();
 
 test('the blue LED on the board lights when GPIO8 is set low', async ({ page }) => {
   const off = await ledColour(page, 'led_user');
@@ -33,7 +33,7 @@ test('other pins do not light the LED', async ({ page }) => {
 test('a pin changed by code shows on the board and in the list', async ({ page }) => {
   const before = await ledColour(page, 'led_user');
   await page.evaluate(() => window.labwiredViewer.board.setLevel(8, 0));
-  await expect(page.locator('fieldset[data-pin="IO8"]').getByLabel('Low')).toBeChecked();
+  await expect(pinRow(page, 'IO8').getByLabel('Low')).toBeChecked();
   expect(await ledColour(page, 'led_user')).not.toEqual(before);
 });
 
@@ -45,7 +45,7 @@ test('pointing at a part names it', async ({ page }) => {
 
 test('pin names appear next to their pads', async ({ page }) => {
   await expect(page.locator('#labels')).toBeHidden();
-  await page.getByLabel('Pin names').check();
+  await page.getByRole('button', { name: 'Pin names' }).click();
   await expect(page.locator('.tag')).toHaveCount(16);
   const box = async (t) => page.locator('.tag', { hasText: new RegExp(`^${t}$`) }).boundingBox();
   const [io5, v5, io0] = [await box('IO5'), await box('5V'), await box('IO0')];
@@ -56,7 +56,7 @@ test('pin names appear next to their pads', async ({ page }) => {
 test('pin names are in place the moment they show', async ({ page }) => {
   // read them before the browser can draw another frame
   const places = await page.evaluate(() => {
-    document.getElementById('show-labels').click();
+    document.querySelector('[data-command="view.pin-names"]').click();
     return [...document.querySelectorAll('.tag')].map((t) => t.style.transform);
   });
   expect(new Set(places).size).toBe(16);
@@ -64,7 +64,7 @@ test('pin names are in place the moment they show', async ({ page }) => {
 });
 
 test('pin names keep to the outside when the board is turned around', async ({ page }) => {
-  await page.getByLabel('Pin names').check();
+  await page.getByRole('button', { name: 'Pin names' }).click();
   await page.evaluate(() => {
     const { scene } = window.labwiredViewer;
     scene.camera.position.set(0, 0.05, -0.05);

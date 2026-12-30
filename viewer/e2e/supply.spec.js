@@ -1,5 +1,6 @@
 // The supply of the ESPurna board: too little voltage stops the chip, and the relay drops out.
 import { expect, test } from '@playwright/test';
+import { showPanel } from './helpers.js';
 
 test('a dip restarts the chip and the relay drops out; the slider holds it in reset', async ({ page }) => {
   test.setTimeout(120_000);
@@ -8,6 +9,7 @@ test('a dip restarts the chip and the relay drops out; the slider holds it in re
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
   await page.goto('/#/espurna-v2');
   await expect(page.locator('html[data-ready=true]')).toBeAttached({ timeout: 40_000 });
+  await showPanel(page, 'Controls');
   const chip = page.locator('#chip-state');
   const relay = page.locator('#lamps div', { hasText: 'Relay' }).locator('dd');
   const amps = page.getByLabel('Ammeter 1 reading');

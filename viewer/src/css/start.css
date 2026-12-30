@@ -1,0 +1,22 @@
+/* The start page */
+#start { grid-row: 2 / -1; min-height: 0; display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+#start-side { display: flex; flex-direction: column; gap: var(--gap-3); padding: var(--gap-4); background: var(--surface-2); border-right: 1px solid var(--rule); overflow: auto; } #start-side .foot { margin-top: auto; }
+.actions { display: grid; gap: 2px; margin: 0 calc(-1 * var(--gap-2)); } .actions button { justify-content: flex-start; gap: var(--gap-2); border-color: transparent; background: none; } .actions .icon { color: var(--accent-text); }
+#start h2 { font-size: var(--size-m); margin-bottom: var(--gap-2); }
+#recent-list { list-style: none; padding: 0; margin: 0 calc(-1 * var(--gap-2)); } #recent-list a { display: flex; align-items: center; gap: var(--gap-2); min-height: var(--control); padding: 0 var(--gap-2); border-radius: var(--radius); color: inherit; text-decoration: none; } #recent-list a:hover { background: var(--surface-3); } #recent-list .icon { color: var(--text-3); } #recent-list span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #recent-list small { color: var(--text-3); font-size: var(--size-xs); }
+#start-main { overflow: auto; padding: var(--gap-4) var(--gap-6) var(--gap-6); display: flex; flex-direction: column; gap: var(--gap-6); } #start-main > .alert { border: 1px solid var(--rule); border-left: 3px solid var(--bad-text); }
+#start-main > * { width: 100%; max-width: 1120px; }
+#cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: var(--gap-3); } #boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: var(--gap-3); }
+.card { display: flex; flex-direction: column; gap: 2px; padding: 0 var(--gap-3) var(--gap-3); background: var(--surface-2); border: 1px solid var(--rule); border-radius: var(--radius); color: inherit; text-decoration: none; overflow: hidden; } .card:hover { border-color: var(--accent-text); }
+.card img { width: calc(100% + 2 * var(--gap-3)); margin: 0 calc(-1 * var(--gap-3)) var(--gap-2); aspect-ratio: 16 / 9; object-fit: cover; background: linear-gradient(var(--view-top), var(--view-bottom)); border-bottom: 1px solid var(--rule); } #boards img { aspect-ratio: 4 / 3; }
+.card .about { color: var(--text-2); font-size: var(--size-s); } .tags { display: flex; flex-wrap: wrap; gap: var(--gap-1); margin-top: auto; padding-top: var(--gap-2); } .tags i { font-style: normal; font-size: var(--size-xs); color: var(--text-3); } .tags i + i::before { content: '· '; }
+
+#import form { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--gap-2); align-items: end; } #import label { color: var(--text-2); font-size: var(--size-s); min-width: 0; } #import :is(input, select) { display: block; width: 100%; margin-top: 2px; font-size: var(--size-m); color: var(--text-1); }
+#import-status:empty { display: none; } #import-choice { margin-top: var(--gap-3); } #import :is(#import-found, #import-notes, #import-build) p { margin: 6px 0; } #import ul { padding-left: 20px; font-size: var(--size-s); overflow-wrap: anywhere; } #import h3 { margin: var(--gap-4) 0 var(--gap-1); overflow-wrap: anywhere; } #import details { border: 0; }
+#import pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--gap-2) 0; padding: var(--gap-3); background: var(--screen); color: var(--screen-text); border-radius: var(--radius); font-size: var(--size-s); line-height: 1.5; }
+
+@media (max-width: 860px) {
+  #start { display: block; overflow: auto; } #start-side { border-right: 0; border-bottom: 1px solid var(--rule); overflow: visible; } #start-main { overflow: visible; padding: var(--gap-4); }
+  #cards { grid-template-columns: 1fr; } #cards .card { display: grid; grid-template-columns: 112px 1fr; column-gap: var(--gap-3); padding: 0 var(--gap-2) 0 0; align-content: start; } #cards .card img { grid-row: 1 / 4; width: 100%; height: 100%; margin: 0; aspect-ratio: auto; border: 0; } #cards strong { padding-top: var(--gap-2); } #cards .tags { padding: 0 0 var(--gap-2); } #boards { grid-template-columns: 1fr 1fr; }
+  #import form { grid-template-columns: 1fr; }
+}

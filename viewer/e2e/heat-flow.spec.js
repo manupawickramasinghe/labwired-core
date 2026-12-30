@@ -1,5 +1,6 @@
 // The temperature of the whole board, and arrows that show where its heat goes.
 import { expect, test } from '@playwright/test';
+import { chooseResult, whyNotResult } from './helpers.js';
 
 const part = (ref, value, at, pads) => `(footprint "x:${value}" (layer "F.Cu") (at ${at}) (property "Reference" "${ref}") (property "Value" "${value}") ${pads.map(([n, x, net]) => `(pad "${n}" smd rect (at ${x} 0) (size 1.6 3) (layers "F.Cu") (net "${net}"))`).join(' ')})`;
 // R1 takes 5 V: 25 ohm, 1 W. U7 has no model
@@ -23,8 +24,7 @@ test('the board warms around R1, the heat leaves it on all sides, and one view r
   await page.getByRole('button', { name: 'Use this circuit' }).click();
   await page.locator('html[data-ready=true]').waitFor({ state: 'attached', timeout: 40_000 });
 
-  const button = page.getByRole('button', { name: 'Heat flow' });
-  await button.click();
+  await chooseResult(page, 'Heat flow');
   await expect(page.locator('#warm-said')).toHaveText('Run the program to see the heat.');
   await page.getByRole('button', { name: 'Run' }).click();
   // 1 W in R1 and 92 mW in the chip. On average (1.09 W / (20 W/m²K x 0.0028 m²)) 20 degrees over the air of 25
@@ -50,25 +50,24 @@ test('the board warms around R1, the heat leaves it on all sides, and one view r
   await page.getByLabel('Air around the board').selectOption('Light draught');
   await expect.poll(warmest, { timeout: 10_000 }).toBeLessThan(still - 5);
 
+  // the same map without the arrows
+  const count = () => page.evaluate(() => { const mesh = window.labwiredViewer.scene.scene.children.find((o) => o.isInstancedMesh); return mesh.visible ? mesh.count : 0; });
+  expect(await count()).toBeGreaterThan(100);
+  await chooseResult(page, 'Temperature of the board');
+  await expect.poll(warmest, { timeout: 10_000 }).toBeGreaterThan(30);
+  expect(await count()).toBe(0);
+
   // one coloured view at a time
-  const flow = page.getByRole('button', { name: 'Current flow' });
-  await flow.click();
-  await expect(button).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#warm-key')).toBeHidden();
-  await expect(page.locator('#copper-key')).toBeVisible();
-  await button.click();
-  await expect(flow).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#copper-key')).toBeHidden();
-  await page.getByLabel('Heat', { exact: true }).check();
-  await expect(button).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#heat-key')).toBeVisible();
-  await page.getByLabel('Copper', { exact: true }).check();
-  await expect(page.locator('#heat-key')).toBeHidden();
+  const keys = async () => Object.fromEntries(await Promise.all(['heat', 'copper', 'warm'].map(async (k) => [k, await page.locator(`#${k}-key`).isVisible()])));
+  for (const [name, key] of [['Current flow', 'copper'], ['Heat flow', 'warm'], ['Temperature of the parts', 'heat'], ['Current density', 'copper'], ['None']]) {
+    await chooseResult(page, name);
+    expect(await keys(), name).toEqual({ heat: key === 'heat', copper: key === 'copper', warm: key === 'warm' });
+  }
   expect(problems).toEqual([]);
 });
 
 test('a project that is not from a KiCad board has neither view', async ({ page }) => {
   await page.goto('/#/espurna-v2');
   await expect(page.locator('html[data-ready=true]')).toBeAttached({ timeout: 40_000 });
-  for (const name of ['Heat flow', 'Current flow']) await expect(page.getByRole('button', { name })).toBeHidden();
+  for (const name of ['Heat flow', 'Current flow']) expect(await whyNotResult(page, name)).toContain('Only for a KiCad board');
 });

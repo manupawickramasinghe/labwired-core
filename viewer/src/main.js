@@ -1,62 +1,147 @@
+// The workbench: one board, its circuit and its program. start.js opens projects here, and actions.js holds the commands for it.
 import catalog from '../../models3d/models.json';
-import { Board } from './board.js';
-import { deviceNote, isDisplay } from './board-devices.js';
-import { coloursOf } from './strips.js';
-import { CopperPanel } from './copper-panel.js';
-import { ProbePanel } from './probe-panel.js';
+import { Board, pinPosition } from './board.js';
 import { BoardHeatPanel } from './board-heat-panel.js';
-import { labelOf } from './chips.js';
 import { circuitError } from './circuit.js';
-import { programs } from './programs.js';
-import { SerialText } from './serial.js';
+import { commands } from './commands.js';
+import { contentsOf, partOfMesh } from './contents.js';
+import { ControlsPanel } from './controls-panel.js';
+import { CopperPanel } from './copper-panel.js';
+import { $, make } from './dom.js';
+import { EXPLAIN } from './explain.js';
+import { Explorer } from './explorer.js';
 import { SCALE, degreesText, heatColour, heatOf, powerText } from './heat.js';
+import { Highlight } from './highlight.js';
+import { Inspector } from './inspector.js';
 import { Instruments } from './instruments.js';
+import { readCopper } from './kicad-copper.js';
+import { levelText, levelsOf } from './levels.js';
 import { Limits, limitText } from './limits.js';
-import { drawDisplay } from './display.js';
-import { brightness, lightOfData } from './own-board.js';
-import { withUnit } from './waves.js';
-import { pressable } from './press.js';
-import { supplyText } from './supply.js';
+import { Messages } from './messages.js';
+import { setUpMessages } from './messages-panel.js';
+import { Pace, paceText } from './pace.js';
+import { PinNames } from './pin-names.js';
+import { Presses } from './presses.js';
+import { ProbePanel } from './probe-panel.js';
+import { programs } from './programs.js';
+import { RESULTS, Results } from './results.js';
 import { BoardScene } from './scene.js';
+import { Selection } from './selection.js';
+import { SerialText } from './serial.js';
+import { look } from './views.js';
 
 const files = import.meta.glob('../../models3d/glb/*.glb', { query: '?url', import: 'default', eager: true });
-const $ = (id) => document.getElementById(id);
+const MAX_SERIAL = 20_000;
+const REFRESH_MS = 66;
+const VOLTS_MS = 500;
+const HEAT_MS = 1000; // temperatures are averages, and do not hurry
+const STILL = 5; // pixels: a pointer that moved more turned the board
+const PIN_REACH = 1.3; // mm around the middle of a header pin
 
-const element = (tag, properties, ...children) => {
-  const e = Object.assign(document.createElement(tag), properties);
-  e.append(...children);
-  return e;
-};
-const levels = [['Off', null], ['Low', 0], ['High', 1]];
+let docks; // from start.js
+let complain; // shows an error, from start.js
+let program = {};
 let model;
 let board;
-let labels = [];
 let scene;
+let state = 'idle'; // idle -> loading -> running <-> paused; error
+let contents = { parts: [], nets: [], pins: [] };
 try {
   scene = new BoardScene($('view'));
 } catch (error) {
   $('status').textContent = `The 3D view could not start: ${error.message}`;
   throw error;
 }
-
-/** One line of the pin list: what is on the pin, and a choice of levels */
-function pinRow(gpio) {
-  const users = Object.values(model.parts).filter((p) => p.gpio === gpio).map((p) => p.name);
-  const row = element('fieldset', { className: 'pin' },
-    element('legend', { textContent: labelOf(gpio) }),
-    ...(users.length ? [element('span', { className: 'use', textContent: users.join(', ') })] : []),
-    element('span', { className: 'levels' }, ...levels.map(([text, level]) => element('label', {},
-      element('input', { type: 'radio', name: `gpio${gpio}`, checked: level === null, onchange: () => board.setLevel(gpio, level) }), text))));
-  row.dataset.pin = model.pins.find((p) => p.gpio === gpio)?.name ?? labelOf(gpio);
-  return row;
-}
+const selection = new Selection();
+const messages = new Messages();
+const pinNames = new PinNames(scene);
+const highlight = new Highlight(scene);
+const worker = new Worker(new URL('./engine.worker.js', import.meta.url), { type: 'module' });
+const onShow = () => scene.board === board; // the 3D model of another board may still be loading
 
 /** A program may start to drive pins before its 3D board is there */
-const showLeds = () => scene.board === board && board.leds.forEach((led) => scene.setLed(led.key, board.brightness(led), board.colour(led)));
+const showLeds = () => onShow() && board.leds.forEach((led) => scene.setLed(led.key, board.brightness(led), board.colour(led)));
+const showPicture = (name, canvas) => onShow() && scene.setPicture(name, canvas);
+const controls = new ControlsPanel({ post: (message) => worker.postMessage(message), board: () => board, showLeds, picture: showPicture });
 
+// ---- the lists ----
+const byHand = () => ['idle', 'error'].includes(state); // while a program is loaded, it drives the pins
+function setPin(gpio, level) {
+  if (!byHand()) throw new Error('The program drives the pins now.');
+  board.setLevel(gpio, level);
+}
+const explorer = new Explorer(selection, (kind, id) => select(kind, id), setPin);
+let volts = new Map(); // id of a net -> text
+const heat = new Map(); // reference of a part -> { degrees, watts, note }
+const inspector = new Inspector(selection, {
+  contents: () => contents,
+  about: () => [
+    ['Name', program.title],
+    ['Board', model.title],
+    ['Size', `${model.board_mm[0]} × ${model.board_mm[1]} mm`],
+    ...(program.clockHz ? [['Clock', `${program.clockHz / 1e6} MHz`]] : []),
+    ...(contents.parts.length ? [['Parts', String(contents.parts.length)]] : []),
+    ...(contents.nets.length ? [['Nets', String(contents.nets.length)]] : []),
+    ...(program.copper ? [['Not simulated', `${(program.left ?? []).filter((l) => l.fitted).length} parts, see Messages`]] : []),
+  ],
+  volts: (net) => volts.get(net),
+  heat: (part) => heat.get(part),
+  lamp: (part) => controls.lampOf(part),
+  level: (gpio) => board.level(gpio),
+  byHand,
+  set: setPin,
+  measure: (wave) => addVoltmeter({ red: wave, mode: 'dc' }),
+  trace: (wave) => addTrace({ red: wave }),
+  control: (part) => controls.has(part),
+  showControls: () => docks.show('controls'),
+});
+setUpMessages(messages, (part) => select('part', part));
+
+function listContents() {
+  const meshes = [];
+  if (!program.copper && onShow()) scene.model?.traverse((o) => o.isMesh && meshes.push(o.userData.name ?? o.name));
+  contents = contentsOf({ program, model, gpios: board.gpios, meshes });
+  explorer.open(contents, (gpio) => board.level(gpio));
+  inspector.draw();
+}
+
+const nameOf = (part) => `${part.id}${part.value ? ` ${part.value}` : ''}`;
+/** Selects a part, net or pin by its name, and brings its properties to the front. Throws if there is none */
+function select(kind, id) {
+  const all = contents[`${kind}s`];
+  const thing = all.find((t) => t.id === id) ?? all.find((t) => t.id.toLowerCase() === String(id).toLowerCase() || t.header === id);
+  if (!thing) throw new Error(`There is no ${kind} "${id}" in this project.`);
+  selection.choose(kind, thing.id);
+  docks.show('selection', { open: false });
+  return thing;
+}
+let copperOf = null; // { file, nets: Map(name -> net), back: its lowest layer } of the project, read when it is needed
+function showSelected(chosen) {
+  const { kind, id } = chosen ?? {};
+  $('status-selection').textContent = kind === 'part' ? nameOf(contents.parts.find((p) => p.id === id)) : kind === 'net' ? `Net ${id}` : id ?? '';
+  highlight.clear();
+  if (!onShow()) return;
+  if (kind === 'part') return highlight.part(id);
+  const pin = kind === 'pin' && contents.pins.find((p) => p.id === id);
+  const at = pin && model.pins.find((p) => p.gpio === pin.gpio);
+  if (at) return highlight.pin(pinPosition(model, at));
+  const net = kind === 'net' ? id : pin?.net;
+  if (!net || !program.copper || !program.ownBoard) return;
+  if (copperOf?.file !== program.copper.file) {
+    const { nets, layers } = readCopper(program.copper.file);
+    copperOf = { file: program.copper.file, nets: new Map(nets.map((n) => [n.name, n])), back: layers.length - 1 };
+  }
+  if (copperOf.nets.has(net)) highlight.net(copperOf.nets.get(net), program.ownBoard.middle, copperOf.back);
+}
+selection.watch((chosen) => {
+  showSelected(chosen);
+  commands.changed();
+});
+
+// ---- the board ----
 /** Put another board on the bench: its pins, its names and its 3D model */
 async function useBoard({ board: id, ownBoard }) {
-  if (model?.id === id) return;
+  if (model?.id === id) return listContents();
   document.documentElement.dataset.ready = 'false';
   model = ownBoard?.model ?? catalog.models.find((m) => m.id === id);
   const next = (board = new Board(model));
@@ -66,13 +151,13 @@ async function useBoard({ board: id, ownBoard }) {
   $('credit').textContent = license ? `${credit} (${license})` : credit;
   if (repo) $('credit').href = repo;
   else $('credit').removeAttribute('href');
-  $('pins').replaceChildren(...board.gpios.map(pinRow));
-  $('labels').replaceChildren();
-  labels = [];
+  pinNames.open([]);
+  listContents();
   next.onChange((gpio, level) => {
     if (board !== next) return;
     showLeds();
-    document.getElementsByName(`gpio${gpio}`)[levels.findIndex(([, l]) => l === level)].checked = true;
+    explorer.showLevel(gpio, level);
+    if (selection.current?.kind === 'pin') inspector.update();
   });
   $('status').textContent = 'Loading the 3D board…';
   $('status').hidden = false;
@@ -83,113 +168,174 @@ async function useBoard({ board: id, ownBoard }) {
     return;
   }
   $('status').hidden = true;
+  look(scene, 'three-quarter');
   showLeds();
-  labels = model.pins.map((pin) => {
-    const tag = element('span', { className: 'tag', textContent: pin.name });
-    $('labels').append(tag);
-    return { pin, tag };
-  });
+  pinNames.open(model.pins);
+  if (!program.copper) listContents(); // the names of the parts are in the 3D model
   if (program.circuit) drawHeat(program.circuit);
-  setPresses();
-  $('names').hidden = !labels.length;
-  placeLabels();
+  openPresses();
+  if (selection.current) showSelected(selection.current);
+  commands.changed();
   document.documentElement.dataset.ready = 'true';
 }
-function placeLabels() {
-  if (!$('show-labels').checked || !labels.length) return;
-  // names stand outside the board, whichever way it is turned
-  const placed = labels.map(({ pin, tag }) => ({ pin, tag, ...scene.pinOnScreen(pin) }));
-  const middle = (side) => {
-    const own = placed.filter((l) => Math.sign(l.pin.at[0]) === side);
-    return own.reduce((sum, l) => sum + l.x, 0) / own.length;
-  };
-  const leftSide = middle(-1) < middle(1) ? -1 : 1;
-  for (const { pin, tag, x, y, front } of placed) {
-    const left = Math.sign(pin.at[0]) === leftSide;
-    tag.style.transform = `translate(${x + (left ? -18 : 18)}px, ${y}px) translate(${left ? '-100%' : '0'}, -50%)`;
-    tag.hidden = !front;
-  }
-}
 scene.onDraw = () => {
-  placeLabels();
-  placePresses();
+  pinNames.place();
+  presses.place();
 };
-$('show-labels').addEventListener('change', (e) => {
-  placeLabels(); // before they show, or they flash in the corner for a moment
-  $('labels').hidden = !e.target.checked;
-});
-$('reset').addEventListener('click', () => scene.resetView());
-$('turn').addEventListener('click', () => scene.turnOver());
 
-$('view').addEventListener('pointermove', (e) => {
-  if (probe.on) return void (e.buttons || probe.hover(e.offsetX, e.offsetY));
-  const name = e.buttons ? null : scene.partAt(e.offsetX, e.offsetY);
-  const button = state === 'running' && presses.some((p) => p.name === name);
-  $('view').style.cursor = button ? 'pointer' : '';
-  $('part').textContent = button ? `${name}: press and hold` : name ?? '';
-  $('part').hidden = !name;
+// ---- the buttons of the 3D board ----
+const presses = new Presses({
+  scene,
+  running: () => state === 'running',
+  free: () => state === 'running' && !probe.on,
+  down: ({ restart: fresh, signal, seconds: least }) => {
+    if (fresh) {
+      worker.postMessage({ type: 'pause' });
+      return allOff();
+    }
+    // it stays down for a moment even after a short click: the chip may run slower than life
+    worker.postMessage({ type: 'set', signal, value: 1 });
+    worker.postMessage({ type: 'press', signal, cycles: least * cyclesPerSecond() });
+  },
+  up: ({ restart: fresh, signal }) => {
+    if (!fresh) return worker.postMessage({ type: 'set', signal, value: 0 }); // it comes up when the chip has seen it
+    presses.show();
+    startAgain();
+  },
 });
-$('view').addEventListener('pointerleave', () => (probe.on ? probe.leave() : ($('part').hidden = true)));
+const openPresses = () => presses.open(model.parts, program.circuit ?? program);
 
-// ---- running a program ----
-let program = {};
+// ---- instruments and results ----
 const instruments = new Instruments({ meters: $('meters'), scope: $('scope'), channels: $('channels'), freeze: $('freeze'), time: $('scope-time'), more: $('add-channel') });
-$('add-voltmeter').addEventListener('click', () => instruments.addMeter('V'));
-$('add-ammeter').addEventListener('click', () => instruments.addMeter('A'));
-$('add-channel').addEventListener('click', () => instruments.addTrace());
+function addVoltmeter(from) {
+  instruments.addMeter('V', from);
+  docks.show('instruments');
+}
+function addAmmeter(from) {
+  if (!program.circuit.wires.length) throw new Error('No wire of this circuit has a measured current. A 0 V source in a wire measures it.');
+  instruments.addMeter('A', from);
+  docks.show('instruments');
+}
+function addTrace(from) {
+  instruments.addTrace(from);
+  docks.show('scope');
+}
+// the choice of a result works these panels, so their own switches are not on the page
+const unseen = (tag) => document.createElement(tag);
 const copper = new CopperPanel({
-  section: $('copper'), rows: $('copper-rows'), more: $('copper-more'), put: $('copper-put'), said: $('copper-said'), note: $('copper-note'),
-  toggle: $('copper-toggle'), view: $('show-copper'), key: $('copper-key'), full: $('copper-full'),
-  what: $('copper-what'), flow: $('flow-toggle'), about: $('copper-about'),
-}, (lines, full) => scene.board === board && scene.showCopper(lines, full), (arrows, full) => scene.board === board && scene.showFlow(arrows, full, program.ownBoard?.middle));
+  section: $('copper'), rows: $('copper-rows'), more: $('copper-more'), put: $('copper-put'), said: $('copper-said'), note: $('copper-note'), key: $('copper-key'), full: $('copper-full'), about: $('copper-about'),
+  toggle: unseen('button'), view: make('input', { type: 'checkbox' }), what: unseen('select'), flow: unseen('button'),
+}, (lines, full) => onShow() && scene.showCopper(lines, full), (arrows, full) => onShow() && scene.showFlow(arrows, full, program.ownBoard?.middle));
 const boardHeat = new BoardHeatPanel({
-  toggle: $('warm-toggle'), key: $('warm-key'), low: $('warm-low'), high: $('warm-high'), said: $('warm-said'), wind: $('wind'), air: $('air'),
+  key: $('warm-key'), low: $('warm-low'), high: $('warm-high'), said: $('warm-said'), wind: $('wind'), air: $('air'), toggle: unseen('button'),
 }, {
   copper,
-  show: (map, full, arrows) => scene.board === board && scene.showBoardHeat(map, full, arrows),
-  others: () => { for (const view of [$('show-heat'), $('show-copper')]) if (view.checked) view.click(); },
+  show: (map, full, arrows) => onShow() && scene.showBoardHeat(map, full, results.current === 'heat-flow' ? arrows : null),
+  others: () => {}, // see results.js
 });
-// only one of the coloured views at a time
-for (const [view, other] of [[$('show-heat'), $('show-copper')], [$('show-copper'), $('show-heat')]]) {
-  view.addEventListener('click', () => {
-    if (!view.checked) return;
-    if (boardHeat.on) boardHeat.turn(false);
-    if (other.checked) other.click();
-  }, { capture: true });
-}
-$('flow-toggle').addEventListener('click', () => {
-  if (boardHeat.on) boardHeat.turn(false);
-  if ($('show-heat').checked) $('show-heat').click();
-}, { capture: true });
+let partsWarm = false; // the parts are shown by their temperature
+const results = new Results({
+  copper,
+  board: boardHeat,
+  parts: (on) => {
+    partsWarm = on;
+    $('heat-key').hidden = !on;
+    if (program.circuit) drawHeat(program.circuit);
+    else if (onShow()) scene.setHeat(null);
+  },
+  changed: ({ title }) => {
+    $('copper-name').textContent = $('warm-name').textContent = title;
+    commands.changed();
+  },
+});
 const probe = new ProbePanel({
-  toggle: $('probe-toggle'), box: $('probe'), leads: $('probe-leads'), volts: $('probe-volts'), current: $('probe-current'), note: $('probe-note'),
+  toggle: unseen('button'), box: $('probe'), leads: $('probe-leads'), volts: $('probe-volts'), current: $('probe-current'), note: $('probe-note'),
   black: $('probe-black'), clear: $('probe-clear'), keep: $('probe-keep'), label: $('part'), view: $('view'),
 }, {
-  copper, model: () => model, program: () => program, scene: () => (scene.board === board ? scene : null), waves: () => (program.circuit ? instruments.waves : null),
+  copper, model: () => model, program: () => program, scene: () => (onShow() ? scene : null), waves: () => (program.circuit ? instruments.waves : null),
   keep: (red, black) => {
     instruments.addMeter('V', { red, black, mode: 'dc' });
     instruments.addTrace({ red, black });
   },
 });
+const clearProbe = $('probe-clear').onclick; // run by its command
+$('probe-clear').onclick = null;
+function turnProbe(on = !probe.on) {
+  probe.turn(on);
+  if (on) docks.show('instruments', { open: false });
+}
+
+// ---- the pointer on the board ----
+/** What a click selects: a part, else the net of the copper there, or a header pin */
+async function selectAt(x, y) {
+  const spot = scene.pointAt(x, y);
+  const part = spot?.ref && partOfMesh(scene.partAt(x, y));
+  if (part && contents.parts.some((p) => p.id === part.id)) return select('part', part.id);
+  if (!spot) return selection.nothing();
+  if (program.copper && program.ownBoard) {
+    const { middle } = program.ownBoard;
+    const found = await copper.find([spot.at[0] + middle[0], spot.at[1] + middle[1]], spot.side);
+    return found && contents.nets.some((n) => n.id === found.net) ? select('net', found.net) : selection.nothing();
+  }
+  const pin = model.pins.find((p) => {
+    const [px, , pz] = pinPosition(model, p);
+    return Math.hypot(px * 1000 - spot.at[0], pz * 1000 - spot.at[1]) <= PIN_REACH;
+  });
+  return pin?.gpio === undefined ? selection.nothing() : select('pin', contents.pins.find((p) => p.gpio === pin.gpio).id);
+}
+let touched = null; // where the pointer went down
+$('view').addEventListener('pointerdown', (e) => { touched = !e.button && e.isPrimary ? { x: e.offsetX, y: e.offsetY } : null; });
+$('view').addEventListener('pointerup', (e) => {
+  const still = touched && Math.hypot(e.offsetX - touched.x, e.offsetY - touched.y) <= STILL;
+  touched = null;
+  if (!still) return;
+  if (probe.on) probe.put(e.offsetX, e.offsetY, e.shiftKey);
+  else selectAt(e.offsetX, e.offsetY);
+});
+let hovering = 0;
+$('view').addEventListener('pointermove', (e) => {
+  const [x, y, turning] = [e.offsetX, e.offsetY, e.buttons];
+  cancelAnimationFrame(hovering);
+  hovering = requestAnimationFrame(() => {
+    const spot = turning ? null : scene.pointAt(x, y);
+    const [width, height] = model.board_mm;
+    $('status-place').textContent = spot ? `x ${(spot.at[0] + width / 2).toFixed(1)}, y ${(spot.at[1] + height / 2).toFixed(1)} mm` : '';
+    if (probe.on) return void (turning || probe.hover(x, y));
+    const name = spot?.ref ? scene.partAt(x, y) : null;
+    const known = Boolean(name && partOfMesh(name));
+    const button = state === 'running' && presses.has(name);
+    $('view').style.cursor = known ? 'pointer' : '';
+    $('part').textContent = button ? `${name}: press and hold` : known ? name : '';
+    $('part').hidden = !known;
+  });
+});
+$('view').addEventListener('pointerleave', () => {
+  cancelAnimationFrame(hovering);
+  $('status-place').textContent = '';
+  if (probe.on) probe.leave(); else $('part').hidden = true;
+});
+
+// ---- running a program ----
 let serial = new SerialText();
 let runId = 0;
-const worker = new Worker(new URL('./engine.worker.js', import.meta.url), { type: 'module' });
-const MAX_SERIAL = 20_000;
-let state = 'idle'; // idle -> loading -> running <-> paused; error
+let limits = null;
+let seconds = 0; // of chip time
+const pace = new Pace();
+const STATES = { idle: 'Stopped', loading: 'Loading', running: 'Running', paused: 'Paused', error: 'Stopped by an error' };
 
 function show(next) {
   state = next;
   scene.setRunning(state === 'running');
-  $('run').textContent = { idle: 'Run', loading: 'Loading…', running: 'Pause', paused: 'Continue', error: 'Run' }[state];
-  $('run').disabled = state === 'loading' || !program.parts;
-  $('restart').disabled = !['running', 'paused'].includes(state);
-  for (const button of [...$('circuit-buttons').children, $('dip')]) button.disabled = state !== 'running';
-  // while a program is loaded, it drives the pins
-  const byHand = ['idle', 'error'].includes(state);
-  for (const row of $('pins').children) row.disabled = !byHand;
-  $('pins-hint').textContent = byHand
-    ? ['Set a pin by hand.', ...board.hints].join(' ')
-    : 'The program drives the pins. Off means that nothing drives the pin.';
+  $('sim-state').textContent = STATES[state];
+  $('sim-state').dataset.state = state;
+  if (state !== 'running') {
+    pace.forget();
+    $('pace').textContent = '';
+  }
+  controls.setRunning(state === 'running');
+  explorer.setByHand(byHand());
+  if (selection.current?.kind === 'pin') inspector.draw();
+  commands.changed();
 }
 const allOff = () => board.gpios.forEach((gpio) => board.setLevel(gpio, null));
 const cyclesPerSecond = () => ($('speed').value === 'slow' ? program.slowMotion : program.clockHz);
@@ -203,18 +349,21 @@ const clear = () => {
   $('serial').textContent = '';
   serial = new SerialText();
   $('program-error').hidden = true;
+  messages.set('program', []);
+  messages.set('supply', []);
   limits = null;
+  seconds = 0;
+  volts = new Map();
+  explorer.showVolts();
   showDanger();
   allOff();
-  litUntil = 0;
-  board.forgetGlow();
-  darkScreens();
+  controls.dark();
   showLeds();
 };
 
 function fail(message) {
-  $('program-error').textContent = message;
-  $('program-error').hidden = false;
+  complain($('program-error'), message);
+  messages.set('program', [{ level: 'bad', about: 'Program', text: message }]);
   show('error');
 }
 
@@ -224,6 +373,7 @@ worker.onmessage = ({ data }) => {
     if (program.circuit) {
       instruments.start(data.waveforms);
       limits = new Limits(data.waveforms, program.circuit.limits);
+      $('scope-empty').hidden = true;
     }
     copper.start(data.waveforms);
     boardHeat.start();
@@ -232,14 +382,19 @@ worker.onmessage = ({ data }) => {
   } else if (data.type === 'error') {
     const own = program.files?.circuit;
     fail((own && circuitError(data.message, own.text)) || `The program could not run: ${data.message}`);
-  } else if (data.type === 'state' && ['running', 'paused'].includes(state) && !pressed?.restart) {
+  } else if (data.type === 'state' && ['running', 'paused'].includes(state) && !presses.held?.restart) {
     for (const gpio of board.gpios) if (gpio in data.levels) board.setLevel(gpio, data.levels[gpio]);
-    const ms = (data.cycles / program.clockHz) * 1000;
-    $('time').textContent = ms < 100 ? `${ms.toFixed(2)} ms of chip time` : `${(ms / 1000).toFixed(2)} s of chip time`;
+    seconds = data.cycles / program.clockHz;
+    $('time').textContent = seconds < 0.1 ? `${(seconds * 1000).toFixed(2)} ms of chip time` : `${seconds.toFixed(2)} s of chip time`;
+    if (state === 'running') {
+      pace.add(performance.now(), seconds);
+      $('pace').textContent = paceText(pace.times);
+    }
     showCircuit(data);
-    showPresses(data.held);
-    showPictures(data.pictures);
-    showSupply(data.supply);
+    presses.show(data.held);
+    controls.showPictures(data.pictures);
+    controls.showSupply(data.supply);
+    showReset(data.supply);
     if (data.text) {
       const out = $('serial');
       const atEnd = out.scrollTop + out.clientHeight >= out.scrollHeight - 4;
@@ -250,244 +405,35 @@ worker.onmessage = ({ data }) => {
 };
 worker.onerror = (e) => fail(`The program could not run: ${e.message}`);
 
-// ---- the buttons of the 3D board ----
-let presses = []; // see press.js
-let pressed = null; // the one that is held down now
-function setPresses() {
-  presses.forEach(({ name }) => scene.setPressed(name, false));
-  presses = pressable(model.parts, program.circuit ?? program);
-  $('presses').replaceChildren(...presses.map((press) => element('button', {
-    type: 'button',
-    textContent: `${press.name}: hold Space`,
-    onkeydown: (e) => {
-      if (![' ', 'Enter'].includes(e.key)) return;
-      e.preventDefault(); // or it counts as a click too
-      if (!e.repeat) hold(press);
-    },
-    onkeyup: (e) => [' ', 'Enter'].includes(e.key) && letGo(),
-    onblur: () => letGo(),
-    onclick: () => { hold(press); letGo(); }, // from a screen reader
-  })));
-  placePresses();
+// ---- messages ----
+function showNotes() {
+  const { left = [], circuit, copper: tracks } = program;
+  const note = (about, text) => ({ level: 'info', about, text });
+  messages.set('project', [note('Project', program.note), ...board.hints.map((text) => note('Pins', text))]);
+  messages.set('left', left.map(({ ref, value, why, fitted }) => ({ level: fitted ? 'warning' : 'info', ref, text: `${value ? `${value}: ` : ''}${fitted ? 'not simulated' : 'not on this board'}, ${why}` })));
+  messages.set('bus', circuit?.bare?.length ? [{ level: 'warning', about: 'I2C', text: $('bus-note').textContent }] : []);
+  messages.set('estimates', [
+    ...(circuit?.heat ? [note('Temperature', EXPLAIN.temperature)] : []),
+    ...(tracks ? [note('Copper', EXPLAIN.copper)] : []),
+    ...(circuit?.devices?.length ? [note('Sensors', EXPLAIN.devices)] : []),
+    ...(circuit?.strips?.length ? [note('LED strips', EXPLAIN.strips)] : []),
+  ]);
 }
-function placePresses() {
-  presses.forEach(({ name }, i) => {
-    const { x, y } = scene.buttonOnScreen(name);
-    $('presses').children[i].style.transform = `translate(${x}px, ${y}px) translate(-50%, 14px)`;
-  });
-}
-const showPresses = (held = []) => presses.forEach((press) => scene.setPressed(press.name, press === pressed || held.includes(press.signal)));
-function hold(press) {
-  if (state !== 'running' || pressed) return;
-  pressed = press;
-  showPresses();
-  if (press.restart) {
-    worker.postMessage({ type: 'pause' });
-    allOff();
-    return;
-  }
-  // it stays down for a moment even after a short click: the chip may run slower than life
-  worker.postMessage({ type: 'set', signal: press.signal, value: 1 });
-  worker.postMessage({ type: 'press', signal: press.signal, cycles: press.seconds * cyclesPerSecond() });
-}
-function letGo() {
-  if (!pressed) return;
-  const { restart, signal } = pressed;
-  pressed = null;
-  if (!restart) return worker.postMessage({ type: 'set', signal, value: 0 }); // it comes up when the chip has seen it
-  showPresses();
-  startAgain();
-}
-/** A finger covers more than one point */
-const NEAR = [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]];
-let finger = null;
-$('view').addEventListener('pointerdown', (e) => {
-  if (e.button || pressed || probe.on || state !== 'running') return;
-  const names = (e.pointerType === 'touch' ? NEAR : NEAR.slice(0, 1)).map(([x, y]) => scene.partAt(e.offsetX + x, e.offsetY + y));
-  const press = presses.find((p) => names.includes(p.name));
-  if (!press) return;
-  e.stopImmediatePropagation(); // the board stays where it is
-  finger = e.pointerId;
-  $('view').setPointerCapture(finger);
-  hold(press);
-}, { capture: true });
-for (const over of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-  $('view').addEventListener(over, (e) => {
-    if (e.pointerId !== finger) return;
-    finger = null;
-    letGo();
-  });
-}
-
-// ---- the probe ----
-const STILL = 5; // pixels: a pointer that moved more turned the board
-let touched = null;
-$('view').addEventListener('pointerdown', (e) => { touched = probe.on && !e.button && e.isPrimary ? { x: e.offsetX, y: e.offsetY } : null; });
-$('view').addEventListener('pointerup', (e) => {
-  if (touched && probe.on && Math.hypot(e.offsetX - touched.x, e.offsetY - touched.y) <= STILL) probe.put(e.offsetX, e.offsetY, e.shiftKey);
-  touched = null;
-});
-addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || !$('probe-toggle').offsetParent || e.target.closest?.('input, textarea, select')) return;
-  if (e.key === 'p' || e.key === 'P') probe.turn(!probe.on);
-  if (e.key === 'Escape' && probe.on) probe.turn(false);
-});
-
-// ---- the circuit around the chip ----
-function buildCircuit() {
-  const { circuit } = program;
-  copper.open(program.copper);
-  probe.open();
-  boardHeat.open(program);
-  $('heat-toggle').hidden = !circuit?.heat;
-  $('heat-key').hidden = !circuit?.heat || !$('show-heat').checked;
-  $('circuit').hidden = !circuit;
-  $('no-circuit').hidden = Boolean(circuit);
-  if (!circuit?.heat && scene.board === board) scene.setHeat(null);
-  buildDevices(circuit?.devices ?? [], circuit?.bare ?? []);
-  buildStrips(circuit?.strips ?? []);
-  if (!circuit) return;
-  $('controls').hidden = !circuit.buttons.length && !circuit.lamps.length;
-  switched = {};
-  $('circuit-buttons').replaceChildren(...circuit.buttons.map(({ label, signal, seconds, stays, inverse = false }) => element('button', {
-    type: 'button',
-    textContent: label,
-    ariaPressed: inverse,
-    onclick: () => {
-      // held for a time on the chip's clock: a click is over too soon for a chip that runs slower than life
-      if (!stays) return worker.postMessage({ type: 'press', signal, cycles: seconds * program.clockHz });
-      switched[signal] = switched[signal] ? 0 : 1;
-      worker.postMessage({ type: 'set', signal, value: switched[signal] });
-    },
-  })));
-  instruments.open(circuit);
-  $('supply').hidden = !circuit.supply;
-  $('supply-tools').hidden = !circuit.supply?.signal;
-  setVolts(circuit.supply?.volts ?? 3.3);
-  $('chip-state').textContent = '–';
-  $('temperature').hidden = !circuit.heat;
-  $('heat').replaceChildren(...(circuit.heat ?? []).map(({ name, note }) => element('details', { className: 'part-heat' },
-    element('summary', {}, element('b', { textContent: name }), element('span', { className: 'degrees', textContent: '–' }), element('span', { className: 'watts', textContent: '–' })),
-    element('p', { className: 'hint', textContent: note }))));
-  $('lamps').replaceChildren(...circuit.lamps.map(({ label }) => element('div', {}, element('dt', { textContent: label }), element('dd', { textContent: '–' }))));
-}
-// ---- sensors and displays ----
-let measured = new Map(); // 'U2 temperature' -> { component, channel, value }: what the visitor set
-let screens = new Map(); // name of a display -> its canvas
-function buildDevices(devices, bare) {
-  measured = new Map();
-  screens = new Map();
-  $('devices').hidden = !devices.length;
-  $('bus-note').hidden = !bare.length;
-  $('bus-note').textContent = `No pull-up resistor was found on ${bare.join(' and ')}. This simulation cannot notice that. On the real board the program may not find these parts, unless one of them has the resistors itself.`;
-  $('device-list').replaceChildren(...devices.map((device) => {
-    const { id, type, inputs } = device;
-    const box = element('section', { className: 'device' },
-      element('h3', { textContent: `${id} ${type.replace('oled-', '').toUpperCase()}` }), element('p', { className: 'hint', textContent: deviceNote(device) }));
-    box.setAttribute('aria-label', id);
-    if (isDisplay(type)) {
-      screens.set(id, element('canvas', { width: 128, height: 64 }));
-      screens.get(id).setAttribute('aria-label', `Picture on ${id}`);
-      box.append(screens.get(id));
-    }
-    box.append(...inputs.map((input) => valueRow(id, input)));
-    return box;
-  }));
-}
-function valueRow(component, { key, label, unit, min, max, value }) {
-  const limits = { min, max, step: max - min > 1000 ? 1 : 0.1 };
-  const set = (e) => {
-    const next = e.target.valueAsNumber;
-    if (!Number.isFinite(next) || next < min || next > max) return;
-    for (const other of [slider, number]) if (other !== e.target) other.value = next;
-    measured.set(`${component} ${key}`, { component, channel: key, value: next });
-    worker.postMessage({ type: 'measure', component, channel: key, value: next });
-  };
-  const slider = element('input', { type: 'range', ...limits, value, oninput: set });
-  const number = element('input', { type: 'number', ...limits, value: Number(value.toFixed(2)), oninput: set });
-  const name = `${label}${unit ? `, ${unit}` : ''}`;
-  slider.setAttribute('aria-label', `${component} ${name}, slider`);
-  number.setAttribute('aria-label', `${component} ${name}`);
-  return element('label', {}, element('span', { textContent: name }), number, slider);
-}
-// ---- LEDs with a chip inside ----
-let strips = new Map(); // name of the first LED -> { strip, dots: [element] }
-function buildStrips(found) {
-  strips = new Map(found.map((strip) => [strip.id, { strip, dots: strip.leds.map((name) => element('span', { className: 'dot', title: name })) }]));
-  $('strips').hidden = !found.length;
-  $('strip-list').replaceChildren(...[...strips.values()].map(({ strip, dots }) => {
-    const row = element('div', { className: 'strip', role: 'img' }, ...dots);
-    row.setAttribute('aria-label', `Colours of ${strip.id}`);
-    return element('section', { className: 'device' }, element('h3', { textContent: strip.leds.length > 1 ? `${strip.id} to ${strip.leds.at(-1)}` : strip.id }), element('p', { className: 'hint', textContent: `Data from ${strip.data}${strip.leds.length > 1 ? ', from one LED to the next' : ''}.` }), row);
-  }));
-}
-/** bytes: what the LEDs received, or none to turn them dark */
-function drawStrip({ strip, dots }, bytes = []) {
-  coloursOf(strip, bytes).forEach((colour, i) => {
-    const { level, rgb } = lightOfData(colour);
-    dots[i].style.background = level ? `rgb(${rgb.map((v) => Math.round(255 * v * level)).join(' ')})` : '';
-    dots[i].title = `${strip.leds[i]}: ${colour ? `red ${colour.r}, green ${colour.g}, blue ${colour.b}${strip.type === 'sk6812' ? `, white ${colour.w}` : ''}` : 'no data yet'}`;
-    board.setGlow(`led_${strip.leds[i]}`, level, rgb);
-  });
-  showLeds();
-}
-function showPictures(pictures) {
-  for (const picture of pictures) {
-    if (strips.has(picture.name)) {
-      drawStrip(strips.get(picture.name), picture.bytes);
-      continue;
-    }
-    const canvas = screens.get(picture.name);
-    if (!canvas) continue;
-    drawDisplay(canvas, picture);
-    if (scene.board === board) scene.setPicture(picture.name, canvas);
-  }
-}
-function darkScreens() {
-  for (const strip of strips.values()) drawStrip(strip);
-  for (const [name, canvas] of screens) {
-    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-    if (scene.board === board) scene.setPicture(name, null);
-  }
-}
-
-// ---- the chip's supply ----
-let switched = {}; // signal -> 1 while a switch of the circuit is on
-const dropped = () => (program.circuit?.supply?.signal ? { [program.circuit.supply.signal]: program.circuit.supply.volts - $('volts').valueAsNumber } : {});
-function setVolts(volts) {
-  $('volts').value = volts;
-  $('volts-now').textContent = `${$('volts').valueAsNumber.toFixed(2)} V`;
-  for (const [signal, value] of Object.entries(dropped())) worker.postMessage({ type: 'set', signal, value });
-}
-$('volts').addEventListener('input', () => setVolts($('volts').valueAsNumber));
-$('volts-reset').addEventListener('click', () => setVolts(program.circuit.supply.volts));
-$('dip').addEventListener('click', () => {
-  const { signal, volts } = program.circuit.supply;
-  worker.postMessage({ type: 'press', signal, value: volts - 2.2, cycles: 0.005 * program.clockHz });
-});
-function showSupply(supply) {
-  if (!supply.routed || supply.vdd_volts == null) return;
-  if (!program.circuit?.supply?.enable) board.supply = supply.vdd_volts; // with EN low the board still has its supply
-  const text = supplyText(supply, program.circuit?.supply?.enable);
-  if ($('chip-state').textContent !== text) {
-    $('chip-state').textContent = text;
-    showLeds();
-  }
-}
-
-// ---- more voltage than the chip can take ----
-let limits = null;
-/** Stays until the program is started again */
+/** More voltage than the chip can take. Stays until the program is started again */
 function showDanger() {
   const found = limits?.found ?? [];
   $('danger').hidden = !found.length;
   const title = found.length ? 'This voltage could damage a real chip' : '';
   if ($('danger-title').textContent !== title) $('danger-title').textContent = title; // said aloud once, not at each change
-  $('danger-list').replaceChildren(...found.map((f) => element('li', { textContent: limitText(f) })));
+  messages.set('limits', found.length ? [...found.map((f) => ({ level: 'bad', about: 'Limit', text: limitText(f) })), { level: 'info', about: 'Limit', text: EXPLAIN.limits }] : []);
+}
+function showReset({ routed, held_in_reset: held }) {
+  messages.set('supply', routed && held ? [{ level: 'warning', about: 'Supply', text: $('chip-state').textContent }] : []);
 }
 
-const REFRESH_MS = 66;
+// ---- the circuit around the chip ----
 let refresh;
+let heldNow = [];
 /** The chip reports 60 times a second. Reading and drawing 15 times is enough, and leaves a phone time to breathe */
 function showCircuit({ waves: samples, held }) {
   if (!program.circuit) return;
@@ -496,11 +442,31 @@ function showCircuit({ waves: samples, held }) {
   heldNow = held;
   refresh ??= setTimeout(() => {
     refresh = undefined;
-    if (program.circuit) drawCircuit(program.circuit, heldNow);
+    if (program.circuit) drawCircuit(program.circuit);
   }, REFRESH_MS);
 }
-let heldNow = [];
-const HEAT_MS = 1000; // temperatures are averages, and do not hurry
+function drawCircuit(circuit) {
+  instruments.draw();
+  probe.update();
+  boardHeat.update(instruments.waves, circuit, (gpio) => board.level(gpio), program.left);
+  showDanger();
+  copper.update(instruments.waves, circuit.hz);
+  if (performance.now() - heatDrawn > HEAT_MS) drawHeat(circuit);
+  controls.drawLamps(instruments.waves);
+  controls.showHeld([...heldNow, presses.held?.signal]);
+  if (performance.now() - voltsRead > VOLTS_MS) readVolts(circuit);
+}
+let voltsRead = 0;
+function readVolts(circuit) {
+  const { waves } = instruments;
+  const samples = waves?.last(1 / circuit.hz);
+  if (!samples) return;
+  voltsRead = performance.now();
+  const levels = levelsOf(samples);
+  volts = new Map(contents.nets.flatMap(({ id, wave }) => (wave === undefined ? [] : [[id, wave === null ? 'Ground' : levelText(levels[waves.channels.indexOf(wave)])]])));
+  explorer.showVolts(volts);
+  inspector.update();
+}
 let heatDrawn = 0;
 function drawHeat(circuit) {
   heatDrawn = performance.now();
@@ -510,66 +476,64 @@ function drawHeat(circuit) {
     const { watts, celsius } = heatOf(part, instruments.waves, (gpio) => board.level(gpio), air);
     const known = Number.isFinite(air) ? heatColour(celsius) : null;
     if (known) colours[part.ref] = known;
+    const said = { note: part.note, watts: powerText(watts), degrees: degreesText(part, Number.isFinite(air) ? celsius : null) };
+    heat.set(part.ref, said);
     const row = $('heat').children[i];
-    row.querySelector('.watts').textContent = powerText(watts);
-    row.querySelector('.degrees').textContent = degreesText(part, Number.isFinite(air) ? celsius : null);
+    row.querySelector('.watts').textContent = said.watts;
+    row.querySelector('.degrees').textContent = said.degrees;
     row.style.setProperty('--heat', known ?? 'transparent');
   });
-  if (scene.board === board) scene.setHeat($('show-heat').checked && circuit.heat ? colours : null);
+  if (onShow()) scene.setHeat(partsWarm && circuit.heat ? colours : null);
 }
-$('scale').style.background = $('copper-scale').style.background = $('warm-scale').style.background = `linear-gradient(to right, ${SCALE.colours.join(', ')})`;
-$('show-heat').addEventListener('change', () => {
-  $('heat-key').hidden = !$('show-heat').checked;
-  if (program.circuit) drawHeat(program.circuit);
-});
+for (const id of ['scale', 'copper-scale', 'warm-scale']) $(id).style.background = `linear-gradient(to right, ${SCALE.colours.join(', ')})`;
 $('air').addEventListener('input', () => program.circuit && drawHeat(program.circuit));
-let litUntil = 0; // the chip's time up to which the LEDs show their current
-function drawLamps(lamps) {
-  const { waves } = instruments;
-  if (!waves) return; // another program was chosen meanwhile
-  if (waves.end < litUntil) litUntil = 0; // started again
-  const passed = waves.end > litUntil;
-  lamps.forEach(({ gpio, led, wire, visible }, i) => {
-    const text = $('lamps').children[i].lastChild;
-    if (!wire) return void (text.textContent = board.level(gpio) === 1 ? 'On' : 'Off');
-    if (!passed) return;
-    // the average since the last look, as an eye would see it: fast PWM looks dim, a slow blink blinks
-    const amps = waves.average([wire], (i) => Math.max(i, 0), litUntil);
-    const level = brightness(amps);
-    board.setGlow(`led_${led}`, visible ? level : 0);
-    text.textContent = level ? withUnit(amps, 'A') : 'Off';
-  });
-  if (passed) litUntil = waves.end;
-  if (lamps.some(({ wire }) => wire)) showLeds();
-}
-function drawCircuit(circuit, held) {
-  instruments.draw();
-  probe.update();
-  boardHeat.update(instruments.waves, circuit, (gpio) => board.level(gpio), program.files?.circuit?.left);
-  showDanger();
-  copper.update(instruments.waves, circuit.hz);
-  if (performance.now() - heatDrawn > HEAT_MS) drawHeat(circuit);
-  drawLamps(circuit.lamps);
-  circuit.buttons.forEach(({ signal, inverse = false }, i) => $('circuit-buttons').children[i].setAttribute('aria-pressed', inverse !== (held.includes(signal) || pressed?.signal === signal || Boolean(switched[signal]))));
+$('heat').addEventListener('click', (e) => {
+  const ref = e.target.closest('tr')?.dataset.ref;
+  if (contents.parts.some((p) => p.id === ref)) select('part', ref);
+});
+$('copper-rows').addEventListener('click', (e) => {
+  const net = e.target.closest('tr')?.querySelector('th')?.textContent;
+  if (contents.nets.some((n) => n.id === net)) select('net', net);
+});
+
+function buildCircuit() {
+  const { circuit } = program;
+  $('circuit').hidden = !circuit;
+  $('no-circuit').hidden = Boolean(circuit);
+  $('scope-empty').textContent = circuit ? 'Run the program to see the signals.' : 'This project has no circuit to measure.';
+  $('scope-empty').hidden = false;
+  for (const id of ['scope-screen', 'scope-side']) $(id).hidden = !circuit;
+  controls.open(circuit, program.clockHz);
+  heat.clear();
+  $('temperature').hidden = !circuit?.heat;
+  $('heat').replaceChildren(...(circuit?.heat ?? []).map(({ ref, name, note }) => make('tr', { className: 'part-heat', title: note, 'data-ref': ref, 'data-command': 'select.part', 'data-args': JSON.stringify({ part: ref }) },
+    make('th', { scope: 'row', textContent: name }), make('td', { className: 'degrees number', textContent: '–' }), make('td', { className: 'watts number', textContent: '–' }))));
+  if (circuit) instruments.open(circuit);
+  copper.open(program.copper);
+  probe.open();
+  boardHeat.open(program);
+  results.open(program);
 }
 
 function choose(next) {
   worker.postMessage({ type: 'pause', id: ++runId });
-  pressed = null;
+  presses.held = null;
+  selection.nothing();
+  results.choose('none'); // the colours of the project before go away with it
   program = next;
   useBoard(program);
-  setPresses(); // the board may be the same one, with another circuit
-  $('program-note').textContent = program.note;
-  $('edit-circuit').hidden = !program.files?.circuit;
+  openPresses(); // the board may be the same one, with another circuit
   const known = programs.includes(program);
-  $('choice').replaceChildren(...[...programs, ...(known ? [] : [program])].map((p) => element('option', { textContent: p.title, selected: p === program })));
+  $('choice').replaceChildren(...[...programs, ...(known ? [] : [program])].map((p) => make('option', { textContent: p.title, selected: p === program })));
   $('project-name').textContent = program.title;
   document.title = `${program.title} - LabWired`;
   buildCircuit();
+  showNotes();
   $('speed').value = program.startFast ? 'full' : 'slow';
   $('time').textContent = 'Not started';
   show('idle');
   clear();
+  docks.show(program.circuit ? 'instruments' : 'selection', { open: false });
 }
 
 $('choice').addEventListener('change', (e) => {
@@ -588,15 +552,15 @@ async function start() {
       id: ++runId,
       engineUrl: new URL('engine/', document.baseURI).href,
       gpios: board.gpios,
-      values: { ...switched, ...dropped() },
-      measured: [...measured.values()],
-      program: { system: copper.system() ?? program.system, chip: program.chip, displays: [...screens.keys(), ...strips.keys()], ...parts },
+      values: controls.values,
+      measured: controls.measured,
+      program: { system: copper.system() ?? program.system, chip: program.chip, displays: controls.displays, ...parts },
     });
   } catch (error) {
     fail(error.message);
   }
 }
-$('run').addEventListener('click', () => {
+function toggleRun() {
   if (state === 'running') {
     worker.postMessage({ type: 'pause' });
     show('paused');
@@ -604,18 +568,50 @@ $('run').addEventListener('click', () => {
     show('running');
     run();
   } else start();
-});
-$('restart').addEventListener('click', () => {
+}
+function restart() {
   if (program.copper) {
     worker.postMessage({ type: 'pause' });
     return void start(); // the copper may go into the circuit now, or out of it
   }
   clear();
   startAgain();
-});
-$('speed').addEventListener('change', () => state === 'running' && run());
+}
+function setSpeed(speed) {
+  if (!['slow', 'full'].includes(speed)) throw new Error('The speed is "slow" or "full".');
+  $('speed').value = speed;
+  if (state === 'running') run();
+  pace.forget();
+  commands.changed();
+}
+$('speed').addEventListener('change', () => setSpeed($('speed').value));
 
-// ---- used by the start page and the settings ----
+// ---- used by start.js and actions.js ----
+export const bench = {
+  selection, results, probe, controls, pinNames, instruments, select, toggleRun, restart, setSpeed, turnProbe, clearProbe, addVoltmeter, addAmmeter, addTrace, setPin,
+  get state() { return state; },
+  get program() { return program; },
+  get contents() { return contents; },
+  get speed() { return $('speed').value; },
+  look: (name) => look(scene, name),
+  turnOver: () => scene.turnOver(),
+  redrawScope: () => instruments.waves && instruments.draw(),
+  /** What a person sees, as plain data */
+  snapshot: () => ({
+    project: { title: program.title, board: model.title },
+    simulation: { state, speed: $('speed').value, chipSeconds: seconds, timesRealTime: pace.times },
+    selection: selection.current,
+    result: { name: results.current, title: RESULTS.find((r) => r.name === results.current).title },
+    pins: Object.fromEntries(contents.pins.map(({ id, gpio }) => [id, board.level(gpio)])),
+    nets: Object.fromEntries(volts),
+    meters: program.circuit ? instruments.meters.map(({ unit, red, black, mode, output }) => ({ unit, red, black, mode, reads: output.textContent })) : [],
+    messages: messages.list.map(({ level, text, ref, about }) => ({ level, about: ref ?? about, text })),
+  }),
+};
+/** docks: see docks.js. complain(place, text) shows an error */
+export function setUp(from) {
+  ({ docks, complain } = from);
+}
 export function chooseById(id) {
   if (program.id !== id) choose(programs.find((p) => p.id === id));
   scene.draw();
@@ -624,7 +620,7 @@ export function chooseById(id) {
 export function chooseBoard(id) {
   const { title } = catalog.models.find((m) => m.id === id);
   const own = programs.some((p) => p.board === id);
-  if (program.id !== `board/${id}`) choose({ id: `board/${id}`, title: own ? 'No program' : title, board: id, note: own ? 'Choose a program above, or open your own.' : 'This chip cannot run programs here yet. You can look around and set pins by hand.' });
+  if (program.id !== `board/${id}`) choose({ id: `board/${id}`, title: own ? 'No program' : title, board: id, note: own ? 'Choose a project above, or open your own.' : 'This chip cannot run programs here yet. You can look around and set pins by hand.' });
   scene.draw();
 }
 export function chooseFile(opened) {
@@ -633,11 +629,11 @@ export function chooseFile(opened) {
 }
 /** Back to the start page: stop, but keep the project as it is */
 export function leave() {
-  if (state === 'running') $('run').click();
+  if (state === 'running') toggleRun();
 }
 export function apply(settings) {
   scene.setDetail(settings.detail);
 }
 
 // The tests drive the board through this.
-window.labwiredViewer = { get board() { return board; }, scene };
+window.labwiredViewer = { get board() { return board; }, scene, state: bench.snapshot };
