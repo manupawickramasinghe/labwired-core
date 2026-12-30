@@ -2,6 +2,7 @@ import catalog from '../../models3d/models.json';
 import { Board } from './board.js';
 import { deviceNote, isDisplay } from './board-devices.js';
 import { CopperPanel } from './copper-panel.js';
+import { ProbePanel } from './probe-panel.js';
 import { circuitError } from './circuit.js';
 import { programs } from './programs.js';
 import { SerialText } from './serial.js';
@@ -118,13 +119,14 @@ $('reset').addEventListener('click', () => scene.resetView());
 $('turn').addEventListener('click', () => scene.turnOver());
 
 $('view').addEventListener('pointermove', (e) => {
+  if (probe.on) return void (e.buttons || probe.hover(e.offsetX, e.offsetY));
   const name = e.buttons ? null : scene.partAt(e.offsetX, e.offsetY);
   const button = state === 'running' && presses.some((p) => p.name === name);
   $('view').style.cursor = button ? 'pointer' : '';
   $('part').textContent = button ? `${name}: press and hold` : name ?? '';
   $('part').hidden = !name;
 });
-$('view').addEventListener('pointerleave', () => ($('part').hidden = true));
+$('view').addEventListener('pointerleave', () => (probe.on ? probe.leave() : ($('part').hidden = true)));
 
 // ---- running a program ----
 let program = {};
@@ -136,6 +138,16 @@ const copper = new CopperPanel({
   section: $('copper'), rows: $('copper-rows'), more: $('copper-more'), put: $('copper-put'), said: $('copper-said'), note: $('copper-note'),
   toggle: $('copper-toggle'), view: $('show-copper'), key: $('copper-key'), full: $('copper-full'),
 }, (lines, full) => scene.board === board && scene.showCopper(lines, full));
+const probe = new ProbePanel({
+  toggle: $('probe-toggle'), box: $('probe'), leads: $('probe-leads'), volts: $('probe-volts'), current: $('probe-current'), note: $('probe-note'),
+  black: $('probe-black'), clear: $('probe-clear'), keep: $('probe-keep'), label: $('part'), view: $('view'),
+}, {
+  copper, model: () => model, program: () => program, scene: () => (scene.board === board ? scene : null), waves: () => (program.circuit ? instruments.waves : null),
+  keep: (red, black) => {
+    instruments.addMeter('V', { red, black, mode: 'dc' });
+    instruments.addTrace({ red, black });
+  },
+});
 let serial = new SerialText();
 let runId = 0;
 const worker = new Worker(new URL('./engine.worker.js', import.meta.url), { type: 'module' });
@@ -265,7 +277,7 @@ function letGo() {
 const NEAR = [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]];
 let finger = null;
 $('view').addEventListener('pointerdown', (e) => {
-  if (e.button || pressed || state !== 'running') return;
+  if (e.button || pressed || probe.on || state !== 'running') return;
   const names = (e.pointerType === 'touch' ? NEAR : NEAR.slice(0, 1)).map(([x, y]) => scene.partAt(e.offsetX + x, e.offsetY + y));
   const press = presses.find((p) => names.includes(p.name));
   if (!press) return;
@@ -282,10 +294,25 @@ for (const over of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   });
 }
 
+// ---- the probe ----
+const STILL = 5; // pixels: a pointer that moved more turned the board
+let touched = null;
+$('view').addEventListener('pointerdown', (e) => { touched = probe.on && !e.button && e.isPrimary ? { x: e.offsetX, y: e.offsetY } : null; });
+$('view').addEventListener('pointerup', (e) => {
+  if (touched && probe.on && Math.hypot(e.offsetX - touched.x, e.offsetY - touched.y) <= STILL) probe.put(e.offsetX, e.offsetY, e.shiftKey);
+  touched = null;
+});
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || !$('probe-toggle').offsetParent || e.target.closest?.('input, textarea, select')) return;
+  if (e.key === 'p' || e.key === 'P') probe.turn(!probe.on);
+  if (e.key === 'Escape' && probe.on) probe.turn(false);
+});
+
 // ---- the circuit around the chip ----
 function buildCircuit() {
   const { circuit } = program;
   copper.open(program.copper);
+  probe.open();
   $('heat-toggle').hidden = !circuit?.heat;
   $('heat-key').hidden = !circuit?.heat || !$('show-heat').checked;
   $('circuit').hidden = !circuit;
@@ -464,6 +491,7 @@ function drawLamps(lamps) {
 }
 function drawCircuit(circuit, held) {
   instruments.draw();
+  probe.update();
   showDanger();
   copper.update(instruments.waves, circuit.hz);
   if (performance.now() - heatDrawn > HEAT_MS) drawHeat(circuit);

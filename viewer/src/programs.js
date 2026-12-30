@@ -142,6 +142,7 @@ function boardOf(name, text, board, made, absent) {
     for (const part of board.parts.filter((p) => mayShow(p) && !absent.includes(p.ref))) parts[`display_${idOf(part)}`] = { name: `${part.ref} ${part.value}`, turn: part.at[2] };
     const mm = (v) => Number(v.toFixed(2));
     return {
+      middle: shape.middle, // of the board in its file
       model: {
         id: `own/${(opened += 1)}`, // each file is another board, whatever its name
         title: board.title || name.replace(/\.[^.]*$/, ''),

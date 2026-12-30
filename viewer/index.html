@@ -85,6 +85,7 @@
         <label id="names"><input type="checkbox" id="show-labels" autocomplete="off"> Pin names</label>
         <label id="heat-toggle" hidden><input type="checkbox" id="show-heat" autocomplete="off"> Heat</label>
         <label id="copper-toggle" hidden><input type="checkbox" id="show-copper" autocomplete="off"> Copper</label>
+        <button type="button" id="probe-toggle" aria-pressed="false" title="Measure on the board itself (P)" hidden>Probe</button>
         <button type="button" id="turn">Turn over</button>
         <button type="button" id="reset">Reset view</button>
       </div>
@@ -100,6 +101,15 @@
     <aside id="instruments" aria-label="Instruments">
       <p id="no-circuit" class="hint">This project has no circuit to measure. Try <a href="#/espurna-v2">ESPurna v2</a>, or <button type="button" id="add-circuit" class="link">add your own circuit</button>.</p>
       <section id="circuit" hidden>
+        <section id="probe" aria-label="Probe" hidden>
+          <h2>Probe</h2>
+          <p class="hint">Click a pad, a track or an area of the board. Shift and click puts the black lead there. Drag still turns the board.</p>
+          <dl id="probe-leads"></dl>
+          <output id="probe-volts">–</output>
+          <output id="probe-current"></output>
+          <p class="hint" id="probe-note" role="status"></p>
+          <div class="row"><button type="button" id="probe-black" aria-pressed="false">Place the black lead</button><button type="button" id="probe-keep">Add to the instruments</button><button type="button" id="probe-clear">Remove the leads</button></div>
+        </section>
         <details open id="controls">
           <summary>Controls</summary>
           <div id="circuit-buttons" class="row"></div>

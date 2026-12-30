@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { partName, pinPosition } from './board.js';
 
 const LIGHT = 0.00006; // of a bright LED on the parts around it
+const NEEDLE = 0.011; // m, the length of a probe
 
 export class BoardScene {
   #leds = new Map();
@@ -19,6 +20,7 @@ export class BoardScene {
   #ray = new THREE.Raycaster();
   #queued = false;
   #turn = 0;
+  #needles = new Map(); // 'red' and 'black'
 
   constructor(canvas) {
     this.canvas = canvas;
@@ -123,13 +125,14 @@ export class BoardScene {
       thing.material?.dispose();
       thing.dispose?.();
     }
-    this.scene.remove(this.model, ...this.#own);
+    this.scene.remove(this.model, ...this.#own, ...this.#needles.values());
     this.#own = [];
     this.#leds.clear();
     this.#plungers.clear();
     for (const { picture } of this.#screens.values()) picture?.material.map.dispose();
     this.#screens.clear();
     this.model = null;
+    this.#needles.clear();
   }
 
   /** lit: from 0, dark, to 1, as bright as it gets */
@@ -248,6 +251,47 @@ export class BoardScene {
     this.#ray.setFromCamera(this.#pointer, this.camera);
     const [hit] = this.#ray.intersectObject(this.model, true);
     return hit ? partName(hit.object.userData.name) : null;
+  }
+
+  /** What is under a point of the canvas: { at: [x, y] in mm from the middle of the board as seen from the front, height: in mm above its back, side, ref: of a part }, or null */
+  pointAt(x, y) {
+    if (!this.model) return null;
+    this.#pointer.set((x / this.canvas.clientWidth) * 2 - 1, 1 - (y / this.canvas.clientHeight) * 2);
+    this.#ray.setFromCamera(this.#pointer, this.camera);
+    const hit = this.#ray.intersectObject(this.model, true).find(({ object }) => object.visible); // the copper view hides the parts
+    if (!hit) return null;
+    const name = hit.object.userData.name;
+    return {
+      at: [hit.point.x * 1000, hit.point.z * 1000],
+      height: hit.point.y * 1000,
+      side: hit.point.y * 1000 > this.board.model.board_mm[2] / 2 ? 'front' : 'back',
+      ...(name.startsWith('Board, ') ? {} : { ref: partName(name).split(' ')[0] }),
+    };
+  }
+
+  /** Put the red or black probe on the board, or take it away with null. place: { at: [x, y] in mm from the middle, side, height: without it, on the board } */
+  setNeedle(colour, place) {
+    let needle = this.#needles.get(colour);
+    if (!place) {
+      if (needle) needle.visible = false;
+      return this.draw();
+    }
+    if (!needle) {
+      const tip = NEEDLE * 0.35;
+      const parts = [
+        [new THREE.ConeGeometry(0.00035, tip, 16).rotateX(Math.PI).translate(0, tip / 2, 0), new THREE.MeshStandardMaterial({ color: '#d9dde2', metalness: 0.9, roughness: 0.25 })],
+        [new THREE.CylinderGeometry(0.0011, 0.0007, NEEDLE - tip, 20).translate(0, tip + (NEEDLE - tip) / 2, 0), new THREE.MeshStandardMaterial({ color: colour === 'red' ? '#d62f2f' : '#17181a', roughness: 0.55 })],
+      ].map(([geometry, material]) => new THREE.Mesh(geometry, material));
+      this.#own.push(...parts); // so that #clear() gives their memory back
+      needle = new THREE.Group().add(...parts);
+      this.#needles.set(colour, needle);
+      this.model.parent.add(needle);
+    }
+    const up = place.side === 'front';
+    needle.visible = true;
+    needle.position.set(place.at[0] / 1000, (place.height ?? (up ? this.board.model.board_mm[2] : 0)) / 1000, place.at[1] / 1000);
+    needle.rotation.set(up ? 0.35 : Math.PI - 0.35, 0, colour === 'red' ? -0.45 : 0.45);
+    this.draw();
   }
 
   /** 'full', or 'light' for slow devices */
