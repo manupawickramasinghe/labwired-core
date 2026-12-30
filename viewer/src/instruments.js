@@ -7,7 +7,6 @@
 import './css/results.css';
 import { icon } from './icons.js';
 import { iconButton, make } from './make.js';
-import { Oscilloscope } from './oscilloscope.js';
 import { Trend } from './trend.js';
 import { MODES, Waves, reading, withUnit } from './waves.js';
 
@@ -39,12 +38,12 @@ export function showReading(output, text) {
 export class Instruments {
   #count = { V: 0, A: 0 };
 
-  /** where: from meterElements(), with scope: an Oscilloscope, or { meters, scope: canvas, channels, freeze, time, more } */
+  /** where: from meterElements(), with scope: an Oscilloscope */
   constructor(where) {
     this.where = where;
-    this.scope = where.scope instanceof Oscilloscope ? where.scope : new Oscilloscope(where);
-    if (where.addVoltmeter) where.addVoltmeter.onclick = () => this.addMeter('V');
-    if (where.addAmmeter) where.addAmmeter.onclick = () => this.addMeter('A');
+    this.scope = where.scope;
+    where.addVoltmeter.onclick = () => this.addMeter('V');
+    where.addAmmeter.onclick = () => this.addMeter('A');
   }
 
   /** A project's circuit: { nodes: [[name, label]], wires: [[name, label]], meters, scope } */
@@ -53,7 +52,7 @@ export class Instruments {
     this.waves = null;
     this.#count = { V: 0, A: 0 };
     this.where.meters.replaceChildren();
-    if (this.where.addAmmeter) this.where.addAmmeter.disabled = !circuit.wires.length;
+    this.where.addAmmeter.disabled = !circuit.wires.length;
     this.meters = [];
     circuit.meters.forEach((m) => this.addMeter(m.unit, m));
     this.scope.open(circuit);

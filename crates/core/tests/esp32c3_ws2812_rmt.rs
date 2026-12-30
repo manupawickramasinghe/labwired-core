@@ -13,13 +13,17 @@
 
 #![cfg(feature = "event-scheduler")]
 
-use crate::common;
-use common::root;
 use labwired_config::{ChipDescriptor, SystemManifest};
 use labwired_core::bus::SystemBus;
 use labwired_core::peripherals::components::declarative_led_strip::GenericLedStrip;
 use labwired_core::system::riscv::configure_riscv;
 use labwired_core::{AdvanceRequest, BreakpointPolicy, Bus, Cpu, Machine};
+
+fn root(rel: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(rel)
+}
 
 const LEDS: usize = 8;
 const PIN: u64 = 8;

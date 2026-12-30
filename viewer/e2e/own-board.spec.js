@@ -122,7 +122,7 @@ test('the heat view of an own board: an estimate, and grey where nothing is know
     part('C1', '100n', { 1: '+3V3', 2: 'GND' }, { at: [6, -8], size: 3 })));
   await page.getByRole('button', { name: 'Run' }).click();
   await chooseResult(page, 'Temperature of the parts');
-  await expect(page.locator('#heat-key')).toContainText('Estimate');
+  await expect(page.locator('#stage .result-title')).toContainText('Estimate', { timeout: 20_000 });
   const row = page.locator('.part-heat').filter({ hasText: 'R1 100' });
   await expect(row.locator('.watts')).toHaveText('109 mW', { timeout: 40_000 }); // 3.3 V squared / 100 ohm
   await expect(row.locator('.degrees')).toHaveText('42 to 62 °C'); // 25 + 0.1089 x 157 to 340

@@ -158,16 +158,23 @@ fn core_nightly_yaml() -> String {
         .expect("read core-nightly.yml")
 }
 
-/// Every `--test <name>` named in `core-ci.yml`, or in a dedicated backstop
-/// job of `core-nightly.yml`, i.e. everything above its `full:` job (see the
-/// module docs).
+/// The lane that gates a merge in this fork, where upstream's lanes do not run
+/// (FORK.md, "Continuous integration").
+fn fork_rust_yaml() -> String {
+    std::fs::read_to_string(repo_root().join(".github/workflows/fork-rust.yml"))
+        .expect("read fork-rust.yml")
+}
+
+/// Every `--test <name>` named in `core-ci.yml`, in the fork's `fork-rust.yml`,
+/// or in a dedicated backstop job of `core-nightly.yml`, i.e. everything above
+/// its `full:` job (see the module docs).
 fn tests_named_in_core_ci() -> BTreeSet<String> {
     let nightly = core_nightly_yaml();
     let backstop = nightly
         .split_once("\n  full:\n")
         .map(|(before, _)| before)
         .expect("core-nightly.yml must still define the `full:` job");
-    let src = format!("{}\n{}", core_ci_yaml(), backstop);
+    let src = format!("{}\n{}\n{}", core_ci_yaml(), fork_rust_yaml(), backstop);
     let mut out = BTreeSet::new();
     let mut rest = src.as_str();
     while let Some(pos) = rest.find("--test ") {

@@ -1,7 +1,8 @@
 // Every board of the catalogue on the bench, and the way from one to another.
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { chooseResult, pinRow, showPanel, whyNotResult } from './helpers.js';
+import { rangeOf, rgbOf } from '../src/result-range.js';
+import { chooseResult, pinRow, resultState, showPanel, whyNotResult } from './helpers.js';
 
 const { models } = JSON.parse(readFileSync(new URL('../../models3d/models.json', import.meta.url)));
 const ready = (page) => expect(page.locator('html[data-ready=true]')).toBeAttached({ timeout: 40_000 });
@@ -121,7 +122,7 @@ test('the heat view colours the parts with a known temperature, follows it, and 
   }, part);
   const before = await Promise.all(['K1 ', 'U1 ', 'U5 '].map(colour));
   await chooseResult(page, 'Temperature of the parts');
-  await expect(page.locator('#heat-key')).toBeVisible();
+  await expect(page.locator('#stage .legend')).toBeVisible();
   const grey = await colour('U1 '); // the supply module is not worked out
   expect(await colour('U5 ')).toBe(grey); // and Espressif gives no figure for the chip
   const cool = await colour('K1 ');
@@ -133,10 +134,12 @@ test('the heat view colours the parts with a known temperature, follows it, and 
   await page.getByRole('button', { name: 'Press the wall button' }).click();
   await expect.poll(() => colour('K1 '), { timeout: 20_000 }).not.toBe(cool);
   expect(await colour('U1 ')).toBe(grey);
-  // the relay on the screen has the colour of the scale at 50 °C, near enough to compare by eye
+  // the relay on the screen has the colour of the legend at 50 °C, near enough to compare by eye
+  const { low, high, highest } = await resultState(page);
+  expect(highest.value).toBeCloseTo(50.2, 0);
+  const want = rgbOf(rangeOf({ low, high, scale: 'warm', unit: '°C' }), highest.value);
   const off = await page.evaluate(() => {
     const { scene } = window.labwiredViewer;
-    const top = document.querySelector('.part-heat').style.getPropertyValue('--heat');
     scene.resetView();
     scene.renderer.render(scene.scene, scene.camera);
     const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d');
@@ -144,12 +147,12 @@ test('the heat view colours the parts with a known temperature, follows it, and 
     const k = scene.canvas.width / scene.canvas.clientWidth;
     g.drawImage(scene.canvas, at.x * k, at.y * k, 1, 1, 0, 0, 1, 1);
     const seen = [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
-    return { part: scene.partAt(at.x, at.y), seen, want: [1, 3, 5].map((i) => parseInt(top.slice(i, i + 2), 16)) };
+    return { part: scene.partAt(at.x, at.y), seen };
   });
   expect(off.part).toBe('K1 SRD-05VDC-SL-C relay');
-  for (const i of [0, 1, 2]) expect(Math.abs(off.seen[i] - off.want[i]), JSON.stringify(off)).toBeLessThan(40);
+  for (const i of [0, 1, 2]) expect(Math.abs(off.seen[i] - want[i]), JSON.stringify(off)).toBeLessThan(40);
 
   await chooseResult(page, 'None');
-  await expect(page.locator('#heat-key')).toBeHidden();
+  await expect(page.locator('#stage .legend')).toBeHidden();
   expect(await Promise.all(['K1 ', 'U1 ', 'U5 '].map(colour))).toEqual(before);
 });

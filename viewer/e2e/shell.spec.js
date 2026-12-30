@@ -93,6 +93,9 @@ test('keys: views, probe and docks; they do nothing while somebody writes', asyn
   await page.keyboard.press('c');
   await expect(page.locator('#bottom')).toBeHidden();
   await page.keyboard.press('c');
+  await showPanel(page, 'Messages');
+  await page.keyboard.press('c'); // from another tab it comes to the front
+  await expect(page.locator('#serial')).toBeVisible();
   await page.locator('#filter').fill('');
   await page.keyboard.type('pet');
   await expect(page.locator('#filter')).toHaveValue('pet');
@@ -130,7 +133,7 @@ test('a part, a net or a pin is selected everywhere at once', async ({ page }) =
   await selection.getByLabel('High').check();
   await expect(pinRow(page, 'PA5').getByLabel('High')).toBeChecked();
   // from the table of temperatures
-  await showPanel(page, 'Instruments');
+  await showPanel(page, 'Tables');
   await page.locator('.part-heat', { hasText: 'R1' }).click();
   await expect(row('part', 'R1')).toHaveAttribute('aria-selected', 'true');
   // values while it runs: 3.3 V over the LED and 330 ohm
@@ -226,8 +229,8 @@ test('on a phone the docks are tabs under the board, and all of them can be reac
   await page.goto('/#/espurna-v2');
   await ready(page);
   const tabs = page.getByRole('tablist', { name: 'Panels' }).getByRole('tab');
-  await expect(tabs).toHaveText(['Explorer', 'Selection', 'Instruments', 'Controls', 'Console', 'Oscilloscope', 'Messages']);
-  for (const [name, panel] of [['Explorer', '#explorer'], ['Selection', '#panel-selection'], ['Instruments', '#panel-instruments'], ['Controls', '#panel-controls'], ['Console', '#panel-console'], ['Oscilloscope', '#panel-scope'], ['Messages', '#panel-messages']]) {
+  await expect(tabs).toHaveText(['Explorer', 'Selection', 'Instruments', 'Controls', 'Console', 'Oscilloscope', 'Tables', 'Messages']);
+  for (const [name, panel] of [['Explorer', '#explorer'], ['Selection', '#panel-selection'], ['Instruments', '#panel-instruments'], ['Controls', '#panel-controls'], ['Console', '#panel-console'], ['Oscilloscope', '#panel-scope'], ['Tables', '#panel-tables'], ['Messages', '#panel-messages']]) {
     await tabs.filter({ hasText: name }).click();
     await expect(page.locator(panel)).toBeVisible();
     const [stage, below] = [await page.locator('#stage').boundingBox(), await page.locator(panel).boundingBox()];
@@ -245,7 +248,7 @@ test('every button of the page that runs a command names one that exists', async
   await page.keyboard.press('Control+k');
   const { used, regions } = await page.evaluate(() => ({ used: [...new Set([...document.querySelectorAll('[data-command]')].map((e) => e.dataset.command))], regions: [...document.querySelectorAll('[data-region]')].map((e) => e.dataset.region) }));
   for (const name of used) expect(name).toMatch(/^(file|sim|result|measure|view|select|control|app)\.[a-z-]+$/);
-  for (const name of ['toolbar', 'explorer', 'viewport', 'inspector', 'selection', 'instruments', 'controls', 'console', 'oscilloscope', 'messages', 'status-bar']) expect(regions).toContain(name);
+  for (const name of ['toolbar', 'explorer', 'viewport', 'inspector', 'selection', 'instruments', 'controls', 'console', 'oscilloscope', 'tables', 'messages', 'status-bar']) expect(regions).toContain(name);
 });
 
 test('window.labwired: the state is as described, and an agent can do what a person does', async ({ page, request, baseURL }) => {
@@ -263,16 +266,20 @@ test('window.labwired: the state is as described, and an agent can do what a per
   await page.evaluate(() => window.labwired.waitFor({ serial: 'LED ON' }, 30_000));
   await run('result.current-density');
   await run('measure.probe', { pad: 'R1.1', black: 'R1.2' });
-  await expect(page.locator('#probe-leads')).toHaveText('Red leadLED, R1 pad 1Black leadLED_A, R1 pad 2');
-  await expect(page.locator('#probe-volts')).toHaveText(/^1\.2\d+ V DC/, { timeout: 20_000 });
+  await expect(page.locator('#probe .probe-leads')).toHaveText('Red leadLED, R1 pad 1Black leadLED_A, R1 pad 2');
+  await expect(page.getByLabel('Probe, DC')).toHaveText(/^1\.2\d+ V$/, { timeout: 20_000 });
+  await expect.poll(async () => (await state(page)).result.highest?.place, { timeout: 20_000 }).toMatch(/^LED/);
   const now = await state(page);
   expect(stateMistakes(now)).toEqual([]);
   expect(now.project).toMatchObject({ title: 'Blue Pill: Blink on an STM32', kind: 'example', chip: 'STM32F103C8', not_simulated: [{ ref: 'J1' }] });
   expect(now.simulation.state).toBe('running');
   expect(now.simulation.chip_ms).toBeGreaterThan(0);
   expect(now.selection).toEqual({ kind: 'part', name: 'R1' });
-  expect(now.result).toMatchObject({ id: 'current-density', title: 'Current density' });
+  expect(now.result).toMatchObject({ id: 'current-density', title: 'Current density', unit: 'A/mm²', highest: { place: expect.stringMatching(/^LED/) } });
   expect(now.readings[0]).toMatchObject({ name: 'Voltmeter 1', unit: 'V', mode: 'dc' });
+  const probe = now.readings.find((r) => r.name === 'Probe');
+  expect(probe).toMatchObject({ unit: 'V', mode: 'dc', at: 'LED, R1 pad 1 to LED_A, R1 pad 2' });
+  expect(probe.value).toBeCloseTo(1.245, 1);
   await expect(run('measure.probe', { pad: 'R99.1' })).rejects.toThrow(/There is no pad "R99\.1"/);
   await expect(run('result.rainbow')).rejects.toThrow(/There is no command/);
 });

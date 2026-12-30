@@ -97,7 +97,7 @@ test('a Wi-Fi burst on a weak supply resets the chip, and a capacitor cures it',
   await page.locator('#file').setInputFiles([{ name: 'weak.cir', mimeType: '', buffer: Buffer.from('V1 battery 0 3.3\nR1 battery 3V3 3\nR2 GPIO8 0 1meg\n') }]);
   await page.locator('#file').setInputFiles(HELLO); // keeps the circuit
   await page.getByRole('button', { name: 'Run' }).click();
-  await page.getByRole('button', { name: '+ Ammeter' }).click();
+  await page.locator('#meters').getByRole('button', { name: 'Add an ammeter' }).click();
   await meter.getByLabel('Reading', { exact: true }).selectOption('DC, average');
   await expect(meter.getByLabel('Wire').locator('option:checked')).toHaveText('The chip');
   await expect(reads(page, 'Ammeter 1')).toHaveText(/^27\.\d\d mA$/, { timeout: 30_000 });
@@ -172,7 +172,11 @@ test('the opened board itself is on show in 3D, with the names of its parts', as
   await expect(page.locator('#size')).toHaveText('40 × 30 mm');
   await expect(page.locator('#credit')).toHaveText('Drawn from small.kicad_pcb. Part models: KiCad libraries, CC BY-SA 4.0');
   const box = await page.locator('#view').boundingBox();
-  const middle = () => page.mouse.move(box.x + box.width / 2 + Math.random(), box.y + box.height / 2);
+  // the middle of the board, where both parts are, on the side that is seen
+  const middle = async () => {
+    const at = await page.evaluate(() => { const { scene } = window.labwiredViewer; return scene.project([0, scene.camera.position.y > 0 ? 0.0016 : 0, 0]); });
+    await page.mouse.move(box.x + at.x + Math.random(), box.y + at.y);
+  };
   await middle();
   await expect(page.locator('#part')).toHaveText('U1 ESP32-C3 SuperMini'); // not U9, which is not fitted
   await page.getByRole('button', { name: 'Turn over' }).click();

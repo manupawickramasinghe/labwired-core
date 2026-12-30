@@ -1,6 +1,6 @@
 // The current as arrows that run over the board, and the voltage lost on the way.
 import { expect, test } from '@playwright/test';
-import { chooseResult } from './helpers.js';
+import { chooseResult, resultState, shownResult } from './helpers.js';
 
 const part = (ref, value, at, pads) => `(footprint "x:${value}" (layer "F.Cu") (at ${at}) (property "Reference" "${ref}") (property "Value" "${value}") ${pads.map(([n, x, net]) => `(pad "${n}" smd rect (at ${x} 0) (size 1.6 1.6) (layers "F.Cu") (net "${net}"))`).join(' ')})`;
 // 5 V over R1, 5 ohm, at the other end of a track of 50 mm, and back through an area on the same side
@@ -36,7 +36,7 @@ test('arrows go out through the track and back through the area, and move only w
   await page.locator('html[data-ready=true]').waitFor({ state: 'attached', timeout: 40_000 });
   await chooseResult(page, 'Current flow');
   await expect(page.locator('#result-choice')).toHaveText('Results: Current flow');
-  await expect(page.locator('#copper-about')).toHaveText('Arrows go from plus to minus. Alternating current is shown at the moment when it is strongest');
+  expect(await shownResult(page)).toMatchObject({ title: 'Current flow, A/mm²', sub: 'Run the program to see this result.', legend: false });
   expect(await arrows(page)).toEqual([]);
 
   await page.getByRole('button', { name: 'Run' }).click();
@@ -60,10 +60,11 @@ test('arrows go out through the track and back through the area, and move only w
 
   // the track loses 1 A x 49.26 mohm x 1.0 (50 mm of 1 mm between the pads: 24.6 mV), also shown while paused
   await chooseResult(page, 'Voltage drop');
-  await expect(page.locator('#copper-full')).toHaveText('50.00 mV', { timeout: 10_000 });
+  await expect.poll(async () => (await resultState(page)).highest?.value ?? 0, { timeout: 10_000 }).toBeCloseTo(0.0246, 3);
+  expect(await shownResult(page)).toMatchObject({ title: 'Voltage drop, mV', legend: true });
   await expect(page.locator('#result-choice')).toHaveText('Results: Voltage drop');
   expect(await arrows(page)).toEqual([]);
   await chooseResult(page, 'None');
-  await expect(page.locator('#copper-key')).toBeHidden();
+  expect(await shownResult(page)).toBe(null);
   expect(problems).toEqual([]);
 });

@@ -15,7 +15,7 @@ test('meters and scope measure whatever they are pointed at', async ({ page }) =
   await expect(reads('Voltmeter 1')).toHaveText(/^(229\.\d|230\.\d) V$/, { timeout: 30_000 });
 
   // a second voltmeter, moved to the 3.3 V rail, reads DC there and no AC
-  await page.getByRole('button', { name: '+ Voltmeter' }).click();
+  await page.locator('#meters').getByRole('button', { name: 'Add a voltmeter' }).click();
   await box('Voltmeter 2').getByLabel('Red lead').selectOption('3.3 V rail');
   await box('Voltmeter 2').getByLabel('Reading', { exact: true }).selectOption('DC, average');
   await expect(reads('Voltmeter 2')).toHaveText(/^3\.300 V$/);
@@ -33,7 +33,7 @@ test('meters and scope measure whatever they are pointed at', async ({ page }) =
 
   // the scope: four channels at most, each with its own scale
   await showPanel(page, 'Oscilloscope');
-  const add = page.getByRole('button', { name: '+ Channel' });
+  const add = page.locator('#scope').getByRole('button', { name: 'Add a channel' });
   await add.click();
   await add.click();
   await expect(add).toBeDisabled();
@@ -44,15 +44,15 @@ test('meters and scope measure whatever they are pointed at', async ({ page }) =
   await expect(add).toBeEnabled();
 
   // freeze holds the picture while the circuit goes on
-  const picture = () => page.locator('#scope').evaluate((c) => c.toDataURL());
+  const picture = () => page.locator('#scope canvas').evaluate((c) => c.toDataURL());
   const time = () => page.locator('#time').textContent();
-  await page.getByRole('button', { name: 'Freeze' }).click();
+  await page.locator('#scope').getByRole('button', { name: 'Freeze' }).click();
   const [held, then] = [await picture(), await time()];
   await expect.poll(time).not.toBe(then);
   await page.waitForTimeout(400);
   expect(await picture()).toBe(held);
   await page.getByLabel('Time per division').selectOption('1 ms'); // it can still be looked at more closely
   expect(await picture()).not.toBe(held);
-  await page.getByRole('button', { name: 'Freeze' }).click();
+  await page.locator('#scope').getByRole('button', { name: 'Freeze' }).click();
   expect(problems).toEqual([]);
 });

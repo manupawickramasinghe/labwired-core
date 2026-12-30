@@ -36,7 +36,7 @@ Then ask your agent to test a board. It starts best with the prompt *Test this b
 | `read_serial`, `pins`, `strips` | What the program printed, the levels of the pins, and the colours of WS2812 LEDs |
 | `measure`, `waveform` | Voltmeter, ammeter and oscilloscope |
 | `probe` | Touches a pad: its net, voltage and current |
-| `result` | `temperature`, `parts-heat`, `heat-flow`, `current-density`, `current-flow` or `voltage-drop`, as on the page, in numbers |
+| `result` | `temperature`, `heat-flow`, `parts-temperature`, `parts-heat`, `current-density`, `current-flow` or `voltage-drop`, as on the page, in numbers |
 | `picture` | The board from above or below as PNG or SVG, also in the colours of a result |
 | `check` | Runs [tests](#checks) and says *pass*, *fail* or *not checked* |
 

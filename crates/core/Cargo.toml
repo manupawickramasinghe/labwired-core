@@ -159,6 +159,11 @@ mlx90640-decode-test = []
 quantum-trace = []
 
 [[test]]
+name = "esp32c3_ws2812_rmt"
+# #![cfg(feature = "event-scheduler")]
+required-features = ["event-scheduler"]
+
+[[test]]
 name = "mlx90640_decode"
 required-features = ["mlx90640-decode-test"]
 

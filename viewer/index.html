@@ -122,24 +122,25 @@
         <div id="labels" hidden></div>
         <p id="status" role="status">Loading the board…</p>
         <output id="part" hidden></output>
-        <div id="axes"></div>
-        <div id="measure" role="img" aria-label="Scale at the middle of the board"></div>
-        <div id="heat-key" class="key" data-region="legend" hidden><b id="heat-name"></b><span class="ends"><span id="heat-low">20 °C</span><span id="scale" class="scale"></span><span id="heat-high">100 °C</span></span><span>Estimate: grey parts are not worked out</span></div>
-        <div id="copper-key" class="key" data-region="legend" hidden><b id="copper-name"></b><span class="ends"><span>0</span><span id="copper-scale" class="scale"></span><span id="copper-full">–</span></span><span id="copper-about"></span></div>
-        <div id="warm-key" class="key" data-region="legend" hidden><b id="warm-name"></b><span class="ends"><span id="warm-low">–</span><span id="warm-scale" class="scale"></span><span id="warm-high">–</span></span><span id="warm-said" role="status"></span><span>Estimate for an open board after some minutes</span><select id="wind" aria-label="Air around the board" autocomplete="off"><option value="10">Still air</option><option value="25">Light draught</option></select></div>
       </div>
       <div class="sash" data-sash="bottom" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Height of the console" aria-controls="bottom"></div>
-      <section id="bottom" class="dock" aria-label="Console, oscilloscope and messages" data-region="bottom">
-        <header class="dock-head"><div role="tablist" aria-label="Console, oscilloscope and messages"></div><button type="button" data-command="view.console" data-show="fold"></button></header>
+      <section id="bottom" class="dock" aria-label="Console, oscilloscope, tables and messages" data-region="bottom">
+        <header class="dock-head"><div role="tablist" aria-label="Console, oscilloscope, tables and messages"></div><button type="button" data-command="view.console" data-show="fold"></button></header>
         <div id="panel-console" class="panel" role="tabpanel" data-title="Console" data-region="console"><pre id="serial" tabindex="0" aria-label="Serial output"></pre></div>
         <div id="panel-scope" class="panel" role="tabpanel" data-title="Oscilloscope" data-region="oscilloscope">
-          <p id="scope-empty" class="empty"></p>
-          <div id="scope-screen"><canvas id="scope" aria-label="Oscilloscope screen"></canvas></div>
-          <div id="scope-side">
-            <div class="row"><label class="pick" id="scope-time"></label><button type="button" id="freeze" aria-pressed="false">Freeze</button></div>
-            <div id="channels"></div>
-            <button type="button" id="add-channel" data-command="measure.scope-channel" data-show="own">+ Channel</button>
-          </div>
+          <p id="scope-empty" class="empty">This project has no circuit to measure.</p>
+          <div id="scope"></div>
+        </div>
+        <div id="panel-tables" class="panel" role="tabpanel" data-title="Tables" data-region="tables">
+          <p id="no-tables" class="empty">Nothing to list: no part of this project has a known power, and its 3D model has no copper data.</p>
+          <section id="temperature" aria-labelledby="temperature-title">
+            <header><h3 id="temperature-title">Parts: temperature and power</h3><button type="button" class="explain" data-explain="temperature"></button><span class="gap"></span><label id="air-row">Air, °C <input id="air" type="number" min="-40" max="85" step="1" value="25"></label></header>
+            <table class="list"><thead><tr><th scope="col">Part</th><th scope="col">Temperature</th><th scope="col">Power</th></tr></thead><tbody id="heat"></tbody></table>
+          </section>
+          <section id="copper" aria-labelledby="copper-title" hidden>
+            <header><h3 id="copper-title">Nets: copper</h3><button type="button" class="explain" data-explain="copper"></button></header>
+            <div id="copper-list"></div>
+          </section>
         </div>
         <div id="panel-messages" class="panel" role="tabpanel" data-title="Messages" data-region="messages">
           <div id="message-filter" role="group" aria-label="Show"></div>
@@ -156,32 +157,8 @@
       <div id="panel-instruments" class="panel" role="tabpanel" data-title="Instruments" data-region="instruments">
         <p id="no-circuit" class="empty">This project has no circuit to measure. <button type="button" id="add-circuit" class="link" data-command="file.new-circuit" data-show="own">Add your own circuit</button></p>
         <div id="circuit" hidden>
-          <section id="probe" aria-label="Probe" hidden>
-            <h3>Probe <button type="button" class="explain" data-explain="probe"></button></h3>
-            <dl id="probe-leads"></dl>
-            <output id="probe-volts">–</output>
-            <output id="probe-current"></output>
-            <p class="hint" id="probe-note" role="status"></p>
-            <div class="row"><button type="button" id="probe-black" aria-pressed="false">Place the black lead</button><button type="button" id="probe-keep">Add to the instruments</button><button type="button" id="probe-clear" data-command="measure.clear" data-show="own">Remove the leads</button></div>
-          </section>
-          <details open>
-            <summary>Meters</summary>
-            <div id="meters"></div>
-            <div class="row"><button type="button" id="add-voltmeter" data-command="measure.voltmeter" data-show="own">+ Voltmeter</button><button type="button" id="add-ammeter" data-command="measure.ammeter" data-show="own">+ Ammeter</button></div>
-          </details>
-          <details open id="temperature">
-            <summary>Temperature <button type="button" class="explain" data-explain="temperature"></button></summary>
-            <label class="field" id="air-row"><span>Air, °C</span><input id="air" type="number" min="-40" max="85" step="1" value="25"></label>
-            <table class="list"><thead><tr><th scope="col">Part</th><th scope="col">Temperature</th><th scope="col">Power</th></tr></thead><tbody id="heat"></tbody></table>
-          </details>
-          <details open id="copper" hidden>
-            <summary>Copper <button type="button" class="explain" data-explain="copper"></button></summary>
-            <table><thead><tr><th>Net</th><th>Resists</th><th>Loses</th><th>Heat</th></tr></thead><tbody id="copper-rows"></tbody></table>
-            <button type="button" id="copper-more" class="link" hidden></button>
-            <p class="hint" id="copper-note" role="status"></p>
-            <label id="copper-in"><input type="checkbox" id="copper-put" autocomplete="off"> Put this copper into the circuit</label>
-            <p class="hint" id="copper-said" role="status"></p>
-          </details>
+          <section id="probe" aria-label="Probe" hidden><h3>Probe</h3></section>
+          <div id="meters"></div>
         </div>
       </div>
 

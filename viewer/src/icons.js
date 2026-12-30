@@ -23,6 +23,7 @@ export const ICONS = {
   // Results
   result: '<rect x="2" y="3" width="8" height="10" rx="1"/><rect x="4.5" y="6" width="3" height="4" rx="0.5"/><rect x="12" y="3" width="2" height="10" rx="0.5"/><line x1="12" y1="8" x2="14" y2="8"/>',
   temperature: '<path d="M6.5 9.5V4A1.5 1.5 0 0 1 9.5 4V9.5A2.5 2.5 0 1 1 6.5 9.5Z"/><line x1="8" y1="6.5" x2="8" y2="11.5"/><circle cx="8" cy="11.5" r="1" fill="currentColor" stroke="none"/>',
+  'parts-temperature': '<path d="M2.5 6.5H8.5V12.5H2.5Z"/><path d="M4.5 4V6.5M4.5 12.5V14.5M6.5 12.5V14.5"/><path d="M10.5 9V3.5A1 1 0 0 1 12.5 3.5V9A2.5 2.5 0 1 1 10.5 9Z"/>',
   'parts-heat': '<rect x="3.5" y="9" width="9" height="4.5" rx="1"/><path d="M2 10.5H3.5M2 12.5H3.5M12.5 10.5H14M12.5 12.5H14"/><path d="M5 6.5Q3.5 5.5 5 4.5Q6.5 3.5 5 2.5M8 6.5Q6.5 5.5 8 4.5Q9.5 3.5 8 2.5M11 6.5Q9.5 5.5 11 4.5Q12.5 3.5 11 2.5"/>',
   'heat-flow': '<path d="M2 4Q3.5 2.5 5 4Q6.5 5.5 8 4Q9.5 2.5 11 4Q12.5 5.5 14 4"/><path d="M2 7.5Q3.5 6 5 7.5Q6.5 9 8 7.5Q9.5 6 11 7.5Q12.5 9 14 7.5"/><line x1="2.5" y1="11.5" x2="13.5" y2="11.5"/><path d="M11 9.5L13.5 11.5L11 13.5"/>',
   'current-density': '<line x1="2.5" y1="2.5" x2="2.5" y2="13.5"/><line x1="5" y1="2.5" x2="5" y2="13.5"/><line x1="8.5" y1="2.5" x2="8.5" y2="13.5"/><line x1="13.5" y1="2.5" x2="13.5" y2="13.5"/>',

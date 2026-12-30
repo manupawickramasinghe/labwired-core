@@ -55,7 +55,7 @@ export const PROMPTS = [{
     '3. find_problems. Report each finding with what it rests on, and list what was not checked.',
     '4. run for 500 ms or more, and again as long as "finished" is false. Read what the program prints.',
     '5. Measure what matters: the supply, the pins, and the parts that should do something. Press each button and change each sensor once.',
-    '6. result with "parts-heat" and "voltage-drop". For a KiCad board also picture with "temperature".',
+    '6. result with "parts-temperature" and "voltage-drop". For a KiCad board also picture with "temperature".',
     `7. check, with tests for ${expect ? 'what the board should do' : 'what the program prints and for the supply'}. Choose the limits before you look at the values.`,
     '',
     'Then write a short report: what passed, what failed, and what could not be checked and why. Do not call "not checked" a pass. Say that it was a simulation, and never that a board is safe on mains.',

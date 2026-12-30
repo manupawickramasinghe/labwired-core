@@ -42,21 +42,24 @@ test('voltage and current of a pad, a track and the other side', async ({ page }
   await page.locator('html[data-ready=true]').waitFor({ state: 'attached', timeout: 40_000 });
 
   await page.getByRole('button', { name: 'Probe', exact: true }).click();
-  const [leads, volts, current, note] = ['leads', 'volts', 'current', 'note'].map((name) => page.locator(`#probe-${name}`));
+  const [leads, note] = [page.locator('#probe .probe-leads'), page.locator('#probe .hint[role=status]')];
+  const [volts, ac, current, density] = ['DC', 'AC, RMS', 'Current, RMS', 'Density'].map((name) => page.getByLabel(`Probe, ${name}`, { exact: true }));
   await touch(page, 120, 100);
   await expect(leads).toHaveText('Red leadMID, Track, 1.00 mm wideBlack leadBoard ground');
   await expect(note).toHaveText('Run the program to measure.');
   await page.getByRole('button', { name: 'Run' }).click();
-  await expect(volts).toHaveText(/^3\.000 V DC, 0\.00 V AC/, { timeout: 30_000 });
-  await expect(current).toHaveText('1.000 A RMS through this track, 29 A/mm²'); // 1 A / (1 mm x 0.035 mm)
+  await expect(volts).toHaveText('3.000 V', { timeout: 30_000 });
+  await expect(ac).toHaveText('0.00 V');
+  await expect(current).toHaveText('1.000 A');
+  await expect(density).toHaveText('29 A/mm²'); // 1 A / (1 mm x 0.035 mm)
 
   // the pad of R1, against the middle: 2 V over 2 ohm
   await touch(page, 110.3, 100);
   await expect(leads).toContainText('IN, R1 pad 1');
   await touch(page, 122, 100, { shift: true });
   await expect(leads).toContainText('Black leadMID, Track');
-  await expect(volts).toHaveText(/^2\.000 V DC/);
-  await expect(current).toHaveText('1.000 A RMS into R1 pad 1');
+  await expect(volts).toHaveText('2.000 V');
+  await expect(current).toHaveText('1.000 A');
   await page.getByRole('button', { name: 'Add to the instruments' }).click();
   await expect(page.getByLabel('Voltmeter 2 reading')).toHaveText('2.000 V');
   await page.screenshot({ path: process.env.SHOT ?? test.info().outputPath('probe.png') });
@@ -72,7 +75,7 @@ test('voltage and current of a pad, a track and the other side', async ({ page }
   await page.mouse.up();
   await expect(leads).toContainText('IN, R1 pad 1');
 
-  await page.getByRole('button', { name: 'Remove the leads' }).click();
+  await page.getByRole('button', { name: 'Remove the leads', exact: true }).click();
   await expect(leads).toHaveText('Red leadClick on the boardBlack leadBoard ground');
   await touch(page, 114, 90);
   await expect(note).toHaveText('Nothing on this net is simulated: U7 has no model.');
@@ -84,8 +87,8 @@ test('voltage and current of a pad, a track and the other side', async ({ page }
   await page.getByRole('button', { name: 'Turn over' }).click();
   await touch(page, 128, 94, { front: false });
   await expect(leads).toContainText('MID, Track, 2.00 mm wide');
-  await expect(volts).toHaveText(/^3\.000 V DC/);
-  await expect(current).toHaveText('0.00 A RMS through this track, 0.0 A/mm²'); // it leads nowhere
+  await expect(volts).toHaveText('3.000 V');
+  await expect(current).toHaveText('0.00 A'); // it leads nowhere
 
   await page.keyboard.press('Escape');
   await expect(page.locator('#probe')).toBeHidden();
@@ -124,11 +127,11 @@ test('a CAD model has header pins to touch, and no tracks', async ({ page }) => 
     return { io5, io7, middle: [box.x + middle.x, box.y + middle.y] };
   });
   await page.mouse.click(...pin.io5);
-  await expect(page.locator('#probe-leads')).toContainText('Pin IO5');
+  await expect(page.locator('#probe .probe-leads')).toContainText('Pin IO5');
   await page.getByRole('button', { name: 'Run' }).click();
-  await expect(page.locator('#probe-volts')).toHaveText(/^2\.200 V DC/, { timeout: 30_000 });
+  await expect(page.getByLabel('Probe, DC')).toHaveText('2.200 V', { timeout: 30_000 });
   await page.mouse.click(...pin.io7);
-  await expect(page.locator('#probe-note')).toHaveText('Nothing of the circuit is connected to this pin.');
+  await expect(page.locator('#probe .hint[role=status]')).toHaveText('Nothing of the circuit is connected to this pin.');
   await page.mouse.click(...pin.middle);
-  await expect(page.locator('#probe-note')).toContainText('This 3D model has no copper data.');
+  await expect(page.locator('#probe .hint[role=status]')).toContainText('This 3D model has no copper data.');
 });

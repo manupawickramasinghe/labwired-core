@@ -1,5 +1,5 @@
 // The table of all commands: names, keys and what they do. The page, the keyboard, the search and agents use nothing else.
-import { RESULTS } from './result-choice.js';
+import { CHOICES } from './result-kinds.js';
 
 const SPEEDS = { slow: 'Slow motion', full: 'Full speed' };
 const THEMES = { dark: 'Dark', light: 'Light', auto: 'Same as the device' };
@@ -46,8 +46,8 @@ export function actions(app) {
     { id: 'sim.restart', title: 'Restart', group: 'Simulation', icon: 'restart', hint: 'Start the program from its beginning', enabled: open((b) => ['running', 'paused'].includes(b.state) || 'Run the program first.'), run: () => bench().restart() },
     { id: 'sim.speed', title: 'Change the speed', group: 'Simulation', icon: 'speed', hint: 'Slow motion or full speed', args: { speed: 'optional: "slow" or "full"; without it, the other one' }, enabled: open((b) => Boolean(b.program.parts) || 'This chip cannot run programs here yet.'), run: ({ speed = bench().speed === 'slow' ? 'full' : 'slow' }) => bench().setSpeed(speed) },
 
-    ...RESULTS.map(({ name, title, icon, hint }, i) => ({
-      id: `result.${name}`, title: name === 'none' ? 'Show no result' : title, group: 'Results', keys: String(i), icon, hint, enabled: open((b) => b.results.whyNot(name)), checked: () => (bench()?.results.current ?? 'none') === name, run: () => bench().results.choose(name),
+    ...CHOICES.map(({ name, title, hint }, i) => ({
+      id: `result.${name}`, title: name === 'none' ? 'Show no result' : title, group: 'Results', keys: String(i), icon: name, hint, enabled: open((b) => b.results.available(name)), checked: () => (bench()?.results.name ?? 'none') === name, run: () => bench().results.show(name),
     })),
 
     { id: 'measure.probe', title: 'Probe', group: 'Measure', keys: 'P', icon: 'probe', hint: 'Click on the copper to measure there', args: { on: onOff, pad: 'optional: where the red lead goes, such as R1.1', black: 'optional: where the black lead goes; without it, the ground' }, enabled: circuit, checked: () => Boolean(bench()?.probe.on), run: async ({ on, pad, black }) => {
@@ -58,7 +58,7 @@ export function actions(app) {
     } },
     { id: 'measure.voltmeter', title: 'Add a voltmeter', group: 'Measure', icon: 'voltmeter', args: { net: 'optional: name of a net' }, enabled: circuit, run: ({ net }) => bench().addVoltmeter({ ...waveOf(net), ...(net === undefined ? {} : { mode: 'dc' }) }) },
     { id: 'measure.ammeter', title: 'Add an ammeter', group: 'Measure', icon: 'ammeter', enabled: circuit, run: () => bench().addAmmeter() },
-    { id: 'measure.scope-channel', title: 'Add an oscilloscope channel', group: 'Measure', icon: 'scope', args: { net: 'optional: name of a net' }, enabled: open((b) => (!b.program.circuit ? 'This project has no circuit to measure.' : b.instruments.traces?.length < 4 || 'The oscilloscope has four channels.')), run: ({ net }) => bench().addTrace(waveOf(net)) },
+    { id: 'measure.scope-channel', title: 'Add an oscilloscope channel', group: 'Measure', icon: 'scope', args: { net: 'optional: name of a net' }, enabled: open((b) => (!b.program.circuit ? 'This project has no circuit to measure.' : b.instruments.scope.traces.length < 4 || 'The oscilloscope has four channels.')), run: ({ net }) => bench().addTrace(waveOf(net)) },
     { id: 'measure.clear', title: 'Remove the leads of the probe', group: 'Measure', icon: 'clear', enabled: open((b) => b.probe.on || 'The probe is off.'), run: () => bench().clearProbe() },
 
     view('fit', 'Fit to view', 'F', 'fit', 'See the whole board, from the same side'),
@@ -69,11 +69,15 @@ export function actions(app) {
     { id: 'view.pin-names', title: 'Pin names', group: 'View', keys: 'N', icon: 'pin-names', hint: 'Names next to the header pins', args: { on: onOff }, enabled: open((b) => b.pinNames.any || 'This board has no header.'), checked: () => Boolean(bench()?.pinNames.on), run: ({ on = !bench().pinNames.on }) => bench().pinNames.turn(on) },
     dock('explorer', 'Explorer', 'E'),
     dock('inspector', 'Inspector', 'I'),
-    dock('console', 'Console', 'C', 'bottom'),
+    {
+      ...dock('console', 'Console', 'C', 'bottom'), hint: 'Bring it to the front, or fold the dock away',
+      run: ({ on = !app.docks.isShown('console') }) => (on ? app.docks.show('console') : app.docks.toggle('bottom', false)),
+    },
     panel('selection', 'Show the selection', 'part'),
     panel('instruments', 'Show the instruments', 'voltmeter'),
     panel('controls', 'Show the controls', 'button'),
     panel('scope', 'Show the oscilloscope', 'scope'),
+    panel('tables', 'Show the tables', 'more'),
     panel('messages', 'Show the messages', 'info'),
     { id: 'view.theme', title: 'Dark or light', group: 'View', icon: 'theme', args: { theme: 'optional: "dark", "light" or "auto", as the device has it; without it, the other one' }, run: ({ theme = app.theme() === 'light' ? 'dark' : 'light' }) => {
       if (!(theme in THEMES)) throw new Error(`The look is ${Object.keys(THEMES).join(', ')}.`);
@@ -125,4 +129,4 @@ export function menus({ bench, theme }) {
     ],
   };
 }
-export const resultItems = () => RESULTS.map(({ name, title }) => ({ id: `result.${name}`, title, radio: true }));
+export const resultItems = () => CHOICES.map(({ name, title }) => ({ id: `result.${name}`, title, radio: true }));

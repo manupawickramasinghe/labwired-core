@@ -1,7 +1,7 @@
 // The probe: two leads that the visitor puts on the 3D board, and what a multimeter would show there.
 //
-//   const probe = new ProbePanel({ ...probeElements(container), toggle, label, view }, bench);
-//   toggle: the button that switches it on, label: an element over the 3D view for the text at the pointer, view: the canvas
+//   const probe = new ProbePanel({ ...probeElements(container), label, view }, bench);
+//   label: an element over the 3D view for the text at the pointer, view: the canvas
 import { pinPosition } from './board.js';
 import { showReading } from './instruments.js';
 import { iconButton, make } from './make.js';
@@ -52,12 +52,11 @@ export class ProbePanel {
   on = false;
 
   /**
-   * where: from probeElements() with { toggle, label, view }, or elements { toggle, box, leads, volts, current, note, black, clear, keep, label, view }
+   * where: from probeElements() with { label, view }
    * bench: { copper: CopperPanel, scene: () => BoardScene or null while a board loads, model(), program(), waves(), keep(red, black) }
    */
   constructor(where, bench) {
     Object.assign(this, { where, bench });
-    where.toggle.onclick = () => this.turn(!this.on);
     where.black.onclick = () => this.#choose(this.#next === 'red' ? 'black' : 'red');
     where.clear.onclick = () => this.#clear();
     where.keep.onclick = () => bench.keep(this.#leads.red.wave, this.#leads.black?.wave ?? '');
@@ -65,7 +64,6 @@ export class ProbePanel {
 
   turn(on) {
     this.on = on;
-    this.where.toggle.setAttribute('aria-pressed', on);
     this.where.box.hidden = !on;
     this.where.view.classList.toggle('probing', on);
     if (!on) {
@@ -83,7 +81,6 @@ export class ProbePanel {
     this.#current = null;
     this.#missed = '';
     this.turn(false);
-    this.where.toggle.hidden = !this.bench.program().circuit;
   }
 
   #choose(colour) {
@@ -210,7 +207,7 @@ export class ProbePanel {
   }
 
   draw() {
-    const { leads, volts, current, readings, note, clear, keep } = this.where;
+    const { leads, readings, note, clear, keep } = this.where;
     const { red, black } = this.#leads;
     leads.replaceChildren(...Object.entries(NAMES).flatMap(([colour, name]) => {
       const lead = this.#leads[colour];
@@ -220,18 +217,12 @@ export class ProbePanel {
     const against = black ? black.wave : null;
     const read = (mode) => withUnit(red ? this.#volts(red.wave, against, mode) : null, 'V');
     const amps = this.#current;
-    const through = { pad: () => `into ${red.place.ref} pad ${amps.pads?.join(' and ') ?? red.place.number}`, track: () => 'through this track', area: () => `across ${amps.width?.toFixed(2)} mm of this area` }[red?.place.kind];
-    if (readings) {
-      for (const mode of ['dc', 'ac', 'pp']) showReading(readings[mode].output, read(mode));
-      showReading(readings.amps.output, withUnit(amps?.amps ?? null, 'A'));
-      showReading(readings.density.output, amps?.density === undefined ? '–' : `${amps.density.toPrecision(2)} A/mm²`);
-    } else {
-      volts.textContent = `${read('dc')} DC, ${read('ac')} AC, ${read('pp')} peak to peak`;
-      current.textContent = amps?.why ?? [amps?.amps === undefined ? '' : `${withUnit(amps.amps, 'A')} RMS ${through?.() ?? ''}`, amps?.density === undefined ? '' : `${amps.density.toPrecision(2)} A/mm²`].filter(Boolean).join(', ');
-    }
+    for (const mode of ['dc', 'ac', 'pp']) showReading(readings[mode].output, read(mode));
+    showReading(readings.amps.output, withUnit(amps?.amps ?? null, 'A'));
+    showReading(readings.density.output, amps?.density === undefined ? '–' : `${amps.density.toPrecision(2)} A/mm²`);
     note.textContent = this.#missed || (red?.why ?? black?.why
       ?? (red && black && red.place.net === black.place.net && red.place.kind !== 'pin' ? 'Both leads are on the same net. It counts as one point here; the Copper list says what is lost in it.'
-        : red && !this.bench.waves()?.samples.length ? 'Run the program to measure.' : (readings && amps?.why) || (amps?.width ? `Average over the ${amps.width.toFixed(2)} mm of copper across. At this place ${amps.here.toPrecision(2)} A/mm²${amps.here > amps.density * 1.02 ? ', a local peak' : ''}.` : '')));
+        : red && !this.bench.waves()?.samples.length ? 'Run the program to measure.' : amps?.why || (amps?.width ? `Average over the ${amps.width.toFixed(2)} mm of copper across. At this place ${amps.here.toPrecision(2)} A/mm²${amps.here > amps.density * 1.02 ? ', a local peak' : ''}.` : '')));
     clear.disabled = !red && !black;
     keep.disabled = !red?.wave || (black && black.wave === undefined);
   }

@@ -37,8 +37,8 @@ test('the ESPurna board measures the mains, and its wall button switches the hea
   // the relay coil and the load current now warm their parts, and warmer air warms them all
   await expect(heat('K1 relay')).toContainText('50 °C or more360 mW');
   await expect(heat('U2 current')).toContainText('69 to 84 mW');
-  await showPanel(page, 'Instruments');
-  await page.getByLabel('Air, °C').fill('45');
+  await showPanel(page, 'Tables');
+  await page.locator('#air').fill('45');
   await expect(heat('K1 relay')).toContainText('70 °C or more');
   await expect(heat('U3 regulator')).toContainText('49 to 54 °C');
 
@@ -46,18 +46,17 @@ test('the ESPurna board measures the mains, and its wall button switches the hea
   await showPanel(page, 'Oscilloscope');
   await page.waitForTimeout(300);
   const colours = await page.evaluate(() => {
-    const c = document.getElementById('scope');
+    const c = document.querySelector('#scope canvas');
     const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-    let blue = 0, orange = 0;
+    let yellow = 0, blue = 0;
     for (let i = 0; i < d.length; i += 4) {
-      if (d[i + 3] < 200) continue;
-      if (d[i + 2] > 200 && d[i] < 140) blue++;
-      if (d[i] > 200 && d[i + 2] < 120) orange++;
+      if (d[i] > 180 && d[i + 1] > 160 && d[i + 2] < 120) yellow++;
+      if (d[i + 2] > 200 && d[i] < 120) blue++;
     }
-    return { blue, orange };
+    return { yellow, blue };
   });
+  expect(colours.yellow).toBeGreaterThan(200);
   expect(colours.blue).toBeGreaterThan(200);
-  expect(colours.orange).toBeGreaterThan(200);
 
   await page.locator('#choice').selectOption('Blink');
   await expect(page.locator('#circuit')).toBeHidden();

@@ -90,10 +90,10 @@ D1 pad 2 (A): net LED_A, 1.866 V DC, 0.00 V AC, 3.773 mA RMS.
 
 By hand: (3.111 V - 1.866 V) / 330 ohm = 3.77 mA. The pin gives less than 3.3 V because it has a resistance of its own.
 
-`result` `{"show":"parts-heat"}`
+`result` `{"show":"parts-temperature"}`
 
 ```
-Heat of the parts: 25.0 °C to 26.6 °C, highest at R1.
+Temperature of the parts: 25.0 °C to 26.6 °C, highest at R1.
 …
 - R1: 5 mW, 26 to 27 °C
 - D1: 7 mW, temperature not known

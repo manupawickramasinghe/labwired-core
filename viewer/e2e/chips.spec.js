@@ -23,11 +23,11 @@ test('the Blue Pill example: an Arduino program lights the LED, and the probe fi
   await page.getByRole('button', { name: 'Probe', exact: true }).click();
   const at = await page.evaluate(() => { const { scene, board } = window.labwiredViewer; const p = scene.project([-0.00175, board.model.board_mm[2] / 1000, 0.0082]); const box = scene.canvas.getBoundingClientRect(); return [box.x + p.x, box.y + p.y]; });
   await page.mouse.click(...at);
-  await expect(page.locator('#probe-leads')).toContainText('LED, Track, 0.30 mm wide');
-  await expect(page.locator('#probe-volts')).toHaveText(/^3\.\d+ V DC/, { timeout: 10_000 });
-  await expect(page.locator('#probe-current')).toHaveText(/^3\.\d+ mA RMS through this track/, { timeout: 10_000 });
+  await expect(page.locator('#probe .probe-leads')).toContainText('LED, Track, 0.30 mm wide');
+  await expect(page.getByLabel('Probe, DC')).toHaveText(/^3\.\d+ V$/, { timeout: 10_000 });
+  await expect(page.getByLabel('Probe, Current, RMS')).toHaveText(/^3\.\d+ mA$/, { timeout: 10_000 });
   await chooseResult(page, 'Current flow');
-  await expect(page.locator('#copper-full')).not.toHaveText('–', { timeout: 10_000 });
+  await expect(page.locator('#stage .legend')).toBeVisible({ timeout: 10_000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: process.env.SHOT ? `${process.env.SHOT}-stm32.png` : test.info().outputPath('stm32.png') });
   expect(problems).toEqual([]);

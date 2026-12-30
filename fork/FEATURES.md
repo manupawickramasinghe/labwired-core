@@ -14,6 +14,10 @@ Each entry is a small piece of work with a test that decides whether it is done.
 
 **Size:** S is one small pull request. M is two or three. L needs a short design note first and several pull requests.
 
+## What comes first
+
+**[REVIEW.md](REVIEW.md) sets the goal:** a review of boards that AI agents design, with a report. So F34, F50, F52, F02, F04, F40, F41 and F42 come before the new chips of step 2, and F44 to F46 follow in their simplest form. The table below keeps the older order for everything else.
+
 ## Order
 
 The entries below stand in this order, so their numbers jump.
@@ -208,8 +212,9 @@ For each chip, "in the viewer" means: an entry in `viewer/src/chips.js` with pin
 
 ### F26 LEDs with a chip inside (M)
 
-- **Why:** the first point of [BACKLOG.md](BACKLOG.md). 6 repositories.
-- **Build:** the data signal from the RMT unit of the C3 and S3 to the WS2812, SK6812 and APA102 models of the engine, chains of them, colour on the 3D board, and a current for the supply that follows the colour.
+- **Why:** 6 repositories.
+- **Done already:** the RMT unit of the ESP32-C3 and C6 sends its data, and chains of WS2812 and SK6812 show their colours on the 3D board and in the panel (`viewer/src/strips.js`), on the ESP32-C3.
+- **Build:** the same for the S3, the APA102 with its clock line, and a current for the supply that follows the colour.
 - **Files:** `crates/core/src/peripherals/` (RMT), `configs/devices/ws2812.yaml`, `viewer/src/kicad-parts.js`, `own-board.js`, `heat.js`.
 - **Done when:** ESP32S3-DEVKIT-MINI's blink example lights its LED on the 3D board. lumenpnp's ring light shows all its LEDs and their total current.
 - **Needs:** F10 for the S3.
@@ -218,7 +223,8 @@ For each chip, "in the viewer" means: an entry in `viewer/src/chips.js` with pin
 
 ### F40 Checks before the start, in plain language (M)
 
-- **Why:** the first point under "Later" in [BACKLOG.md](BACKLOG.md). Schematic auditing in Allegro X and the rule checks of kicad-happy do this.
+- **Done already:** five rules in `viewer/mcp/problems.js`, shown under *Messages* and by the MCP tool `find_problems`: LED without a resistor, I2C without pull-ups, enable and boot pins, too much voltage on a pin, data level of WS2812 LEDs.
+- **Why:** a mistake should be found before anything runs. Schematic auditing in Allegro X and the rule checks of kicad-happy do this.
 - **Build:** rules that need no simulation: an LED without a resistor, I2C without pull-ups, a chip supply without a capacitor near it, an enable or boot pin that floats, a start-up pin held at the wrong level, two outputs on one net, 5 V on a 3.3 V pin, a MOSFET gate without a resistor to a known level, a regulator with too little headroom. Each result names the parts, says why it matters and how to fix it, and can be silenced with a reason.
 - **Files:** new `viewer/src/rules/*.js`, one for each rule with its test; `main.js`, `viewer/mcp/tools.js`.
 - **Done when:** a copy of ESPurna v2 with one pull-up removed and one LED resistor bridged gives exactly those two findings. The redesigned boards give no false alarm that was not looked at and explained.

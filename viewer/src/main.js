@@ -1,36 +1,35 @@
 // The workbench: one board, its circuit and its program. start.js opens projects here, and actions.js holds the commands for it.
 import catalog from '../../models3d/models.json';
 import { Board, pinPosition } from './board.js';
-import { BoardHeatPanel } from './board-heat-panel.js';
 import { checksOf } from './check-circuit.js';
 import { circuitError } from './circuit.js';
 import { commands } from './commands.js';
 import { contentsOf, partOfMesh } from './contents.js';
 import { ControlsPanel } from './controls-panel.js';
-import { CopperPanel } from './copper-panel.js';
+import { CopperPanel, copperElements } from './copper-panel.js';
 import { $, make } from './dom.js';
 import { EXPLAIN } from './explain.js';
 import { Explorer } from './explorer.js';
-import { SCALE, colourAt, degreesText, heatColour, heatOf, powerText } from './heat.js';
+import { degreesText, heatOf, powerText } from './heat.js';
 import { Highlight } from './highlight.js';
 import { Inspector } from './inspector.js';
-import { Instruments } from './instruments.js';
+import { Instruments, meterElements } from './instruments.js';
 import { readCopper } from './kicad-copper.js';
 import { levelText, levelsOf } from './levels.js';
 import { Limits, limitText } from './limits.js';
 import { Messages } from './messages.js';
 import { setUpMessages } from './messages-panel.js';
 import { Pace, paceText } from './pace.js';
+import { Oscilloscope, scopeElements } from './oscilloscope.js';
 import { PinNames } from './pin-names.js';
 import { Presses } from './presses.js';
-import { ProbePanel } from './probe-panel.js';
+import { ProbePanel, probeElements } from './probe-panel.js';
 import { programs } from './programs.js';
-import { Results } from './result-choice.js';
+import { Results } from './results.js';
 import { BoardScene } from './scene.js';
 import { Selection } from './selection.js';
 import { SerialText } from './serial.js';
-import { setUpMarks } from './view-marks.js';
-import { look } from './views.js';
+import { mountViewAids } from './view-aids.js';
 import { withUnit } from './waves.js';
 
 const files = import.meta.glob('../../models3d/glb/*.glb', { query: '?url', import: 'default', eager: true });
@@ -93,6 +92,11 @@ const inspector = new Inspector(selection, {
   volts: (net) => volts.get(net),
   heat: (part) => heat.get(part),
   lamp: (part) => controls.lampOf(part),
+  copper: (name) => {
+    const net = copper.nets.find((n) => n.name === name);
+    const { volts: lost, watts } = copper.losses.get(name) ?? {};
+    return net && { ohms: withUnit(net.ohms[net.most[0]][net.most[1]], 'Ω'), lost: watts === undefined ? '–' : `${withUnit(lost, 'V')}, ${withUnit(watts, 'W')}` };
+  },
   level: (gpio) => board.level(gpio),
   byHand,
   set: setPin,
@@ -135,7 +139,8 @@ function showSelected(chosen) {
   $('status-selection').textContent = kind === 'part' ? nameOf(contents.parts.find((p) => p.id === id)) : kind === 'net' ? `Net ${id}` : id ?? '';
   highlight.clear();
   if (!onShow()) return;
-  if (kind === 'part') return highlight.part(id);
+  scene.select(kind === 'part' ? id : null);
+  if (kind === 'part') return;
   const pin = kind === 'pin' && contents.pins.find((p) => p.id === id);
   const at = pin && model.pins.find((p) => p.gpio === pin.gpio);
   if (at) return highlight.pin(pinPosition(model, at));
@@ -145,6 +150,7 @@ function showSelected(chosen) {
   if (nets.has(net)) highlight.net(nets.get(net), program.ownBoard.middle, back);
 }
 selection.watch((chosen) => {
+  copper.watched = chosen?.kind === 'net';
   showSelected(chosen);
   commands.changed();
 });
@@ -180,7 +186,6 @@ async function useBoard({ board: id, ownBoard }) {
     return;
   }
   $('status').hidden = true;
-  look(scene, 'three-quarter');
   showLeds();
   pinNames.open(model.pins);
   if (!program.copper) listContents(); // the names of the parts are in the 3D model
@@ -190,12 +195,12 @@ async function useBoard({ board: id, ownBoard }) {
   commands.changed();
   document.documentElement.dataset.ready = 'true';
 }
-const drawMarks = setUpMarks(scene);
-scene.onDraw = () => {
-  drawMarks();
+mountViewAids($('stage'), scene);
+scene.watch(() => {
   pinNames.place();
   presses.place();
-};
+  results.place();
+});
 
 // ---- the buttons of the 3D board ----
 const presses = new Presses({
@@ -220,7 +225,7 @@ const presses = new Presses({
 const openPresses = () => presses.open(model.parts, program.circuit ?? program);
 
 // ---- instruments and results ----
-const instruments = new Instruments({ meters: $('meters'), scope: $('scope'), channels: $('channels'), freeze: $('freeze'), time: $('scope-time'), more: $('add-channel') });
+const instruments = new Instruments({ ...meterElements($('meters')), scope: new Oscilloscope(scopeElements($('scope'))) });
 function addVoltmeter(from) {
   instruments.addMeter('V', from);
   docks.show('instruments');
@@ -234,49 +239,27 @@ function addTrace(from) {
   instruments.addTrace(from);
   docks.show('scope');
 }
-// the choice of a result works these panels, so their own switches are not on the page
-const unseen = (tag) => document.createElement(tag);
-const copper = new CopperPanel({
-  section: $('copper'), rows: $('copper-rows'), more: $('copper-more'), put: $('copper-put'), said: $('copper-said'), note: $('copper-note'), key: $('copper-key'), full: $('copper-full'), about: $('copper-about'),
-  toggle: unseen('button'), view: make('input', { type: 'checkbox' }), what: unseen('select'), flow: unseen('button'),
-}, (lines, full) => onShow() && scene.showCopper(lines, full), (arrows, full) => onShow() && scene.showFlow(arrows, full, program.ownBoard?.middle));
-const boardHeat = new BoardHeatPanel({
-  key: $('warm-key'), low: $('warm-low'), high: $('warm-high'), said: $('warm-said'), wind: $('wind'), air: $('air'), toggle: unseen('button'),
-}, {
-  copper,
-  show: (map, full, arrows) => onShow() && scene.showBoardHeat(map, full, arrows),
-  others: () => {}, // see result-choice.js
-});
-let partsShow = null; // the parts are shown by their 'degrees' or 'watts'
-const results = new Results({
-  copper,
-  board: boardHeat,
-  parts: (what) => {
-    partsShow = what;
-    $('heat-key').hidden = !what;
-    if (program.circuit) drawHeat(program.circuit);
-    else if (onShow()) scene.setHeat(null);
-  },
-  changed: ({ title }) => {
-    $('heat-name').textContent = $('copper-name').textContent = $('warm-name').textContent = title;
+const copper = new CopperPanel({ ...copperElements($('copper-list')), section: $('copper') });
+const results = new Results($('stage'), {
+  canvas: $('view'), copper, scene: () => (onShow() ? scene : null), program: () => program, waves: () => instruments.waves, level: (gpio) => board.level(gpio),
+  changed: () => {
+    if (document.activeElement !== $('air')) $('air').value = results.air.value; // it can be set at the legend too
     commands.changed();
   },
 });
 let aimed = null; // the place of a pad that was named, instead of the one under the pointer
-const probe = new ProbePanel({
-  toggle: unseen('button'), box: $('probe'), leads: $('probe-leads'), volts: $('probe-volts'), current: $('probe-current'), note: $('probe-note'),
-  black: $('probe-black'), clear: $('probe-clear'), keep: $('probe-keep'), label: $('part'), view: $('view'),
-}, {
+const probeParts = probeElements($('probe'));
+const probe = new ProbePanel({ ...probeParts, label: $('part'), view: $('view') }, {
   copper, model: () => model, program: () => program, scene: () => (onShow() ? { pointAt: (x, y) => aimed ?? scene.pointAt(x, y), setNeedle: (...where) => scene.setNeedle(...where) } : null), waves: () => (program.circuit ? instruments.waves : null),
   keep: (red, black) => {
     instruments.addMeter('V', { red, black, mode: 'dc' });
     instruments.addTrace({ red, black });
   },
 });
-const clearProbe = $('probe-clear').onclick; // run by its command
-$('probe-clear').onclick = null;
+const clearProbe = () => probeParts.clear.click();
 function turnProbe(on = !probe.on) {
   probe.turn(on);
+  results.probing = on;
   if (on) docks.show('instruments', { open: false });
 }
 /** Puts a lead on a pad by its name: 'R1.1', or 'IO5' of a header. black: the black lead */
@@ -415,10 +398,9 @@ worker.onmessage = ({ data }) => {
     if (program.circuit) {
       instruments.start(data.waveforms);
       limits = new Limits(data.waveforms, program.circuit.limits);
-      $('scope-empty').hidden = true;
     }
     copper.start(data.waveforms);
-    boardHeat.start();
+    results.start();
     show('running');
     run();
   } else if (data.type === 'error') {
@@ -491,9 +473,8 @@ function showCircuit({ waves: samples, held }) {
 function drawCircuit(circuit) {
   instruments.draw();
   probe.update();
-  boardHeat.update(instruments.waves, circuit, (gpio) => board.level(gpio), program.left);
+  results.update();
   showDanger();
-  copper.update(instruments.waves, circuit.hz);
   if (performance.now() - heatDrawn > HEAT_MS) drawHeat(circuit);
   controls.drawLamps(instruments.waves);
   controls.showHeld([...heldNow, presses.held?.signal]);
@@ -513,33 +494,25 @@ function readVolts(circuit) {
 let heatDrawn = 0;
 function drawHeat(circuit) {
   heatDrawn = performance.now();
-  const air = $('air').valueAsNumber;
-  const [colours, most] = [{}, {}];
   circuit.heat?.forEach((part, i) => {
-    const { watts, celsius } = heatOf(part, instruments.waves, (gpio) => board.level(gpio), air);
-    const known = Number.isFinite(air) ? heatColour(celsius) : null;
-    if (known) colours[part.ref] = known;
-    if (watts) most[part.ref] = watts[1];
-    const said = { note: part.note, watts: powerText(watts), degrees: degreesText(part, Number.isFinite(air) ? celsius : null) };
+    const { watts, celsius } = heatOf(part, instruments.waves, (gpio) => board.level(gpio), results.heat.air);
+    const said = { note: part.note, watts: powerText(watts), degrees: degreesText(part, celsius) };
     heat.set(part.ref, said);
     const row = $('heat').children[i];
     row.querySelector('.watts').textContent = said.watts;
     row.querySelector('.degrees').textContent = said.degrees;
-    row.style.setProperty('--heat', known ?? 'transparent');
   });
-  const top = Math.max(0.001, ...Object.values(most));
-  const shown = { degrees: colours, watts: Object.fromEntries(Object.entries(most).map(([ref, w]) => [ref, colourAt(w / top)])) }[partsShow];
-  $('heat-low').textContent = partsShow === 'watts' ? '0 W' : `${SCALE.low} °C`;
-  $('heat-high').textContent = partsShow === 'watts' ? withUnit(top, 'W') : `${SCALE.high} °C`;
-  if (onShow()) scene.setHeat(shown && circuit.heat ? shown : null);
 }
-for (const id of ['scale', 'copper-scale', 'warm-scale']) $(id).style.background = `linear-gradient(to right, ${SCALE.colours.join(', ')})`;
-$('air').addEventListener('input', () => program.circuit && drawHeat(program.circuit));
+$('air').addEventListener('input', () => {
+  if (!$('air').checkValidity() || !$('air').value) return;
+  results.setAir({ air: $('air').valueAsNumber });
+  if (program.circuit) drawHeat(program.circuit);
+});
 $('heat').addEventListener('click', (e) => {
   const ref = e.target.closest('tr')?.dataset.ref;
   if (contents.parts.some((p) => p.id === ref)) select('part', ref);
 });
-$('copper-rows').addEventListener('click', (e) => {
+$('copper-list').addEventListener('click', (e) => {
   const net = e.target.closest('tr')?.querySelector('th')?.textContent;
   if (contents.nets.some((n) => n.id === net)) select('net', net);
 });
@@ -548,26 +521,24 @@ function buildCircuit() {
   const { circuit } = program;
   $('circuit').hidden = !circuit;
   $('no-circuit').hidden = Boolean(circuit);
-  $('scope-empty').textContent = circuit ? 'Run the program to see the signals.' : 'This project has no circuit to measure.';
-  $('scope-empty').hidden = false;
-  for (const id of ['scope-screen', 'scope-side']) $(id).hidden = !circuit;
+  $('scope').hidden = !circuit;
+  $('scope-empty').hidden = Boolean(circuit);
   controls.open(circuit, program.clockHz);
   heat.clear();
   $('temperature').hidden = !circuit?.heat;
+  $('no-tables').hidden = Boolean(circuit?.heat || program.copper);
   $('heat').replaceChildren(...(circuit?.heat ?? []).map(({ ref, name, note }) => make('tr', { className: 'part-heat', title: note, 'data-ref': ref, 'data-command': 'select.part', 'data-args': JSON.stringify({ part: ref }) },
     make('th', { scope: 'row', textContent: name }), make('td', { className: 'degrees number', textContent: '–' }), make('td', { className: 'watts number', textContent: '–' }))));
   if (circuit) instruments.open(circuit);
   copper.open(program.copper);
   probe.open();
-  boardHeat.open(program);
-  results.open(program);
 }
 
 function choose(next) {
   worker.postMessage({ type: 'pause', id: ++runId });
   presses.held = null;
   selection.nothing();
-  results.choose('none'); // the colours of the project before go away with it
+  results.open(); // the colours of the project before go away with it
   program = next;
   useBoard(program);
   openPresses(); // the board may be the same one, with another circuit
@@ -643,9 +614,14 @@ export const bench = {
   get chip() { return chipName(); },
   get contents() { return contents; },
   get speed() { return $('speed').value; },
-  look: (name) => look(scene, name),
+  look: (name) => (name === 'fit' ? scene.fit() : scene.view(name)),
   turnOver: () => scene.turnOver(),
-  redrawScope: () => instruments.waves && instruments.draw(),
+  /** A panel came to the front: what is hidden is not kept up to date */
+  redraw: () => {
+    if (!program.circuit) return;
+    instruments.draw();
+    results.update();
+  },
   /** For pageState() */
   get about() { return { serial: $('serial').textContent, seconds, pace: pace.times, supplyVolts, error: state === 'error' ? $('program-error').textContent : undefined, messages: messages.list }; },
 };
@@ -677,4 +653,4 @@ export function apply(settings) {
 }
 
 // The tests drive the board through this.
-window.labwiredViewer = { get board() { return board; }, scene };
+window.labwiredViewer = { get board() { return board; }, scene, bench };

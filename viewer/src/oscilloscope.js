@@ -54,15 +54,15 @@ export class Oscilloscope {
   cursors = null; // [part of the screen, part of the screen]
   active = 0; // the channel of the cursors
 
-  /** where: from scopeElements(), or only { scope: canvas, channels, freeze, time, more } */
+  /** where: from scopeElements() */
   constructor(where) {
     this.where = where;
     where.time.replaceChildren(make('span', { textContent: 'Time/div' }), make('select', { 'aria-label': 'Time per division', onchange: (e) => { this.per = TIMES[e.target.selectedIndex]; this.#keep(); this.draw(); } }, ...TIMES.map((t) => option(t, timeText(t, 0), t === this.per))));
     where.freeze.onclick = () => this.freeze(!this.#frozen);
-    if (where.status) where.more.onclick = () => this.addTrace(); // a page with only the few elements has its own button
-    if (where.cursors) where.cursors.onclick = () => this.#setCursors(this.cursors ? null : [0.25, 0.5]);
-    if (where.csv) where.csv.onclick = () => this.#save('csv');
-    if (where.picture) where.picture.onclick = () => this.#save('png');
+    where.more.onclick = () => this.addTrace();
+    where.cursors.onclick = () => this.#setCursors(this.cursors ? null : [0.25, 0.5]);
+    where.csv.onclick = () => this.#save('csv');
+    where.picture.onclick = () => this.#save('png');
     const { scope } = where;
     const part = (e) => Math.min(1, Math.max(0, e.offsetX / scope.clientWidth));
     scope.addEventListener('pointerdown', (e) => {
@@ -155,7 +155,7 @@ export class Oscilloscope {
         make('div', { className: 'channel-scale' }, against, per, trace.offset),
         make('dl', { className: 'channel-values' }, make('div', { title: 'Scale' }, make('dt', { textContent: 'Scale' }), trace.said), ...VALUES.map(([key, text, title]) => make('div', { title }, make('dt', { textContent: text }), trace.values[key]))));
     }));
-    if (this.where.more) this.where.more.disabled = this.traces.length >= CHANNELS.length;
+    this.where.more.disabled = this.traces.length >= CHANNELS.length;
     this.#showTrigger();
     this.draw();
   }
@@ -170,7 +170,6 @@ export class Oscilloscope {
 
   #showTrigger() {
     const { trigger } = this.where;
-    if (!trigger) return;
     const set = (more) => { Object.assign(this.trigger, more); this.#showTrigger(); this.draw(); };
     const { channel, slope, level } = this.trigger;
     this.levelInput = make('input', { type: 'number', step: 'any', className: 'scope-level', value: level ?? '', 'aria-label': 'Trigger level', title: 'Trigger level; empty: halfway up', disabled: channel === -1, onchange: (e) => { this.trigger.level = Number.isFinite(e.target.valueAsNumber) ? e.target.valueAsNumber : null; this.draw(); } });
@@ -181,8 +180,8 @@ export class Oscilloscope {
 
   #setCursors(cursors) {
     this.cursors = cursors;
-    this.where.cursors?.setAttribute('aria-pressed', Boolean(cursors));
-    if (this.where.cursorText) this.where.cursorText.hidden = !cursors;
+    this.where.cursors.setAttribute('aria-pressed', Boolean(cursors));
+    this.where.cursorText.hidden = !cursors;
     this.draw();
   }
 
@@ -244,8 +243,8 @@ export class Oscilloscope {
       for (const [key] of VALUES) trace.values[key].textContent = valueText(key, seen?.seen, trace.unit);
     });
     if (this.levelInput) this.levelInput.placeholder = view?.level == null ? 'auto' : Number(view.level.toFixed(5)) && Number(view.level.toPrecision(3));
-    if (status) status.textContent = !view ? 'Run the program' : this.#frozen ? 'Frozen' : view.at !== null ? 'Triggered' : this.trigger.channel === -1 ? 'Free running' : 'No trigger';
-    if (cursorText) cursorText.replaceChildren(...this.#cursorValues().map(([name, value]) => make('span', {}, make('i', { textContent: name }), ` ${value}`)));
+    status.textContent = !view ? 'Run the program' : this.#frozen ? 'Frozen' : view.at !== null ? 'Triggered' : this.trigger.channel === -1 ? 'Free running' : 'No trigger';
+    cursorText.replaceChildren(...this.#cursorValues().map(([name, value]) => make('span', {}, make('i', { textContent: name }), ` ${value}`)));
   }
 
   /** What the cursors say: [[name, text]] */
