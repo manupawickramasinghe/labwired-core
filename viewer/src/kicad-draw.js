@@ -69,13 +69,12 @@ const rgbIn = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
 
 /**
  * The same with the copper coloured by its current, or by the voltage lost. lines: 7 numbers each, from copper.worker.js:
- * 0 for the front or 1 for the back, x1, y1, x2, y2 in the file's own place, width, and the value. full: see colouring().
- * A range with faint: 0 to 1 only tints the copper, for arrows on top
+ * 0 for the front or 1 for the back, x1, y1, x2, y2 in the file's own place, width, and the value. full: see colouring()
  */
 export function drawCopper(g, shape, side, scale, lines, full) {
   drawSide(g, shape, side, scale, QUIET);
   const wanted = side === 'front' ? 0 : 1;
-  const { low, high, colour, faint = 1 } = colouring(full);
+  const { low, high, colour } = colouring(full);
   const byColour = Array.from({ length: STEPS }, () => []);
   for (let i = 0; i < lines.length; i += 7) {
     const step = Math.min(STEPS - 1, Math.floor(((lines[i + 6] - low) / (high - low)) * STEPS));
@@ -83,9 +82,8 @@ export function drawCopper(g, shape, side, scale, lines, full) {
   }
   g.save();
   g.translate(-shape.middle[0], -shape.middle[1]);
-  const grey = rgbIn(QUIET.copper);
   byColour.forEach((own, step) => {
-    g.strokeStyle = `rgb(${colour(low + ((step + 0.5) / STEPS) * (high - low)).map((v, k) => Math.round(grey[k] + faint * (v - grey[k]))).join(' ')})`;
+    g.strokeStyle = `rgb(${colour(low + ((step + 0.5) / STEPS) * (high - low)).join(' ')})`;
     for (const i of own) {
       const [, x1, y1, x2, y2, width] = lines.subarray(i, i + 6);
       const cell = Math.abs(Math.hypot(x2 - x1, y2 - y1) - width) < 1e-4; // of a filled area, and not a track
@@ -160,7 +158,7 @@ export function drawHeat(g, shape, side, scale, map, full) {
   g.fillStyle = QUIET.drill;
   for (const { x, y, w: dw, h: dh, angle } of shape.drills) hole(g, x, y, dw, dh, angle);
 
-  const size = large * 0.017;
+  const size = large * 0.021;
   g.font = `600 ${size}px "IBM Plex Sans", system-ui, sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -168,8 +166,8 @@ export function drawHeat(g, shape, side, scale, map, full) {
   const labels = []; // where they are, so that none lies on another
   for (const { level, lines: own } of lines) {
     const ink = inkOn(rgbOf(full, level));
-    g.lineWidth = large * 0.0014;
-    g.strokeStyle = `${ink}b3`;
+    g.lineWidth = large * 0.0017;
+    g.strokeStyle = `${ink}cc`;
     const placed = own.map((line) => line.map(([x, y]) => [(x - 0.5) * w, (y - 0.5) * h]));
     g.beginPath();
     for (const line of placed) line.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));

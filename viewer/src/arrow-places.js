@@ -25,6 +25,9 @@ function chains(tracks) {
   return found;
 }
 
+/** An area, and not a track: the short line in each square of it */
+const isSquare = (width, length) => Math.abs(width - AREA_WIDTH) < SAME && Math.abs(length - AREA_LENGTH) < 2 * SAME;
+
 /**
  * full: the density of the strongest. gap: mm between arrows. most: how many arrows there may be
  * -> [{ back, density, strength: 0 to 1, count: how many arrows, width, line: [{ from, to, start, length }], length }] for a track, and with `at` and `turn` for a place in an area
@@ -36,7 +39,7 @@ export function piecesOf(arrows, full, gap, most) {
     all.push({ back: Boolean(back), from: [x1, y1], to: [x2, y2], width, density, length: Math.hypot(x2 - x1, y2 - y1) });
   }
   const only = all.every((p) => Math.abs(p.width - AREA_WIDTH) < SAME); // the whole board, as for heat
-  const isArea = (p) => Math.abs(p.width - AREA_WIDTH) < SAME && (only || Math.abs(p.length - AREA_LENGTH) < 2 * SAME);
+  const isArea = (p) => only || isSquare(p.width, p.length);
   const strength = (density) => Math.min(1, density / full);
   const lines = chains(all.filter((p) => !isArea(p))).map((parts) => {
     let length = 0;
@@ -53,7 +56,7 @@ export function piecesOf(arrows, full, gap, most) {
     return { back, density, strength: strength(density), square, at, turn: Math.atan2(to[1] - from[1], to[0] - from[0]), count: 1 };
   });
   const room = most - lines.reduce((sum, l) => sum + l.count, 0);
-  let every = Math.max(1, Math.round(gap / BLOCK));
+  let every = Math.max(1, Math.round((gap * (only ? 1.4 : 1)) / BLOCK)); // fewer and larger ones if the whole board is full of them
   const thinned = () => areas.filter(({ square }) => square.every((v) => ((v % every) + every) % every === 0));
   while (every < 50 && thinned().length > room) every += 1;
   return [...lines, ...thinned().map((a) => ({ ...a, step: every * BLOCK }))].filter((p) => p.count);
@@ -71,7 +74,7 @@ export function arrowPlaces(pieces, gap, shift = 0, slowest = 0.15) {
     if (piece.at) {
       const phase = share(0.5 + moved * (0.85 + 0.3 * share(n * 0.618034))); // not all at once
       const by = (phase - 0.5) * piece.step * 0.8;
-      return [{ back, at: [piece.at[0] + by * Math.cos(piece.turn), piece.at[1] + by * Math.sin(piece.turn)], turn: piece.turn, size: piece.step * size * Math.sin(Math.PI * phase) ** 0.5 }];
+      return [{ back, at: [piece.at[0] + by * Math.cos(piece.turn), piece.at[1] + by * Math.sin(piece.turn)], turn: piece.turn, size: piece.step * 1.1 * size * Math.sin(Math.PI * phase) ** 0.5 }];
     }
     const { line, length, width } = piece;
     const step = length / count;
@@ -79,7 +82,7 @@ export function arrowPlaces(pieces, gap, shift = 0, slowest = 0.15) {
       const along = ((i + share(0.5 + moved)) % count) * step;
       const { from, to, start, length: long } = line.findLast((part) => part.start <= along);
       const t = (along - start) / (long || 1);
-      return { back, at: [0, 1].map((k) => from[k] + t * (to[k] - from[k])), turn: Math.atan2(to[1] - from[1], to[0] - from[0]), size: Math.min(gap, step * 1.4) * Math.min(size, Math.max(0.55, (width * 1.7) / gap)) };
+      return { back, at: [0, 1].map((k) => from[k] + t * (to[k] - from[k])), turn: Math.atan2(to[1] - from[1], to[0] - from[0]), size: Math.min(gap, step * 1.4) * Math.min(size, Math.max(0.75, (width * 1.7) / gap)) };
     });
   });
 }

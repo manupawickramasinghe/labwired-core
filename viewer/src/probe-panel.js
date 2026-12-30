@@ -1,5 +1,10 @@
 // The probe: two leads that the visitor puts on the 3D board, and what a multimeter would show there.
+//
+//   const probe = new ProbePanel({ ...probeElements(container), toggle, label, view }, bench);
+//   toggle: the button that switches it on, label: an element over the 3D view for the text at the pointer, view: the canvas
 import { pinPosition } from './board.js';
+import { showReading } from './instruments.js';
+import { iconButton, make } from './make.js';
 import { reading, withUnit } from './waves.js';
 
 const PIN_REACH = 1.3; // mm around the middle of a header pin
@@ -16,6 +21,26 @@ const what = (place) => {
   return place.kind === 'track' ? `Track, ${place.width.toFixed(2)} mm wide` : KINDS[place.kind];
 };
 
+/** The list of what the probe shows, for a container of any width */
+export function probeElements(container) {
+  const [leads, note] = [make('dl', { className: 'probe-leads' }), make('p', { className: 'hint', role: 'status' })];
+  const readings = Object.fromEntries([['dc', 'DC'], ['ac', 'AC, RMS'], ['pp', 'Peak to peak'], ['amps', 'Current, RMS'], ['density', 'Density']].map(([key, name]) => [key, { name, output: make('output', { className: 'meter-value', textContent: '–', 'aria-label': `Probe, ${name}` }) }]));
+  const where = {
+    box: container, leads, note, readings,
+    black: make('button', { type: 'button', textContent: 'Place the black lead', title: 'Or hold Shift and click', 'aria-pressed': false }),
+    keep: iconButton('add', 'Add to the instruments', { text: 'Add to the instruments' }),
+    clear: iconButton('clear', 'Remove the leads', { text: 'Remove' }),
+  };
+  container.classList.add('probe-box');
+  container.dataset.region = 'probe';
+  container.append(
+    make('p', { className: 'hint', textContent: 'Click a pad, a track or an area. Shift and click puts the black lead there.' }), leads,
+    make('dl', { className: 'probe-values' }, ...Object.values(readings).map(({ name, output }) => make('div', {}, make('dt', { textContent: name }), make('dd', {}, output)))),
+    note, make('div', { className: 'probe-buttons' }, where.black, where.keep, where.clear),
+  );
+  return where;
+}
+
 export class ProbePanel {
   #next = 'red';
   #leads = {}; // colour -> { place, wave: name, null for ground, undefined if it has none, why }
@@ -27,7 +52,7 @@ export class ProbePanel {
   on = false;
 
   /**
-   * where: elements { toggle, box, leads, volts, current, note, black, clear, keep, label, view }
+   * where: from probeElements() with { toggle, label, view }, or elements { toggle, box, leads, volts, current, note, black, clear, keep, label, view }
    * bench: { copper: CopperPanel, scene: () => BoardScene or null while a board loads, model(), program(), waves(), keep(red, black) }
    */
   constructor(where, bench) {
@@ -176,8 +201,16 @@ export class ProbePanel {
     this.draw();
   }
 
+  /** The leads and what they read, as plain JSON: V, A and A/mm² */
+  state() {
+    const { red, black } = this.#leads;
+    const place = (lead) => lead && { net: lead.place.net, at: what(lead.place) };
+    const volts = (mode) => (red ? this.#volts(red.wave, black ? black.wave : null, mode) : null);
+    return { on: this.on, red: place(red) ?? null, black: place(black) ?? null, dc: volts('dc'), ac: volts('ac'), peakToPeak: volts('pp'), amps: this.#current?.amps ?? null, density: this.#current?.density ?? null, note: this.#missed || red?.why || this.#current?.why || '' };
+  }
+
   draw() {
-    const { leads, volts, current, note, clear, keep } = this.where;
+    const { leads, volts, current, readings, note, clear, keep } = this.where;
     const { red, black } = this.#leads;
     leads.replaceChildren(...Object.entries(NAMES).flatMap(([colour, name]) => {
       const lead = this.#leads[colour];
@@ -186,13 +219,19 @@ export class ProbePanel {
     }));
     const against = black ? black.wave : null;
     const read = (mode) => withUnit(red ? this.#volts(red.wave, against, mode) : null, 'V');
-    volts.textContent = `${read('dc')} DC, ${read('ac')} AC, ${read('pp')} peak to peak`;
     const amps = this.#current;
     const through = { pad: () => `into ${red.place.ref} pad ${amps.pads?.join(' and ') ?? red.place.number}`, track: () => 'through this track', area: () => '' }[red?.place.kind];
-    current.textContent = amps?.why ?? [amps?.amps === undefined ? '' : `${withUnit(amps.amps, 'A')} RMS ${through?.() ?? ''}`, amps?.density === undefined ? '' : `${amps.density.toPrecision(2)} A/mm²`].filter(Boolean).join(', ');
+    if (readings) {
+      for (const mode of ['dc', 'ac', 'pp']) showReading(readings[mode].output, read(mode));
+      showReading(readings.amps.output, withUnit(amps?.amps ?? null, 'A'));
+      showReading(readings.density.output, amps?.density === undefined ? '–' : `${amps.density.toPrecision(2)} A/mm²`);
+    } else {
+      volts.textContent = `${read('dc')} DC, ${read('ac')} AC, ${read('pp')} peak to peak`;
+      current.textContent = amps?.why ?? [amps?.amps === undefined ? '' : `${withUnit(amps.amps, 'A')} RMS ${through?.() ?? ''}`, amps?.density === undefined ? '' : `${amps.density.toPrecision(2)} A/mm²`].filter(Boolean).join(', ');
+    }
     note.textContent = this.#missed || (red?.why ?? black?.why
       ?? (red && black && red.place.net === black.place.net && red.place.kind !== 'pin' ? 'Both leads are on the same net. It counts as one point here; the Copper list says what is lost in it.'
-        : red && !this.bench.waves()?.samples.length ? 'Run the program to measure.' : ''));
+        : red && !this.bench.waves()?.samples.length ? 'Run the program to measure.' : (readings && amps?.why) || ''));
     clear.disabled = !red && !black;
     keep.disabled = !red?.wave || (black && black.wave === undefined);
   }

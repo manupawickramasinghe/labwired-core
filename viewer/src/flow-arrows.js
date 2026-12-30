@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { arrowPlaces, piecesOf } from './arrow-places.js';
 
 const MOST = 2400;
-const GAPS = 42; // arrows along the longer side of the board
+const GAPS = 32; // arrows along the longer side of the board
 const SECONDS = 0.9; // to the next arrow's place, for the strongest current
 const SLOWEST = 0.15; // of that speed, so that a small current still shows its way
 const ABOVE = 0.00008; // m over the board
@@ -16,8 +16,8 @@ export class FlowArrows {
 
   constructor() {
     // a slim arrow head with a tail, 1 long and 1 wide, that points along x
-    const shape = new THREE.Shape([[0.5, 0], [0.02, 0.5], [0.1, 0.13], [-0.5, 0.05], [-0.5, -0.05], [0.1, -0.13], [0.02, -0.5]].map(([x, y]) => new THREE.Vector2(x, y)));
-    const material = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, toneMapped: false });
+    const shape = new THREE.Shape([[0.5, 0], [-0.06, 0.5], [0.04, 0.12], [-0.5, 0.08], [-0.5, -0.08], [0.04, -0.12], [-0.06, -0.5]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const material = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, toneMapped: false, transparent: true, opacity: 0.88 });
     this.mesh = new THREE.InstancedMesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), material, MOST);
     this.mesh.frustumCulled = false; // it is as large as the board, and its own box is that of one arrow
     this.mesh.visible = false;
@@ -56,7 +56,7 @@ export class FlowArrows {
     for (const { back, at: [x, y], turn: angle, size: s } of arrowPlaces(this.#pieces, gap, this.#shift, SLOWEST)) {
       if (count === MOST) break;
       at.set((x - mx) * M, back ? -ABOVE : thickness * M + ABOVE, (y - my) * M);
-      this.mesh.setMatrixAt(count++, matrix.compose(at, turn.setFromAxisAngle(up, -angle), size.set(s * M, 1, s * 0.62 * M)));
+      this.mesh.setMatrixAt(count++, matrix.compose(at, turn.setFromAxisAngle(up, -angle), size.set(s * M, 1, s * 0.56 * M)));
     }
     this.mesh.count = count;
     this.mesh.instanceMatrix.needsUpdate = true;

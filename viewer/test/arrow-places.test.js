@@ -33,12 +33,12 @@ test('two tracks that meet with other currents stay two, and one too short for a
 });
 
 test('on an area one arrow stands in the middle of each square and points with the current', () => {
-  const pieces = piecesOf(area([0, -1]), 5, 1.5, 1000);
+  const pieces = piecesOf(area([0, -1]), 5, 1, 1000);
   assert.equal(pieces.length, 200);
   for (const { at, turn, size } of arrowPlaces(pieces, 1.5)) {
     for (const v of at) near((v / 1.5) % 1, 0.5, 1e-6);
     near(turn, -Math.PI / 2, 1e-9);
-    assert.ok(size > 0.7 && size < 1.5);
+    assert.ok(size > 0.7 && size < 1.6);
   }
   for (const { at: [x, y] } of arrowPlaces(pieces, 1.5, 3.3)) assert.ok(x > 0 && x < 30 && y > -0.6 && y < 15.6, `${x}, ${y} stays near its place`);
 });

@@ -4,7 +4,7 @@
 //   const legend = new Legend(container, { changed({ low, high, stepped }) {} });  // low and high are null for an automatic range
 //   legend.show(range, { name, above, below });  legend.mark(value, text);  legend.hide();
 //   legend.extra.replaceChildren(...)            // more settings that belong to this result, such as the air
-import { make } from './make.js';
+import { iconButton, make } from './make.js';
 import { cssOf, placeIn } from './result-range.js';
 
 /** The bar as a CSS picture, from the low end up */
@@ -38,7 +38,7 @@ export class Legend {
       make('label', { className: 'field' }, make('span', { textContent: 'Highest' }), this.high),
       make('label', { className: 'field' }, make('span', { textContent: 'Lowest' }), this.low),
       make('label', { className: 'field' }, make('span', { textContent: 'Colours' }), this.stepped), this.extra);
-    this.more = make('button', { type: 'button', className: 'legend-more', textContent: 'Range', title: 'Range and colours of the legend', 'aria-expanded': false, onclick: () => this.#open(this.settings.hidden) });
+    this.more = iconButton('settings', 'Range and colours of the legend', { className: 'legend-more', text: 'Range', 'aria-expanded': false, onclick: () => this.#open(this.settings.hidden) });
     this.box = make('section', { className: 'legend', data: { region: 'legend' }, 'aria-label': 'Legend', hidden: true },
       this.unit, make('div', { className: 'legend-scale' }, this.bar, this.ticks, this.pointer), this.more, this.settings);
     this.box.addEventListener('keydown', (e) => {

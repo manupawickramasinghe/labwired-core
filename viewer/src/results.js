@@ -21,8 +21,8 @@ import { valueAt } from './contours.js';
 import { Flags } from './flags.js';
 import { degreesText, heatOf, powerText } from './heat.js';
 import { Legend } from './legend.js';
-import { make } from './make.js';
-import { prefixFor, rangeOf, rgbOf, steadyRange } from './result-range.js';
+import { iconButton, make } from './make.js';
+import { rangeOf, rgbOf, steadyRange } from './result-range.js';
 import { currentOn, highestOf, mapExtremes } from './result-values.js';
 
 const M = 0.001;
@@ -35,27 +35,27 @@ const DROPS = 'Where alternating current flows, this is the moment when it is st
 
 const RESULTS = {
   temperature: {
-    title: 'Temperature of the parts', unit: '°C', scale: 'warm', least: WARMER, icon: 'temperature', hint: 'Colours each part by the temperature at which it settles',
+    title: 'Temperature of the parts', unit: '°C', scale: 'warm', least: WARMER, hint: 'Colours each part by the temperature at which it settles',
     about: 'Each part: its simulated power times the degrees per watt from its datasheet, after a long time at this power. The parts do not warm each other here. Grey: not worked out, because no datasheet figure or no simulated power is known. Nobody has measured this board, and in a closed box the air is warmer than the room.',
   },
   'parts-heat': {
-    title: 'Heat of the parts', unit: 'W', scale: 'amount', icon: 'power', hint: 'Colours each part by the power that it turns into heat',
+    title: 'Heat of the parts', unit: 'W', scale: 'amount', hint: 'Colours each part by the power that it turns into heat',
     about: 'The power that each part turns into heat, averaged, from its simulated voltage and current. Grey: not worked out.',
   },
   'heat-flow': {
-    title: 'Temperature and heat flow', unit: '°C', scale: 'warm', least: WARMER, icon: 'heat-flow', hint: 'Colours the board by its temperature, with arrows that show where the heat goes',
-    about: 'The board after a long time, as one layer of cells: heat spreads through its copper and glass fibre and leaves to the air from both sides. The power of each part goes into the board under it. Without a case, a heat sink, or parts that give their heat to the air themselves, which would make the board cooler. Arrows: which way the heat goes, larger where it is more.',
+    title: 'Temperature and heat flow', unit: '°C', scale: 'warm', least: WARMER, hint: 'Colours the board by its temperature, with arrows that show where the heat goes',
+    about: 'The board after a long time, as one layer of cells: heat spreads through its copper and glass fibre and leaves to the air from both sides. The power of each part goes into the board under it. Without a case, a heat sink, or parts that give their heat to the air themselves, which would make the board cooler: the temperature of a part from its datasheet is therefore often lower than that of the board here. Arrows: which way the heat goes, larger where it is more.',
   },
   'current-density': {
-    title: 'Current density', unit: 'A/mm²', scale: 'amount', icon: 'density', hint: 'Colours the copper by how much current its cross-section carries',
+    title: 'Current density', unit: 'A/mm²', scale: 'amount', hint: 'Colours the copper by how much current its cross-section carries',
     about: 'The current through each mm² of the copper\'s cross-section, RMS over the last period, for steady current in copper at 20 °C. Grey copper carries next to none, or a current that the simulator does not show. The inner layers cannot be seen here.',
   },
   'current-flow': {
-    title: 'Current flow', unit: 'A/mm²', scale: 'amount', icon: 'current-flow', hint: 'Arrows along the copper, from plus to minus',
-    about: `Arrows go from plus to minus: larger, brighter and faster where the current is denser. ${DROPS} The highest value can therefore differ from that of the current density, which is an average.`,
+    title: 'Current flow', unit: 'A/mm²', scale: 'amount', hint: 'Arrows along the copper, from plus to minus',
+    about: `Colours: the current density, RMS over the last period. Arrows go from plus to minus, larger and faster where the current is denser. ${DROPS}`,
   },
   'voltage-drop': {
-    title: 'Voltage drop', unit: 'V', scale: 'amount', icon: 'voltage-drop', hint: 'Colours the copper by the voltage that is lost on the way',
+    title: 'Voltage drop', unit: 'V', scale: 'amount', hint: 'Colours the copper by the voltage that is lost on the way',
     about: `The voltage lost in the copper since the highest place of the same net, at 20 °C. ${DROPS} Solder is left out.`,
   },
 };
@@ -81,7 +81,7 @@ export class Results {
     this.sub = make('span');
     this.note = make('span');
     this.about = make('p', { className: 'result-about', hidden: true });
-    this.info = make('button', { type: 'button', className: 'result-info', textContent: 'i', 'aria-label': 'About this result', title: 'About this result', 'aria-expanded': false, onclick: () => this.#explain(this.about.hidden) });
+    this.info = iconButton('info', 'About this result', { className: 'result-info', 'aria-expanded': false, onclick: () => this.#explain(this.about.hidden) });
     this.box = make('section', { className: 'result-title', data: { region: 'result' }, 'aria-label': 'Result', hidden: true },
       make('div', { className: 'result-name' }, this.title, this.info), this.sub, this.note, this.about);
     this.box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !this.about.hidden) { e.stopPropagation(); this.#explain(false); } });
@@ -185,7 +185,7 @@ export class Results {
 
   commands() {
     return RESULT_NAMES.map((name) => ({
-      id: `result.${name}`, title: RESULTS[name]?.title ?? 'No result', group: 'Results', icon: RESULTS[name]?.icon ?? 'none',
+      id: `result.${name}`, title: RESULTS[name]?.title ?? 'No result', group: 'Results', icon: name,
       hint: RESULTS[name]?.hint ?? 'Shows the board as it looks', run: () => this.show(name), enabled: () => this.available(name), checked: () => this.name === name,
     }));
   }
@@ -228,7 +228,7 @@ export class Results {
     });
     if (!parts.length) return void this.#paint('parts', {});
     const [first, ...others] = parts.toSorted((a, b) => b.value - a.value);
-    const flag = ({ ref, value, text }) => ({ value, text, at: { part: ref }, where: ref, spot: spotOf(scene, ref) });
+    const flag = ({ ref, value, text }) => ({ value, text: () => text, at: { part: ref }, where: ref, spot: spotOf(scene, ref) });
     const dark = (circuit.heat ?? []).length - parts.length;
     this.#set({
       draw: () => {
@@ -252,7 +252,7 @@ export class Results {
     const text = (v) => `${v.toFixed(1)} °C`;
     const flag = ({ value, at: [x, y] }, part) => {
       const mm = [(x - 0.5) * width, (y - 0.5) * height];
-      return { value, text: text(value), at: { ...(part ? { part } : {}), mm: rounded(mm) }, where: part ?? '', spot: [mm[0] * M, thickness * M, mm[1] * M] };
+      return { value, text: () => text(value), at: { ...(part ? { part } : {}), mm: rounded(mm) }, where: part ?? '', spot: [mm[0] * M, thickness * M, mm[1] * M] };
     };
     const { watts } = found;
     this.#set({
@@ -270,33 +270,31 @@ export class Results {
     });
   }
 
-  #copper({ lines, arrows, most: densest }) {
-    const flow = this.name === 'current-flow';
-    const values = flow ? arrows : lines;
-    const highest = highestOf(values);
-    const { unit } = RESULTS[this.name];
-    const most = flow ? highest?.value ?? 0 : densest;
-    const { by, unit: shown } = prefixFor(most, unit);
-    const text = (v) => `${v * by >= 100 ? (v * by).toFixed(0) : Number((v * by).toPrecision(3))} ${shown}`;
+  #copper({ lines, arrows, most }) {
+    const [flow, lost] = [this.name === 'current-flow', this.name === 'voltage-drop'];
+    const highest = highestOf(lines);
+    const text = (v) => { // in the unit of the legend
+      const { by, unit } = this.#shown.range;
+      return `${v * by >= 100 ? (v * by).toFixed(0) : Number((v * by).toPrecision(3))} ${unit}`;
+    };
     const { thickness, middle } = this.#board;
-    const lost = this.name === 'voltage-drop';
     const flag = highest && most > 0 && {
-      value: highest.value, text: text(highest.value), at: { mm: rounded(highest.at.map((v, k) => v - middle[k])), side: highest.back ? 'back' : 'front' }, where: '',
+      value: highest.value, text: () => text(highest.value), at: { mm: rounded(highest.at.map((v, k) => v - middle[k])), side: highest.back ? 'back' : 'front' }, where: '',
       spot: [(highest.at[0] - middle[0]) * M, highest.back ? 0 : thickness * M, (highest.at[1] - middle[1]) * M],
     };
     this.#set({
       draw: () => {
         const range = this.#range(0, most);
-        this.#paint('copper', flow ? new Float32Array() : lines, range);
-        if (flow) this.bench.scene()?.showFlow(arrows, { full: Math.max(most, 1e-12), colour: ({ density }) => rgbOf(range, density) }, middle);
+        this.#paint('copper', lines, range);
+        if (flow) this.bench.scene()?.showFlow(arrows, { full: highestOf(arrows)?.value ?? 1 }, middle);
         return range;
       },
       highest: flag || null,
       lowest: null, // most copper carries nothing, and each net loses nothing where it begins
-      sub: this.name === 'current-density' ? 'RMS over the last period' : lost ? 'From the start of each net' : 'From plus to minus',
+      sub: lost ? 'From the start of each net' : `RMS over the last period${flow ? ', arrows from plus to minus' : ''}`,
       note: ['Estimate', !(most > 0) && 'no known current'].filter(Boolean).join(' · '),
       read: ({ at, back }) => {
-        const value = currentOn(values, [at[0] + middle[0], at[1] + middle[1]], back);
+        const value = currentOn(lines, [at[0] + middle[0], at[1] + middle[1]], back);
         return value === null ? null : { value, text: text(value) };
       },
     });
@@ -345,7 +343,7 @@ export class Results {
 
   #flag() {
     const { highest, lowest } = this.#shown;
-    this.flags.show([highest && { kind: 'high', ...highest }, lowest && { kind: 'low', ...lowest }].filter(Boolean));
+    this.flags.show([['high', highest], ['low', lowest]].filter(([, flag]) => flag).map(([kind, flag]) => ({ ...flag, kind, text: flag.text() })));
     this.place();
   }
 

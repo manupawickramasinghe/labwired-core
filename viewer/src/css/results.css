@@ -1,0 +1,149 @@
+/* The results on the board, and the instruments: see results.js, legend.js, flags.js, oscilloscope.js, instruments.js, probe-panel.js. */
+
+/* ---- the frame around a result: all of it lies on the viewport, which must have a position of its own ---- */
+.result-title, .legend, .result-tip, .flag {
+  position: absolute; z-index: 2; box-sizing: border-box; font: var(--size-s)/1.4 var(--font); color: var(--text-1);
+  background: color-mix(in srgb, var(--surface-1) 90%, transparent); border: 1px solid var(--rule); border-radius: var(--radius);
+}
+:is(.result-title, .legend, .result-tip, .flag, .scope, .meter, .probe-box, .copper-list)[hidden],
+:is(.legend, .result-title, .scope, .meter, .probe-box, .copper-list) [hidden] { display: none; }
+
+.result-title { left: var(--gap-3); top: var(--gap-3); max-width: min(340px, calc(100% - 120px)); padding: var(--gap-2) var(--gap-3); display: grid; color: var(--text-2); }
+.result-name { display: flex; align-items: center; gap: var(--gap-1); font-size: var(--size-l); color: var(--text-1); }
+.result-name b { font-weight: 600; }
+.result-about { margin: var(--gap-2) 0 0; padding-top: var(--gap-2); border-top: 1px solid var(--rule); max-height: 40vh; overflow: auto; }
+
+.legend { right: var(--gap-3); top: 50%; transform: translateY(-50%); height: min(380px, calc(100% - 2 * var(--gap-3))); padding: var(--gap-2) var(--gap-2) var(--gap-1) var(--gap-3); display: flex; flex-direction: column; min-width: 78px; }
+.legend-unit { font-weight: 600; }
+.legend-scale { position: relative; flex: 1; min-height: 60px; margin: var(--gap-3) 0; }
+.legend-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 14px; }
+.legend-ticks { margin-left: 14px; height: 100%; position: relative; font: var(--size-xs)/1 var(--mono); font-variant-numeric: tabular-nums; min-width: 6ch; }
+.legend-ticks span { position: absolute; left: 0; transform: translateY(50%); padding-left: 10px; white-space: nowrap; }
+.legend-ticks span::before { content: ''; position: absolute; left: 0; top: 50%; width: 6px; border-top: 1px solid var(--text-2); }
+.legend-mark {
+  position: absolute; right: calc(100% + 7px); transform: translateY(50%); padding: 2px 6px; white-space: nowrap; border-radius: var(--radius);
+  background: var(--text-1); color: var(--surface-1); font: 600 var(--size-xs)/1.3 var(--mono);
+}
+.legend-mark::after { content: ''; position: absolute; left: 100%; top: calc(50% - 1px); width: 21px; border-top: 2px solid var(--text-1); }
+.legend-more { margin-left: calc(-1 * var(--gap-1)); }
+.legend-settings {
+  position: absolute; right: calc(100% + var(--gap-2)); bottom: -1px; width: 216px; display: grid; gap: var(--gap-2); padding: var(--gap-3);
+  background: var(--surface-2); border: 1px solid var(--rule); border-radius: var(--radius); box-shadow: var(--lift); z-index: 3;
+}
+.legend-extra { display: grid; gap: var(--gap-2); border-top: 1px solid var(--rule); padding-top: var(--gap-2); }
+.legend-extra:empty { display: none; }
+
+.result-tip { left: 0; top: 0; padding: 2px 7px; pointer-events: none; white-space: pre; font: 600 var(--size-s)/1.4 var(--mono); z-index: 4; }
+
+.flags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.flag-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.flag-lines line { stroke: var(--text-1); stroke-width: 1.25; }
+.flag-lines circle { fill: var(--surface-1); stroke: var(--text-1); stroke-width: 1.5; }
+.flag { left: 0; top: 0; padding: 2px 7px; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.flag i { font-style: normal; font-size: var(--size-xs); color: var(--text-2); }
+.flag b { font: 600 var(--size-s)/1.5 var(--mono); }
+.flag span { color: var(--text-2); }
+
+/* ---- fields and buttons ---- */
+:is(.legend, .scope, .meter, .meter-tools, .probe-box) :is(input[type=number], select, button) {
+  height: var(--control); box-sizing: border-box; min-width: 0; margin: 0; padding: 0 var(--gap-2); color: var(--text-1); background: var(--surface-3);
+  border: 1px solid var(--rule); border-radius: var(--radius); font: var(--size-s) var(--font);
+}
+:is(.legend, .scope, .meter, .probe-box) :is(input[type=number]) { font-family: var(--mono); width: 100%; }
+:is(.legend, .scope, .meter, .probe-box) :is(input, select, button):disabled { color: var(--text-3); background: none; }
+:is(.legend, .scope, .meter, .probe-box) select { text-overflow: ellipsis; }
+:is(.legend, .result-title, .scope, .meter, .meter-tools, .probe-box) .icon-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 var(--gap-2); cursor: pointer; }
+:is(.legend, .result-title, .scope, .meter, .meter-tools, .probe-box) .icon-button svg { flex: none; }
+:is(.legend, .result-title, .meter, .channel) .icon-button { background: none; border-color: transparent; color: var(--text-2); }
+:is(.result-title, .meter, .channel) .icon-button { height: var(--control); width: var(--control); padding: 0; }
+.result-title .icon-button { border: 0; margin: -4px 0; }
+.legend .icon-button { padding: 0 var(--gap-1); font-size: var(--size-xs); }
+:is(.legend, .result-title, .scope, .meter, .meter-tools, .probe-box) button:hover:not(:disabled) { color: var(--text-1); border-color: var(--text-3); }
+:is(.legend, .result-title, .scope, .meter, .probe-box) button:is([aria-pressed=true], [aria-expanded=true]) { color: var(--accent-text); background: var(--accent-wash); }
+.legend .field { display: grid; grid-template-columns: 1fr 108px; align-items: center; gap: var(--gap-2); color: var(--text-2); }
+:is(.legend, .copper-list) .tick { display: flex; align-items: center; gap: 6px; }
+:is(.legend, .result-title, .scope, .meter, .meter-tools, .probe-box, .copper-list) :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+
+/* ---- the oscilloscope: a column, or in a wide dock the screen with the channels beside it ---- */
+.scope { container: scope / inline-size; box-sizing: border-box; height: 100%; min-height: 0; font: var(--size-s)/1.4 var(--font); color: var(--text-1); display: flex; flex-flow: column; gap: var(--gap-2); }
+.scope-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-2) var(--gap-4); }
+.scope-field { display: flex; align-items: center; gap: var(--gap-1); color: var(--text-2); }
+.scope-field > span { margin-right: var(--gap-1); }
+.scope .scope-level[type=number] { width: 72px; }
+.scope-field select { flex: none; }
+.scope-buttons { display: flex; flex-wrap: wrap; gap: var(--gap-1); }
+.scope-body { display: grid; gap: var(--gap-3); min-height: 0; }
+.scope-view { position: relative; min-height: 0; }
+.scope-screen { display: block; width: 100%; height: 100%; aspect-ratio: 16 / 11; border-radius: var(--radius); background: var(--screen); touch-action: pan-y; }
+.scope-view:has(.scope-cursors:not([hidden])) .scope-screen { cursor: ew-resize; touch-action: none; }
+.scope-status, .scope-cursors { position: absolute; top: 6px; font: var(--size-xs)/1.4 var(--mono); color: var(--screen-text); pointer-events: none; background: color-mix(in srgb, var(--screen) 75%, transparent); padding: 1px 5px; }
+.scope-status { right: 6px; }
+.scope-cursors { left: 6px; display: flex; flex-wrap: wrap; gap: 0 var(--gap-3); max-width: 70%; }
+.scope-cursors i { font-style: normal; opacity: 0.7; }
+.scope-side { display: grid; gap: var(--gap-2); align-content: start; justify-items: start; }
+.scope-channels { display: grid; width: 100%; }
+.channel { display: grid; grid-template-columns: 20px minmax(0, 1fr) var(--control); gap: var(--gap-1) var(--gap-2); align-items: center; padding: var(--gap-2) 0 var(--gap-2) var(--gap-1); border-bottom: 1px solid var(--rule); }
+.scope .channel .channel-key { height: 20px; width: 20px; padding: 0; border: 0; font: 600 var(--size-xs)/20px var(--mono); color: var(--screen); background: var(--key); cursor: pointer; }
+.scope .channel .channel-key[aria-pressed=true] { outline: 2px solid var(--key); outline-offset: 2px; }
+.scope .channel .channel-key:hover:not(:disabled) { color: var(--screen); }
+.channel-scale { grid-column: 2 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 84px 76px; gap: var(--gap-1); align-items: center; }
+.channel-values { grid-column: 2 / -1; margin: 0; display: flex; flex-wrap: wrap; gap: 2px var(--gap-3); }
+.channel-values div { display: flex; gap: 5px; font-size: var(--size-xs); }
+.channel-values dt { color: var(--text-3); }
+.channel-values dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+@container scope (min-width: 700px) {
+  .scope-body { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 380px; flex: 1; min-height: 120px; }
+  .scope-screen { aspect-ratio: auto; position: absolute; inset: 0; }
+  .scope-side { overflow: auto; padding-right: var(--gap-1); }
+}
+
+/* ---- meters and the probe ---- */
+.meter { padding: var(--gap-2) 0; border-bottom: 1px solid var(--rule); font: var(--size-s)/1.4 var(--font); color: var(--text-1); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-1); }
+.meter header { display: flex; align-items: center; gap: var(--gap-1); color: var(--text-2); }
+.meter header > svg { flex: none; }
+.meter header b { font-weight: 600; color: var(--text-1); white-space: nowrap; }
+.meter-place { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--size-xs); }
+.meter-row { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2); }
+.meter-value { color: var(--text-2); font-family: var(--font); white-space: nowrap; }
+.meter-value b { font: 600 var(--size-xl)/1.3 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-1); }
+.meter-row .pick { display: block; }
+.meter-row .pick span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.meter-row select { max-width: 128px; }
+.meter-trend dl { margin: 0; display: flex; flex-wrap: wrap; gap: 0 var(--gap-3); font-size: var(--size-xs); }
+.meter-trend dl div { display: flex; gap: 4px; }
+.meter-trend dt { color: var(--text-3); }
+.meter-trend dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.trend { flex: 1 1 40px; min-width: 0; max-width: 96px; height: 22px; }
+.trend polyline { fill: none; stroke: var(--text-2); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.meter-leads { display: grid; gap: var(--gap-1); }
+.meter-leads .pick { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: var(--gap-2); color: var(--text-2); }
+.meter-tools { display: flex; gap: var(--gap-2); padding: var(--gap-2) 0; }
+
+.probe-box { font: var(--size-s)/1.4 var(--font); color: var(--text-1); display: grid; gap: var(--gap-2); }
+.probe-box .hint { margin: 0; color: var(--text-2); }
+.probe-box .hint:empty { display: none; }
+.probe-leads { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--gap-1) var(--gap-3); }
+.probe-leads dt { color: var(--text-2); }
+.probe-leads dt::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; border: 1px solid var(--text-3); background: #17181a; }
+.probe-leads dt.red::before { background: #d62f2f; } /* the leads have the colours of the needles in scene.js */
+.probe-leads dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.probe-values { margin: 0; border-top: 1px solid var(--rule); }
+.probe-values > div { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--rule); min-height: 26px; }
+.probe-values dt { color: var(--text-2); }
+.probe-values dd { margin: 0; }
+.probe-values .meter-value b { font-size: var(--size-l); }
+.probe-buttons { display: flex; flex-wrap: wrap; gap: var(--gap-1); }
+
+/* ---- the list of nets ---- */
+.copper-list { font: var(--size-s)/1.4 var(--font); color: var(--text-1); }
+.copper-list table { width: 100%; border-collapse: collapse; }
+.copper-list th { text-align: left; font-weight: 600; }
+.copper-list thead th { color: var(--text-2); font-weight: 400; border-bottom: 1px solid var(--rule); }
+.copper-list :is(th, td) { padding: var(--gap-1) var(--gap-2) 2px 0; vertical-align: top; }
+.copper-list tbody th { overflow-wrap: break-word; max-width: 110px; }
+.copper-list :is(td, thead th:not(:first-child)) { text-align: right; padding-right: 0; padding-left: var(--gap-2); white-space: nowrap; }
+.copper-list td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.copper-list tr.small td:first-child { font: var(--size-xs)/1.4 var(--font); color: var(--text-2); text-align: left; padding: 0 0 var(--gap-2); border-bottom: 1px solid var(--rule); white-space: normal; }
+.copper-list .link { background: none; border: 0; padding: var(--gap-1) 0; color: var(--accent-text); font: inherit; cursor: pointer; }
+.copper-list :is(.hint, .about) { color: var(--text-2); margin: var(--gap-2) 0; }
+.copper-list .hint:empty { display: none; }
