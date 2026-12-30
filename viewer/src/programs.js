@@ -15,6 +15,9 @@ import bluePillPicture from '../projects/blue-pill/picture.jpg';
 import ch32Picture from '../projects/ch32v003/picture.jpg';
 import bluePillBoard from '../projects/blue-pill/board.kicad_pcb?raw';
 import ch32Board from '../projects/ch32v003/board.kicad_pcb?raw';
+import stripPicture from '../projects/rgb-strip/picture.jpg';
+import stripBoard from '../projects/rgb-strip/board.kicad_pcb?raw';
+import stripFlash from '../projects/rgb-strip/firmware.bin?url';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
 import { isStripLed, stripsOf } from './strips.js';
 import { devicesOf, idOf, inputsOf, isDisplay, mayShow } from './board-devices.js';
@@ -243,6 +246,11 @@ function plainBoard(chip) {
 /** The examples for other chips are small KiCad boards, opened as any other */
 const example = (more, file, text) => ({ ...openProject({ circuit: circuitOfBoard(file, text) }), ...more, files: undefined });
 programs.push(
+  example({
+    id: 'rgb-strip', title: 'Rainbow on eight WS2812 LEDs', summary: 'An Arduino sketch sends colours to a strip of LEDs with a chip inside, over one wire.', tags: ['ESP32-C3', 'WS2812', 'NeoPixel', 'circuit'], picture: stripPicture,
+    note: 'An Arduino sketch on an ESP32-C3. First it shows red, green, blue and white, twice, then a rainbow that runs. The LEDs read the bits on GPIO8 from their timing, as real ones do. The board was drawn for this example.',
+    startFast: true, parts: async () => fromFlash(await get(stripFlash)),
+  }, 'rgb-strip.kicad_pcb', stripBoard),
   example({
     id: 'blue-pill', title: 'Blue Pill: Blink on an STM32', summary: 'An Arduino program on an STM32F103 lights an LED through a resistor.', tags: ['STM32F103', 'LED', 'circuit'], picture: bluePillPicture,
     note: 'An Arduino program on an STM32F103C8, the chip of the Blue Pill. It says LED ON and LED OFF and switches PA5. One second of its time takes several seconds here. The small board was drawn for this example.', startFast: true,

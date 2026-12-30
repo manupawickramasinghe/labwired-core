@@ -231,7 +231,8 @@ peripherals:
     size: "1KB"
     config:
       debug_schema: "../peripherals/esp32c3/ledc.yaml"
-  # Behavioral RMT (instant TX_END + TX_START count / LogicTap edges).
+  # Behavioral RMT: plays its symbols on the pad the GPIO matrix routes it to,
+  # then TX_END. TX_START count / LogicTap edges stay for the board matrix.
   # Arduino LED_BUILTIN / pin 30 → rgbLedWrite → RMT TX. Declarative SVD
   # stub never completed TX → digitalWrite hung; dual-stack add in test left
   # led_watch on the stub while MMIO hit the twin (edges=0, rmt count green).

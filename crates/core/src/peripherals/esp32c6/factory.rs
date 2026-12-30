@@ -128,7 +128,9 @@ pub fn try_build(canonical_type: &str, p_cfg: &PeripheralConfig) -> Option<Box<d
         // Arduino-ESP32-C6 `LED_BUILTIN` is the WS2812 on GPIO8 → rgbLedWrite → RMT TX.
         "esp32c6_rmt" => {
             let source = p_cfg.irq.unwrap_or(RMT_INTR_SOURCE_C6);
-            Box::new(crate::peripherals::esp32c3::rmt::Esp32c3Rmt::new(source))
+            Box::new(crate::peripherals::esp32c3::rmt::Esp32c3Rmt::for_esp32c6(
+                source,
+            ))
         }
         // LEDC — the C3 engine on the C6 field geometry: same offsets, but
         // TIMERx_CONF is DUTY_RES [4:0] / CLK_DIV [22:5] / PAUSE 23 / RST 24 and
