@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { drawCopper, drawHeat, drawSide } from './kicad-draw.js';
 import { isButton, isLed } from './kicad-parts.js';
+import { isStripLed } from './strips.js';
 
 const LARGEST = 2048; // pixels along the longest side of the board
 const SMALLEST_DRILL = 0.7; // mm; smaller ones are only drawn
@@ -79,7 +80,7 @@ export function modelOf(shape) {
   group.add(front, back, edge);
   const blocks = [];
   for (const part of shape.parts) {
-    const led = isLed(part);
+    const led = isLed(part) || isStripLed(part);
     const [x1, y1, x2, y2] = part.box;
     const button = isButton(part);
     const height = heightOf(part) * M * (button ? 0.75 : 1); // the rest of a button is its plunger

@@ -15,7 +15,11 @@ import bluePillPicture from '../projects/blue-pill/picture.jpg';
 import ch32Picture from '../projects/ch32v003/picture.jpg';
 import bluePillBoard from '../projects/blue-pill/board.kicad_pcb?raw';
 import ch32Board from '../projects/ch32v003/board.kicad_pcb?raw';
+import stripPicture from '../projects/rgb-strip/picture.jpg';
+import stripBoard from '../projects/rgb-strip/board.kicad_pcb?raw';
+import stripFlash from '../projects/rgb-strip/firmware.bin?url';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
+import { isStripLed, stripsOf } from './strips.js';
 import { devicesOf, idOf, inputsOf, isDisplay, mayShow } from './board-devices.js';
 import { C3, oneOf } from './chips.js';
 import { EXAMPLE, chipOf, connectCircuit, noiseButton } from './circuit.js';
@@ -136,7 +140,12 @@ export function circuitOfBoard(name, text) {
   const simulated = circuitFromBoard(board);
   const { chip, kind, made, nodes, owners } = simulated;
   if (!chip) throw new Error(whyNoChip(board.parts));
-  const { lines, left } = devicesOf(board, simulated);
+  const devices = devicesOf(board, simulated);
+  const strips = kind === C3 ? stripsOf(board, { ...simulated, left: devices.left }) : { lines: [], left: devices.left };
+  const lines = [...devices.lines, ...strips.lines];
+  // a board with nothing but such LEDs is a circuit too
+  if (lines.length && !/^[a-z]/im.test([simulated.text, ...lines].join('\n'))) lines.push('V3V3 3V3 0 3.3');
+  const { left } = strips;
   const circuit = simulated.text.replace(/\.end$/, () => [...lines, '.end'].join('\n'));
   return {
     name: name.replace(/\.[^.]*$/, '.cir'),
@@ -236,6 +245,11 @@ function plainBoard(chip) {
 /** The examples for other chips are small KiCad boards, opened as any other */
 const example = (more, file, text) => ({ ...openProject({ circuit: circuitOfBoard(file, text) }), ...more, files: undefined });
 programs.push(
+  example({
+    id: 'rgb-strip', title: 'Rainbow on eight WS2812 LEDs', summary: 'An Arduino sketch sends colours to a strip of LEDs with a chip inside, over one wire.', tags: ['ESP32-C3', 'WS2812', 'NeoPixel', 'circuit'], picture: stripPicture,
+    note: 'An Arduino sketch on an ESP32-C3. First it shows red, green, blue and white, twice, then a rainbow that runs. The LEDs read the bits on GPIO8 from their timing, as real ones do. The board was drawn for this example.',
+    startFast: true, parts: async () => fromFlash(await get(stripFlash)),
+  }, 'rgb-strip.kicad_pcb', stripBoard),
   example({
     id: 'blue-pill', title: 'Blue Pill: Blink on an STM32', summary: 'An Arduino program on an STM32F103 lights an LED through a resistor.', tags: ['STM32F103', 'LED', 'circuit'], picture: bluePillPicture,
     note: 'An Arduino program on an STM32F103C8, the chip of the Blue Pill. It says LED ON and LED OFF and switches PA5. One second of its time takes several seconds here. The small board was drawn for this example.', startFast: true,

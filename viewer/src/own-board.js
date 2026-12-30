@@ -1,5 +1,6 @@
 // What the parts of an own KiCad board do in 3D. Without any drawing.
 import { isButton, isLed } from './kicad-parts.js';
+import { isStripLed } from './strips.js';
 
 // The colour words that makers and people use, and how such an LED looks. The same colours as in models3d/models.json
 const COLOURS = {
@@ -34,6 +35,16 @@ const DARK = 1e-6; // A: leakage, not light
 export const brightness = (amps) => (amps > DARK ? Math.min(1, Math.sqrt(amps / FULL)) : 0);
 
 /**
+ * What an LED with a chip inside was told, { r, g, b, w } from 0 to 255 or null -> { level: 0 to 1, rgb: [r, g, b] to 1 for
+ * the screen }. The numbers are parts of full light; eye and screen both notice ratios, so they are drawn as brightness() does.
+ */
+export function lightOfData(colour) {
+  const light = colour ? [colour.r, colour.g, colour.b].map((v) => v + colour.w) : [0];
+  const most = Math.max(...light);
+  return most ? { level: Math.min(1, Math.sqrt(most / 255)), rgb: light.map((v) => (v / most) ** (1 / 2.2)) } : { level: 0 };
+}
+
+/**
  * board: from readBoard(). made: from circuitFromBoard(). shown: the parts in the 3D model, from readShape()
  * -> { leds: [{ ref, element: its name in the circuit, word }], warm: [part] for heatParts(), parts: what the 3D view needs to know, as in models3d/models.json }
  */
@@ -45,7 +56,8 @@ export function partsOf(board, made, shown) {
     if (isButton(part)) parts[`button_${part.ref}`] = { name: `${part.ref} ${part.value}` };
     const { ref, value, footprint, fields } = part;
     warm.push({ ref, value, footprint, id: `${value} ${fields.MPN ?? ''}`, led: isLed(part), elements: made.get(ref) ?? [] });
-    if (!isLed(part)) continue;
+    if (isStripLed(part)) parts[`led_${ref}`] = { name: `${ref} ${value}`, kind: 'ws2812' }; // its colour comes with the data
+    if (!isLed(part) || isStripLed(part)) continue;
     const { word, colour } = lightOf(part);
     parts[`led_${part.ref}`] = { name: `${part.ref} ${part.value}`, color: colour };
     const [element] = made.get(part.ref) ?? [];
