@@ -308,7 +308,7 @@
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_C26-LF_D2.1mm_L6.5mm_Vertical.step",
    "footprint": "Crystal.pretty/Crystal_C26-LF_D2.1mm_L6.5mm_Vertical.kicad_mod",
    "sha256": "6349d128f372aa42b8d91288fbea54452472e1d887f008d1e5e358882c372af8",
-   "glb_sha256": "52dc8104d8b9056f8fd3cc3a4ce29b67633828e5904566697586e7d39e89431f"
+   "glb_sha256": "afe0c05b487f32031df478abe14a4719a1753bec0629f1ccfc95362124101285"
   },
   "Crystal_HC49-4H_Vertical": {
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_HC49-4H_Vertical.step",
@@ -326,25 +326,25 @@
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_SMD_0603-4Pin_6.0x3.5mm.step",
    "footprint": "Crystal.pretty/Crystal_SMD_0603-4Pin_6.0x3.5mm.kicad_mod",
    "sha256": "e50af9b70c793faaecb088c661820364018ac40e70f35150649e3661e2714765",
-   "glb_sha256": "b0ceda6ccc238e23370f8c534daf7f0e5eab87c2ce7d27f96f3961b75663c614"
+   "glb_sha256": "0e7e4336c4b5a3e269913005f36a0e4f75adf9a766d69f2a68094b05e1237300"
   },
   "Crystal_SMD_2016-4Pin_2.0x1.6mm": {
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_SMD_2016-4Pin_2.0x1.6mm.step",
    "footprint": "Crystal.pretty/Crystal_SMD_2016-4Pin_2.0x1.6mm.kicad_mod",
    "sha256": "eea7262e5781943394ac3ed4f9d076ea60a9856fdf5911f6ab502d1fcc1b0836",
-   "glb_sha256": "2ebcc543765c1fa615b1ddaf33d37072658a5dce9b3658ba2f4c92e3a5c31088"
+   "glb_sha256": "51e4587c1fd2c013749aaac2bdfd5caddc231f7f1e9930a1cf7de2c107f3daf5"
   },
   "Crystal_SMD_2520-4Pin_2.5x2.0mm": {
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_SMD_2520-4Pin_2.5x2.0mm.step",
    "footprint": "Crystal.pretty/Crystal_SMD_2520-4Pin_2.5x2.0mm.kicad_mod",
    "sha256": "cd0c53e8a35a3cb36fc18e5248a2acf382b94b62d156b7bb9cc398eef3e21c4a",
-   "glb_sha256": "fbb82b378711c39545ca9ff8ceb76c0d7226bc4115744ef46a3dd4b989b5e61f"
+   "glb_sha256": "9062b567ac5b3f683b43c3b3f834ca4034da39ec74762d8a82a004565d843c82"
   },
   "Crystal_SMD_3215-2Pin_3.2x1.5mm": {
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_SMD_3215-2Pin_3.2x1.5mm.step",
    "footprint": "Crystal.pretty/Crystal_SMD_3215-2Pin_3.2x1.5mm.kicad_mod",
    "sha256": "70191ff5204d0ce50e154f75b1186923e3123cfdb58d647b5cce319de5485701",
-   "glb_sha256": "4248e0b78ebb754602e60998748dd7fd56279234c53899d754a5532257c082b8"
+   "glb_sha256": "f32239297438d4d34ece2a4b0074b9a522011ae460b446ae4defacdba3eb13f8"
   },
   "Crystal_SMD_3225-4Pin_3.2x2.5mm": {
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_SMD_3225-4Pin_3.2x2.5mm.step",
@@ -356,7 +356,7 @@
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_SMD_5032-2Pin_5.0x3.2mm.step",
    "footprint": "Crystal.pretty/Crystal_SMD_5032-2Pin_5.0x3.2mm.kicad_mod",
    "sha256": "8db55547119e47f2a8f852b629b1df468b0a50286dbb4b62a50e10c6115975cc",
-   "glb_sha256": "ff3691ed5d2be5e4ec509b29ac40ec38dc99326b5f8dac476d2d56ada95c1e08"
+   "glb_sha256": "1582554c0390c20dacae3b743c3587f8f763397d7d6e0ddab97bca3dd50fab5c"
   },
   "Crystal_SMD_HC49-SD": {
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_SMD_HC49-SD.step",
@@ -632,25 +632,25 @@
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Module.3dshapes/ESP32-C3-WROOM-02.step",
    "footprint": "RF_Module.pretty/ESP32-C3-WROOM-02.kicad_mod",
    "sha256": "f7afb37f9a5bed39f55fd50f01ffd9083799beba37178ee192e8049ae992974c",
-   "glb_sha256": "54a8e8ad7a021e94da2b4f7a7d412508df490f147af7fe770e9ed554a684d2b5"
+   "glb_sha256": "2a6981229c74ad0ba879141533d7267a4925011a82f231ef41950e13ecd96c98"
   },
   "ESP32-C3-WROOM-02U": {
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Module.3dshapes/ESP32-C3-WROOM-02U.step",
    "footprint": "RF_Module.pretty/ESP32-C3-WROOM-02U.kicad_mod",
    "sha256": "15c0785e98be8288554a0c2f4fca13be12b0eb1fc0882f214230b6b00039f52e",
-   "glb_sha256": "ee55c9b689b05152c42df161f20c21f955f06df1302cf4652cf1bb158d57fe82"
+   "glb_sha256": "fb523687be019a8551202f9b220cf15df14a31c3707ca8c5cb5c37e0864d3602"
   },
   "ESP32-S3-WROOM-1": {
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Module.3dshapes/ESP32-S3-WROOM-1.step",
    "footprint": "RF_Module.pretty/ESP32-S3-WROOM-1.kicad_mod",
    "sha256": "3e35bb7ba7d030d88855fcf968398c8670934c7dca08b4e30b2c578bc1e13954",
-   "glb_sha256": "cf9632494d6065484541c5983dbe16e42884d98f8911a6bc81ca97cc09049539"
+   "glb_sha256": "aaa8b6a1c919a347f8cb63baad8b8aba933b88af5a1703b2da916b1e58e6db01"
   },
   "ESP32-S3-WROOM-2": {
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Module.3dshapes/ESP32-S3-WROOM-2.step",
    "footprint": "RF_Module.pretty/ESP32-S3-WROOM-2.kicad_mod",
    "sha256": "e88ac2637f3517b79b2070ac6850dd3aad42cadd602673d7477251347a850605",
-   "glb_sha256": "6ca9dba96625e640f4931159be952d5f3f96a430a8d0d3e51dd187edd93f433d"
+   "glb_sha256": "c7e5172182219d98aa032be858c51555e14a2aace883e9e6168e6fa619f61634"
   },
   "ESP32-WROOM-32": {
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Module.3dshapes/ESP32-WROOM-32.step",
@@ -662,7 +662,7 @@
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Module.3dshapes/ESP32-WROOM-32E.step",
    "footprint": "RF_Module.pretty/ESP32-WROOM-32E.kicad_mod",
    "sha256": "57f41a512434023f19bef010df050e42a80a478b62cf87b8b96868b490791bee",
-   "glb_sha256": "fb38a70c74cc513a9be405bec8ee617c7f46527abe3f7706957888bae664c0f9"
+   "glb_sha256": "7c4de97325a84d20a6a1fe95bd79171babb2f54a82930111aaa6a537aae5b45e"
   },
   "ESP32-WROOM-32U": {
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Module.3dshapes/ESP32-WROOM-32U.step",
@@ -2024,7 +2024,7 @@
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_SMD.3dshapes/SW_SPDT_PCM12.step",
    "footprint": "Button_Switch_SMD.pretty/SW_SPDT_PCM12.kicad_mod",
    "sha256": "a10ea113b1599b80249c9f289ca60875d1442ab8e7b62a025b047afe6e77cf92",
-   "glb_sha256": "04ecd4ef2971026c35f009326ad94eea3dbf27e64d0f7f7911a2dbab97b14c54"
+   "glb_sha256": "b698ee77d5596246de828e54cf90ab3b93f39fbbe5c30a3aa1bb28c4897c392a"
   },
   "SW_SPST_B3S-1000": {
    "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_SMD.3dshapes/SW_SPST_B3S-1000.step",
