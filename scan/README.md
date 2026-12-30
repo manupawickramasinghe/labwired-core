@@ -57,14 +57,15 @@ It needs Node 22, `kicad-cli` from KiCad, and the simulator engine (`npm run fet
 
 ## What it writes
 
-The answer comes as text. With `--report FOLDER` there are two files as well:
+The answer comes as text. With `--report FOLDER` there are files as well:
 
+- `report.html`: for people. The verdict, what was not checked, each fault with its cause, what to do, where it is and the wave behind it, and pictures of the board. It is one file with everything inside, runs nothing and loads nothing.
 - `report.json`: every finding with its rule, parts, nets, place, reason and fix, and what it rests on.
 - `report.sarif`: the same for GitHub, which shows it in a pull request. Run the command from the top folder of the repository, so that the paths fit.
 
 A report starts with **what was ignored, what was assumed and what was not checked**, before the faults.
 
-With loads there are also pictures in `images/`: `heat.png`, `current.png` and `current-bottom.png`.
+The pictures lie in `images/` too: `3d.png`, drawn by KiCad, and with loads `heat.png`, `current.png` and `current-bottom.png`.
 
 ## Settings: boardscan.yaml
 

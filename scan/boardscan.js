@@ -7,17 +7,19 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { parseArgs } from 'node:util';
 import { circuitChecks } from './circuit.js';
 import { readBoard } from '../viewer/src/kicad.js';
-import { kicadChecks } from './kicad.js';
+import { readShape } from '../viewer/src/kicad-shape.js';
+import { kicadChecks, picture3d } from './kicad.js';
 import { limitChecks } from './limits.js';
 import { loadChecks } from './loads.js';
 import { markedPads } from './parts.js';
 import { protectionChecks } from './protection.js';
+import { reportOf } from './report.js';
 import { resultOf, sarifOf, textOf, together } from './result.js';
 import { readSettings } from './settings.js';
 
 const USE = 'Use: boardscan BOARD [--firmware FILE] [--settings FILE] [--report FOLDER]\nBOARD is a .kicad_pcb file, or the folder of a KiCad project.';
-const REPORTS = ['report.json', 'report.sarif'];
-const PICTURES = ['heat', 'current', 'current-bottom'].map((name) => `images/${name}.png`); // see loads.js
+const REPORTS = ['report.json', 'report.sarif', 'report.html'];
+const PICTURES = ['3d', 'heat', 'current', 'current-bottom'].map((name) => `images/${name}.png`); // see loads.js
 
 /** The one board in a folder */
 function boardIn(path) {
@@ -69,7 +71,8 @@ async function main() {
   let settings = { ignore: [], mains: [], loads: [], air: 25, later: [] };
   if (existsSync(own)) try { settings = readSettings(readFileSync(own, 'utf8')); } catch (error) { throw new Error(`${own}: ${error.message}`); }
 
-  const kicad = await kicadChecks(board, { program: process.env.KICAD_CLI || undefined, seconds: Number(process.env.BOARDSCAN_SECONDS) || undefined });
+  const tool = { program: process.env.KICAD_CLI || undefined, seconds: Number(process.env.BOARDSCAN_SECONDS) || undefined };
+  const kicad = await kicadChecks(board, tool);
   const circuit = await circuitChecks(board, values.firmware && resolve(values.firmware));
   const text = readFileSync(board, 'utf8');
   const protection = await attempt(['protection'], () => protectionOf(text, settings.mains));
@@ -81,12 +84,17 @@ async function main() {
   const result = resultOf({ version, board: basename(board), files: files.map((f) => ({ name: basename(f), sha256: createHash('sha256').update(readFileSync(f)).digest('hex') })), kicad: kicad.version, settings, runs: [kicad, protection, loads, limits, circuit] });
   if (!values.report) for (const f of result.findings) f.image = null; // there is none
   if (values.report) {
-    if (loads.pictures?.size) mkdirSync(join(values.report, 'images'), { recursive: true });
-    for (const [name, draw] of loads.pictures ?? []) writeFileSync(join(values.report, `images/${name}.png`), draw());
+    const three = await picture3d(board, tool);
+    const pictures = new Map([...(three ? [['3d', three]] : []), ...[...loads.pictures ?? []].map(([name, draw]) => [name, draw()])]);
+    if (pictures.size) mkdirSync(join(values.report, 'images'), { recursive: true });
+    for (const [name, bytes] of pictures) writeFileSync(join(values.report, `images/${name}.png`), bytes);
+    let shape = null;
+    try { shape = readShape(text); } catch { /* a board without an outline has no map */ }
+    writeFileSync(join(values.report, 'report.html'), reportOf(result, { title: readBoard(text).title, shape, pictures, date: new Date().toLocaleDateString('sv') }));
     const here = relative(process.cwd(), dirname(board));
     const uriOf = (name) => encodeURI((here.startsWith('..') || isAbsolute(here) ? name : join(here, name)).split(sep).join('/'));
     const texts = [result, sarifOf(result, { uriOf, lineIn: linesOf(dirname(board)) })];
-    REPORTS.forEach((name, i) => writeFileSync(join(values.report, name), `${JSON.stringify(texts[i], null, 2)}\n`));
+    REPORTS.slice(0, 2).forEach((name, i) => writeFileSync(join(values.report, name), `${JSON.stringify(texts[i], null, 2)}\n`));
   }
   process.stdout.write(`${textOf(result)}\n`);
   return result.exit_code;
