@@ -35,16 +35,13 @@ function sheet(shape, scale, draw, more) {
   return { map, g, again: (paint = draw) => { if (canvas.width !== size[0]) [canvas.width, canvas.height] = size; paint(g, scale); map.needsUpdate = true; } };
 }
 
-/** Vias under the mask: only a shallow dent shows */
-function coverVias(g, { vias }, side, scale, { copper }, dent) {
-  for (const via of vias) {
-    if (!via[side]) continue;
-    for (const [colour, r] of [[copper, via.w / 2 + 1 / scale], [dent, via.w * 0.3]]) {
-      g.fillStyle = colour;
-      g.beginPath();
-      g.arc(via.x, via.y, r, 0, 2 * Math.PI);
-      g.fill();
-    }
+/** Vias under the mask: only a shallow dent shows, also under lettering */
+function dentVias(g, vias) {
+  g.fillStyle = SURFACE.mask;
+  for (const { x, y, w } of vias) {
+    g.beginPath();
+    g.arc(x, y, w * 0.3, 0, 2 * Math.PI);
+    g.fill();
   }
 }
 
@@ -82,9 +79,11 @@ export function boardFace(shape, side, detail = 'full') {
   const scale = Math.min(FINEST, LARGEST[detail] / longest);
   const colours = coloursOf(shape.looks);
   const face = side === 'back' ? THREE.BackSide : THREE.FrontSide;
-  const paint = (own, dent) => (g, k) => { drawSide(g, shape, side, k, own); coverVias(g, shape, side, k, own, dent); };
-  const looks = sheet(shape, scale, paint(colours, colours.mask), { colorSpace: THREE.SRGBColorSpace });
-  const surface = sheet(shape, scale / 2, paint(SURFACE, SURFACE.mask));
+  const covered = shape.vias.filter((via) => via[side]);
+  const under = new Set(covered.map(({ x, y }) => `${x} ${y}`));
+  const seen = { ...shape, drills: shape.drills.filter(({ x, y }) => !under.has(`${x} ${y}`)) };
+  const looks = sheet(shape, scale, (g, k) => drawSide(g, seen, side, k, colours), { colorSpace: THREE.SRGBColorSpace });
+  const surface = sheet(shape, scale / 2, (g, k) => { drawSide(g, seen, side, k, SURFACE); dentVias(g, covered); });
   const shade = sheet(shape, Math.min(12, 1024 / longest), (g, k) => shades(g, shape, side, k));
   // on the graphics card they are enough: the drawings themselves would take as much memory again
   for (const { map, g } of [looks, surface, shade]) map.onUpdate = () => { g.canvas.width = g.canvas.height = 1; };
