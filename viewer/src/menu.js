@@ -27,7 +27,8 @@ function openMenu(button, items, commands, { failed, turned, focus = 'first' }) 
     const disabled = item.disabled ?? command.disabled;
     const radio = item.radio ?? false;
     const entry = make(item.href ? 'a' : 'div', {
-      className: 'entry', role: checked === undefined ? 'menuitem' : radio ? 'menuitemradio' : 'menuitemcheckbox', tabIndex: -1,
+      className: 'entry', role: checked === undefined ? 'menuitem' : radio ? 'menuitemradio' : 'menuitemcheckbox', tabIndex: -1, 'aria-label': item.title ?? command.title,
+      ...(command.keys && !item.args ? { 'aria-keyshortcuts': command.keys.replace(/^ $/, 'Space').replace('Mod', 'Control') } : {}),
       ...(item.href ? { href: item.href, target: '_blank', rel: 'noopener' } : { 'data-command': item.id }),
       ...(item.args ? { 'data-args': JSON.stringify(item.args) } : {}),
       ...(checked === undefined ? {} : { 'aria-checked': checked }),

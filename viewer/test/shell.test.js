@@ -10,7 +10,7 @@ import { ICONS } from '../src/icons.js';
 import { levelText, levelsOf } from '../src/levels.js';
 import { Messages } from '../src/messages.js';
 import { Pace, paceText } from '../src/pace.js';
-import { Results, canShow } from '../src/results.js';
+import { Results, canShow } from '../src/result-choice.js';
 import { Selection } from '../src/selection.js';
 import { distanceToSee } from '../src/views.js';
 
@@ -123,13 +123,13 @@ test('results: one at a time, and a reason for what a project cannot show', () =
   const results = new Results({
     copper: { where: { view }, show: (what) => calls.push(`copper ${view.checked ? what : 'off'}`) },
     board: { on: false, turn(on) { this.on = on; calls.push(`board ${on}`); } },
-    parts: (on) => calls.push(`parts ${on}`),
+    parts: (what) => calls.push(`parts ${what}`),
     changed: () => {},
   });
   const program = { circuit: { heat: [{}] }, copper: {}, ownBoard: {} };
   results.open(program);
   const showing = () => [view.checked, results.board.on, calls.filter((c) => c.startsWith('parts')).at(-1)];
-  for (const [name, wanted] of [['heat-flow', [false, true, 'parts false']], ['current-flow', [true, false, 'parts false']], ['parts-heat', [false, false, 'parts true']], ['temperature', [false, true, 'parts false']], ['voltage-drop', [true, false, 'parts false']], ['none', [false, false, 'parts false']]]) {
+  for (const [name, wanted] of [['heat-flow', [false, true, 'parts null']], ['current-flow', [true, false, 'parts null']], ['parts-heat', [false, false, 'parts watts']], ['temperature', [false, false, 'parts degrees']], ['voltage-drop', [true, false, 'parts null']], ['none', [false, false, 'parts null']]]) {
     results.choose(name);
     assert.equal(results.current, name);
     assert.deepEqual(showing(), wanted, name);

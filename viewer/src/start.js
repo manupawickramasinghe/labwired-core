@@ -12,7 +12,7 @@ import { icon } from './icons.js';
 import { setUpImport } from './import.js';
 import { menuBar, menuButton } from './menu.js';
 import { circuitOfBoard, isBoard, isCircuit, newCircuit, openProject, programs } from './programs.js';
-import { RESULTS } from './results.js';
+import { RESULTS } from './result-choice.js';
 import { setUpSearch } from './search.js';
 import { defaults, readSettings, saveSettings, withRecent } from './settings.js';
 import './css/fonts.css';

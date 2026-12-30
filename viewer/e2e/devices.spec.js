@@ -49,6 +49,7 @@ test('a value changed while the program runs reaches the program', async ({ page
   await page.getByRole('button', { name: 'Run' }).click();
   const serial = page.locator('#serial');
   await expect(serial).toContainText('CO2=450ppm', { timeout: 30_000 });
+  await showPanel(page, 'Controls');
   await page.getByLabel('U2 CO₂, ppm', { exact: true }).fill('2000');
   await expect(serial).toContainText('CO2=2000ppm', { timeout: 30_000 });
 });

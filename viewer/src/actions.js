@@ -1,5 +1,5 @@
 // The table of all commands: names, keys and what they do. The page, the keyboard, the search and agents use nothing else.
-import { RESULTS } from './results.js';
+import { RESULTS } from './result-choice.js';
 
 const SPEEDS = { slow: 'Slow motion', full: 'Full speed' };
 const THEMES = { dark: 'Dark', light: 'Light', auto: 'Same as the device' };
@@ -47,7 +47,7 @@ export function actions(app) {
     { id: 'sim.speed', title: 'Change the speed', group: 'Simulation', icon: 'speed', hint: 'Slow motion or full speed', args: { speed: 'optional: "slow" or "full"; without it, the other one' }, enabled: open((b) => Boolean(b.program.parts) || 'This chip cannot run programs here yet.'), run: ({ speed = bench().speed === 'slow' ? 'full' : 'slow' }) => bench().setSpeed(speed) },
 
     ...RESULTS.map(({ name, title, icon, hint }, i) => ({
-      id: `result.${name}`, title: name === 'none' ? 'No result' : title, group: 'Results', keys: String(i), icon, hint, enabled: open((b) => b.results.whyNot(name)), checked: () => (bench()?.results.current ?? 'none') === name, run: () => bench().results.choose(name),
+      id: `result.${name}`, title: name === 'none' ? 'Show no result' : title, group: 'Results', keys: String(i), icon, hint, enabled: open((b) => b.results.whyNot(name)), checked: () => (bench()?.results.current ?? 'none') === name, run: () => bench().results.choose(name),
     })),
 
     { id: 'measure.probe', title: 'Probe', group: 'Measure', keys: 'P', icon: 'probe', hint: 'Click on the copper to measure there', args: { on: onOff }, enabled: circuit, checked: () => Boolean(bench()?.probe.on), run: ({ on }) => bench().turnProbe(on) },
@@ -120,4 +120,4 @@ export function menus({ bench, theme }) {
     ],
   };
 }
-export const resultItems = () => RESULTS.map(({ name }) => ({ id: `result.${name}`, radio: true }));
+export const resultItems = () => RESULTS.map(({ name, title }) => ({ id: `result.${name}`, title, radio: true }));

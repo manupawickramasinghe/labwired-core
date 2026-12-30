@@ -10,7 +10,7 @@ import { CopperPanel } from './copper-panel.js';
 import { $, make } from './dom.js';
 import { EXPLAIN } from './explain.js';
 import { Explorer } from './explorer.js';
-import { SCALE, degreesText, heatColour, heatOf, powerText } from './heat.js';
+import { SCALE, colourAt, degreesText, heatColour, heatOf, powerText } from './heat.js';
 import { Highlight } from './highlight.js';
 import { Inspector } from './inspector.js';
 import { Instruments } from './instruments.js';
@@ -20,15 +20,17 @@ import { Limits, limitText } from './limits.js';
 import { Messages } from './messages.js';
 import { setUpMessages } from './messages-panel.js';
 import { Pace, paceText } from './pace.js';
+import { pageState } from './page-state.js';
 import { PinNames } from './pin-names.js';
 import { Presses } from './presses.js';
 import { ProbePanel } from './probe-panel.js';
 import { programs } from './programs.js';
-import { RESULTS, Results } from './results.js';
+import { Results } from './result-choice.js';
 import { BoardScene } from './scene.js';
 import { Selection } from './selection.js';
 import { SerialText } from './serial.js';
 import { look } from './views.js';
+import { withUnit } from './waves.js';
 
 const files = import.meta.glob('../../models3d/glb/*.glb', { query: '?url', import: 'default', eager: true });
 const MAX_SERIAL = 20_000;
@@ -73,12 +75,14 @@ function setPin(gpio, level) {
 const explorer = new Explorer(selection, (kind, id) => select(kind, id), setPin);
 let volts = new Map(); // id of a net -> text
 const heat = new Map(); // reference of a part -> { degrees, watts, note }
+const chipName = () => program.chipName ?? (program.parts ? 'ESP32-C3' : model.parts.chip?.name ?? model.title);
 const inspector = new Inspector(selection, {
   contents: () => contents,
   about: () => [
     ['Name', program.title],
     ['Board', model.title],
     ['Size', `${model.board_mm[0]} × ${model.board_mm[1]} mm`],
+    ['Chip', chipName()],
     ...(program.clockHz ? [['Clock', `${program.clockHz / 1e6} MHz`]] : []),
     ...(contents.parts.length ? [['Parts', String(contents.parts.length)]] : []),
     ...(contents.nets.length ? [['Nets', String(contents.nets.length)]] : []),
@@ -230,21 +234,21 @@ const boardHeat = new BoardHeatPanel({
   key: $('warm-key'), low: $('warm-low'), high: $('warm-high'), said: $('warm-said'), wind: $('wind'), air: $('air'), toggle: unseen('button'),
 }, {
   copper,
-  show: (map, full, arrows) => onShow() && scene.showBoardHeat(map, full, results.current === 'heat-flow' ? arrows : null),
-  others: () => {}, // see results.js
+  show: (map, full, arrows) => onShow() && scene.showBoardHeat(map, full, arrows),
+  others: () => {}, // see result-choice.js
 });
-let partsWarm = false; // the parts are shown by their temperature
+let partsShow = null; // the parts are shown by their 'degrees' or 'watts'
 const results = new Results({
   copper,
   board: boardHeat,
-  parts: (on) => {
-    partsWarm = on;
-    $('heat-key').hidden = !on;
+  parts: (what) => {
+    partsShow = what;
+    $('heat-key').hidden = !what;
     if (program.circuit) drawHeat(program.circuit);
     else if (onShow()) scene.setHeat(null);
   },
   changed: ({ title }) => {
-    $('copper-name').textContent = $('warm-name').textContent = title;
+    $('heat-name').textContent = $('copper-name').textContent = $('warm-name').textContent = title;
     commands.changed();
   },
 });
@@ -320,6 +324,7 @@ let serial = new SerialText();
 let runId = 0;
 let limits = null;
 let seconds = 0; // of chip time
+let supplyVolts; // of the chip
 const pace = new Pace();
 const STATES = { idle: 'Stopped', loading: 'Loading', running: 'Running', paused: 'Paused', error: 'Stopped by an error' };
 
@@ -395,6 +400,7 @@ worker.onmessage = ({ data }) => {
     controls.showPictures(data.pictures);
     controls.showSupply(data.supply);
     showReset(data.supply);
+    supplyVolts = data.supply.routed ? data.supply.vdd_volts : undefined;
     if (data.text) {
       const out = $('serial');
       const atEnd = out.scrollTop + out.clientHeight >= out.scrollHeight - 4;
@@ -471,11 +477,12 @@ let heatDrawn = 0;
 function drawHeat(circuit) {
   heatDrawn = performance.now();
   const air = $('air').valueAsNumber;
-  const colours = {};
+  const [colours, most] = [{}, {}];
   circuit.heat?.forEach((part, i) => {
     const { watts, celsius } = heatOf(part, instruments.waves, (gpio) => board.level(gpio), air);
     const known = Number.isFinite(air) ? heatColour(celsius) : null;
     if (known) colours[part.ref] = known;
+    if (watts) most[part.ref] = watts[1];
     const said = { note: part.note, watts: powerText(watts), degrees: degreesText(part, Number.isFinite(air) ? celsius : null) };
     heat.set(part.ref, said);
     const row = $('heat').children[i];
@@ -483,7 +490,11 @@ function drawHeat(circuit) {
     row.querySelector('.degrees').textContent = said.degrees;
     row.style.setProperty('--heat', known ?? 'transparent');
   });
-  if (onShow()) scene.setHeat(partsWarm && circuit.heat ? colours : null);
+  const top = Math.max(0.001, ...Object.values(most));
+  const shown = { degrees: colours, watts: Object.fromEntries(Object.entries(most).map(([ref, w]) => [ref, colourAt(w / top)])) }[partsShow];
+  $('heat-low').textContent = partsShow === 'watts' ? '0 W' : `${SCALE.low} °C`;
+  $('heat-high').textContent = partsShow === 'watts' ? withUnit(top, 'W') : `${SCALE.high} °C`;
+  if (onShow()) scene.setHeat(shown && circuit.heat ? shown : null);
 }
 for (const id of ['scale', 'copper-scale', 'warm-scale']) $(id).style.background = `linear-gradient(to right, ${SCALE.colours.join(', ')})`;
 $('air').addEventListener('input', () => program.circuit && drawHeat(program.circuit));
@@ -591,22 +602,14 @@ export const bench = {
   selection, results, probe, controls, pinNames, instruments, select, toggleRun, restart, setSpeed, turnProbe, clearProbe, addVoltmeter, addAmmeter, addTrace, setPin,
   get state() { return state; },
   get program() { return program; },
+  get chip() { return chipName(); },
   get contents() { return contents; },
   get speed() { return $('speed').value; },
   look: (name) => look(scene, name),
   turnOver: () => scene.turnOver(),
   redrawScope: () => instruments.waves && instruments.draw(),
-  /** What a person sees, as plain data */
-  snapshot: () => ({
-    project: { title: program.title, board: model.title },
-    simulation: { state, speed: $('speed').value, chipSeconds: seconds, timesRealTime: pace.times },
-    selection: selection.current,
-    result: { name: results.current, title: RESULTS.find((r) => r.name === results.current).title },
-    pins: Object.fromEntries(contents.pins.map(({ id, gpio }) => [id, board.level(gpio)])),
-    nets: Object.fromEntries(volts),
-    meters: program.circuit ? instruments.meters.map(({ unit, red, black, mode, output }) => ({ unit, red, black, mode, reads: output.textContent })) : [],
-    messages: messages.list.map(({ level, text, ref, about }) => ({ level, about: ref ?? about, text })),
-  }),
+  /** For pageState() */
+  get about() { return { serial: $('serial').textContent, seconds, pace: pace.times, supplyVolts, error: state === 'error' ? $('program-error').textContent : undefined, messages: messages.list }; },
 };
 /** docks: see docks.js. complain(place, text) shows an error */
 export function setUp(from) {
@@ -636,4 +639,4 @@ export function apply(settings) {
 }
 
 // The tests drive the board through this.
-window.labwiredViewer = { get board() { return board; }, scene, state: bench.snapshot };
+window.labwiredViewer = { get board() { return board; }, scene, state: () => pageState(bench) };
