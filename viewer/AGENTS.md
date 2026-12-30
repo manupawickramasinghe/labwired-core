@@ -26,6 +26,7 @@ This page is for agents that *use* the simulator. To change its code, read [fork
 - An ESP-IDF or Arduino program needs about 300 ms to start. A program without an operating system starts at once.
 - A net at 0 V often means that nothing feeds the board. Open it again with a line for the plug in `add`, such as `VPLUG VBUS 0 5`. `open_project` says which supply is missing.
 - Names of nets, nodes, pins and pads all work in `measure`: `+3V3`, `GPIO4`, `R1.1`. Mains reads about 0 V in `dc`, so use `ac`.
+- A short peak does not show in an average. The modes `min` and `max` look at every step since the start, or since a time in `since`, and say when it was. After a relay or motor was switched off, test its transistor with `max`.
 - Heat uses the average power of the last 0.2 s, as if it went on for minutes. For an LED that blinks slowly, it matters when you ask.
 - An error says what to do next. The tool `help` has this guide and more, by topic.
 
@@ -34,7 +35,7 @@ This page is for agents that *use* the simulator. To change its code, read [fork
 1. *Not checked*, `null` and *not simulated* mean that the simulator cannot tell. Report them as that, never as a pass, and never as zero.
 2. Say which parts were not simulated if they are on a net that you measured. The tools name them.
 3. Heat, copper losses and the chip's current are estimates. Say so when you give the numbers.
-4. "Nothing found" by `find_problems` means that five plain rules found nothing.
+4. "Nothing found" by `find_problems` means that seven plain rules found nothing.
 5. A simulation does not show that a real board works, and never that a board is safe on mains.
 
 ## A whole session
@@ -66,7 +67,7 @@ LEDs: D1 (red).
 
 ```
 Nothing found.
-Looked for: LEDs without a resistor, pull-up resistors of the I2C bus, enable and boot pins, too much voltage on a pin, data level of WS2812 LEDs.
+Looked for: LEDs without a resistor, pull-up resistors of the I2C bus, enable and boot pins, too much voltage on a pin, data level of WS2812 LEDs, parts without a supply, values and part numbers.
 Not checked:
 - too much voltage on a pin: what the pins of the STM32F103C8 can take is not known here
 …
@@ -95,8 +96,8 @@ By hand: (3.111 V - 1.866 V) / 330 ohm = 3.77 mA. The pin gives less than 3.3 V 
 ```
 Temperature of the parts: 25.0 °C to 26.6 °C, highest at R1.
 …
-- R1: 5 mW, 26 to 27 °C
-- D1: 7 mW, temperature not known
+- R1: 5 mW, board under it up to 26.1 °C, average 26.1 °C; the part alone: 26 to 27 °C
+- D1: 7 mW, board under it up to 26.2 °C, average 26.2 °C; the part alone: not known
 Power not known, so not counted: U1. The real board may be warmer.
 ```
 
@@ -116,7 +117,7 @@ NOT CHECKED: 3 pass, 0 fail, 1 not checked.
 - pass: serial_contains "LED OFF" (LED OFF)
 - pass: level PA5 (low)
 - pass: amps D1 (0.00 A)
-- not checked: degrees_below D1 (only the power of D1 is known, not its temperature)
+- not checked: degrees_below D1 (only the power of D1 is known, not its temperature: the board under it gets 26 °C, by estimate without the heat of U1, and how much warmer the part is than its board is not known)
 ```
 
 A good report: "In the simulation the LED blinks: 3.8 mA when on, dark when off, and the program prints LED ON and LED OFF. R1 stays below 27 °C by estimate. Not checked: the temperature of D1, because no figure for its size is known, and the heat of the chip."

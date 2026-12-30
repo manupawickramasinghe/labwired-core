@@ -12,12 +12,12 @@ export { crossSections };
 
 const POWER = `the power of the last ${KEPT_SECONDS} s`; // that is what heatOf() takes the average of
 const STEADY = `Open board after some minutes with ${POWER}. Estimate`;
-const ALONE = `Each part alone in still air, after some minutes with ${POWER}. Estimate from datasheets. The temperature of the board can differ by tens of degrees: it adds up the heat of all parts and of the copper`;
+const PARTS = `Estimate, after some minutes with ${POWER}. The board under each part: an open board in still air, with the heat of all parts and of the copper. No heat leaves through the parts themselves, so it is rather too warm. The part alone: from datasheets, without its neighbours`;
 const COPPER = 'Direct current resistance of the copper at 20 °C, over the last period';
 export const RESULTS = {
   temperature: { title: 'Temperature of the board', unit: '°C', about: 'how warm the board gets, as a map', when: STEADY },
   'heat-flow': { title: 'Heat flow', unit: '°C', about: 'the same, with arrows that show which way the heat goes, and where the most of it goes', when: STEADY },
-  'parts-temperature': { title: 'Temperature of the parts', unit: '°C', about: 'how warm each part gets by itself, from datasheet figures', when: ALONE },
+  'parts-temperature': { title: 'Temperature of the parts', unit: '°C', about: 'how warm the board gets under each part, and each part by itself from datasheet figures. The higher one counts', when: PARTS },
   'parts-heat': { title: 'Heat of the parts', unit: 'W', about: 'the power that each part turns into heat', when: `Average: ${POWER}` },
   'current-density': { title: 'Current density', unit: 'A/mm²', about: 'where the copper is narrow for its current', when: `${COPPER}, RMS, averaged over the whole width of a track or area` },
   'current-flow': { title: 'Current flow', unit: 'A', about: 'which way the current goes, and how much in and out of each part', when: `${COPPER}. Average; alternating current at the moment when it is strongest` },
@@ -41,7 +41,9 @@ function withoutPower(session, known) {
 }
 
 function warmBoard(session, air, wind) {
-  const { shape, project } = session;
+  const { shape, project, machine, waves } = session;
+  // the same moment is asked for by more than one tool
+  if (project.warm?.machine === machine && project.warm.end === waves.end && project.warm.wind === wind) return project.warm.found;
   const { nets, squares, copper } = session.currents();
   const grid = (project.grid ??= gridOf(shape, copper));
   const known = new Map(session.heat(air).filter((p) => p.watts).map((p) => [p.ref, p.watts[1]]));
@@ -56,18 +58,50 @@ function warmBoard(session, air, wind) {
   }
   const warmer = spread(grid, powerOn(grid, sources), wind);
   const missing = withoutPower(session, known);
-  return { grid, warmer, missing, watts: sources.reduce((sum, s) => sum + s.watts, 0) };
+  const found = { grid, warmer, missing, watts: sources.reduce((sum, s) => sum + s.watts, 0) };
+  project.warm = { machine, end: waves.end, wind, found };
+  return found;
 }
 
-/** The mean of the map under each part, the warmest first */
+/** The mean and the highest of the map under each part, the warmest first */
 function underParts({ parts }, { size, columns, rows, from, on }, warmer, air) {
   return parts.filter((p) => p.ref).map(({ ref, box: [x1, y1, x2, y2] }) => {
-    let [sum, count] = [0, 0];
+    let [sum, count, most] = [0, 0, -Infinity];
     for (let r = Math.max(0, Math.floor((y1 - from[1]) / size)); r < Math.min(rows, (y2 - from[1]) / size); r++) {
-      for (let c = Math.max(0, Math.floor((x1 - from[0]) / size)); c < Math.min(columns, (x2 - from[0]) / size); c++) if (on[r * columns + c]) { sum += warmer[r * columns + c]; count += 1; }
+      for (let c = Math.max(0, Math.floor((x1 - from[0]) / size)); c < Math.min(columns, (x2 - from[0]) / size); c++) if (on[r * columns + c]) { sum += warmer[r * columns + c]; count += 1; most = Math.max(most, warmer[r * columns + c]); }
     }
-    return { ref, celsius: count ? air + sum / count : null };
+    return { ref, celsius: count ? air + sum / count : null, highest: air + most };
   }).filter((p) => p.celsius !== null).sort((a, b) => b.celsius - a.celsius);
+}
+
+/**
+ * How warm the board gets under each part, in °C -> { parts: Map(ref -> { highest, average }), missing: parts whose heat is not in it, why: the reason if nothing is
+ * known }. An estimate for an open board; wind: see resultOf()
+ */
+export function boardUnder(session, { air = 25, wind = 10 } = {}) {
+  if (!session.project.file) return { parts: new Map(), missing: [], why: 'This project is a circuit without a board.' };
+  try {
+    const { grid, warmer, missing } = warmBoard(session, air, wind);
+    return { parts: new Map(underParts(session.shape, grid, warmer, air).map((p) => [p.ref, { highest: p.highest, average: p.celsius }])), missing, why: null };
+  } catch (error) {
+    if (error.constructor !== Error) throw error; // a mistake in this program
+    return { parts: new Map(), missing: [], why: error.message };
+  }
+}
+
+/**
+ * Each part with a known power -> { rows: [{ ref, watts, celsius: [low, high] of the warmer of the next two, on_board: { highest, average } of the board under it, alone: [low, high]
+ * from datasheets, at_least: it may be warmer, note }], missing, why: see boardUnder() }. on_board and alone are null if they are not known
+ */
+export function heatRows(session, conditions) {
+  const { parts, missing, why } = boardUnder(session, conditions);
+  const rows = session.heat(conditions.air).map(({ ref, watts, celsius: alone, atLeast, note }) => {
+    const board = parts.get(ref) ?? null;
+    const byBoard = board && !(alone?.[1] > board.highest);
+    // a part gives heat to its board, so it is warmer than that. By how much is only known from the figure for the part alone
+    return { ref, watts, celsius: byBoard ? [board.average, board.highest] : alone, on_board: board, alone, at_least: atLeast || (!alone && Boolean(board)), note };
+  });
+  return { rows, missing, why };
 }
 
 /** The temperature of the board; arrows: with the way of its heat */
@@ -86,8 +120,8 @@ function mapOf(session, { air, wind }, arrows) {
 }
 
 /** Each part by itself. value(row): what the result is about, the higher end of an estimate, or undefined */
-function partsOf(session, air, value, least) {
-  const rows = session.heat(air).map(({ ref, watts, celsius, atLeast, note }) => ({ ref, watts, celsius, at_least: atLeast, note })).sort((a, b) => (value(b) ?? -1e3) - (value(a) ?? -1e3) || (b.watts?.[1] ?? -1) - (a.watts?.[1] ?? -1));
+function partsOf(session, conditions, value, least) {
+  const rows = heatRows(session, conditions).rows.sort((a, b) => (value(b) ?? -1e3) - (value(a) ?? -1e3) || (b.watts?.[1] ?? -1) - (a.watts?.[1] ?? -1));
   const known = rows.filter((r) => value(r) !== undefined);
   const missing = withoutPower(session, new Set(rows.filter((r) => r.watts).map((r) => r.ref)));
   return {
@@ -99,8 +133,8 @@ function partsOf(session, air, value, least) {
 const HEAT = {
   temperature: (session, conditions) => mapOf(session, conditions, false),
   'heat-flow': (session, conditions) => mapOf(session, conditions, true),
-  'parts-temperature': (session, { air }) => partsOf(session, air, (r) => r.celsius?.[1], air),
-  'parts-heat': (session, { air }) => partsOf(session, air, (r) => r.watts?.[1], 0),
+  'parts-temperature': (session, conditions) => partsOf(session, conditions, (r) => r.celsius?.[1], conditions.air),
+  'parts-heat': (session, conditions) => partsOf(session, conditions, (r) => r.watts?.[1], 0),
 };
 
 /** The nets whose currents do not follow from the simulation, with the parts that are the reason */
@@ -151,7 +185,7 @@ const COPPERS = {
  */
 export function resultOf(session, id, { air = 25, wind = 10 } = {}) {
   const { title, unit, when } = RESULTS[id];
-  if (HEAT[id]) return { id, title, unit, when, not_known: [], ...HEAT[id](session, { air, wind }) };
+  if (HEAT[id]) return { id, title, unit, when: wind > 10 ? when.replace('still air', 'a light draught') : when, not_known: [], ...HEAT[id](session, { air, wind }) };
   const { nets, currents, samples, squares, copper } = session.currents();
   const { rows, value, paint } = COPPERS[id]({ nets, squares, moments: currents.moment(samples), last: copper.layers.length - 1 });
   const [mx, my] = session.shape.middle;

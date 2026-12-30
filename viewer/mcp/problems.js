@@ -4,6 +4,7 @@ import { C3, labelOf } from '../src/chips.js';
 import { number, partOf } from '../src/circuit.js';
 import { namesOf, pinByName } from '../src/kicad-chip.js';
 import { isPlug } from '../src/kicad-parts.js';
+import { disagreement } from '../src/part-numbers.js';
 import { isStripLed } from '../src/strips.js';
 
 const LEAST_SERIES = 10; // ohm: less does not limit the current of an LED
@@ -281,6 +282,90 @@ function dataOfStrips(c) {
   return { findings, skipped };
 }
 
+/** The supply and ground nodes of a simulated part that needs a supply, or null */
+function supplyOf(c, e) {
+  if (e.letter === 'X') return e.nodes.length === 5 ? { plus: e.nodes[2], minus: e.nodes[3], out: [e.nodes[4]] } : { plus: e.nodes[0], minus: e.nodes[2], out: [e.nodes[1]] };
+  // a part made of several lines, such as a current sensor: its pin says that it is the supply
+  if (e.letter !== 'E' || !c.parts) return null;
+  const part = c.parts.find((p) => p.ref === e.ref);
+  const pad = part?.pads.find((p) => VDD.test(p.name ?? '') || (/ACS712/i.test(part.value) && p.number === '8'));
+  const own = c.elements.filter((x) => x.ref === e.ref && x.letter === 'E');
+  return pad?.net && own[0] === e ? { plus: key(c.made.nodes[pad.net] ?? ''), minus: '0', out: own.map((x) => x.nodes[0]) } : null;
+}
+
+/** All nodes that a source, a regulator or a pin of the chip can reach through other parts */
+function fedNodes(c) {
+  const found = new Set([...c.pins.keys(), ...(c.read.supply ? [key(c.read.supply)] : [])]);
+  const isOff = ({ letter, tokens }) => letter === 'V' && number(/^dc$/i.test(tokens[3]) ? tokens[4] : tokens[3]) === 0 && tokens.length < 6; // such as an ammeter
+  for (const e of c.elements) if (/[IV]/.test(e.letter) && !isOff(e)) for (const node of e.nodes) found.add(node);
+  found.delete('0'); // ground feeds nothing
+  for (let size = -1; size !== found.size;) {
+    size = found.size;
+    for (const { letter, nodes } of c.elements) {
+      const [a, b, third] = nodes;
+      const pairs = letter === 'X' ? (nodes.length === 5 ? [[nodes[2], nodes[4]]] : [[a, b]]) : /[RLDSV]/.test(letter) ? [[a, b], [b, a]] : /[MQJ]/.test(letter) ? [[a, third], [third, a]] : [];
+      for (const [from, to] of pairs) if (from !== '0' && to !== '0' && found.has(from)) found.add(to);
+    }
+  }
+  return found;
+}
+
+/**
+ * Simulated parts whose supply pin nothing feeds. The simulator may give them an output all the same, or none; neither says anything about the board
+ * -> [{ ref, node, net, certain: false if something unknown is on that net, reach: the nodes whose voltage they decide }]
+ */
+function withoutSupply(c) {
+  const fed = fedNodes(c);
+  return c.elements.flatMap((e) => {
+    const has = supplyOf(c, e);
+    if (!has || has.plus === has.minus || fed.has(has.plus)) return [];
+    const reach = new Set(has.out);
+    for (let size = -1; size !== reach.size;) {
+      size = reach.size;
+      for (const { letter, nodes: [a, b] } of c.elements) if (letter === 'R') for (const [from, to] of [[a, b], [b, a]]) if (reach.has(from) && !c.volts.has(to)) reach.add(to);
+    }
+    const plugged = (c.parts ?? []).some((p) => isPlug(p.ref) && p.pads.some((pad) => pad.net && key(c.made.nodes[pad.net] ?? '') === has.plus));
+    return [{ ref: e.ref, node: has.plus, net: c.nameOf(has.plus), certain: !plugged && !c.unknownAt(has.plus).length, reach }];
+  });
+}
+
+function partsWithoutSupply(c) {
+  const findings = withoutSupply(c).map(({ ref, node, net, certain }) => {
+    const volts = voltsOfName(net);
+    const [twin] = Object.keys(c.made?.nodes ?? {}).filter((other) => other !== net && volts !== null && voltsOfName(other) === volts && key(c.made.nodes[other] ?? '') !== node);
+    return {
+      problem: 'part-without-supply', severity: certain ? 'error' : 'warning', refs: [ref], net, pin: null,
+      says: `${ref} has no supply: ${certain && c.parts ? 'nothing on this board feeds' : 'nothing in this circuit feeds'} ${net}.${twin ? ` There is another net with nearly the same name, ${twin}.` : ''} What ${ref} does in the simulation means nothing.`,
+      do: twin ? `Join ${net} to ${twin}, if they are meant to be the same.` : certain ? `Connect the supply pin of ${ref} to a supply.` : `If ${net} is fed from outside, open the project again with "add", such as "VPLUG ${net} 0 ${volts ?? 5}".`,
+      rests_on: 'The circuit of the board: no source, regulator or pin of the chip reaches that net',
+    };
+  });
+  const skipped = (c.parts ?? []).filter((p) => /^U\d/i.test(p.ref) && p.ref !== c.made.chip && c.left.some((l) => l.ref === p.ref && l.fitted)).map((p) => `${p.ref}: not simulated, so its supply pin is not known`);
+  return { findings, skipped };
+}
+
+function valuesAgainstNumbers(c) {
+  if (!c.parts) return { findings: [], skipped: ['a circuit has no part numbers'] };
+  const findings = c.parts.filter((p) => !c.left.some((l) => l.ref === p.ref && !l.fitted)).flatMap((p) => {
+    const found = disagreement(p);
+    return found ? [{
+      problem: 'value-and-part-number', severity: 'warning', refs: [p.ref], net: null, pin: null,
+      says: `${p.ref} has the value ${p.value}, but its part number ${found.mpn} is one of ${found.number}. One of the two is wrong, and the part number is what gets ordered.`,
+      do: `Correct the value or the part number of ${p.ref}. What this simulation shows may not be the part that will be fitted.`, rests_on: `The two fields of ${p.ref} in the board file, and ${found.by}`,
+    }] : [];
+  });
+  return { findings, skipped: [] };
+}
+
+/**
+ * What has to be said as soon as a project is open
+ * -> { notes: [sentence], unpowered: [{ ref, node, net, certain, reach: Set of nodes }], see withoutSupply() }
+ */
+export function onOpening(project) {
+  const c = new Circuit(project);
+  return { notes: [...partsWithoutSupply(c).findings, ...valuesAgainstNumbers(c).findings].map((f) => `${f.says} ${f.do}`), unpowered: withoutSupply(c) };
+}
+
 /** The nets with the name of a supply, such as +5V, that nothing in this circuit feeds: they are at 0 V -> [{ net, node, volts }], those at a connector first */
 export function unfedRails(project) {
   const atPlug = ({ net }) => project.parts.some((p) => isPlug(p.ref) && p.pads.some((pad) => pad.net === net));
@@ -293,6 +378,8 @@ const CHECKS = [
   ['enable and boot pins', startPins],
   ['too much voltage on a pin', tooMuchOnPins],
   ['data level of WS2812 LEDs', dataOfStrips],
+  ['parts without a supply', partsWithoutSupply],
+  ['values and part numbers', valuesAgainstNumbers],
 ];
 const ORDER = ['error', 'warning', 'advice'];
 

@@ -10,7 +10,7 @@ import { EXAMPLES } from './examples.js';
 import { TOPICS, topicText } from './guide.js';
 import { drawBoard, toPng, toSvg } from './picture.js';
 import { findProblems } from './problems.js';
-import { RESULTS, resultOf } from './results.js';
+import { RESULTS, heatRows, resultOf } from './results.js';
 import { KEPT_SECONDS, MOST_REAL_MS } from './session.js';
 
 export { verdict };
@@ -88,14 +88,17 @@ const sensorText = (sensors) => sensors.map((s) => `${s.id} ${s.type}${s.values.
 // ---- results ----
 const RESULT_NAMES = Object.keys(RESULTS);
 const RESULT_WORDS = Object.entries(RESULTS).map(([id, { about }]) => `${id}: ${about}`).join('; ');
-const CONDITIONS = { air: number('Temperature of the air in °C. 25 if not given', { minimum: -40, maximum: 125 }), draught: flag('Only for temperature and heat-flow. true: a light draught cools the board, false: still air') };
+const SINCE = number('Only for the modes min and max: count from this time of the chip on, in ms, such as "chip_ms" of the last run. Without it: the whole run', { minimum: 0 });
+const CONDITIONS = { air: number('Temperature of the air in °C. 25 if not given', { minimum: -40, maximum: 125 }), draught: flag('true: a light draught cools the board, false: still air. It changes nothing for a part alone') };
 const conditionsOf = ({ air = 25, draught = false }) => ({ air, wind: draught ? 25 : 10 });
 /** Unlike a meter, which shows 0.00 for next to nothing */
 const small = (value, unit) => { const least = /^A$/.test(unit) ? 1e-5 : 1e-4; return value > 0 && value < least ? `under ${withUnit(least, unit)}` : withUnit(value, unit); };
 const unitText = (value, unit) => (unit === '°C' ? `${value.toFixed(1)} °C` : small(value, unit));
 const flowText = (pads) => shortList(pads.map((p) => `${p.pad} (${small(p.amps, 'A')})`), 4);
 const UNDER = (r) => `${r.ref}: board under it ${r.celsius.toFixed(1)} °C`;
-const EACH = (r) => `${r.ref}: ${powerText(r.watts)}, ${r.celsius ? degreesText({ atLeast: r.at_least, perWatt: true }, r.celsius) : 'temperature not known'}`;
+const ALONE = (r) => (r.alone ? degreesText({ atLeast: r.at_least, perWatt: true }, r.alone) : 'not known');
+const EACH = (r) => `${r.ref}: ${powerText(r.watts)}, ${r.on_board ? `board under it up to ${r.on_board.highest.toFixed(1)} °C, average ${r.on_board.average.toFixed(1)} °C; the part alone: ${ALONE(r)}`
+  : r.alone ? ALONE(r) : 'temperature not known'}`;
 const ROW_TEXT = {
   temperature: UNDER, 'heat-flow': UNDER,
   'parts-temperature': EACH, 'parts-heat': EACH,
@@ -297,15 +300,18 @@ const listFor = (session) => [
   {
     name: 'measure',
     title: 'Voltmeter and ammeter',
-    description: 'A voltmeter between two nodes, or an ammeter in a wire, over the last period. mode: dc is the average, ac the RMS without the average, rms with it, pp from peak to peak. Mains reads about 0 V in dc: use ac.',
-    inputSchema: schema({ red: text('Node, net of the board, or pin such as GPIO4'), black: text('The other lead. Without it: ground'), wire: text('Measure the current in this wire instead. The names are in the answer of open_project'), mode: oneOf(MODES, 'dc if not given') }),
-    outputSchema: answer({ value: orNull('number', 'In V or A'), unit: oneOf(['V', 'A'], 'Unit'), mode: text('As asked'), not_simulated_here: { ...WORDS, description: 'Parts on this net whose current is not simulated: the real value may differ' } }),
+    description: 'A voltmeter between two nodes, or an ammeter in a wire, over the last period. mode: dc is the average, ac the RMS without the average, rms with it, pp from peak to peak. min and max are the furthest values of the whole run since the start, or since a time "since", and say when it was. Mains reads about 0 V in dc: use ac.',
+    inputSchema: schema({ red: text('Node, net of the board, or pin such as GPIO4'), black: text('The other lead. Without it: ground'), wire: text('Measure the current in this wire instead. The names are in the answer of open_project'), mode: oneOf(MODES, 'dc if not given'), since: SINCE }),
+    outputSchema: answer({ value: orNull('number', 'In V or A'), unit: oneOf(['V', 'A'], 'Unit'), mode: text('As asked'), at_ms: number('For min and max: when it was'), since_ms: number('For min and max: from when on it is known'), brief: flag('For min and max: it lasted one or two steps of the calculation only'), not_simulated_here: { ...WORDS, description: 'Parts on this net whose current is not simulated: the real value may differ' } }, ['value', 'unit', 'mode', 'not_simulated_here']),
     annotations: LOOKS, example: { red: 'GPIO4', mode: 'dc' },
     handler: (args) => {
-      const [value, unit] = [session.measure(args), args.wire === undefined ? 'V' : 'A'];
+      const peak = ['min', 'max'].includes(args.mode) ? session.extreme(args) : null;
+      const [value, unit] = [peak ? peak.value : session.measure(args), args.wire === undefined ? 'V' : 'A'];
       const ends = args.wire === undefined ? [args.red, args.black].filter((n) => n !== undefined).map((n) => session.nodeOf(n)) : session.endsOf(args.wire);
       const missing = [...new Set(ends.flatMap((node) => session.missingAt(node)))];
-      return say([`${withUnit(value, unit)} (${args.mode ?? 'dc'})`, missing.length && `Careful: the current of ${missing.join(', ')} on this net is not simulated.`], { value: round(value), unit, mode: args.mode ?? 'dc', not_simulated_here: missing });
+      return say([`${withUnit(value, unit)} (${args.mode ?? 'dc'})${peak ? ` at ${peak.at_ms.toFixed(2)} ms, of all since ${round(peak.since_ms)} ms` : ''}`,
+        peak?.brief && `It lasted one or two steps of the calculation only: ${peak.coil ? `the coil ${peak.coil} is there, which makes such peaks when its current is switched off. So it counts as real, but its height depends on the step` : 'a rounding, or real'}.${peak.held === null ? '' : ` For three steps it was ${withUnit(peak.held, unit)}.`}`,
+        peak?.early && 'It may have been just before "since". Use a time at which a run ended.', missing.length && `Careful: the current of ${missing.join(', ')} on this net is not simulated.`], { value: round(value), unit, mode: args.mode ?? 'dc', ...(peak ? { at_ms: round(peak.at_ms), since_ms: round(peak.since_ms), brief: peak.brief } : {}), not_simulated_here: missing });
     },
   },
   {
@@ -429,14 +435,14 @@ const listFor = (session) => [
       tests: listing(schema({
         type: oneOf(Object.keys(TESTS), 'What is tested'),
         name: text('What the result calls it'), text: text('Text, or a regular expression for serial_matches'), red: text('Node, net or pin, as for measure'), black: text('The other lead, if not ground'), wire: text('Name of a wire, as for measure'), mode: oneOf(MODES, 'dc if not given'),
-        pin: text('Such as GPIO8'), is: oneOf(['high', 'low', 'not driven'], 'The level that it must have'), ref: text('Part, such as U2'), min: number('Lowest value that passes, in V or A'), max: number('Highest value that passes, in V, A, W or °C'), air: number('°C, for degrees_below. 25 if not given'),
+        pin: text('Such as GPIO8'), is: oneOf(['high', 'low', 'not driven'], 'The level that it must have'), ref: text('Part, such as U2'), min: number('Lowest value that passes, in V or A'), max: number('Highest value that passes, in V, A, W or °C'), since: SINCE, air: number('°C, for degrees_below. 25 if not given'),
         within_ms: number('Let the chip run up to this long until the test passes', { minimum: 0, maximum: MOST_MS }),
         ignore: listing({ type: 'string' }, { description: 'Parts without a model that do not matter for this test. The result says so' }),
       }, ['type']), { minItems: 1, maxItems: 50 }),
     }, ['tests']),
     outputSchema: answer({
       result: oneOf(['pass', 'fail', 'not checked'], 'Of the whole'), ...STATUS,
-      tests: things({ name: text('Test'), result: oneOf(['pass', 'fail', 'not checked'], 'Of this test'), found: text('What was seen'), why: text('Why it was not checked'), ignored: WORDS }, ['name', 'result']),
+      tests: things({ name: text('Test'), result: oneOf(['pass', 'fail', 'not checked'], 'Of this test'), found: text('What was seen'), at_ms: number('When the highest or lowest value was'), why: text('Why it was not checked'), ignored: WORDS }, ['name', 'result']),
     }, ['result', 'tests', ...STATUS_OF]),
     annotations: RUNS, example: { tests: [{ type: 'serial_contains', text: 'ready', within_ms: 1000 }, { type: 'volts', red: '3V3', min: 3.2, max: 3.4 }] },
     handler: async ({ tests }) => {
@@ -446,6 +452,8 @@ const listFor = (session) => [
       const now = status(session);
       // a chip that would be destroyed has not passed, whatever else it did
       if (now.warnings.length) results.push({ name: 'voltage on the chip', result: 'fail', found: now.warnings.join(' ') });
+      if (session.unsure?.length) results.push({ name: 'short peaks on the chip', result: 'not checked', why: session.unsure.join(' ') });
+      for (const { ref, net, certain } of session.project.unpowered ?? []) results.push({ name: `supply of ${ref}`, ...(certain ? { result: 'fail', found: `nothing feeds ${net}` } : { result: 'not checked', why: `nothing in this circuit feeds ${net}` }) });
       const all = verdict(results);
       return say([
         `${all.toUpperCase()}: ${['pass', 'fail', 'not checked'].map((r) => `${results.filter((x) => x.result === r).length} ${r}`).join(', ')}.`,
@@ -473,9 +481,8 @@ const listFor = (session) => [
     description: 'Older name. Use result with parts-temperature or parts-heat.',
     inputSchema: schema({ air: CONDITIONS.air }), example: { air: 25 },
     handler: ({ air = 25 }) => {
-      const parts = session.heat(air);
-      return say(parts.length ? parts.map((p) => `${p.name}: ${powerText(p.watts)}, ${degreesText({ ...p, perWatt: p.celsius }, p.celsius)}`) : ['No part of this project has a known power.'],
-        { parts: parts.map(({ ref, watts, celsius, atLeast, note }) => ({ ref, watts: watts?.map(round) ?? null, celsius: celsius?.map(round) ?? null, at_least: atLeast, note })) });
+      const { rows, missing, why } = heatRows(session, { air });
+      return say(rows.length ? [...rows.map(EACH), why ? `The temperature of the board is not known: ${why}` : `${RESULTS['parts-temperature'].when}.`, gapsOf({ rows: [], missing, not_known: [] }).filter(Boolean).join(' ')] : ['No part of this project has a known power.'], { air, missing, parts: rounded(rows) });
     },
   },
 ];

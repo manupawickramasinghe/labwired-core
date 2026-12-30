@@ -106,3 +106,41 @@ test('the voltage that a name promises, and supplies that nothing feeds', () => 
   assert.match(open().notes.join(' '), /Nothing in this circuit feeds \+5V, so it is at 0 V.*"VPLUG \+5V 0 5"/);
   assert.deepEqual(unfedRails(open(part('U3', 'AMS1117-5.0', { 1: ['GND', 'GND'], 2: ['+5V', 'VO'], 3: ['VIN', 'VI'] }))), []);
 });
+
+// an op amp that follows IN, and a regulator for 3.3 V
+const amp = (supply) => part('U7', 'MCP6001', { 1: 'OUT', 2: 'GND', 3: 'IN', 4: 'OUT', 5: supply }, 'SOT-23-5');
+const divider = [part('R1', '10k', { 1: '+3V3', 2: 'IN' }), part('R2', '10k', { 1: 'IN', 2: 'GND' }), part('R3', '1k', { 1: 'OUT', 2: 'SENSE' })];
+const project = (...parts) => openPretended({ board: board(...parts, part('C99', '100n', { 1: '+3V3', 2: 'GND' })) }).project;
+
+test('an op amp on a net that nothing feeds has no supply, and the net with nearly the same name is named', () => {
+  const found = look(chip({ 3: 'SENSE' }), amp('+3.3V'), ...divider);
+  assert.deepEqual(kinds(found), ['error part-without-supply U7']);
+  assert.match(found.findings[0].says, /U7 has no supply: nothing on this board feeds \+3\.3V\. There is another net with nearly the same name, \+3V3\./);
+  const { notes, unpowered: [dead] } = project(chip({ 3: 'SENSE' }), amp('+3.3V'), ...divider);
+  assert.ok(notes.some((n) => /^U7 has no supply/.test(n)), notes.join(' '));
+  // what it drives is not known, also behind a resistor. Its supply and its input are
+  assert.deepEqual([dead.ref, dead.certain, [...dead.reach].sort()], ['U7', true, ['out', 'sense']]);
+});
+
+test('with a supply there is nothing to say, straight, through a fuse, or from a regulator that is fed', () => {
+  assert.deepEqual(kinds(look(chip({ 3: 'SENSE' }), amp('+3V3'), ...divider)), []);
+  assert.deepEqual(kinds(look(chip({ 3: 'SENSE' }), amp('VA'), part('FB1', '600R', { 1: '+3V3', 2: 'VA' }), ...divider)), []);
+  const regulator = part('U3', 'AMS1117-3.3', { 1: 'GND', 2: 'VREG', 3: '+3V3' }, 'SOT-223');
+  assert.deepEqual(kinds(look(chip({ 3: 'SENSE' }), amp('VREG'), regulator, ...divider)), []);
+});
+
+test('a supply from a connector or an unknown part may be there: a warning, with what to add', () => {
+  const [plugged] = look(chip({ 3: 'SENSE' }), amp('+5V'), part('J1', 'plug', { 1: '+5V', 2: 'GND' }), ...divider).findings;
+  assert.deepEqual([plugged.severity, plugged.problem], ['warning', 'part-without-supply']);
+  assert.match(plugged.do, /VPLUG \+5V 0 5/);
+  assert.equal(look(chip({ 3: 'SENSE' }), amp('VX'), part('U9', 'XYZ1234', { 1: 'VX', 2: 'GND' }), ...divider).findings[0].severity, 'warning');
+});
+
+test('a value that disagrees with the part number is said when the board is opened', () => {
+  const r8 = part('R8', '1k', { 1: '+3V3', 2: 'GND' }).replace('(property "Value"', '(property "MPN" "0603WAF1002T5E") (property "Value"');
+  const found = look(chip({}), r8);
+  assert.deepEqual(kinds(found), ['warning value-and-part-number R8']);
+  assert.match(found.findings[0].says, /R8 has the value 1k, but its part number 0603WAF1002T5E is one of 10 kohm/);
+  assert.ok(project(chip({}), r8).notes.some((n) => /^R8 has the value 1k/.test(n)));
+  assert.deepEqual(kinds(look(chip({}), r8.replace('"1k"', '"10k"'))), []);
+});
