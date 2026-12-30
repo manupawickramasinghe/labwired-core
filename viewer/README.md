@@ -304,7 +304,22 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 
 ## For AI agents
 
-[mcp/](mcp/README.md) has a small MCP server with the same simulator. An agent such as Claude Code opens a board and a program with it, runs and probes them, and gets *pass*, *fail* or *not checked* for its tests. It runs on your computer, without an account and without the network.
+An agent can do the same as a person, with the same words. [AGENTS.md](AGENTS.md) is its guide, with a whole session and real answers.
+
+- **Without a browser:** [mcp/](mcp/README.md) has a small MCP server with the same simulator. An agent such as Claude Code opens a board and a program with it, asks what is on it, looks for mistakes, runs and probes it, sees pictures of heat and current, and gets *pass*, *fail* or *not checked* for its tests. It runs on your computer, without an account and without the network.
+- **In the browser:** `window.labwired` on the page lists and runs the commands of the page, tells what it shows as plain JSON, and waits for text, time or a reading. `llms.txt` next to the page says so.
+
+| File | Job |
+|---|---|
+| `src/agent-api.js` | `window.labwired`, and the shape of the page's state |
+| `src/schema.js` | Checks what an agent sends, and says what is wrong in sentences |
+| `mcp/server.js`, `mcp/protocol.js` | Start the MCP server, and speak MCP |
+| `mcp/session.js`, `mcp/examples.js` | One open project, run in Node, and the projects that come with it |
+| `mcp/tools.js`, `mcp/checks.js` | What each tool takes and answers, and the tests |
+| `mcp/board-info.js`, `mcp/problems.js` | What is on a board, and the plain checks before running |
+| `mcp/results.js` | Heat and current on the board, in numbers and to paint |
+| `mcp/picture.js`, `mcp/png.js` | A flat picture of the board, without a browser |
+| `mcp/guide.js` | The guide, prompts and resources |
 
 ## The simulator engine
 

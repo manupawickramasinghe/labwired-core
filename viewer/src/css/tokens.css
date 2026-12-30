@@ -1,0 +1,19 @@
+/* The look of the whole program, see fork/DESIGN.md. No other file holds a colour, a text size or a radius of its own. */
+:root {
+  color-scheme: dark;
+  --view-top: light-dark(#f4f6f8, #23282f); --view-bottom: light-dark(#cfd6dd, #14171b);
+  --surface-1: light-dark(#f3f5f7, #1b1f24); --surface-2: light-dark(#ffffff, #22272e); --surface-3: light-dark(#e6eaee, #2b313a);
+  --rule: light-dark(#d0d6dd, #343b45);
+  --text-1: light-dark(#1a1f25, #e6e9ed); --text-2: light-dark(#4b5661, #aab3be); --text-3: light-dark(#5c6773, #959fab);
+  --accent-fill: #1f6fd6; --on-accent-fill: #ffffff; --accent-text: light-dark(#1a5fb8, #6aa9ff); --accent-wash: light-dark(#1f6fd61f, #6aa9ff26);
+  --good: light-dark(#19724a, #4cb782); --warning: light-dark(#8f5b00, #e0a030); --bad-text: light-dark(#b3261e, #f4837b);
+  --screen: #10141a; --screen-grid: #2a323c; --screen-text: #d6dee6; /* oscilloscope and console, dark in both looks */
+  --font: 'IBM Plex Sans', system-ui, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --size-xs: 11px; --size-s: 12px; --size-m: 13px; --size-l: 15px; --size-xl: 20px;
+  --gap-1: 4px; --gap-2: 8px; --gap-3: 12px; --gap-4: 16px; --gap-6: 24px;
+  --control: 28px; --radius: 3px;
+  --lift: 0 6px 20px light-dark(#1a1f2533, #00000080); /* menus and dialogs only */
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=auto] { color-scheme: light dark; }
+@media (pointer: coarse) { :root { --control: 36px; } }
