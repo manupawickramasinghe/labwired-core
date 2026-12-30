@@ -9,7 +9,7 @@ import espurnaFlash from '../projects/espurna-v2/firmware.bin?url';
 import espurnaSystem from '../projects/espurna-v2/system.yaml?raw';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
 import { devicesOf, idOf, inputsOf, isDisplay, mayShow } from './board-devices.js';
-import { EXAMPLE, PINS, connectCircuit } from './circuit.js';
+import { EXAMPLE, PINS, connectCircuit, noiseButton } from './circuit.js';
 import { identify } from './firmware.js';
 import { whyNoChip } from './kicad-chip.js';
 import { circuitFromBoard, joinsOf } from './kicad-parts.js';
@@ -72,7 +72,7 @@ export const programs = [
     startFast: true,
     parts: async () => fromFlash(await get(espurnaFlash)),
     circuit: {
-      buttons: [{ label: 'Press the wall button', signal: 'ui.button.pressed', seconds: 0.08 }],
+      buttons: [{ label: 'Press the wall button', signal: 'ui.button.pressed', seconds: 0.08 }, noiseButton('ui.quiet.on')],
       lamps: [{ label: 'Relay', gpio: 10 }, { label: 'Status LED', gpio: 7 }],
       supply: { signal: 'ui.supply.drop', volts: 3.3 }, // the signal takes volts off the chip's supply
       hz: 50,

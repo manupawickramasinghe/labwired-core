@@ -263,6 +263,12 @@ pub fn translate_analog_model_with_registry(
                 .map(|source| (&source.name, &source.wave)),
         )
     {
+        if matches!(source.1, Waveform::Noise { .. }) {
+            return Err(fail(format!(
+                "source `{}` is a TRNOISE, whose random numbers ngspice does not draw from `noise_seed`, so the run could not be repeated; use `solver: in_core`",
+                source.0
+            )));
+        }
         if let Waveform::Pulse { width, period, .. } = source.1 {
             if *period > 0.0 && *width <= 0.0 {
                 return Err(fail(format!(

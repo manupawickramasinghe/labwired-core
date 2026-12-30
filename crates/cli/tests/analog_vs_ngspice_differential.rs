@@ -1429,6 +1429,39 @@ fn nonlinear_devices_match_ngspice_on_the_same_deck() {
     }
 }
 
+/// The engines draw different random numbers, so only the RMS can be compared.
+/// The deck is the ACS712's noise in its 2 kHz output filter.
+#[test]
+fn filtered_noise_has_the_same_rms_as_in_ngspice() {
+    let case = Differential {
+        name: "filtered white noise",
+        deck: "* noise\nV1 n 0 DC 0 TRNOISE(5m 20u 0 0)\nR1 n f 1.7k\nC1 f 0 47n\n",
+        node: "f",
+        sample: 20e-6,
+        substeps: 1,
+        samples: 50_000,
+        full_scale: 1.0,
+        minimum_swing: 0.0,
+        nonlinear: false,
+    };
+    let rms =
+        |series: &[f64]| (series.iter().map(|v| v * v).sum::<f64>() / series.len() as f64).sqrt();
+    // By hand 1.664 mV; see `analog_noise.rs`. One second is 12500 time
+    // constants, so each RMS is known to 0.6 %, and 4 times that is allowed.
+    let ours = rms(&in_core_series(&case));
+    assert!((ours / 1.664e-3 - 1.0).abs() < 0.026, "in-core: {ours} V");
+    if !ngspice_binary_available() {
+        eprintln!("SKIP: `ngspice` is not on PATH; the in-core RMS is {ours:e} V");
+        return;
+    }
+    let theirs = rms(&ngspice_series(&case));
+    assert!(
+        (theirs / 1.664e-3 - 1.0).abs() < 0.026,
+        "ngspice: {theirs} V"
+    );
+    eprintln!("filtered noise: in-core {ours:e} V RMS, ngspice {theirs:e} V RMS");
+}
+
 #[test]
 fn cli_reports_unsupported_model_parameters_before_running() {
     let dir = labwired_cli::test_support::unique_temp_dir("analog-model-omission");

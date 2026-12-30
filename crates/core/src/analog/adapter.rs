@@ -22,6 +22,7 @@
 //!       sources: { gpio: Vgpio, temperature_c: Rntc }
 //!       trace:   ["v(in)", "i(Vgpio)"]
 //!       trace_samples: 20000
+//!       noise_seed: 0              # which random numbers TRNOISE sources get
 //! ```
 //!
 //! `netlist`, `vdd`, `probes` and `sources` share their spelling with the
@@ -249,6 +250,9 @@ pub struct AnalogConfig {
     pub trace: Vec<String>,
     /// Ring depth for the oscilloscope trace.
     pub trace_samples: usize,
+    /// Chooses the random numbers of the `TRNOISE` sources. The same seed
+    /// gives the same run.
+    pub noise_seed: u64,
 }
 
 impl Default for AnalogConfig {
@@ -263,6 +267,7 @@ impl Default for AnalogConfig {
             photoresistors: BTreeMap::new(),
             trace: Vec::new(),
             trace_samples: super::trace::DEFAULT_TRACE_SAMPLES,
+            noise_seed: 0,
         }
     }
 }
@@ -340,6 +345,11 @@ impl AnalogConfig {
                 ));
             }
             parsed.trace_samples = samples as usize;
+        }
+        if let Some(value) = config.get("noise_seed") {
+            parsed.noise_seed = value.as_u64().ok_or_else(|| {
+                AnalogError::Config("config.noise_seed must be a whole number from 0".to_string())
+            })?;
         }
 
         Ok(parsed)
@@ -435,7 +445,7 @@ impl AnalogCosimAdapter {
         Ok(adapter)
     }
 
-    fn from_circuit(circuit: Circuit, cfg: &AnalogConfig) -> Result<Self, AnalogError> {
+    fn from_circuit(mut circuit: Circuit, cfg: &AnalogConfig) -> Result<Self, AnalogError> {
         if !circuit.ignored_model_parameters.is_empty() {
             let details = circuit
                 .ignored_model_parameters
@@ -457,6 +467,7 @@ impl AnalogCosimAdapter {
                 "in-core analog simulation cannot execute .control scripts (line {line}); use a host-provided ngspice adapter, or native external_process with ngspice"
             )));
         }
+        circuit.seed_noise(cfg.noise_seed);
         let solver = Solver::new(circuit, cfg.integration)?;
 
         let mut probes = Vec::with_capacity(cfg.probes.len());
@@ -650,6 +661,17 @@ impl AnalogCosimAdapter {
             ));
         }
         let mut adapter = Self::from_netlist(&netlist, &cfg)?;
+        let internal_step = config.step_ns as f64 * 1e-9 / f64::from(cfg.substeps);
+        if let Some((name, interval)) = adapter.solver.circuit().fastest_noise() {
+            // Longer steps would skip samples and so change the noise's spectrum.
+            if internal_step > interval * (1.0 + 1e-9) {
+                return Err(AnalogError::Config(format!(
+                    "`{name}` has a new noise value every {interval:e} s, but the circuit is \
+                     calculated only every {internal_step:e} s; use a shorter step (`step_ns`, \
+                     or `.tran` in the viewer), more `substeps`, or a longer NT"
+                )));
+            }
+        }
         adapter.source_pin = Some(match config.config.get("netlist_text") {
             Some(_) => CosimSourcePin::spice_netlist_inline(&netlist),
             None => {
