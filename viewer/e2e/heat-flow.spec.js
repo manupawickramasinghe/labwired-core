@@ -59,11 +59,12 @@ test('the board warms around R1, the heat leaves it on all sides, and one view r
   expect(await count()).toBe(0);
 
   // one result at a time, each with its own title and legend
-  for (const [name, title] of [['Current flow', 'Current flow, A/mm²'], ['Heat flow', 'Heat flow, °C'], ['Temperature of the parts', 'Temperature of the parts, °C'], ['Voltage drop', /^Voltage drop, m?V$/], ['Heat of the parts', 'Heat of the parts, W'], ['Current density', 'Current density, A/mm²']]) {
+  for (const [name, title] of [['Current flow', 'Current flow, A/mm²'], ['Heat flow', 'Heat flow, °C'], ['Voltage drop', /^Voltage drop, m?V$/], ['Heat of the parts', 'Heat of the parts, W'], ['Current density', 'Current density, A/mm²']]) {
     await chooseResult(page, name);
     await expect(page.locator('#stage .result-name b')).toHaveText(title, { timeout: 10_000 });
     await expect(page.locator('#stage .legend')).toBeVisible({ timeout: 10_000 });
   }
+  expect(await whyNotResult(page, 'Temperature of the parts')).toContain('datasheet figure'); // nobody knows how large this R1 is
   await chooseResult(page, 'None');
   expect(await shownResult(page)).toBe(null);
   await expect(page.locator('#stage .legend')).toBeHidden();
@@ -73,5 +74,5 @@ test('the board warms around R1, the heat leaves it on all sides, and one view r
 test('a project that is not from a KiCad board has neither view', async ({ page }) => {
   await page.goto('/#/espurna-v2');
   await expect(page.locator('html[data-ready=true]')).toBeAttached({ timeout: 40_000 });
-  for (const name of ['Temperature of the board', 'Heat flow', 'Current flow']) expect(await whyNotResult(page, name)).toContain('Only for a KiCad board');
+  for (const name of ['Temperature of the board', 'Heat flow', 'Current flow']) expect(await whyNotResult(page, name)).toContain('Only for a board from a KiCad file');
 });

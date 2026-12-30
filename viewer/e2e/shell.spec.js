@@ -265,6 +265,7 @@ test('window.labwired: the state is as described, and an agent can do what a per
   await run('measure.probe', { pad: 'R1.1', black: 'R1.2' });
   await expect(page.locator('#probe .probe-leads')).toHaveText('Red leadLED, R1 pad 1Black leadLED_A, R1 pad 2');
   await expect(page.getByLabel('Probe, DC')).toHaveText(/^1\.2\d+ V$/, { timeout: 20_000 });
+  await expect.poll(async () => (await state(page)).result.highest?.place, { timeout: 20_000 }).toMatch(/^LED/);
   const now = await state(page);
   expect(stateMistakes(now)).toEqual([]);
   expect(now.project).toMatchObject({ title: 'Blue Pill: Blink on an STM32', kind: 'example', chip: 'STM32F103C8', not_simulated: [{ ref: 'J1' }] });

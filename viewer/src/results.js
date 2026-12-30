@@ -81,7 +81,9 @@ export class Results {
     if (!RESULTS[name]) return `There is no result "${name}".`;
     const { circuit, copper, ownBoard } = this.bench.program();
     if (!circuit) return 'This project has no circuit, so there is nothing to work out.';
-    if (PARTS.includes(name)) return circuit.heat?.length ? true : 'The power of no part of this project can be worked out.';
+    if (PARTS.includes(name) && !circuit.heat?.length) return 'The power of no part of this project can be worked out.';
+    if (name === 'parts-temperature') return circuit.heat.some((part) => part.perWatt) || 'For no part of this project there is a datasheet figure for its temperature.';
+    if (name === 'parts-heat') return true;
     return copper && ownBoard ? true : NO_COPPER;
   }
 

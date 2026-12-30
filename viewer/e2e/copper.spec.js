@@ -60,5 +60,5 @@ test('a project that is not from a KiCad board has no copper to show', async ({ 
   await showPanel(page, 'Tables');
   await expect(page.locator('#copper')).toBeHidden();
   await expect(page.locator('#temperature')).toBeVisible();
-  expect(await whyNotResult(page, 'Current density')).toContain('Only for a KiCad board');
+  expect(await whyNotResult(page, 'Current density')).toContain('Only for a board from a KiCad file');
 });

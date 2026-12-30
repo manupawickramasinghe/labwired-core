@@ -178,7 +178,7 @@ test('the probe says what a multimeter would, and nothing sticks out on a phone'
   await expect(page.getByLabel('Probe, DC')).toHaveText(/^(4\.9\d\d|5\.000) V$/, { timeout: 15_000 });
   await expect(page.getByLabel('Probe, Current, RMS')).toHaveText('1.000 A', { timeout: 15_000 });
   // on the area the average over its 8 mm counts: 1 A / (8 mm x 0.035 mm) = 3.57 A/mm². Nearer to J1 the chip's current is added
-  const area = await spot(page, 140, 104);
+  const area = await spot(page, 150, 104);
   await page.mouse.click(area.x, area.y);
   await expect(page.getByLabel('Probe, Density')).toHaveText('3.6 A/mm²', { timeout: 15_000 });
   await expect(page.locator('[data-region=probe]')).toContainText('Average over the 8.00 mm of copper across.');
