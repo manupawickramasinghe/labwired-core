@@ -1,0 +1,54 @@
+// With the real KiCad, if KICAD_CLI names it, and with the planted boards, if PLANTED names their folder. The boards have no
+// licence and are not in this repository.
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const here = (path) => fileURLToPath(new URL(path, import.meta.url));
+const { KICAD_CLI, PLANTED } = process.env;
+
+async function scan(board, change = () => {}) {
+  const folder = mkdtempSync(join(tmpdir(), 'boardscan-real-'));
+  try {
+    cpSync(board, join(folder, 'board'), { recursive: true });
+    change(join(folder, 'board'));
+    const code = await new Promise((done) => { execFile(process.execPath, [here('../boardscan.js'), join(folder, 'board'), '--report', join(folder, 'out')], (error) => done(error?.code ?? 0)); });
+    return { code, ...JSON.parse(readFileSync(join(folder, 'out/report.json'))) };
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+}
+const rules = (list) => list.map((f) => f.rule);
+
+test('KiCad itself: a track over two pads is a short circuit, also when the project hides it', { skip: !KICAD_CLI && 'KICAD_CLI is not set' }, async () => {
+  const short = (folder) => {
+    const file = join(folder, 'lamp.kicad_pcb');
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/\)\s*$/, '  (segment (start 103.5 102) (end 106.5 102) (width 0.3) (layer "F.Cu") (net "LAMP") (uuid "00000000-0000-4000-8000-000000000001"))\n)\n'));
+  };
+  const open = await scan(here('boards/lamp'), short);
+  assert.equal(open.code, 1);
+  const [f] = open.findings.filter((x) => x.rule === 'kicad/drc/shorting_items');
+  assert.deepEqual([f.parts, f.nets], [['R1'], ['ANODE', 'LAMP']]);
+  const hidden = await scan(here('boards/lamp'), (folder) => {
+    short(folder);
+    writeFileSync(join(folder, 'lamp.kicad_pro'), JSON.stringify({ board: { design_settings: { rule_severities: { shorting_items: 'ignore' } } } }));
+  });
+  assert.ok(!rules(hidden.findings).includes('kicad/drc/shorting_items'));
+  assert.ok(rules(hidden.ignored).includes('kicad/drc/shorting_items'));
+});
+
+const board = (start) => join(PLANTED, readdirSync(PLANTED).find((name) => name.startsWith(start)));
+const skip = !(KICAD_CLI && PLANTED) && 'KICAD_CLI and PLANTED are not set';
+test('the correct ESPurna v2 has no fault, and is still not let through', { skip }, async () => {
+  const { code, findings, not_checked: gaps } = await scan(board('00'));
+  assert.deepEqual([code, findings], [2, []]);
+  assert.ok(!gaps.some((g) => g.important && /^(kicad|circuit)/.test(g.check)));
+});
+test('the ESPurna v2 with a supply called +3.3V instead of +3V3 fails, and names U7', { skip }, async () => {
+  const { code, findings } = await scan(board('07'));
+  assert.equal(code, 1);
+  assert.ok(findings.some((f) => f.rule === 'kicad/erc/power_pin_not_driven' && f.nets.includes('+3.3V')));
+  assert.ok(findings.some((f) => f.rule === 'circuit/part-without-supply' && f.parts.includes('U7')));
+});
