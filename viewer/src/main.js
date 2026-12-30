@@ -2,6 +2,7 @@
 import catalog from '../../models3d/models.json';
 import { Board, pinPosition } from './board.js';
 import { BoardHeatPanel } from './board-heat-panel.js';
+import { checksOf } from './check-circuit.js';
 import { circuitError } from './circuit.js';
 import { commands } from './commands.js';
 import { contentsOf, partOfMesh } from './contents.js';
@@ -20,7 +21,6 @@ import { Limits, limitText } from './limits.js';
 import { Messages } from './messages.js';
 import { setUpMessages } from './messages-panel.js';
 import { Pace, paceText } from './pace.js';
-import { pageState } from './page-state.js';
 import { PinNames } from './pin-names.js';
 import { Presses } from './presses.js';
 import { ProbePanel } from './probe-panel.js';
@@ -29,6 +29,7 @@ import { Results } from './result-choice.js';
 import { BoardScene } from './scene.js';
 import { Selection } from './selection.js';
 import { SerialText } from './serial.js';
+import { setUpMarks } from './view-marks.js';
 import { look } from './views.js';
 import { withUnit } from './waves.js';
 
@@ -83,6 +84,7 @@ const inspector = new Inspector(selection, {
     ['Board', model.title],
     ['Size', `${model.board_mm[0]} × ${model.board_mm[1]} mm`],
     ['Chip', chipName()],
+    ['3D model', $('credit').textContent],
     ...(program.clockHz ? [['Clock', `${program.clockHz / 1e6} MHz`]] : []),
     ...(contents.parts.length ? [['Parts', String(contents.parts.length)]] : []),
     ...(contents.nets.length ? [['Nets', String(contents.nets.length)]] : []),
@@ -119,7 +121,15 @@ function select(kind, id) {
   docks.show('selection', { open: false });
   return thing;
 }
-let copperOf = null; // { file, nets: Map(name -> net), back: its lowest layer } of the project, read when it is needed
+let copperRead = null; // { file, nets: Map(name -> net), back: its lowest layer } of the project
+/** The copper of the project's board, read when it is needed */
+function copperOf({ file }) {
+  if (copperRead?.file !== file) {
+    const { nets, layers } = readCopper(file);
+    copperRead = { file, nets: new Map(nets.map((n) => [n.name, n])), back: layers.length - 1 };
+  }
+  return copperRead;
+}
 function showSelected(chosen) {
   const { kind, id } = chosen ?? {};
   $('status-selection').textContent = kind === 'part' ? nameOf(contents.parts.find((p) => p.id === id)) : kind === 'net' ? `Net ${id}` : id ?? '';
@@ -131,11 +141,8 @@ function showSelected(chosen) {
   if (at) return highlight.pin(pinPosition(model, at));
   const net = kind === 'net' ? id : pin?.net;
   if (!net || !program.copper || !program.ownBoard) return;
-  if (copperOf?.file !== program.copper.file) {
-    const { nets, layers } = readCopper(program.copper.file);
-    copperOf = { file: program.copper.file, nets: new Map(nets.map((n) => [n.name, n])), back: layers.length - 1 };
-  }
-  if (copperOf.nets.has(net)) highlight.net(copperOf.nets.get(net), program.ownBoard.middle, copperOf.back);
+  const { nets, back } = copperOf(program.copper);
+  if (nets.has(net)) highlight.net(nets.get(net), program.ownBoard.middle, back);
 }
 selection.watch((chosen) => {
   showSelected(chosen);
@@ -153,6 +160,7 @@ async function useBoard({ board: id, ownBoard }) {
   $('size').textContent = `${model.board_mm[0]} × ${model.board_mm[1]} mm`;
   const { credit, license, repo } = model.source;
   $('credit').textContent = license ? `${credit} (${license})` : credit;
+  $('credit').title = $('credit').textContent;
   if (repo) $('credit').href = repo;
   else $('credit').removeAttribute('href');
   pinNames.open([]);
@@ -182,7 +190,9 @@ async function useBoard({ board: id, ownBoard }) {
   commands.changed();
   document.documentElement.dataset.ready = 'true';
 }
+const drawMarks = setUpMarks(scene);
 scene.onDraw = () => {
+  drawMarks();
   pinNames.place();
   presses.place();
 };
@@ -252,11 +262,12 @@ const results = new Results({
     commands.changed();
   },
 });
+let aimed = null; // the place of a pad that was named, instead of the one under the pointer
 const probe = new ProbePanel({
   toggle: unseen('button'), box: $('probe'), leads: $('probe-leads'), volts: $('probe-volts'), current: $('probe-current'), note: $('probe-note'),
   black: $('probe-black'), clear: $('probe-clear'), keep: $('probe-keep'), label: $('part'), view: $('view'),
 }, {
-  copper, model: () => model, program: () => program, scene: () => (onShow() ? scene : null), waves: () => (program.circuit ? instruments.waves : null),
+  copper, model: () => model, program: () => program, scene: () => (onShow() ? { pointAt: (x, y) => aimed ?? scene.pointAt(x, y), setNeedle: (...where) => scene.setNeedle(...where) } : null), waves: () => (program.circuit ? instruments.waves : null),
   keep: (red, black) => {
     instruments.addMeter('V', { red, black, mode: 'dc' });
     instruments.addTrace({ red, black });
@@ -267,6 +278,32 @@ $('probe-clear').onclick = null;
 function turnProbe(on = !probe.on) {
   probe.turn(on);
   if (on) docks.show('instruments', { open: false });
+}
+/** Puts a lead on a pad by its name: 'R1.1', or 'IO5' of a header. black: the black lead */
+async function probePad(name, black = false) {
+  const at = placeOfPad(name);
+  if (!at) throw new Error(`There is no pad "${name}". A pad is the reference and its number, such as R1.1, or the name of a header pin.`);
+  if (!onShow()) throw new Error('The 3D board is still loading.');
+  if (!probe.on) turnProbe(true);
+  aimed = at;
+  const done = probe.put(0, 0, black);
+  aimed = null;
+  await done;
+}
+function placeOfPad(name) {
+  const pin = model.pins.find((p) => [p.name, `GPIO${p.gpio}`].includes(name));
+  if (pin) {
+    const [x, , z] = pinPosition(model, pin);
+    return { at: [x * 1000, z * 1000], side: 'front' };
+  }
+  if (!program.copper || !program.ownBoard) return null;
+  const { nets } = copperOf(program.copper);
+  const [, ref, number] = /^(.+)\.([^.]+)$/.exec(name) ?? [];
+  const pad = [...nets.values()].flatMap((n) => n.pads).find((p) => p.ref === ref && p.number === number);
+  if (!pad) return null;
+  const [polygon] = pad.polygons;
+  const middle = [0, 1].map((i) => polygon.reduce((sum, p) => sum + p[i], 0) / polygon.length - program.ownBoard.middle[i]);
+  return { at: middle, side: pad.layers.includes(0) ? 'front' : 'back', ref };
 }
 
 // ---- the pointer on the board ----
@@ -303,7 +340,7 @@ $('view').addEventListener('pointermove', (e) => {
   hovering = requestAnimationFrame(() => {
     const spot = turning ? null : scene.pointAt(x, y);
     const [width, height] = model.board_mm;
-    $('status-place').textContent = spot ? `x ${(spot.at[0] + width / 2).toFixed(1)}, y ${(spot.at[1] + height / 2).toFixed(1)} mm` : '';
+    $('status-place').textContent = spot ? `x ${(spot.at[0] + width / 2).toFixed(1)}, y ${(height / 2 - spot.at[1]).toFixed(1)} mm` : '';
     if (probe.on) return void (turning || probe.hover(x, y));
     const name = spot?.ref ? scene.partAt(x, y) : null;
     const known = Boolean(name && partOfMesh(name));
@@ -417,7 +454,7 @@ function showNotes() {
   const note = (about, text) => ({ level: 'info', about, text });
   messages.set('project', [note('Project', program.note), ...board.hints.map((text) => note('Pins', text))]);
   messages.set('left', left.map(({ ref, value, why, fitted }) => ({ level: fitted ? 'warning' : 'info', ref, text: `${value ? `${value}: ` : ''}${fitted ? 'not simulated' : 'not on this board'}, ${why}` })));
-  messages.set('bus', circuit?.bare?.length ? [{ level: 'warning', about: 'I2C', text: $('bus-note').textContent }] : []);
+  messages.set('checks', checksOf(program)); // before the first run
   messages.set('estimates', [
     ...(circuit?.heat ? [note('Temperature', EXPLAIN.temperature)] : []),
     ...(tracks ? [note('Copper', EXPLAIN.copper)] : []),
@@ -469,7 +506,7 @@ function readVolts(circuit) {
   if (!samples) return;
   voltsRead = performance.now();
   const levels = levelsOf(samples);
-  volts = new Map(contents.nets.flatMap(({ id, wave }) => (wave === undefined ? [] : [[id, wave === null ? 'Ground' : levelText(levels[waves.channels.indexOf(wave)])]])));
+  volts = new Map(contents.nets.flatMap(({ id, wave }) => (wave === undefined ? [] : [[id, wave === null ? '0 V' : levelText(levels[waves.channels.indexOf(wave)])]])));
   explorer.showVolts(volts);
   inspector.update();
 }
@@ -544,7 +581,8 @@ function choose(next) {
   $('time').textContent = 'Not started';
   show('idle');
   clear();
-  docks.show(program.circuit ? 'instruments' : 'selection', { open: false });
+  const { circuit } = program;
+  docks.show(!circuit ? 'selection' : circuit.strips?.length || circuit.devices?.length ? 'controls' : 'instruments', { open: false }); // what there is to see first
 }
 
 $('choice').addEventListener('change', (e) => {
@@ -599,7 +637,7 @@ $('speed').addEventListener('change', () => setSpeed($('speed').value));
 
 // ---- used by start.js and actions.js ----
 export const bench = {
-  selection, results, probe, controls, pinNames, instruments, select, toggleRun, restart, setSpeed, turnProbe, clearProbe, addVoltmeter, addAmmeter, addTrace, setPin,
+  selection, results, probe, controls, pinNames, instruments, select, toggleRun, restart, setSpeed, turnProbe, probePad, clearProbe, addVoltmeter, addAmmeter, addTrace, setPin,
   get state() { return state; },
   get program() { return program; },
   get chip() { return chipName(); },
@@ -639,4 +677,4 @@ export function apply(settings) {
 }
 
 // The tests drive the board through this.
-window.labwiredViewer = { get board() { return board; }, scene, state: () => pageState(bench) };
+window.labwiredViewer = { get board() { return board; }, scene };

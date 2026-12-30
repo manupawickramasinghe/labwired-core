@@ -50,7 +50,12 @@ export function actions(app) {
       id: `result.${name}`, title: name === 'none' ? 'Show no result' : title, group: 'Results', keys: String(i), icon, hint, enabled: open((b) => b.results.whyNot(name)), checked: () => (bench()?.results.current ?? 'none') === name, run: () => bench().results.choose(name),
     })),
 
-    { id: 'measure.probe', title: 'Probe', group: 'Measure', keys: 'P', icon: 'probe', hint: 'Click on the copper to measure there', args: { on: onOff }, enabled: circuit, checked: () => Boolean(bench()?.probe.on), run: ({ on }) => bench().turnProbe(on) },
+    { id: 'measure.probe', title: 'Probe', group: 'Measure', keys: 'P', icon: 'probe', hint: 'Click on the copper to measure there', args: { on: onOff, pad: 'optional: where the red lead goes, such as R1.1', black: 'optional: where the black lead goes; without it, the ground' }, enabled: circuit, checked: () => Boolean(bench()?.probe.on), run: async ({ on, pad, black }) => {
+      if (pad === undefined && black === undefined) return bench().turnProbe(on);
+      if (pad !== undefined) await bench().probePad(pad);
+      if (black !== undefined) await bench().probePad(black, true);
+      return { on: true };
+    } },
     { id: 'measure.voltmeter', title: 'Add a voltmeter', group: 'Measure', icon: 'voltmeter', args: { net: 'optional: name of a net' }, enabled: circuit, run: ({ net }) => bench().addVoltmeter({ ...waveOf(net), ...(net === undefined ? {} : { mode: 'dc' }) }) },
     { id: 'measure.ammeter', title: 'Add an ammeter', group: 'Measure', icon: 'ammeter', enabled: circuit, run: () => bench().addAmmeter() },
     { id: 'measure.scope-channel', title: 'Add an oscilloscope channel', group: 'Measure', icon: 'scope', args: { net: 'optional: name of a net' }, enabled: open((b) => (!b.program.circuit ? 'This project has no circuit to measure.' : b.instruments.traces?.length < 4 || 'The oscilloscope has four channels.')), run: ({ net }) => bench().addTrace(waveOf(net)) },

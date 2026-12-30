@@ -30,7 +30,7 @@ button[aria-pressed=true], button[aria-pressed=true]:hover:enabled { background:
 .main, .main:hover:enabled { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent-fill); font-weight: 600; }
 .main:hover:enabled { filter: brightness(1.1); } .main:disabled { background: var(--surface-3); border-color: var(--rule); }
 .icon-only { width: var(--control); padding: 0; flex: none; border-color: transparent; background: none; color: var(--text-2); }
-.link { height: auto; border: 0; padding: 0; background: none; color: var(--accent-text); text-align: left; white-space: normal; } .link:hover:enabled { background: none; text-decoration: underline; }
+.link { height: auto; justify-content: flex-start; border: 0; padding: 0; background: none; color: var(--accent-text); text-align: left; white-space: normal; } .link:hover:enabled { background: none; text-decoration: underline; }
 select { padding-right: var(--gap-1); min-width: 0; } select option { background: var(--surface-2); color: var(--text-1); }
 input::placeholder, textarea::placeholder { color: var(--text-3); opacity: 1; }
 input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(--accent-fill); margin: 0; }

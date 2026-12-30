@@ -1,9 +1,10 @@
 // The shell: menus, search, docks, one selection for everything, messages, and the keyboard.
 import { expect, test } from '@playwright/test';
+import { stateMistakes } from '../src/agent-api.js';
 import { board, messages, openBoard, part, pinRow, showPanel } from './helpers.js';
 
 const ready = (page) => expect(page.locator('html[data-ready=true]')).toBeAttached({ timeout: 40_000 });
-const state = (page) => page.evaluate(() => window.labwiredViewer.state());
+const state = (page) => page.evaluate(() => window.labwired.state());
 const camera = (page) => page.evaluate(() => { const [x, y, z] = window.labwiredViewer.scene.camera.position.toArray(); return { x, y, z, away: Math.hypot(x, y, z) }; });
 let problems;
 test.beforeEach(({ page }) => {
@@ -245,4 +246,44 @@ test('every button of the page that runs a command names one that exists', async
   const { used, regions } = await page.evaluate(() => ({ used: [...new Set([...document.querySelectorAll('[data-command]')].map((e) => e.dataset.command))], regions: [...document.querySelectorAll('[data-region]')].map((e) => e.dataset.region) }));
   for (const name of used) expect(name).toMatch(/^(file|sim|result|measure|view|select|control|app)\.[a-z-]+$/);
   for (const name of ['toolbar', 'explorer', 'viewport', 'inspector', 'selection', 'instruments', 'controls', 'console', 'oscilloscope', 'messages', 'status-bar']) expect(regions).toContain(name);
+});
+
+test('window.labwired: the state is as described, and an agent can do what a person does', async ({ page, request, baseURL }) => {
+  await page.goto('/');
+  expect(stateMistakes(await state(page))).toEqual([]);
+  expect((await state(page)).project).toBe(null);
+  await expect(page.locator('head link[rel=alternate]')).toHaveAttribute('href', './llms.txt');
+  expect(await (await request.get(`${baseURL}/llms.txt`)).text()).toContain('labwired.state()');
+
+  await page.goto('/#/blue-pill');
+  await ready(page);
+  const run = (id, args) => page.evaluate(([i, a]) => window.labwired.run(i, a), [id, args]);
+  await run('select.part', { part: 'R1' });
+  await run('sim.run');
+  await page.evaluate(() => window.labwired.waitFor({ serial: 'LED ON' }, 30_000));
+  await run('result.current-density');
+  await run('measure.probe', { pad: 'R1.1', black: 'R1.2' });
+  await expect(page.locator('#probe-leads')).toHaveText('Red leadLED, R1 pad 1Black leadLED_A, R1 pad 2');
+  await expect(page.locator('#probe-volts')).toHaveText(/^1\.2\d+ V DC/, { timeout: 20_000 });
+  const now = await state(page);
+  expect(stateMistakes(now)).toEqual([]);
+  expect(now.project).toMatchObject({ title: 'Blue Pill: Blink on an STM32', kind: 'example', chip: 'STM32F103C8', not_simulated: [{ ref: 'J1' }] });
+  expect(now.simulation.state).toBe('running');
+  expect(now.simulation.chip_ms).toBeGreaterThan(0);
+  expect(now.selection).toEqual({ kind: 'part', name: 'R1' });
+  expect(now.result).toMatchObject({ id: 'current-density', title: 'Current density' });
+  expect(now.readings[0]).toMatchObject({ name: 'Voltmeter 1', unit: 'V', mode: 'dc' });
+  await expect(run('measure.probe', { pad: 'R99.1' })).rejects.toThrow(/There is no pad "R99\.1"/);
+  await expect(run('result.rainbow')).rejects.toThrow(/There is no command/);
+});
+
+test('mistakes in a circuit are listed before it runs', async ({ page }) => {
+  await openBoard(page, board(
+    part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3', 6: 'unconnected-(U1-IO2-Pad6)', 9: 'unconnected-(U1-IO5-Pad9)', 12: 'BLINK' }, { at: [-14, -10], size: 3 }),
+    part('D1', 'LED_GREEN', { 2: '+3V3', 1: 'GND' }, { at: [8, -8] }), part('D2', 'LED', { 2: '+3V3', 1: 'BLINK' }, { at: [8, 8] })));
+  const said = messages(page, 'checks');
+  await expect(said).toHaveText([/^D1 has no resistor in series, from \+3V3 to GND\. Nothing limits the current\..*Put a resistor in series/, /^D2 has no resistor in series/]);
+  await showPanel(page, 'Messages');
+  await page.locator('#message-list').getByRole('button', { name: 'D1' }).click();
+  await expect(page.locator('#status-selection')).toHaveText('D1 LED_GREEN');
 });

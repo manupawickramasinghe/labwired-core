@@ -6,6 +6,7 @@
   <meta name="description" content="Run real microcontroller firmware on an accurate 3D board, together with its circuit. Free and open source, in your browser.">
   <title>LabWired: run real firmware on a 3D board</title>
   <link rel="icon" href="data:,">
+  <link vite-ignore rel="alternate" type="text/plain" href="./llms.txt" title="Guide for AI agents">
   <script type="module" src="/src/start.js"></script>
 </head>
 <body data-page="start">
@@ -121,6 +122,8 @@
         <div id="labels" hidden></div>
         <p id="status" role="status">Loading the board…</p>
         <output id="part" hidden></output>
+        <div id="axes"></div>
+        <div id="measure" role="img" aria-label="Scale at the middle of the board"></div>
         <div id="heat-key" class="key" data-region="legend" hidden><b id="heat-name"></b><span class="ends"><span id="heat-low">20 °C</span><span id="scale" class="scale"></span><span id="heat-high">100 °C</span></span><span>Estimate: grey parts are not worked out</span></div>
         <div id="copper-key" class="key" data-region="legend" hidden><b id="copper-name"></b><span class="ends"><span>0</span><span id="copper-scale" class="scale"></span><span id="copper-full">–</span></span><span id="copper-about"></span></div>
         <div id="warm-key" class="key" data-region="legend" hidden><b id="warm-name"></b><span class="ends"><span id="warm-low">–</span><span id="warm-scale" class="scale"></span><span id="warm-high">–</span></span><span id="warm-said" role="status"></span><span>Estimate for an open board after some minutes</span><select id="wind" aria-label="Air around the board" autocomplete="off"><option value="10">Still air</option><option value="25">Light draught</option></select></div>
@@ -215,7 +218,7 @@
     <span id="pace" title="How fast the chip runs, compared with a real one"></span>
     <span class="gap"></span>
     <span id="status-selection"></span>
-    <span id="status-place" title="Place of the pointer on the board, from its top left corner"></span>
+    <span id="status-place" title="Place of the pointer on the board, from its lower left corner"></span>
     <button type="button" id="status-messages" data-command="view.messages" data-show="own"></button>
   </footer>
 

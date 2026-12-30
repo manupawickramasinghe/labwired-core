@@ -2,6 +2,7 @@
 // The 3D part loads when it is needed.
 import catalog from '../../models3d/models.json';
 import { actions, menus, resultItems } from './actions.js';
+import { installAgentApi } from './agent-api.js';
 import { commands } from './commands.js';
 import { bindControls, keyText } from './controls.js';
 import { Docks } from './docks.js';
@@ -11,6 +12,7 @@ import { openFolder, openZip } from './files.js';
 import { icon } from './icons.js';
 import { setUpImport } from './import.js';
 import { menuBar, menuButton } from './menu.js';
+import { pageState } from './page-state.js';
 import { circuitOfBoard, isBoard, isCircuit, newCircuit, openProject, programs } from './programs.js';
 import { RESULTS } from './result-choice.js';
 import { setUpSearch } from './search.js';
@@ -250,6 +252,7 @@ commands.add(...actions({
     start: () => { location.hash = '#/'; },
   },
 }));
+installAgentApi({ commands, state: () => pageState(bench()) });
 menuBar($('menus'), menus({ bench, theme: () => settings.theme }), commands, failed);
 menuButton($('result-choice'), resultItems, commands, failed);
 bindControls(document, commands, failed);
@@ -258,7 +261,7 @@ commands.watch(() => {
   const button = $('result-choice');
   if (button.dataset.result === now.name) return;
   button.dataset.result = now.name;
-  button.replaceChildren(icon(now.name === 'none' ? 'result' : now.icon), make('span', { textContent: `Results: ${now.title}` }), icon('chevron-down'));
+  button.replaceChildren(icon(now.name === 'none' ? 'result' : now.icon), make('span', {}, make('span', { className: 'word', textContent: 'Results: ' }), now.title), icon('chevron-down'));
 });
 $('search-open').append(make('kbd', { textContent: keyText('Mod+K') }));
 $('project-switch').append(icon('chevron-down'));

@@ -4,6 +4,8 @@ import { levelSwitch, showLevel } from './explorer.js';
 import { icon } from './icons.js';
 
 const row = (name, value) => make('div', {}, make('dt', { textContent: name }), make('dd', {}, value));
+const isUsed = ({ net }) => Boolean(net) && !net.startsWith('unconnected-');
+const padName = ({ number, name }) => (name && name !== number ? `${number} ${name}` : number);
 const ICONS = { part: 'part', net: 'net', pin: 'pin' };
 
 export class Inspector {
@@ -72,13 +74,9 @@ export class Inspector {
         ...(heat ? [row('Power', this.#value(() => this.bench.heat(id)?.watts)), row('Temperature', this.#value(() => this.bench.heat(id)?.degrees))] : [])),
       ...(heat?.note ? [make('p', { className: 'hint', textContent: heat.note })] : []),
       ...(this.bench.control(id) ? [make('button', { type: 'button', textContent: 'Set its values in Controls', 'data-command': 'view.controls', onclick: () => this.bench.showControls() })] : []),
-      ...(pads.length ? [this.#table(['Pin', 'Net', 'Voltage'], pads.map(({ number, name, net }) => [name && name !== number ? `${number} ${name}` : number, this.#net(net), net && this.#value(() => this.bench.volts(net))]))] : [make('p', { className: 'hint', textContent: 'The 3D model of this board does not say what the part is connected to.' })]),
+      ...(pads.some(isUsed) ? [this.#table(['Pin', 'Net', 'Voltage'], pads.filter(isUsed).map(({ number, name, net }) => [padName({ number, name }), this.#link('net', net), this.#value(() => this.bench.volts(net))]))] : pads.length ? [] : [make('p', { className: 'hint', textContent: 'The 3D model of this board does not say what the part is connected to.' })]),
+      ...(pads.length && !pads.every(isUsed) ? [make('p', { className: 'hint', textContent: `Not connected: ${pads.filter((p) => !isUsed(p)).map(padName).join(', ')}.` })] : []),
     ];
-  }
-
-  #net(net) {
-    if (!net || net.startsWith('unconnected-')) return make('span', { className: 'dim', textContent: 'not connected' });
-    return this.#link('net', net);
   }
 
   net({ id, wave, pads }) {
@@ -93,7 +91,7 @@ export class Inspector {
       ...(wave ? [make('div', { className: 'row' },
         make('button', { type: 'button', 'data-command': 'measure.voltmeter', 'data-args': JSON.stringify({ net: id }), onclick: () => this.bench.measure(wave) }, icon('voltmeter'), 'Add a voltmeter'),
         make('button', { type: 'button', 'data-command': 'measure.scope-channel', 'data-args': JSON.stringify({ net: id }), onclick: () => this.bench.trace(wave) }, icon('scope'), 'Show on the oscilloscope'))] : []),
-      ...(pads.length ? [this.#table(['Part', 'Pin'], pads.map(({ part, number }) => [this.#link('part', part), number]))] : []),
+      ...(pads.some(isUsed) ? [this.#table(['Part', 'Pin'], pads.map(({ part, number }) => [this.#link('part', part), number]))] : []),
     ];
   }
 

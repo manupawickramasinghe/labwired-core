@@ -12,7 +12,7 @@ import { Messages } from '../src/messages.js';
 import { Pace, paceText } from '../src/pace.js';
 import { Results, canShow } from '../src/result-choice.js';
 import { Selection } from '../src/selection.js';
-import { distanceToSee } from '../src/views.js';
+import { axesOf, distanceToSee, scaleFor } from '../src/views.js';
 
 test('messages: the worst first, counted, and one source replaces only its own', () => {
   const messages = new Messages();
@@ -106,6 +106,17 @@ test('views: the whole board is in the picture, and it fills it', () => {
     }
     assert.ok(most < 1 && most > 0.8, `${from}: ${most}`);
   }
+});
+
+test('the axes from above, and a scale of round lengths', () => {
+  const camera = new PerspectiveCamera(32, 1, 0.001, 2);
+  camera.position.set(0, 0.1, 1e-6);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  const [x, y, z] = axesOf(camera).map(({ to, near }) => [...to, near].map((v) => Math.round(v)));
+  assert.deepEqual([x, y, z].map((a) => a.map((v) => v + 0)), [[1, 0, 0], [0, -1, 0], [0, 0, 1]]);
+  assert.deepEqual([0.05, 0.1, 0.3, 1].map((perPixel) => scaleFor(perPixel, 100).mm), [5, 10, 20, 100]);
+  assert.equal(scaleFor(0.05, 100).pixels, 100);
 });
 
 test('highlight: a frame of 24 short lines, and tracks and areas as triangles', () => {
