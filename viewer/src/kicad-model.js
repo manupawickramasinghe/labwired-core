@@ -155,7 +155,7 @@ export async function modelOf(shape, { detail = 'full' } = {}) {
     const bowl = isStripLed(part) && own.find((mesh) => mesh.name.endsWith(', led'));
     if (bowl) { // the chip and the three lights that show through the clear resin
       const { y, middle: [x, z], size: [w] } = topOf(bowl.geometry);
-      for (const [finish, colour, dx, dz, a, b] of [['black', '#3a3a40', -0.1, -0.16, 0.36, 0.24], ['gold', undefined, 0.2, 0.05, 0.1, 0.1], ['blue', undefined, 0.02, 0.16, 0.1, 0.1], ['green', undefined, -0.17, 0.14, 0.1, 0.1]]) {
+      for (const [finish, colour, dx, dz, a, b] of [['black', '#3a3a40', -0.2, 0.02, 0.2, 0.4], ['gold', undefined, 0.14, -0.2, 0.1, 0.1], ['blue', undefined, 0.14, 0, 0.1, 0.1], ['green', undefined, 0.14, 0.2, 0.1, 0.1]]) {
         add(new THREE.BoxGeometry(a * w, 0.00002, b * w).translate(x + dx * w, y + 0.00001, z + dz * w), material(finish, colour), 'mark', bowl.matrix);
       }
     }

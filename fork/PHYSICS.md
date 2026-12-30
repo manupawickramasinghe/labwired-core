@@ -16,6 +16,7 @@ What comes next is in [BACKLOG.md](BACKLOG.md).
 | Real firmware, from Espressif's own boot ROM | Works, on the command line and in the browser |
 | Firmware and nonlinear circuit side by side | Works. The ESPurna board agrees with ngspice within 1 % |
 | Accurate 3D boards from CAD | Works, seven boards |
+| Real parts on own boards | 406 CAD packages from KiCad's library, laid on the pads. Others are built from their pads, with a usual height |
 | Your own circuit, step 4 | Works in the viewer, as text and from a KiCad board file, also straight from a public GitHub repository together with its program. Of 670 real designs with a wired ESP32-C3, 74 % get at least one connected pin (45 % before). The ESPurna board agrees with the hand-made circuit within 0.2 % |
 | The chip's current and its reset, step 1 | Works. The current follows the processor: running, waiting or in reset. Sending is a button. Light sleep, deep sleep and other clock speeds are not simulated |
 | Real pins, step 2 | Drive strength and pull resistors work for the ESP32-C3. A warning above 3.6 V and below -0.3 V works in the viewer |

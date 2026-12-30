@@ -170,6 +170,19 @@ export function fit(wanted, pads) {
   return best;
 }
 
+/** Do the leads stand on the pads with the place that the file gives? Also yes if a model is tilted or stretched, because somebody meant that */
+function standsOn({ offset, rotate, scale }, as, wanted, pads) {
+  const quarters = (as.rotate[2] - rotate[2]) / 90;
+  if (rotate[0] !== as.rotate[0] || rotate[1] !== as.rotate[1] || scale.some((v) => v !== 1) || !Number.isInteger(quarters)) return true;
+  const q = ((quarters % 4) + 4) % 4;
+  const there = wanted.map(([number, x, y, w, h]) => {
+    const [a, b] = turned([x - as.offset[0], y + as.offset[1]], q);
+    return [number, a + offset[0], b - offset[1], ...(q % 2 ? [h, w] : [w, h])];
+  });
+  const found = fit(there, pads);
+  return found ? !found.quarters && Math.hypot(...found.shift) < 0.4 : false;
+}
+
 const PACKAGES = /^(LQFP|[UW]?QFN|DFN|[WU]SON|SOIC|SOP|T?SSOP|MSOP|HTSSOP|SOT|TSOT|Bosch_LGA|LGA|ESP|USB_C|TO-2)/;
 
 /** '5V' for VBUS, '8' for IO8/SDA: how the pins of small boards are told apart */
@@ -204,13 +217,10 @@ export function findModels(part, index) {
     return sure ? [{ ...model, name: sure, ...still, how: 'file' }] : [];
   });
   if (named.length === 1) {
-    // people also give models of other parts, or turn them until they look right with an older library: the pads tell
+    // some files of the same name in other libraries lie elsewhere, and people move models until they look right: the pads tell
     const [one] = named;
-    const as = usual(one.name);
-    const own = ['offset', 'rotate'].every((key) => one[key].every((v, i) => Math.abs(v - as[key][i]) < 1e-3)) && one.scale.every((v) => v === 1);
-    if (own && !fit(index[one.name].pads, pads)?.quarters) return named;
-    const better = own && fit(index[one.name].pads, pads);
-    return [better?.quarters ? { ...one, quarters: better.quarters, shift: better.shift } : one];
+    const better = standsOn(one, usual(one.name), index[one.name].pads, pads) ? null : fit(index[one.name].pads, pads);
+    return [better ? { ...one, ...usual(one.name), quarters: better.quarters, shift: better.shift } : one];
   }
   if (named.length) return named;
   const names = [part, ...part.models.map((m) => ({ ...part, footprint: m.name }))].flatMap((said) => { const { sure, maybe = [] } = namesFor(said, index); return sure ? [sure] : maybe; });

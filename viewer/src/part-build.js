@@ -120,6 +120,8 @@ function sortOf(part, pads, [w, d]) {
   if (part.led) return pads.length > 2 ? 'led-plcc' : tht ? 'led-round' : 'led-chip';
   if (EMPTY.test(footprint) || /^(TP|MH|FID|LOGO|JP.*Bridg)/i.test(part.ref) || !pads.length) return null;
   if (DISPLAY.test(name)) return 'display';
+  const apart = Math.min(...pads.flatMap((p, i) => pads.slice(i + 1).map((q) => Math.hypot(p.at[0] - q.at[0], p.at[1] - q.at[1]))));
+  if (/^(J|P|CN|CON|X)\d/i.test(part.ref) && pads.length > 4 && (tht ? apart < 1.2 : Math.min(w, d) > 11)) return tht ? 'shell' : 'slot';
   if (tht && /^(J|P|CN|CON)\d/i.test(part.ref) && !/USB|Terminal|JST|Socket/i.test(footprint)) return 'header';
   if (MODULE.test(name) && w * d > 60) return 'module';
   if (/Relay|SRD-|HF\d\dF|G5[LN]/i.test(name) || /^K\d/.test(part.ref)) return 'relay';
@@ -185,7 +187,7 @@ export function buildPart(part) {
     ends: () => { // resistors, capacitors, ferrite beads and fuses
       const [length, wide] = long ? [w, d] : [d, w];
       const cap = clamp(length * 0.2, 0.05, 0.9);
-      const h = Math.min(height, wide);
+      const h = Math.min(height, wide * (/^F/i.test(part.ref) ? 0.45 : 1));
       const lay = (g) => (long ? g : g.rotateZ(Math.PI / 2));
       const [finish, colour] = /^R/i.test(part.ref) ? ['res'] : /^C/i.test(part.ref) ? ['cap'] : /^F(?!B)/i.test(part.ref) ? ['white'] : /^(L|FB)/i.test(part.ref) ? ['black', '#3b3c40'] : ['black'];
       if (finish === 'res') {
@@ -413,6 +415,12 @@ export function buildPart(part) {
       add('body', 'black', lay(box(wide * 0.72, deep * 0.7, h / 2 - 0.35, h / 2 + 0.35, { at: [0, 0] })));
       lands(pads.filter((p) => !p.drill), 0.12);
       for (const p of holes) add('lead', 'steel', box(p.drill[0] * 0.7, p.drill[1] * 0.7, -1.2, 0.5, { at: p.at }));
+    },
+    slot: () => { // a flat metal case for a card
+      add('body', 'black', box(w, d, 0.05, 0.5));
+      add('lead', 'steel', box(w - 0.3, d - 0.3, 0.5, 1.85, { bevel: 0.12, corner: 0.4, steps: 3 }));
+      add('body', 'glass', box(w * 0.5, d * 0.05, 1.85, 1.86, { at: [0, d * 0.2] }));
+      lands(signal, 0.2);
     },
     module: () => {
       const t = 0.8;

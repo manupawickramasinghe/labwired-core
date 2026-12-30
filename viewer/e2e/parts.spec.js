@@ -37,7 +37,7 @@ test('views, fit, selection, axes and scale', async ({ page }) => {
     const { scene: s } = window.labwiredViewer;
     const corners = [[-20, -15], [20, -15], [20, 15], [-20, 15]].map(([x, y]) => s.project([x / 1000, 0.0008, y / 1000]));
     const [w, h] = [s.canvas.clientWidth, s.canvas.clientHeight];
-    return { inside: corners.every(({ x, y }) => x > 0 && x < w && y > 0 && y < h), wide: (Math.max(...corners.map((c) => c.x)) - Math.min(...corners.map((c) => c.x))) / w, high: (Math.max(...corners.map((c) => c.y)) - Math.min(...corners.map((c) => c.y))) / h, right: corners[1].x > corners[0].x, axes: Object.fromEntries(s.axes().map((a) => [a.name, a.to.map(Math.round)])), scale: s.scale(100), up: s.camera.position.y > 0 };
+    return { inside: corners.every(({ x, y }) => x > 0 && x < w && y > 0 && y < h), wide: (Math.max(...corners.map((c) => c.x)) - Math.min(...corners.map((c) => c.x))) / w, high: (Math.max(...corners.map((c) => c.y)) - Math.min(...corners.map((c) => c.y))) / h, right: corners[1].x > corners[0].x, axes: Object.fromEntries(s.axes().map((a) => [a.name, a.to.map((v) => Math.round(v) + 0)])), scale: s.scale(100), up: s.camera.position.y > 0 };
   });
   for (const view of ['top', 'bottom', 'three-quarter']) {
     await page.evaluate((v) => window.labwiredViewer.scene.view(v), view);

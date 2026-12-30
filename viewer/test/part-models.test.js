@@ -130,6 +130,18 @@ test('the model line of the file counts, with its shift, turn and scale', () => 
   assert.equal(findModels(partOf('strange', pads, { more: line('mine.step') }), index).length, 0); // nothing known about it
 });
 
+test('a model that would stand beside the pads is moved onto them, for libraries differ in where they start', () => {
+  const pads = index['ESP32-C3-WROOM-02'].pads;
+  const told = (offset, turn = 0, more = pads) => findModels(partOf('x', more, { more: `(model "a/ESP32-C3-WROOM-02.STEP" (offset (xyz ${offset} 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 ${turn})))` }), index)[0];
+  assert.deepEqual([told('-9 -7').offset, told('-9 -7').quarters, told('-9 -7').how], [[0, 0, 0], 0, 'file']);
+  // but not if the footprint starts elsewhere itself, and the file says so
+  const moved = pads.map(([n, x, y, w, h]) => [n, x + 9, y + 7, w, h]);
+  assert.deepEqual([told('9 -7', 0, moved).offset, told('9 -7', 0, moved).shift], [[9, -7, 0], [0, 0]]);
+  const turned = pads.map(([n, x, y, w, h]) => [n, -y, x, h, w]); // with the clock
+  assert.deepEqual([told('0 0', 90, turned).rotate, told('0 0', 90, turned).quarters], [[0, 0, 90], 0]);
+  assert.equal(told('0 0', 0, turned).quarters, 3);
+});
+
 test('without a name the pads tell, and other footprints stay without a model', () => {
   const quiet = (name) => findModels(partOf('IC_ABC', index[name].pads), index)[0]?.name;
   assert.equal(quiet('LQFP-64_10x10mm_P0.5mm'), 'LQFP-64_10x10mm_P0.5mm');

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { drawCopper, drawHeat, drawSide } from './kicad-draw.js';
 
-const FINEST = 40; // pixels for each mm
+const FINEST = 36; // pixels for each mm
 const LARGEST = { full: 4096, light: 2048 }; // pixels along the longest side of the board
 const M = 0.001;
 
@@ -20,9 +20,8 @@ export function coloursOf({ mask = 'green', silk = 'white', finish = '' }) {
   return { mask: below, copper, pad: /HAL|HASL|tin|silver/i.test(finish) ? PADS.tin : /OSP/i.test(finish) ? PADS.copper : PADS.gold, silk: lettering, drill: '#0c0d0e' };
 }
 
-// the same drawing in other colours says how the surface is: green for its roughness, blue for metal, grey for its height
-const SURFACE = { mask: '#006a00', copper: '#006200', pad: '#0048ff', silk: '#00a800', drill: '#00ff00' };
-const HEIGHT = { mask: '#404040', copper: '#8c8c8c', pad: '#7c7c7c', silk: '#9c9c9c', drill: '#000000' };
+// the same drawing in other colours says how the surface is: red for its height, green for its roughness, blue for metal
+const SURFACE = { mask: '#406a00', copper: '#8c6200', pad: '#7c48ff', silk: '#9ca800', drill: '#00ff00' };
 
 /** A drawing of one side -> texture. The geometry gives positions in metres as texture coordinates */
 function sheet(shape, scale, draw, more) {
@@ -85,9 +84,10 @@ export function boardFace(shape, side, detail = 'full') {
   const looks = sheet(shape, scale, paint(colours, colours.mask), { colorSpace: THREE.SRGBColorSpace });
   const surface = sheet(shape, scale / 2, paint(SURFACE, SURFACE.mask));
   const shade = sheet(shape, Math.min(12, 1024 / longest), (g, k) => shades(g, shape, side, k));
-  const height = detail === 'full' ? sheet(shape, scale / 2, paint(HEIGHT, HEIGHT.mask)) : null;
+  // on the graphics card they are enough: the drawings themselves would take as much memory again
+  for (const { map, g } of [looks, surface, shade]) map.onUpdate = () => { g.canvas.width = g.canvas.height = 1; };
   const material = new THREE.MeshStandardMaterial({
-    map: looks.map, roughnessMap: surface.map, metalnessMap: surface.map, roughness: 1, metalness: 1, aoMap: shade.map, aoMapIntensity: 1, side: face, ...(height ? { bumpMap: height.map, bumpScale: 1.2 } : {}),
+    map: looks.map, roughnessMap: surface.map, metalnessMap: surface.map, roughness: 1, metalness: 1, aoMap: shade.map, aoMapIntensity: 1, side: face, ...(detail === 'full' ? { bumpMap: surface.map, bumpScale: 1.2 } : {}),
   });
   let shown = null;
   const result = new THREE.MeshBasicMaterial({ toneMapped: false, side: face });
@@ -102,6 +102,6 @@ export function boardFace(shape, side, detail = 'full') {
     result,
     showCopper: (lines, full) => show((g, k) => drawCopper(g, shape, side, k, lines, full)),
     showHeat: (heat, full) => show((g, k) => drawHeat(g, shape, side, k, heat, full)),
-    dispose: () => { for (const { map } of [looks, surface, shade, height, shown].filter(Boolean)) map.dispose(); material.dispose(); result.dispose(); },
+    dispose: () => { for (const { map } of [looks, surface, shade, shown].filter(Boolean)) map.dispose(); material.dispose(); result.dispose(); },
   };
 }

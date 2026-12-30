@@ -102,7 +102,15 @@ The value of a part says which chip it is, not its footprint. Files of KiCad 5 h
 
 It knows resistors, capacitors, coils, ferrite beads, fuses, push buttons, common diodes, LEDs and small transistors, and AMS1117, MCP1700, MCP6001, BAV199DW, ACS712, HLK-PM01 and SRD-05VDC. Anything else is left out and listed, never guessed. To teach it a part, add it to `src/kicad-parts.js`. Part models are typical values from datasheets, not the makers' own models. The tracks count as perfect wires until you ask for their [copper](#the-copper).
 
-The board itself is shown in 3D: its real outline, holes, tracks, pads and lettering on both sides. Its parts are simple blocks in the right place, with the size drawn in the footprint and a usual height, because the file only names the exact 3D models. Point at one for its name. Parts that are not fitted are not shown.
+The board itself is shown in 3D: its real outline, holes, tracks, pads and lettering on both sides. Vias lie under the solder mask, unless the file says otherwise, and the mask, the lettering and the pads have the colours that the file asks the board house for (green, white and gold if it does not). Point at a part for its name. Parts that are not fitted are not shown.
+
+**Its parts** look like the real ones, in their true size:
+
+1. **CAD models** of 406 common packages, from [KiCad's own library](../models3d/parts/README.md) (CC BY-SA 4.0). The page takes the model that the file names, with its shift and turn, or finds one by the name of the footprint: KiCad's old and new names, those of IPC-7351 and EasyEDA, or only a size such as `0603`. Then it compares the pads. A model whose leads would not stand on them is turned, or not used. A tested limit: in KiCad's own footprints each lead is on its pad or at most 0.15 mm beside it.
+2. **A package built from its own pads and outline** for every other footprint: leads, metal ends, pins, a shield or a shell. Its outline is that of the file, but its height is only the usual one for such a part, because a footprint does not say it.
+3. **Nothing** for test points, mounting holes, marks and pads for wires.
+
+The text on a part is its value from the file, and on resistors and coils the usual three-digit code (`331` for 330 ohm). It is not a photograph: the real part may say something else, or nothing. If a model file cannot be loaded, the part is built from its pads.
 
 ![The ESPurna-H v2 board, opened from its KiCad file, with its heater on](docs/own-board.jpg)
 
@@ -278,7 +286,11 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/circuit.js` | Reads a circuit file and connects it to the chip's pins |
 | `src/kicad.js`, `src/kicad-parts.js`, `src/sexpr.js` | Turn a KiCad board into a circuit |
 | `src/kicad-chip.js` | Finds the ESP32-C3 on a KiCad board, and which pin is behind which pad |
-| `src/kicad-shape.js`, `src/kicad-draw.js`, `src/kicad-model.js` | Turn a KiCad board into a 3D model |
+| `src/kicad-shape.js`, `src/kicad-draw.js`, `src/board-face.js`, `src/kicad-model.js` | Turn a KiCad board into a 3D model |
+| `src/part-models.js` | Finds the CAD model for a footprint and lays it on the pads. No drawing, so it is easy to test |
+| `src/part-library.js`, `src/part-build.js`, `src/part-marks.js` | Load CAD models when a board needs them, build packages from pads, and write on parts |
+| `src/materials.js` | What gold, tin, plastic and solder mask look like, and the light of the studio |
+| `src/view-aids.js` | A cross of axes and a scale to lay over the 3D view |
 | `src/own-board.js`, `src/own-heat.js` | What the LEDs, buttons and warm parts of a KiCad board are |
 | `src/board-devices.js` | Finds the sensors and displays of a board, and their place on the I2C bus |
 | `src/display.js` | Draws the picture of a display |
