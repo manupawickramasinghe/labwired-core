@@ -7,7 +7,8 @@
  * current of the chip (crates/core/tests/analog/supply_chip_current.rs and
  * viewer/test-engine/current.test.js).
  *
- * Interrupts stay off in mstatus: wfi ends anyway, and no handler is needed.
+ * The boot ROM hands over with interrupts on, so the program first turns them off
+ * in mstatus: wfi ends anyway, and no handler is needed.
  * The registers are those of the ESP32-C3 Technical Reference Manual.
  *
  * Rebuild with ./build.sh (clang and lld).
@@ -18,6 +19,7 @@
     .section .text
     .global _start
 _start:
+    csrci mstatus, 8            /* interrupts off */
     li    s0, SYSTIMER
     li    s1, INTERRUPT
     li    t0, 1

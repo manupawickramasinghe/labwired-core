@@ -48,8 +48,8 @@ test('arrows go out through the track and back through the area, and move only w
   const area = seen.filter((a) => a.y > 100 && a.y < 106 && a.x > 105 && a.x < 143);
   expect(area.length).toBeGreaterThan(20);
   expect(area.every((a) => a.right < -0.9)).toBe(true); // and back
-  await page.waitForTimeout(300);
-  expect((await arrows(page))[0].x).not.toBe(seen[0].x);
+  // a computer without a graphics chip may need longer than a moment for the next picture
+  await expect.poll(async () => (await arrows(page))[0].x, { timeout: 10_000 }).not.toBe(seen[0].x);
   await page.screenshot({ path: process.env.SHOT ?? test.info().outputPath('flow.png') });
 
   await page.getByRole('button', { name: 'Pause' }).click();
