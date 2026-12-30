@@ -333,9 +333,9 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/contents.js`, `src/explorer.js` | The parts, nets and pins of a project, and the Explorer |
 | `src/selection.js`, `src/inspector.js`, `src/highlight.js` | What is selected, what is known about it, and how the board shows it |
 | `src/controls-panel.js`, `src/presses.js` | The Controls tab, and the buttons of the 3D board |
-| `src/result-choice.js` | One result at a time |
+| `src/results.js`, `src/result-kinds.js`, `src/legend.js`, `src/flags.js`, `src/colour-scales.js` | One result at a time: its numbers, its names, its legend, the highest and lowest value, its colours |
 | `src/messages.js`, `src/messages-panel.js`, `src/check-circuit.js`, `src/explain.js` | The list of messages, mistakes in a circuit, and the longer explanations |
-| `src/views.js`, `src/view-marks.js`, `src/pin-names.js` | Ways to look at the board, axes, scale, and names of pins |
+| `src/pin-names.js` | The names of the header pins next to their pads |
 | `src/pace.js`, `src/levels.js` | How fast the chip runs, and the voltage of every net |
 | `src/page-state.js` | What the page shows, as plain data |
 | `src/settings.js` | Choices kept on the device |

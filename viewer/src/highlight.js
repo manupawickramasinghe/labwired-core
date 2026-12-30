@@ -1,4 +1,4 @@
-// Shows on the 3D board what is selected: a frame around a part, or the copper of a net.
+// Shows on the 3D board what is selected and scene.select() does not know: the copper of a net, a header pin, or a part without a reference.
 import { Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, ShapeUtils, Vector2, Vector3 } from 'three';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';

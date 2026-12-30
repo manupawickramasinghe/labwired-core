@@ -29,8 +29,7 @@ import { Results } from './results.js';
 import { BoardScene } from './scene.js';
 import { Selection } from './selection.js';
 import { SerialText } from './serial.js';
-import { setUpMarks } from './view-marks.js';
-import { look } from './views.js';
+import { mountViewAids } from './view-aids.js';
 import { withUnit } from './waves.js';
 
 const files = import.meta.glob('../../models3d/glb/*.glb', { query: '?url', import: 'default', eager: true });
@@ -140,7 +139,9 @@ function showSelected(chosen) {
   $('status-selection').textContent = kind === 'part' ? nameOf(contents.parts.find((p) => p.id === id)) : kind === 'net' ? `Net ${id}` : id ?? '';
   highlight.clear();
   if (!onShow()) return;
-  if (kind === 'part') return highlight.part(id);
+  // the scene knows parts by their reference; some parts of a CAD model have only a name
+  const marked = scene.select(kind === 'part' ? id : null);
+  if (kind === 'part') return marked || highlight.part(id);
   const pin = kind === 'pin' && contents.pins.find((p) => p.id === id);
   const at = pin && model.pins.find((p) => p.gpio === pin.gpio);
   if (at) return highlight.pin(pinPosition(model, at));
@@ -186,7 +187,6 @@ async function useBoard({ board: id, ownBoard }) {
     return;
   }
   $('status').hidden = true;
-  look(scene, 'three-quarter');
   showLeds();
   pinNames.open(model.pins);
   if (!program.copper) listContents(); // the names of the parts are in the 3D model
@@ -196,13 +196,12 @@ async function useBoard({ board: id, ownBoard }) {
   commands.changed();
   document.documentElement.dataset.ready = 'true';
 }
-const drawMarks = setUpMarks(scene);
-scene.onDraw = () => {
-  drawMarks();
+mountViewAids($('stage'), scene);
+scene.watch(() => {
   pinNames.place();
   presses.place();
   results.place();
-};
+});
 
 // ---- the buttons of the 3D board ----
 const presses = new Presses({
@@ -616,7 +615,7 @@ export const bench = {
   get chip() { return chipName(); },
   get contents() { return contents; },
   get speed() { return $('speed').value; },
-  look: (name) => look(scene, name),
+  look: (name) => (name === 'fit' ? scene.fit() : scene.view(name)),
   turnOver: () => scene.turnOver(),
   /** A panel came to the front: what is hidden is not kept up to date */
   redraw: () => {

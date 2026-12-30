@@ -1,7 +1,6 @@
 // The logic behind the shell: messages, selection, the lists of a project, the pace of the chip, voltages, views and the table of commands.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PerspectiveCamera, Vector3 } from 'three';
 import { actions, menus } from '../src/actions.js';
 import { Commands } from '../src/commands.js';
 import { contentsOf, matches, partOfMesh } from '../src/contents.js';
@@ -13,7 +12,6 @@ import { Pace, paceText } from '../src/pace.js';
 import { CHOICES, RESULTS } from '../src/result-kinds.js';
 import { RESULTS as SERVED } from '../mcp/results.js';
 import { Selection } from '../src/selection.js';
-import { axesOf, distanceToSee, scaleFor } from '../src/views.js';
 
 test('messages: the worst first, counted, and one source replaces only its own', () => {
   const messages = new Messages();
@@ -91,33 +89,6 @@ test('pace: chip time against real time, over the last moments', () => {
   pace.add(5100, 0); // started again
   assert.equal(pace.times, null);
   assert.deepEqual([null, 0, 0.00001, 0.0234, 0.1, 1].map(paceText), ['', 'standing still', 'under 0.0001 × real time', '0.02 × real time', '0.10 × real time', '1.00 × real time']);
-});
-
-test('views: the whole board is in the picture, and it fills it', () => {
-  const size = [0.05, 0.006, 0.043];
-  for (const [from, aspect] of [[[0.55, 1.25, 0.85], 1.5], [[0, 1, 1e-4], 0.6], [[0, -1, 1e-4], 2]]) {
-    const camera = new PerspectiveCamera(32, aspect, 0.001, 2);
-    camera.position.set(...from).normalize().multiplyScalar(distanceToSee(size, from, 32, aspect));
-    camera.lookAt(0, 0, 0);
-    camera.updateMatrixWorld();
-    let most = 0;
-    for (const x of [-0.5, 0.5]) for (const y of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) {
-      const p = new Vector3(x * size[0], y * size[1], z * size[2]).project(camera);
-      most = Math.max(most, Math.abs(p.x), Math.abs(p.y));
-    }
-    assert.ok(most < 1 && most > 0.8, `${from}: ${most}`);
-  }
-});
-
-test('the axes from above, and a scale of round lengths', () => {
-  const camera = new PerspectiveCamera(32, 1, 0.001, 2);
-  camera.position.set(0, 0.1, 1e-6);
-  camera.lookAt(0, 0, 0);
-  camera.updateMatrixWorld();
-  const [x, y, z] = axesOf(camera).map(({ to, near }) => [...to, near].map((v) => Math.round(v)));
-  assert.deepEqual([x, y, z].map((a) => a.map((v) => v + 0)), [[1, 0, 0], [0, -1, 0], [0, 0, 1]]);
-  assert.deepEqual([0.05, 0.1, 0.3, 1].map((perPixel) => scaleFor(perPixel, 100).mm), [5, 10, 20, 100]);
-  assert.equal(scaleFor(0.05, 100).pixels, 100);
 });
 
 test('highlight: a frame of 24 short lines, and tracks and areas as triangles', () => {

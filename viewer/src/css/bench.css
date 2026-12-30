@@ -7,8 +7,6 @@
 #part { position: absolute; left: 50%; translate: -50%; bottom: var(--gap-3); padding: 3px var(--gap-2); font-size: var(--size-s); pointer-events: none; }
 #presses button { position: absolute; left: 0; top: 0; height: 22px; font-size: var(--size-xs); pointer-events: none; } #presses button:not(:focus-visible) { opacity: 0; }
 
-#axes, #measure { position: absolute; bottom: var(--gap-2); pointer-events: none; color: var(--text-2); } #axes { left: var(--gap-2); } #axes line { stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; } #axes text { fill: var(--text-1); font: 600 var(--size-xs) var(--mono); }
-#measure { right: var(--gap-3); bottom: var(--gap-3); display: grid; justify-items: center; font: var(--size-xs) var(--mono); } #measure .bar { height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px; }
 
 /* explorer */
 #board-head { padding: var(--gap-2) var(--gap-3); display: flex; align-items: baseline; gap: var(--gap-2); } #board-head h1 { flex: 1; font-size: var(--size-m); overflow-wrap: anywhere; } #size { color: var(--text-3); font: var(--size-xs) var(--mono); white-space: nowrap; }
