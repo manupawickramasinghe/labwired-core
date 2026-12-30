@@ -125,6 +125,7 @@ impl<C: Cpu> Machine<C> {
             }
         };
         self.total_cycles += skip;
+        self.bus.supply.activity.held += skip;
         self.bus.set_current_cycle(self.total_cycles);
         // The pins let go when the hold began: a watcher sees that now, not after the restart.
         self.logic_observe(self.total_cycles);

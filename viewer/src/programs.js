@@ -77,6 +77,7 @@ export const programs = [
       supply: { signal: 'ui.supply.drop', volts: 3.3 }, // the signal takes volts off the chip's supply
       hz: 50,
       heat: espurnaHeat,
+      limits: [['board.v(v33)', 'Supply of the chip'], ['board.v(ad)', 'GPIO3'], ['board.v(isns)', 'GPIO4'], ['board.v(btn)', 'GPIO6'], ['board.v(rly)', 'GPIO10']],
       nodes: [
         ['board.v(l)', 'Mains live'],
         ['board.v(nn)', 'Mains neutral'],
@@ -167,7 +168,7 @@ export const newCircuit = { name: 'my-circuit.cir', text: EXAMPLE };
  */
 export function openProject({ firmware, circuit }, from) {
   const kind = firmware && identify(firmware.bytes); // refuses programs for other chips
-  const connecting = { restarts: kind === 'flash', leds: circuit?.board?.leds, warm: circuit?.board?.warm };
+  const connecting = { leds: circuit?.board?.leds, warm: circuit?.board?.warm };
   const { system, circuit: around, ...alone } = circuit ? connectCircuit(circuit.text, connecting) : bare;
   const notes = [
     ...(circuit?.board?.problem ? [`Your board is not shown in 3D: ${circuit.board.problem}`] : []),
@@ -175,7 +176,6 @@ export function openProject({ firmware, circuit }, from) {
     ...(firmware ? [] : ['The chip runs the Blink example, which switches GPIO8 on and off. Open your own program with "Open file".']),
     circuit
       ? 'Pins are connected to the circuit nodes with their names. Other pins are not connected.'
-        + (kind === 'flash' ? '' : ' A program without the chip\'s start-up code, like this one, keeps running when the supply is too low or EN is pulled low.')
       : 'Only the chip and the buttons of its board are simulated: a pin that nothing drives reads low, so a button that relies on an outside pull-up looks pressed.',
   ];
   return {

@@ -16,8 +16,9 @@ const SUPPLY = /^\+?(3v3|3\.3v|v3v3|v33|vdd3v3)$/i;
 // each pin starts with. A pin of 20 mA is taken as twice the resistance, and one of 10 mA as four times.
 const PULL_OHMS = 45_000;
 const ohmsOf = (gpio) => ({ 2: 68, 3: 68, 4: 68, 5: 68, 18: 17, 19: 17 }[gpio] ?? 34);
-// Tables 5-7 to 5-9: 28 mA with the processor at 160 MHz and all peripherals on, 335 mA at most while the radio
-// sends, 1 uA when switched off. Taken as resistances at 3.3 V, so that an empty supply gives no current.
+// Table 5-7: 335 mA at most while the radio sends. Table 5-9: 1 uA when switched off. What the processor takes is in
+// configs/chips/esp32c3.yaml, and the simulator says how much it was in each step. All are taken as resistances at
+// 3.3 V, so that an empty supply gives no current.
 const AMPS = { run: 0.028, send: 0.335, off: 1e-6 };
 // Table 5-4: EN counts as low below a quarter of the supply, and as high above three quarters. Taken at 3.3 V.
 const EN = /^(chip_)?(en|pu)$/i;
@@ -147,21 +148,32 @@ const pinParts = (gpio, node, rail) => [
 ];
 
 const ohms = (amps) => Number((3.3 / amps).toPrecision(4));
+/**
+ * Makes Rlw_run follow the current: 3.3 V / amps. The simulator can set a resistance by a power law, which it calls a
+ * photoresistor: ohms = r_ref_ohms * (input / reference_lux) ^ -gamma. With gamma 1, that is what is needed here.
+ */
+const FOLLOW = { lw_amps: { resistor: 'Rlw_run', r_ref_ohms: ohms(AMPS.run), reference_lux: AMPS.run, gamma: 1, min_lux: AMPS.off / 2, max_lux: 1 } };
 /** The chip as a load on its supply. Below the reset voltage it stops, so a weak supply recovers and it starts again.
  * core: the voltage that the chip works from. EN takes it away, as it does inside the real chip */
 const chipParts = (rail, core, enable) => [
   `Vlw_chip ${rail} lw_chip 0`,
   ...(enable ? [`Slw_en ${rail} ${core} ${enable} 0 ${EN_SWITCH} ron=1 roff=1e12`, `Rlw_core ${core} 0 1meg`] : []),
-  `Slw_run lw_chip 0 ${core} 0 vt=${RESET_VOLTS} vh=0.05 ron=${ohms(AMPS.run)} roff=${ohms(AMPS.off)}`,
-  `Slw_send lw_chip 0 lw_send ron=${ohms(AMPS.send)} roff=1e12`,
+  `Slw_run lw_chip lw_run ${core} 0 vt=${RESET_VOLTS} vh=0.05 ron=0.01 roff=1e9`,
+  `Rlw_run lw_run 0 ${ohms(AMPS.run)}`,
+  `Rlw_off lw_chip 0 ${ohms(AMPS.off)}`,
+  // a reset ends a burst: the radio is off then, and the program begins again. lw_cut remembers it until the button is up
+  `Slw_send lw_chip lw_radio lw_send ron=${ohms(AMPS.send)} roff=1e12`,
+  'Slw_radio lw_radio 0 lw_cut 0 vt=1 ron=1e12 roff=0.01',
+  `Slw_reset ${rail} lw_cut ${core} 0 vt=${RESET_VOLTS} ron=1e12 roff=1k`, // closed below the reset voltage
+  'Slw_again lw_cut 0 lw_send ron=1e12 roff=1',
+  'Clw_cut lw_cut 0 1n',
 ];
 
 /**
  * -> { system, circuit }: a description for the simulator, and one for the instruments.
- * restarts: the program can start again after the chip had no power. Otherwise the chip does not follow its supply
  * leds, warm: of an own board, from partsOf() in own-board.js
  */
-export function connectCircuit(text, { restarts = true, leds = [], warm = [] } = {}) {
+export function connectCircuit(text, { leds = [], warm = [] } = {}) {
   const read = readCircuit(text);
   const { lines, devices, nodes, wires, elements, pins, supply, enable, controls, step, hz } = read;
   const bare = withoutPullUp(devices, read, number);
@@ -187,13 +199,14 @@ export function connectCircuit(text, { restarts = true, leds = [], warm = [] } =
   }
   // like SPICE's own GMIN: a node that hangs in the air has a voltage too
   nodes.forEach((node, i) => parts.push(`Rlw_leak${i} ${node} 0 1e12`));
-  const fed = Boolean(supply) && supply !== '0' && restarts;
+  const fed = Boolean(supply) && supply !== '0';
   if (fed) {
     const core = enable ? 'lw_core' : supply;
     outputs.lw_vdd = 'board.power.vdd_volts';
     probes.lw_vdd = `v(${core})`;
     parts.push(...chipParts(supply, core, enable));
     inputs.lw_send = 'ui.lw_send.on';
+    inputs.lw_amps = 'board.chip.current_a';
   }
   for (const control of controls) inputs[control] = `ui.${control}.on`;
   if (!Object.keys(probes).length) probes.lw_first = `v(${nodes[0]})`; // the simulator wants at least one
@@ -213,9 +226,11 @@ export function connectCircuit(text, { restarts = true, leds = [], warm = [] } =
   const first = all.filter(([kind, name]) => kind === 'i' && lit.has(name));
   const kept = new Set([...new Set([...first, ...all])].slice(0, MOST_WAVES));
   const seen = all.filter((wave) => kept.has(wave));
+  // the voltages that must not be too high for the chip, also in a circuit with too many nodes to show them all
+  const limits = [...(supply ? [[supply, 'Supply of the chip']] : []), ...[...pins].map(([gpio, node]) => [node, `GPIO${gpio}`])].filter(([node]) => node !== '0');
   // the output of a regulator is measured inside its model, which costs the solver nothing
   const inside = [...wavesOf(hot)].filter((name) => name.includes('#')).map((name) => name.replace(/^board\./, ''));
-  const trace = [...seen.map(([kind, name]) => `${kind}(${name})`), ...(fed ? ['i(Vlw_chip)'] : []), ...inside];
+  const trace = [...new Set([...seen.map(([kind, name]) => `${kind}(${name})`), ...limits.map(([node]) => `v(${node})`), ...(fed ? ['i(Vlw_chip)'] : []), ...inside])];
   const period = hz >= 20 && hz <= 1000 ? hz : 500; // the meters look at one period of this
   const heat = hot.filter((part) => [...wavesOf([part])].every((name) => trace.includes(name.replace(/^board\./, '')))).map((part) => ({ ...part, seconds: 1 / period }));
   const label = (node) => (names.has(node) && names.get(node).toLowerCase() !== node.toLowerCase() ? `${node} (${names.get(node)})` : node);
@@ -226,7 +241,7 @@ export function connectCircuit(text, { restarts = true, leds = [], warm = [] } =
     step_ns: Math.round(Math.min(Math.max(step, 1e-6), 1e-4) * 1e9),
     inputs,
     outputs,
-    config: { netlist_text: [...lines, ...parts, '.end'].join('\n'), vdd: 3.3, substeps: 1, probes, trace },
+    config: { netlist_text: [...lines, ...parts, '.end'].join('\n'), vdd: 3.3, substeps: 1, ...(fed ? { photoresistors: FOLLOW } : {}), probes, trace },
   };
   const pin = [...pins.values()].find((node) => node !== '0') ?? nodes[0];
   const other = listed.find((node) => node !== pin && node !== supply && !names.has(node));
@@ -243,6 +258,7 @@ export function connectCircuit(text, { restarts = true, leds = [], warm = [] } =
       bare,
       lamps: lamps.map((lamp) => ({ ...lamp, wire: `board.i(${lamp.wire})` })),
       supply: fed ? { volts: 3.3, enable: Boolean(enable) } : undefined,
+      limits: limits.map(([node, name]) => [`board.v(${node})`, name]),
       heat: heat.length ? heat : undefined,
       hz: period,
       nodes: shown('v'),

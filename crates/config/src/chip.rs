@@ -501,6 +501,31 @@ pub struct SupplyMonitor {
     /// byte, this is the board's programmed value; the descriptor states the
     /// factory default.
     pub bor_level: Option<String>,
+    /// What the part draws from its supply, for `board.chip.current_a`.
+    /// `None` refuses that route.
+    pub current: Option<SupplyCurrent>,
+}
+
+/// The supply current of a chip, transcribed from its datasheet. Only the
+/// states that the engine models: running, waiting for an interrupt, in reset.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct SupplyCurrent {
+    /// One entry for each core clock the datasheet gives.
+    pub active: Vec<ActiveCurrent>,
+    /// Held in reset, amps.
+    pub reset_a: f64,
+}
+
+/// The supply current at one core clock, amps.
+#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ActiveCurrent {
+    pub cpu_hz: u64,
+    /// The CPU executes instructions.
+    pub running_a: f64,
+    /// The CPU waits for an interrupt (`wfi`).
+    pub waiting_a: f64,
 }
 
 /// One brown-out reset level: falling and rising thresholds, volts.
@@ -522,6 +547,8 @@ pub(crate) struct SupplyMonitorYaml {
     bor_levels: std::collections::BTreeMap<String, BrownOutLevel>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     bor_level: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    current: Option<SupplyCurrent>,
 }
 
 impl SupplyMonitor {
@@ -573,11 +600,23 @@ impl TryFrom<SupplyMonitorYaml> for SupplyMonitor {
                 ));
             }
         }
+        if let Some(current) = &raw.current {
+            let amps = |a: f64| a.is_finite() && a >= 0.0;
+            if !amps(current.reset_a)
+                || current
+                    .active
+                    .iter()
+                    .any(|a| !amps(a.running_a) || !amps(a.waiting_a))
+            {
+                return Err("supply_monitor.current needs finite currents of 0 A or more".into());
+            }
+        }
         Ok(Self {
             por_rising_v: raw.por_rising_v,
             pdr_falling_v: raw.pdr_falling_v,
             bor_levels: raw.bor_levels,
             bor_level: raw.bor_level,
+            current: raw.current,
         })
     }
 }
@@ -589,6 +628,7 @@ impl From<SupplyMonitor> for SupplyMonitorYaml {
             pdr_falling_v: monitor.pdr_falling_v,
             bor_levels: monitor.bor_levels,
             bor_level: monitor.bor_level,
+            current: monitor.current,
         }
     }
 }

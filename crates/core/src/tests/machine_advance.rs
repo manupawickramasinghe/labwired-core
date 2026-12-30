@@ -1569,6 +1569,7 @@ fn zero_work_limit_cannot_advance_a_core_held_in_reset() {
         pdr_falling_v: 1.68,
         bor_levels: Default::default(),
         bor_level: None,
+        current: None,
     }));
     let mut machine = Machine::new(CountingCpu::default(), bus);
     machine.attach_supply();

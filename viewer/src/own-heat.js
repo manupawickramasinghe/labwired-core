@@ -26,7 +26,7 @@ const byList = (list, footprint, note) => {
 const KNOWN = [
   [/ESP32-?C3/i, 'V', ([, rail], name) => ({
     causes: [{ across: [rail, '0'], wire: name }],
-    note: 'Its supply voltage times its current, which is a fixed estimate here and does not follow the program. Espressif gives no figure for how warm the chip gets per watt.',
+    note: 'Its supply voltage times its current. That is an estimate from the datasheet, for the time that the program runs and waits. Sleep modes are not simulated. Espressif gives no figure for how warm the chip gets per watt.',
   })],
   [/AMS1117/i, 'X', ([, input, output, ground], name) => ({
     causes: [{ across: [input, output], wire: `${name}#eo` }, { across: [input, ground], amps: [0.005, 0.011] }],

@@ -72,6 +72,39 @@ pub struct SupplyStatus {
     pub bor_level: Option<String>,
 }
 
+/// Cycles since the start, by what they were spent on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ChipActivity {
+    pub total: u64,
+    /// The CPU waited for an interrupt.
+    pub waiting: u64,
+    /// The supply or the reset pin held the chip in reset.
+    pub held: u64,
+}
+
+impl ChipActivity {
+    /// The average supply current since `earlier`, amps. `None` if no time
+    /// has passed.
+    pub fn average_amps(
+        &self,
+        earlier: &Self,
+        active: &labwired_config::ActiveCurrent,
+        reset_a: f64,
+    ) -> Option<f64> {
+        let total = self.total.checked_sub(earlier.total).filter(|&t| t > 0)?;
+        let held = self.held.saturating_sub(earlier.held).min(total);
+        let waiting = self
+            .waiting
+            .saturating_sub(earlier.waiting)
+            .min(total - held);
+        let running = total - held - waiting;
+        let charge = running as f64 * active.running_a
+            + waiting as f64 * active.waiting_a
+            + held as f64 * reset_a;
+        Some(charge / total as f64)
+    }
+}
+
 /// The supervisor state carried on the bus.
 #[derive(Debug, Clone, Default)]
 pub struct SupplySupervisor {
@@ -87,6 +120,9 @@ pub struct SupplySupervisor {
     power_on_resets: u32,
     brown_out_resets: u32,
     last_cause: Option<SupplyResetCause>,
+    /// Up to date at each co-simulation boundary of a machine whose current is
+    /// routed. See [`crate::Machine::note_activity`].
+    pub(crate) activity: ChipActivity,
 }
 
 impl SupplySupervisor {
@@ -101,6 +137,11 @@ impl SupplySupervisor {
     /// Whether the chip descriptor declares thresholds at all.
     pub fn has_monitor(&self) -> bool {
         self.monitor.is_some()
+    }
+
+    /// What the chip draws from its supply, if the descriptor says it.
+    pub fn current(&self) -> Option<&labwired_config::SupplyCurrent> {
+        self.monitor.as_ref()?.current.as_ref()
     }
 
     /// Whether a circuit drives VDD.
@@ -222,6 +263,7 @@ mod tests {
             pdr_falling_v: 1.68,
             bor_levels: levels,
             bor_level: bor.then(|| "bor3".to_string()),
+            current: None,
         }))
     }
 

@@ -89,6 +89,11 @@
         <button type="button" id="reset">Reset view</button>
       </div>
     </div>
+    <section id="danger" aria-labelledby="danger-title" hidden>
+      <strong id="danger-title" role="alert"></strong>
+      <ul id="danger-list"></ul>
+      <p class="hint">Limits from the ESP32-C3 datasheet. Protection inside the chip is not simulated, so a weak source may do less harm than it seems.</p>
+    </section>
     <section id="serial-panel" aria-label="Serial output">
       <pre id="serial" tabindex="0" aria-label="Serial output"></pre>
     </section>

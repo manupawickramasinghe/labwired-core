@@ -285,6 +285,18 @@ supply_monitor:
   # bor_level: bor1    # optional: the level in effect (absent = BOR disabled)
 ```
 
+`supply_monitor.current` is optional and gives the supply current for
+`board.chip.current_a`, from the datasheet: one entry in `active` for each core
+clock, and the current in reset. Without it that route is refused.
+
+```yaml
+# configs/chips/esp32c3.yaml (excerpt)
+  current:
+    active:
+      - { cpu_hz: 160000000, running_a: 0.028, waiting_a: 0.021 }
+    reset_a: 0.000001
+```
+
 ### Clock, schema and includes
 
 - **`cpu_hz` — declared, not derived.** Nothing walks RCC/PLL registers to
