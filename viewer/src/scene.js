@@ -402,6 +402,8 @@ export class BoardScene {
     }
     const up = place.side === 'front';
     needle.visible = true;
+    // full size beside a board of 50 mm, smaller on small boards, which the view shows larger
+    needle.scale.setScalar(Math.min(1, Math.max(0.35, Math.max(...this.board.model.board_mm.slice(0, 2)) / 50)));
     needle.position.set(place.at[0] / 1000, (place.height ?? (up ? this.board.model.board_mm[2] : 0)) / 1000, place.at[1] / 1000);
     needle.rotation.set(up ? 0.35 : Math.PI - 0.35, 0, colour === 'red' ? -0.45 : 0.45);
     this.draw();
