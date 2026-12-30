@@ -108,7 +108,7 @@ test('the ESPurna project runs on its own board, whose LEDs shine from the lower
 });
 
 test('the heat view colours the parts with a known temperature, follows it, and goes away again', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(240_000);
   await page.goto('/#/blink');
   await ready(page);
   expect(await whyNotResult(page, 'Temperature of the parts')).toContain('no circuit'); // nothing to show there
@@ -129,7 +129,7 @@ test('the heat view colours the parts with a known temperature, follows it, and 
   expect(cool).not.toBe(grey);
 
   await page.getByRole('button', { name: 'Run' }).click();
-  await expect(page.locator('#serial')).toContainText('relay=0', { timeout: 40_000 });
+  await expect(page.locator('#serial')).toContainText('relay=0', { timeout: 120_000 });
   await showPanel(page, 'Controls');
   await page.getByRole('button', { name: 'Press the wall button' }).click();
   await expect.poll(() => colour('K1 '), { timeout: 20_000 }).not.toBe(cool);

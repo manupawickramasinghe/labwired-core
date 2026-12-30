@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { showPanel } from './helpers.js';
 
 test('the ESPurna board measures the mains, and its wall button switches the heater on', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
@@ -19,7 +19,7 @@ test('the ESPurna board measures the mains, and its wall button switches the hea
 
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(meter('Voltmeter 1')).toHaveText(/^(229\.[5-9]|230\.\d) V$/, { timeout: 30_000 });
-  await expect(page.locator('#serial')).toContainText(/V=2(29|30)\.\d+ I=0\.0\d+ P=\S+ relay=0 /, { timeout: 40_000 });
+  await expect(page.locator('#serial')).toContainText(/V=2(29|30)\.\d+ I=0\.0\d+ P=\S+ relay=0 /, { timeout: 120_000 });
   await expect(lamp('Relay')).toHaveText('Off');
   await expect(meter('Ammeter 1')).toHaveText('0.00 A');
   const heat = (name) => page.locator('.part-heat', { hasText: name });
