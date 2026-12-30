@@ -31,7 +31,8 @@ const sensors = import.meta.glob('../../configs/devices/{bme280,bmp280,bme680,sh
 const withInputs = (circuit) => ({ ...circuit, devices: circuit.devices.map((d) => ({ ...d, inputs: isDisplay(d.type) ? [] : inputsOf(sensors[`../../configs/devices/${d.type}.yaml`]) })) });
 
 /** LabWired's description of each chip, fetched when it is needed */
-const chipFiles = import.meta.glob('../../configs/chips/{esp32c3,stm32f103r8,stm32f401cc,stm32f401ce,ch32v203c8t6,ch32v003f4p6}.yaml', { query: '?raw', import: 'default' });
+const chipFiles = import.meta.glob('../../configs/chips/{stm32f103r8,stm32f401cc,stm32f401ce,ch32v203c8t6,ch32v003f4p6}.yaml', { query: '?raw', import: 'default' });
+/** The file of a chip other than the ESP32-C3, whose file is always here: see c3 */
 const fileOf = (chip) => chipFiles[`../../configs/chips/${chip.file}.yaml`]();
 /** What runs without a program of the visitor: it switches this pin */
 const BLINKS = { esp32c3: [blinkElf, 'GPIO8'], stm32f103c8: [armBlink, 'PA5'], stm32f401ce: [arm4Blink, 'PA5'], ch32v203c8: [wchBlink, 'PC13'], ch32v003f4: [wchSmallBlink, 'PC0'] };
