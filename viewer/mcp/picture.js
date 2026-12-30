@@ -23,13 +23,11 @@ function between(colours, part) {
   return `#${a.map((v, k) => Math.round(v + (b[k] - v) * (at - i)).toString(16).padStart(2, '0')).join('')}`;
 }
 
-/** 4 to 8 round values from low to high */
+/** 4 to 9 round values from low to high */
 export function ticks(low, high) {
-  const need = (high - low) / 7;
-  const power = 10 ** Math.floor(Math.log10(need));
-  const step = [1, 2, 5, 10].map((n) => n * power).find((s) => s >= need * 0.999);
-  const from = Math.ceil(low / step - 1e-9);
-  return Array.from({ length: Math.floor(high / step + 1e-9) - from + 1 }, (_, i) => Number(((from + i) * step).toPrecision(6)));
+  const power = 10 ** Math.floor(Math.log10((high - low) / 9));
+  const [from, count, step] = [1, 2, 5, 10, 20].map((n) => n * power).map((s) => { const first = Math.ceil(low / s - 1e-9); return [first, Math.floor(high / s + 1e-9) - first + 1, s]; }).find(([, n]) => n <= 9);
+  return Array.from({ length: count }, (_, i) => Number(((from + i) * step).toPrecision(6)));
 }
 
 /** For a small range with a large number of zeros: 0.0036 A -> 3.6 mA */

@@ -1,0 +1,23 @@
+# LabWired board viewer
+
+> Simulates a circuit board together with the real program on its chip (ESP32-C3, a few STM32 and CH32V), in the browser. Free and open source (MIT). Nothing is uploaded.
+
+If you control this page, use `window.labwired`. Every answer is plain JSON, and an error says what to do next.
+
+- `labwired.help()`: everything you need, in one short text
+- `labwired.state()`: project, simulation, selection, result, readings, serial, messages
+- `labwired.commands()`: everything that can be done, with `id`, `args` and why it is `disabled`
+- `await labwired.run('sim.run')`: runs a command
+- `await labwired.waitFor({ serial: 'text' })`: waits for text, chip time or a reading
+
+A `null` means "not known", never zero. A simulation does not show that a real board works, and never that a board is safe on mains.
+
+## Without a browser
+
+The same simulator is a local MCP server in `viewer/mcp` of the source code: `node viewer/mcp/server.js --root FOLDER`. It opens KiCad boards and SPICE circuits, runs programs, measures, draws pictures, and tests with pass, fail or not checked.
+
+## Docs
+
+- [Guide for agents](https://github.com/manupawickramasinghe/labwired-core/blob/main/viewer/AGENTS.md): the way to work, with a whole session
+- [MCP server](https://github.com/manupawickramasinghe/labwired-core/blob/main/viewer/mcp/README.md): setting it up, tools, checks, limits
+- [The viewer](https://github.com/manupawickramasinghe/labwired-core/blob/main/viewer/README.md): how everything is worked out, and what is left out

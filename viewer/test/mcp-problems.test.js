@@ -63,6 +63,8 @@ test('the enable and boot pins of a plain module', () => {
   assert.match(low.findings[0].says, /R9 pulls GPIO9 low/);
   const unclear = look(module_(pads), ...good.slice(1), part('U5', 'XYZ', { 1: 'EN', 2: 'GND' }));
   assert.deepEqual([kinds(unclear), skipped(unclear, 'enable')], [[], 'EN: it is not known what U5 does to it']);
+  const header = look(module_(pads), ...good.slice(0, 2), part('J1', 'pins', { 1: 'IO2', 2: 'GND' }).replace('(property', '(attr dnp) (property'));
+  assert.deepEqual([kinds(header), skipped(header, 'enable')], [[], 'GPIO2: it is not known what J1 does to it'], 'headers are soldered on later');
   assert.match(skipped(look(chip({})), 'enable'), /small board of its own/);
 });
 

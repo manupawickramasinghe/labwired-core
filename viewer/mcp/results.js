@@ -4,12 +4,14 @@ import { gridOf, heatFlow, powerOn, spread, warmest } from '../src/board-heat.js
 import { RHO } from '../src/copper-net.js';
 import { arrowsOf, lossesOf } from '../src/flow.js';
 import { isPlug } from '../src/kicad-parts.js';
+import { KEPT_SECONDS } from './session.js';
 
-const STEADY = 'Steady state after some minutes, open board. Estimate';
+const POWER = `the power of the last ${KEPT_SECONDS} s`; // that is what heatOf() takes the average of
+const STEADY = `Open board after some minutes with ${POWER}. Estimate`;
 const COPPER = 'Direct current resistance of the copper at 20 °C, over the last period';
 export const RESULTS = {
   temperature: { title: 'Temperature', unit: '°C', about: 'how warm the board gets, as a map', when: STEADY },
-  'parts-heat': { title: 'Heat of the parts', unit: '°C', about: 'power and temperature of each part by itself', when: 'Each part alone in still air, steady state. Estimate from datasheets' },
+  'parts-heat': { title: 'Heat of the parts', unit: '°C', about: 'power and temperature of each part by itself', when: `Each part alone in still air, after some minutes with ${POWER}. Estimate from datasheets` },
   'heat-flow': { title: 'Heat flow', unit: 'W/mm', about: 'which way the heat goes through the board', when: STEADY },
   'current-density': { title: 'Current density', unit: 'A/mm²', about: 'where the copper is narrow for its current', when: `${COPPER}, RMS` },
   'current-flow': { title: 'Current flow', unit: 'A', about: 'which way the current goes, and how much in and out of each part', when: `${COPPER}. Average; alternating current at the moment when it is strongest` },

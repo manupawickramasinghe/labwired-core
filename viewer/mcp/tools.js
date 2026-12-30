@@ -19,6 +19,7 @@ const MOST_MS = 60_000;
 const MOST_TEXT = 20_000;
 const MOST_NEW = 1500; // characters that run shows by itself
 const MOST_POINTS = 500;
+const REST_MS = 15; // for the rest of a line, of about 150 letters
 const FEW_PARTS = 3; // so many are shown with all their pads
 const MODES = ['dc', 'ac', 'rms', 'pp', 'min', 'max'];
 const NOT_PROOF = 'A simulation. It does not show that a real board works, or that it is safe on mains.';
@@ -102,7 +103,7 @@ const ROW_TEXT = {
 };
 /** What a result does not know, in sentences */
 const gapsOf = (r) => [
-  r.missing.length && `Without the heat of ${shortList(r.missing)}: their power is not known, so the real board may be warmer.`,
+  r.missing.length && `Power not known, so not counted: ${shortList(r.missing)}. The real board may be warmer.`,
   r.rows.some((row) => row.without?.length) && `The current of ${shortList([...new Set(r.rows.flatMap((row) => row.without ?? []))])} is missing, because it is not simulated. On the real board more flows in ${shortList(r.rows.filter((row) => row.without?.length).map((row) => row.net), 6)}.`,
   r.not_known.length && `Not known: ${shortList(r.not_known.map((n) => `${n.net} (no current for ${n.why.join(', ')})`), 6)}.`,
 ];
@@ -187,7 +188,7 @@ const listFor = (session) => [
         about.strips.length && `LEDs with a chip inside: ${about.strips.map((s) => `${s.leds} from ${s.id} on, data from ${s.data}`).join('; ')}.`,
         about.controls.length && `Buttons and switches: ${about.controls.join(', ')}.`,
         about.sensors.length && `Sensors: ${sensorText(about.sensors)}.`,
-        missing.length ? `On the board but NOT simulated: ${missing.map((l) => `${l.ref} ${l.value} (${l.why})`).join('; ')}.` : 'Every part of the board has a model.',
+        missing.length ? `On the board but NOT simulated: ${missing.map((l) => `${l.ref} ${l.value} (${l.why})`).join('; ')}.` : `Every part of this ${session.project.parts ? 'board' : 'circuit'} has a model.`,
         about.parts.data_only.length && `Only the data is simulated, not the current: ${shortList(about.parts.data_only)}.`,
         `Never simulated: ${about.never_simulated.join('; ')}.`,
         ...about.notes.filter((n) => !n.startsWith('This is ')), ...statusText(about.simulation),
@@ -259,9 +260,12 @@ const listFor = (session) => [
     outputSchema: RAN, annotations: RUNS, example: { ms: 500, until_text: 'ready' },
     handler: async ({ ms, until_text: until }) => {
       const from = session.serial().next;
-      const came = () => until !== undefined && session.serial(from).text.includes(until);
-      const done = await session.run(ms, came);
-      return ran(session, done, ms, { until, found: came() });
+      const at = () => (until === undefined ? -1 : session.serial(from).text.indexOf(until));
+      let done = await session.run(ms, () => at() !== -1);
+      const found = at() !== -1;
+      // half a line would be hard to read
+      if (found) done += await session.run(Math.min(REST_MS, ms - done), () => session.serial(from).text.indexOf('\n', at()) !== -1);
+      return ran(session, done, ms, { until, found });
     },
   },
   {

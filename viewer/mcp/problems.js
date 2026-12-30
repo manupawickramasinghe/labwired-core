@@ -173,7 +173,8 @@ function held(c, chip, pad) {
   if (!pad.net || pad.net.startsWith('unconnected-')) return found;
   const own = c.volts.get(key(c.made.nodes[pad.net] ?? ''))?.volts;
   if (own !== undefined) return { ...found, [own > 2.4 ? 'up' : 'down']: [`the net ${pad.net}`] };
-  const on = (net, but) => c.parts.filter((p) => p !== but && !p.dnp && !c.left.some((l) => l.ref === p.ref && !l.fitted) && p.pads.some((x) => x.net === net));
+  // pin headers are often marked as not fitted, and soldered on all the same
+  const on = (net, but) => c.parts.filter((p) => p !== but && (isPlug(p.ref) || !c.left.some((l) => l.ref === p.ref && !l.fitted)) && p.pads.some((x) => x.net === net));
   const lets = (part) => /^(C|SW?|BTN?|KEY|PB|TP)\d/i.test(part.ref); // capacitors and buttons hold nothing for long
   for (const part of on(pad.net, chip).filter((p) => !lets(p))) {
     const [other, ...more] = part.pads.filter((p) => p.net && p.net !== pad.net);
