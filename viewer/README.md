@@ -14,7 +14,7 @@ npx playwright install chromium && npm run build && npm run e2e   # the page its
 
 Drag to turn the board, *Turn over* for its other side, scroll to zoom, point at a part to see its name. While a program runs, press and hold the buttons of the board with the mouse or a finger, or reach them with Tab and hold Space.
 
-The start page lists the projects and the boards. Each has its own address, such as `#/espurna-v2` or `#/board/esp32-s3-supermini`. Programs run on the ESP32-C3 for now; on the other boards you can look around and set pins by hand. In the workbench, *Project*, *Serial* and *Instruments* fold away to give the board more room, and *Settings* has the appearance and the 3D detail.
+The start page lists the projects and the boards. Each has its own address, such as `#/espurna-v2` or `#/board/esp32-s3-supermini`. Programs run on the ESP32-C3 and on [a few STM32 and WCH chips](#stm32-and-wch-chips); on the other boards you can look around and set pins by hand. In the workbench, *Project*, *Serial* and *Instruments* fold away to give the board more room, and *Settings* has the appearance and the 3D detail.
 
 **Run** starts a real ESP32-C3 program in LabWired's simulator, inside the page. Its serial output appears as it is sent, and its pins drive the LEDs. *Slow motion* makes fast programs visible. Without a program running, you can set the pins by hand.
 
@@ -32,6 +32,26 @@ Press **Open file…** or drop the file on the page. It never leaves your browse
 It has to be built for the ESP32-C3. ESP-IDF and Arduino programs start from Espressif's own boot ROM, which takes about a quarter of a second of chip time, or some seconds here.
 
 Without a circuit, only the chip and the two buttons of the ESP32-C3 SuperMini are simulated. *BOOT* pulls GPIO9 low. *RST* stops the chip as long as you hold it, and then starts it afresh. Holding BOOT during a reset does not start the chip's download mode here. A pin that nothing drives reads low, so a button that needs an outside pull-up looks pressed, and the analog inputs give fixed values. The next section adds a circuit.
+
+## STM32 and WCH chips
+
+Besides the ESP32-C3, your own program, circuit or KiCad board can use one of these:
+
+| Chip | Known from | Pins |
+|---|---|---|
+| STM32F103C8 | Blue Pill | PA0 to PA15, PB0 to PB15, PC13 to PC15 |
+| STM32F401CC and CE | Black Pill | The same without PB11 |
+| CH32V203C8 | WCH, RISC-V | PA0 to PA15, PB0 to PB15, PC13 to PC15, PD0, PD1 |
+| CH32V003F4 | WCH, about ten cents | PA1, PA2, PC0 to PC7, PD0 to PD7 |
+
+*Blue Pill* and *CH32V003* on the start page are examples. Open an `.elf`, `.hex` or `.bin` file: a program goes to the chip it was built for. A `.bin` for a CH32V does not say which one, so open its board or circuit first.
+
+- **A circuit** says its chip in a line such as `* chip STM32F103C8`, and calls pins by their names, `PA5`.
+- **A KiCad board** connects by the names that KiCad gives the pads of the symbol, never by pad numbers.
+
+Pins have pull resistors and a drive strength from the datasheets: 40 kohm (45 kohm on the CH32V003), and 50 ohm for an output. That is the worst case that the makers guarantee, 0.4 V lost at 8 mA; PC13 to PC15 of the STM32 are weaker, 133 ohm. ADC pins measure the circuit.
+
+Not simulated for these chips yet: their own current, a reset by a low supply, a warning about too much voltage on a pin, a supply other than 3.3 V, NRST and BOOT0 as pins, and sensors and displays on the board. The import from GitHub looks for ESP32-C3 projects only. A program runs slower than life: roughly 5 million clock cycles a second on a desktop computer, while the chips run 48 to 144 million.
 
 ## Importing a project from GitHub
 

@@ -1,5 +1,6 @@
 // What a board does, without any drawing: pin levels in, lit LEDs out.
 // Pins start as null: nothing drives them yet.
+import { labelOf } from './chips.js';
 
 const LED_VOLTS = 1.8; // about what a red LED needs to light at all
 
@@ -17,11 +18,11 @@ export class Board {
   }
 
   get gpios() {
-    return [...this.#levels.keys()].sort((a, b) => a - b);
+    return [...this.#levels.keys()].sort((a, b) => `${a}`.localeCompare(`${b}`, 'en', { numeric: true }));
   }
 
   level(gpio) {
-    if (!this.#levels.has(gpio)) throw new RangeError(`${this.model.title} has no GPIO${gpio}`);
+    if (!this.#levels.has(gpio)) throw new RangeError(`${this.model.title} has no ${labelOf(gpio)}`);
     return this.#levels.get(gpio);
   }
 
@@ -77,9 +78,9 @@ export class Board {
   /** What to expect of the LEDs when setting pins by hand */
   get hints() {
     return this.leds.filter((led) => led.gpio !== undefined).map((led) => {
-      if (led.kind === 'ws2812') return `The RGB LED on GPIO${led.gpio} needs data from a program.`;
-      if (!led.active) return `The LED on GPIO${led.gpio} stays dark here: it is not known whether high or low lights it.`;
-      return `The LED on GPIO${led.gpio} lights when the pin is ${led.active}.`;
+      if (led.kind === 'ws2812') return `The RGB LED on ${labelOf(led.gpio)} needs data from a program.`;
+      if (!led.active) return `The LED on ${labelOf(led.gpio)} stays dark here: it is not known whether high or low lights it.`;
+      return `The LED on ${labelOf(led.gpio)} lights when the pin is ${led.active}.`;
     });
   }
 }

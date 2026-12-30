@@ -7,6 +7,8 @@ Two rules follow:
 1. **Fast things run together, slow things are worked out beforehand.** Firmware and circuit advance side by side. Copper, heat and antennas are calculated once per board, and give the circuit a few resistors, capacitors or curves.
 2. **No solver is written from scratch** when a good open one exists.
 
+What comes next is in [BACKLOG.md](BACKLOG.md).
+
 ## Where it stands
 
 | Part | State |
@@ -25,6 +27,7 @@ Two rules follow:
 | Measuring on the board itself | Two leads on the 3D board: voltage of any pad, track or area of a KiCad board, and the current there if it is known |
 | Current flow | Arrows on the 3D board show direction and strength of the current, and colours the voltage lost, from the same calculation as the copper losses |
 | Checks for AI agents, step 8 | Works, as a local MCP server in `viewer/mcp`. A part without a model on the measured net gives "not checked" |
+| Other chips | STM32F103C8, STM32F401CC and CE, CH32V203C8 and CH32V003F4 run programs with circuits on their pins, also from a KiCad board. Their own current and brown-out are still to come |
 | Everything else below | Not started |
 
 ## Steps, in order

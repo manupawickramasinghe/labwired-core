@@ -1,4 +1,5 @@
 // One simulated chip: run it for a while, then see what it printed and what its pins do.
+import { wireOf } from './chips.js';
 import { plain } from './plain.js';
 import { UsbText } from './serial.js';
 
@@ -17,12 +18,12 @@ export class Machine {
 
   /**
    * program: { system, chip } as text, and either { firmware } with an .elf file, or { blobs } with a flash
-   * image and the chip's boot ROM. gpios: the pins to watch
+   * image and the chip's boot ROM. gpios: the pins to watch, see chips.js
    */
   constructor(WasmSimulator, program, gpios) {
     this.#sim = WasmSimulator.new_from_config(program.system, program.chip, program.firmware ?? new Uint8Array(), program.blobs ?? {});
     this.#gpios = gpios;
-    const watched = plain(this.#sim.watch_logic_signals(gpios.map((pin) => ({ kind: 'gpio', peripheral: 'gpio', pin }))));
+    const watched = plain(this.#sim.watch_logic_signals(gpios.map(wireOf)));
     const bad = watched?.find((w) => w.error);
     if (!watched || bad) throw new Error(bad?.error ?? 'the simulator cannot watch these pins');
   }
@@ -62,7 +63,7 @@ export class Machine {
     return seen.samples.map((s) => ({ t: s.time_ns / 1e9, values: s.values }));
   }
 
-  /** Run about `cycles` clock cycles. -> { text, levels: { gpio: 0 | 1 | null } } with only the pins that changed */
+  /** Run about `cycles` clock cycles. -> { text, levels: { 8 or 'PA5': 0 | 1 | null } } with only the pins that changed */
   step(cycles) {
     for (let left = cycles; left > 0;) {
       const done = this.#sim.step_batch(Math.min(left, 50_000));

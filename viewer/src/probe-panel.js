@@ -107,8 +107,8 @@ export class ProbePanel {
     const [{ pin, at: middle }] = pins;
     const place = { kind: 'pin', net: pin.name, name: pin.name, spot: { at: middle, side } };
     if (/^G(ND)?$/i.test(pin.name)) return { place, wave: null };
-    const { limits = [] } = this.bench.program().circuit;
-    const wave = limits.find(([, name]) => name === (/^3V3$/i.test(pin.name) ? 'Supply of the chip' : `GPIO${pin.gpio}`))?.[0];
+    const { pins: known = [] } = this.bench.program().circuit;
+    const wave = known.find(([, name]) => name === (/^3V3$/i.test(pin.name) ? 'Supply of the chip' : `GPIO${pin.gpio}`))?.[0];
     return { place, wave, why: wave ? undefined : 'Nothing of the circuit is connected to this pin.' };
   }
 

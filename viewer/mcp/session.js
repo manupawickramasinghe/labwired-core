@@ -3,10 +3,11 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { devicesOf, inputsOf, isDisplay } from '../src/board-devices.js';
-import { PINS, circuitError, connectCircuit, readCircuit } from '../src/circuit.js';
+import { C3, labelOf, oneOf, pinCalled } from '../src/chips.js';
+import { chipOf, circuitError, connectCircuit, readCircuit } from '../src/circuit.js';
 import { CopperCircuit } from '../src/copper-circuit.js';
 import { NetCopper } from '../src/copper-loss.js';
-import { identify } from '../src/firmware.js';
+import { programFor } from '../src/firmware.js';
 import { heatOf } from '../src/heat.js';
 import { whyNoChip } from '../src/kicad-chip.js';
 import { readCopper } from '../src/kicad-copper.js';
@@ -18,7 +19,6 @@ import { partsOf } from '../src/own-board.js';
 import { SerialText } from '../src/serial.js';
 import { MODES, Waves, reading, thin } from '../src/waves.js';
 
-const CLOCK = 160_000_000;
 const PART_MS = 5; // the chip runs in such pieces, and in between this program can hear its input
 export const KEPT_SECONDS = 0.2; // of the waveforms
 const MOST_REAL_MS = 100_000;
@@ -75,15 +75,19 @@ export class Session {
       Object.assign(next, { file, made, left, leds, warm, parts: read.parts });
     } else text = `${readInside(this.root, circuit)}\n${add}`;
     const program = firmware && new Uint8Array(readInside(this.root, firmware));
-    if (!program) next.notes.push('No firmware was given, so the chip runs the Blink example, which switches GPIO8.');
-    const kind = program ? identify(program) : 'elf';
-    const { system, circuit: around } = connectCircuit(text, { leds: next.leds, warm: next.warm });
-    const read = readCircuit(text);
+    const said = chipOf(text);
+    const found = program && programFor(program, said);
+    const chip = said ?? found?.chip ?? C3;
+    if (!found && chip !== C3) throw new Error(`Give a program for the ${chip.name} too, as "firmware": an .elf, .hex or .bin file.`);
+    if (!found) next.notes.push('No firmware was given, so the chip runs the Blink example, which switches GPIO8.');
+    if (chip !== C3) next.notes.push(`This is ${oneOf(chip)}. Its own current, a reset by a low supply and too much voltage on a pin are not simulated for this chip yet.`);
+    const { system, circuit: around } = connectCircuit(text, { leds: next.leds, warm: next.warm, fallback: chip });
+    const read = readCircuit(text, chip);
     next.program = {
       system,
-      chip: readFileSync(ours('configs/chips/esp32c3.yaml'), 'utf8'),
-      ...(kind === 'elf' ? { firmware: program ?? readFileSync(ours('examples/esp32c3-blinky/firmware/esp32c3_blinky.elf')) }
-        : { blobs: { esp32c3_flash: program, esp32c3_irom: readFileSync(ours('crates/core/roms/esp32c3/esp32c3_rom.bin')), esp32c3_drom: readFileSync(ours('crates/core/roms/esp32c3/esp32c3_drom.bin')) } }),
+      chip: readFileSync(ours(`configs/chips/${chip.file}.yaml`), 'utf8'),
+      ...(found?.kind !== 'flash' ? { firmware: found?.bytes ?? readFileSync(ours('examples/esp32c3-blinky/firmware/esp32c3_blinky.elf')) }
+        : { blobs: { esp32c3_flash: found.bytes, esp32c3_irom: readFileSync(ours('crates/core/roms/esp32c3/esp32c3_rom.bin')), esp32c3_drom: readFileSync(ours('crates/core/roms/esp32c3/esp32c3_drom.bin')) } }),
     };
     next.sensors = around.devices.map(({ id, type }) => ({ id, type, inputs: isDisplay(type) ? [] : inputsOf(readFileSync(ours(`configs/devices/${type}.yaml`), 'utf8')) }));
     next.controls = new Map([...read.controls.map((name) => [name, `ui.${name}.on`]), ...(around.supply ? [[BURST, 'ui.lw_send.on']] : [])]);
@@ -104,7 +108,7 @@ export class Session {
 
   restart() {
     this.#needsProject();
-    const machine = new Machine(this.WasmSimulator, this.project.program, PINS);
+    const machine = new Machine(this.WasmSimulator, this.project.program, this.project.read.chip.pins);
     this.machine?.free();
     this.machine = machine;
     this.waves = new Waves(machine.waveforms, KEPT_SECONDS);
@@ -122,9 +126,12 @@ export class Session {
     if (!this.project) throw new Error('No project is open. Use open_project first.');
   }
 
+  /** Clock cycles of the chip in a second */
+  get clock() { return this.project.read.chip.clockHz; }
+
   /** The chip's time since its start, in ms */
   get ms() {
-    return this.machine ? (this.machine.cycles / CLOCK) * 1000 : 0;
+    return this.machine ? (this.machine.cycles / this.clock) * 1000 : 0;
   }
 
   /** Runs the chip. until: stops as soon as this gives something true. -> how many ms it ran */
@@ -132,7 +139,7 @@ export class Session {
     this.#needsProject();
     const [from, started] = [this.ms, performance.now()];
     while (this.ms - from < ms - 1e-6 && !until() && performance.now() - started < MOST_REAL_MS) {
-      const seen = this.machine.step(Math.max(1, Math.round((Math.min(PART_MS, ms - (this.ms - from)) * CLOCK) / 1000)));
+      const seen = this.machine.step(Math.max(1, Math.round((Math.min(PART_MS, ms - (this.ms - from)) * this.clock) / 1000)));
       Object.assign(this.levels, seen.levels);
       this.#text += this.#serial.clean(seen.text);
       const over = this.#text.length - MOST_SERIAL;
@@ -162,9 +169,8 @@ export class Session {
     this.#needsProject();
     const { read, made } = this.project;
     if (isGround(name)) return '0';
-    const gpio = /^(?:gpio|io)(\d+)$/i.exec(name);
     const own = read.nodes.find((n) => n.toLowerCase() === name.toLowerCase());
-    const node = own ?? made?.nodes[name] ?? made?.nodes[`/${name}`] ?? (gpio && read.pins.get(Number(gpio[1])));
+    const node = own ?? made?.nodes[name] ?? made?.nodes[`/${name}`] ?? read.pins.get(pinCalled(read.chip, name));
     if (!node) throw known('node', name, read.nodes);
     return node;
   }
@@ -224,12 +230,12 @@ export class Session {
     });
   }
 
-  /** gpio -> 'high', 'low' or 'not driven', for the pins that are part of the circuit or that the program moved */
+  /** pin -> 'high', 'low' or 'not driven', for the pins that are part of the circuit or that the program moved */
   get pins() {
     this.#needsProject();
-    const { pins } = this.project.read;
-    return PINS.filter((gpio) => pins.has(gpio) || this.levels[gpio] != null)
-      .map((gpio) => ({ pin: `GPIO${gpio}`, level: { 0: 'low', 1: 'high' }[this.levels[gpio]] ?? 'not driven', node: pins.get(gpio) ?? null }));
+    const { pins, chip } = this.project.read;
+    return chip.pins.filter((gpio) => pins.has(gpio) || this.levels[gpio] != null)
+      .map((gpio) => ({ pin: labelOf(gpio), level: { 0: 'low', 1: 'high' }[this.levels[gpio]] ?? 'not driven', node: pins.get(gpio) ?? null }));
   }
 
   // ---- hands ----

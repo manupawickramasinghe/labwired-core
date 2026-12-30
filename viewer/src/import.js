@@ -103,7 +103,7 @@ export function setUpImport(use) {
     $('import-found').replaceChildren(...parts.map((s) => make('p', {}, s.place ? link(pageOf(s.place, 'tree'), `${s.name}, commit ${s.place.commit.slice(0, 7)}`) : make('b', { textContent: s.name }), `: ${s.files.length} files`)));
     $('import-notes').replaceChildren(...[
       ...(hw && !boards.length ? ['No KiCad board (.kicad_pcb) was found.'] : []),
-      ...(boards.length && !able.length ? ['None of the boards has an ESP32-C3, and only boards with that chip can run for now.'] : []),
+      ...(boards.length && !able.length ? ['None of the boards has an ESP32-C3. The import looks for that chip only for now; files for an STM32 or CH32V can be opened by hand.'] : []),
       ...(good.length ? [] : ['No ready-built ESP32-C3 program was found.']),
       ...(unchecked ? [`Only the ${found.length - unchecked} likeliest of ${found.length} program files were checked. To see others, import a link to their folder.`] : []),
       ...(parts.some((s) => s.cut) ? ['GitHub did not list all files, because there are too many. Import a link to the right folder instead.'] : []),

@@ -1,4 +1,5 @@
 // What an AI agent can do with a board. Each tool answers with a short text, and with the same as data.
+import { labelOf, listOf, names } from '../src/chips.js';
 import { degreesText, powerText } from '../src/heat.js';
 import { withUnit } from '../src/waves.js';
 import { KEPT_SECONDS } from './session.js';
@@ -117,16 +118,17 @@ const time = (what) => number(`${what}, in ms of the chip's time`, { exclusiveMi
 export const toolsFor = (session) => [
   {
     name: 'open_project',
-    description: 'Open a KiCad board (.kicad_pcb) or a SPICE circuit with an ESP32-C3, and a program for it (.elf, or one merged .bin). Says what is simulated, what is not, and the names to use in the other tools. Start here.',
+    description: 'Open a KiCad board (.kicad_pcb) or a SPICE circuit, and a program for its chip. Says what is simulated, what is not, and the names to use in the other tools. Start here.',
     inputSchema: schema({
-      board: text('Path of a .kicad_pcb file'), circuit: text('Path of a SPICE circuit, instead of a board. Nodes called GPIO8 or 3V3 are pins of the chip'), firmware: text('Path of the program. Without it, a blink example runs'),
+      board: text('Path of a .kicad_pcb file'), circuit: text(`Path of a SPICE circuit, instead of a board. Nodes called GPIO8 or 3V3 are pins of the chip. A line "* chip STM32F103C8" chooses another chip than the ESP32-C3, and then pins are called PA5. Known are ${listOf(names)}`), firmware: text('Path of the program: for an ESP32-C3 one merged .bin or a bare .elf, for the others an .elf, .hex or .bin. Without it, a blink example runs on the ESP32-C3'),
       add: text('Lines of a SPICE circuit for what is plugged into the board from outside, such as "VPLUG VBUS 0 5"'),
     }),
     handler: (args) => {
       session.open(args);
       const { read, around, controls, sensors, left, notes } = session.project;
       const data = {
-        pins: [...read.pins].map(([gpio, node]) => ({ pin: `GPIO${gpio}`, node })),
+        chip: read.chip.name,
+        pins: [...read.pins].map(([pin, node]) => ({ pin: labelOf(pin), node })),
         nodes: read.nodes,
         wires: around.wires.map(([, name]) => (name === 'The chip' ? 'chip' : name)),
         controls: [...controls.keys()],
@@ -136,7 +138,7 @@ export const toolsFor = (session) => [
         notes,
       };
       return say([
-        `Opened. ${data.pins.length} pins of the chip are connected: ${data.pins.map((p) => `${p.pin} (${p.node})`).join(', ') || 'none'}.`,
+        `Opened, with the chip ${data.chip}. ${data.pins.length} of its pins are connected: ${data.pins.map((p) => `${p.pin} (${p.node})`).join(', ') || 'none'}.`,
         `Nodes: ${data.nodes.join(', ')}.`,
         data.wires.length && `Currents can be measured in: ${data.wires.join(', ')}.`,
         data.controls.length && `Buttons and switches: ${data.controls.join(', ')}.`,

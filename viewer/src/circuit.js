@@ -1,22 +1,17 @@
-// Reads a SPICE circuit from a file, and connects it to the pins of the ESP32-C3.
+// Reads a SPICE circuit from a file, and connects it to the pins of the chip: an ESP32-C3, or what "* chip" says.
 //
-// A pin connects by the name of its node: GPIO8. A circuit with other names, such as one made from a KiCad
+// A pin connects by the name of its node: GPIO8, or PA5 on an STM32 or CH32. A circuit with other names, such as one made from a KiCad
 // board, says what belongs together in comments: "* pin GPIO8 = LED" and "* pin 3V3 = VCC".
 // "* pin EN = RESET" is the chip's enable pin: held low, it switches the chip off.
 import { externalDevices, readDevices, withoutPullUp } from './board-devices.js';
+import { C3, chipCalled, labelOf, listOf, names as chipNames, pinCalled, routeOf } from './chips.js';
 import { colourText } from './own-board.js';
 import { heatParts, wavesOf } from './own-heat.js';
 
-/** The pins of the ESP32-C3 that a circuit can use */
-export const PINS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 19, 20, 21]; // GPIO11 to 17 are used by the flash memory
-const ADC = [0, 1, 2, 3, 4];
 const SUPPLY = /^\+?(3v3|3\.3v|v3v3|v33|vdd3v3)$/i;
-// From the ESP32-C3 datasheet v2.5. Table 5-4: 45 kohm pull resistors; with its strongest setting (40 mA) a pin gives
-// 40 mA at 0.66 V below the supply and takes 28 mA at 0.495 V, about 17 ohm. Table 2-1, note 4: the strength that
-// each pin starts with. A pin of 20 mA is taken as twice the resistance, and one of 10 mA as four times.
-const PULL_OHMS = 45_000;
-const ohmsOf = (gpio) => ({ 2: 68, 3: 68, 4: 68, 5: 68, 18: 17, 19: 17 }[gpio] ?? 34);
-// Table 5-7: 335 mA at most while the radio sends. Table 5-9: 1 uA when switched off. What the processor takes is in
+const VDD = /^(vdd|vcc)$/i; // for chips whose own pin is called that
+const CHIP = /^\*\s*chip\s+(\S.*?)\s*$/i;
+// From the ESP32-C3 datasheet v2.5. Table 5-7: 335 mA at most while the radio sends. Table 5-9: 1 uA when switched off. What the processor takes is in
 // configs/chips/esp32c3.yaml, and the simulator says how much it was in each step. All are taken as resistances at
 // 3.3 V, so that an empty supply gives no current.
 const AMPS = { run: 0.028, send: 0.335, off: 1e-6 };
@@ -79,11 +74,26 @@ export function partOf(tokens) {
 
 const isGround = (node) => /^(0|gnd|ground)$/i.test(node);
 
+/** The chip that a circuit says it is for, or undefined if it does not */
+export function chipOf(text) {
+  for (const [i, line] of text.split(/\r?\n/).entries()) {
+    const said = CHIP.exec(line.trim())?.[1];
+    if (!said) continue;
+    const chip = chipCalled(said);
+    if (!chip) throw new Error(`Line ${i + 1}: "${said}" cannot be simulated here yet. These can: ${listOf(chipNames)}.`);
+    return chip;
+  }
+  return undefined;
+}
+
 /**
- * -> { lines, devices: see board-devices.js, nodes: [name], wires: [name], elements: Map(name in lower case -> words of its line), pins: Map(gpio -> node), supply: node or null, enable: node or null, controls: [name], step: seconds, hz }
+ * fallback: the chip, if the circuit does not say one
+ * -> { chip: see chips.js, lines, devices: see board-devices.js, nodes: [name], wires: [name], elements: Map(name in lower case -> words of its line), pins: Map(pin -> node), supply: node or null, enable: node or null, controls: [name], step: seconds, hz }
  * Only what the page needs to know. The simulator reads the circuit itself, and is the one to say what is wrong in it.
  */
-export function readCircuit(text) {
+export function readCircuit(text, fallback = C3) {
+  const chip = chipOf(text) ?? fallback;
+  const isSupply = (name) => SUPPLY.test(name) || (chip !== C3 && VDD.test(name));
   const lines = tidy(text);
   const nodes = new Map(); // in lower case -> as first written: SPICE does not mind capitals
   const wires = [];
@@ -114,37 +124,39 @@ export function readCircuit(text) {
   const pins = new Map();
   let supply = null;
   let enable = null;
-  const connect = (gpio, node) => {
-    if (!PINS.includes(gpio)) throw new Error(`The ESP32-C3 has no GPIO${gpio} for a circuit. It has GPIO0 to 10 and 18 to 21.`);
-    if (pins.has(gpio)) throw new Error(`GPIO${gpio} is connected twice.`);
-    pins.set(gpio, node);
+  const looksLikePin = (name) => (chip === C3 ? /^(gpio|io)\d+$/i : /^p[a-i]\d+$/i).test(name);
+  const connect = (name, node) => {
+    const pin = pinCalled(chip, name);
+    if (pin === undefined) throw new Error(chip === C3 ? `The ESP32-C3 has no GPIO${/\d+/.exec(name)} for a circuit. It has GPIO0 to 10 and 18 to 21.` : `The ${chip.name} has no pin ${name.toUpperCase()} for a circuit. It has ${listOf(chip.pins)}.`);
+    if (pins.has(pin)) throw new Error(`${labelOf(pin)} is connected twice.`);
+    pins.set(pin, node);
   };
   for (const { pin, node, line } of said) {
     const known = isGround(node) ? '0' : nodes.get(node.toLowerCase());
     if (!known) throw new Error(`Line ${line}: no part is connected to "${node}".`);
-    const gpio = /^(?:gpio|io)(\d+)$/i.exec(pin);
-    if (gpio) connect(Number(gpio[1]), known);
-    else if (SUPPLY.test(pin)) supply = known;
-    else if (EN.test(pin)) enable = known;
-    else throw new Error(`Line ${line}: "${pin}" is not a pin. Use GPIO8, 3V3 or EN.`);
+    if (looksLikePin(pin)) connect(pin, known);
+    else if (isSupply(pin)) supply = known;
+    else if (chip === C3 && EN.test(pin)) enable = known;
+    else throw new Error(`Line ${line}: "${pin}" is not a pin. Use ${chip === C3 ? 'GPIO8, 3V3 or EN' : `${chip.pins[0]} or 3V3`}.`);
   }
   if (!said.length) {
     for (const node of nodes.values()) {
-      const gpio = /^gpio(\d+)$/i.exec(node);
-      if (gpio) connect(Number(gpio[1]), node);
-      else if (SUPPLY.test(node)) supply ??= node;
+      if (chip === C3 ? /^gpio\d+$/i.test(node) : looksLikePin(node)) connect(node, node);
+      else if (isSupply(node)) supply ??= node;
     }
   }
-  return { lines, devices: readDevices(lines, PINS), nodes: [...nodes.values()], wires, elements, pins, supply, enable, controls: [...controls.values()], step, hz };
+  const devices = readDevices(lines, C3.pins);
+  if (devices.length && chip !== C3) throw new Error(`Sensors and displays work with the ESP32-C3 only for now, not with the ${chip.name}. Take out the lines that start with "* device".`);
+  return { chip, lines, devices, nodes: [...nodes.values()], wires, elements, pins, supply, enable, controls: [...controls.values()], step, hz };
 }
 
 /** Parts that stand for one pin: it drives high, drives low or lets go, and has a pull-up and a pull-down */
-const pinParts = (gpio, node, rail) => [
-  `Slw_high${gpio} ${rail} lw_out${gpio} lw_level${gpio} ron=${ohmsOf(gpio)} roff=1e12`,
-  `Slw_low${gpio} lw_out${gpio} 0 lw_level${gpio} ron=1e12 roff=${ohmsOf(gpio)}`,
-  `Slw_drive${gpio} lw_out${gpio} ${node} lw_drives${gpio} ron=0.1 roff=1e12`,
-  `Slw_up${gpio} ${rail} ${node} lw_pullup${gpio} ron=${PULL_OHMS} roff=1e12`,
-  `Slw_down${gpio} ${node} 0 lw_pulldown${gpio} ron=${PULL_OHMS} roff=1e12`,
+const pinParts = ({ drive, pull }, pin, node, rail) => [
+  `Slw_high${pin} ${rail} lw_out${pin} lw_level${pin} ron=${drive(pin)} roff=1e12`,
+  `Slw_low${pin} lw_out${pin} 0 lw_level${pin} ron=1e12 roff=${drive(pin)}`,
+  `Slw_drive${pin} lw_out${pin} ${node} lw_drives${pin} ron=0.1 roff=1e12`,
+  `Slw_up${pin} ${rail} ${node} lw_pullup${pin} ron=${pull} roff=1e12`,
+  `Slw_down${pin} ${node} 0 lw_pulldown${pin} ron=${pull} roff=1e12`,
 ];
 
 const ohms = (amps) => Number((3.3 / amps).toPrecision(4));
@@ -170,36 +182,39 @@ const chipParts = (rail, core, enable) => [
 ];
 
 /**
- * -> { system, circuit }: a description for the simulator, and one for the instruments.
- * leds, warm: of an own board, from partsOf() in own-board.js
+ * -> { chip, system, circuit }: see chips.js, a description for the simulator, and one for the instruments.
+ * leds, warm: of an own board, from partsOf() in own-board.js. fallback: the chip, if the circuit does not say one
  */
-export function connectCircuit(text, { leds = [], warm = [] } = {}) {
-  const read = readCircuit(text);
-  const { lines, devices, nodes, wires, elements, pins, supply, enable, controls, step, hz } = read;
+export function connectCircuit(text, { leds = [], warm = [], fallback } = {}) {
+  const read = readCircuit(text, fallback);
+  const { chip, lines, devices, nodes, wires, elements, pins, supply, enable, controls, step, hz } = read;
   const bare = withoutPullUp(devices, read, number);
   const rail = supply ?? 'lw_rail';
   const inputs = {};
   const outputs = {};
   const probes = {};
   const parts = supply ? [] : ['Vlw_rail lw_rail 0 3.3'];
-  for (const [gpio, node] of [...pins].sort(([a], [b]) => a - b)) {
-    parts.push(...pinParts(gpio, node, rail));
-    inputs[`lw_level${gpio}`] = `board.gpio_pad.gpio${gpio}`;
-    inputs[`lw_drives${gpio}`] = `board.gpio_driven.gpio${gpio}`;
-    inputs[`lw_pullup${gpio}`] = `board.gpio_pull_up.gpio${gpio}`;
-    inputs[`lw_pulldown${gpio}`] = `board.gpio_pull_down.gpio${gpio}`;
+  for (const pin of chip.pins.filter((p) => pins.has(p))) {
+    const [node, route] = [pins.get(pin), routeOf(pin)];
+    parts.push(...pinParts(chip, pin, node, rail));
+    inputs[`lw_level${pin}`] = `board.gpio_pad.${route}`;
+    inputs[`lw_drives${pin}`] = `board.gpio_driven.${route}`;
+    inputs[`lw_pullup${pin}`] = `board.gpio_pull_up.${route}`;
+    inputs[`lw_pulldown${pin}`] = `board.gpio_pull_down.${route}`;
     const volts = node === '0' ? null : `v(${node})`;
     if (!volts) continue; // ground: nothing to measure
-    outputs[`lw_in${gpio}`] = `board.gpio_in.gpio${gpio}`;
-    probes[`lw_in${gpio}`] = volts;
-    if (ADC.includes(gpio)) {
-      outputs[`lw_adc${gpio}`] = `board.analog.gpio${gpio}_volts`;
-      probes[`lw_adc${gpio}`] = volts;
+    outputs[`lw_in${pin}`] = `board.gpio_in.${route}`;
+    probes[`lw_in${pin}`] = volts;
+    if (chip.adc.includes(pin)) {
+      outputs[`lw_adc${pin}`] = `board.analog.${route}_volts`;
+      probes[`lw_adc${pin}`] = volts;
     }
   }
   // like SPICE's own GMIN: a node that hangs in the air has a voltage too
   nodes.forEach((node, i) => parts.push(`Rlw_leak${i} ${node} 0 1e12`));
-  const fed = Boolean(supply) && supply !== '0';
+  // the current, the reset by a low supply and the limits are only known for the ESP32-C3 so far
+  const isC3 = chip === C3;
+  const fed = isC3 && Boolean(supply) && supply !== '0';
   if (fed) {
     const core = enable ? 'lw_core' : supply;
     outputs.lw_vdd = 'board.power.vdd_volts';
@@ -211,7 +226,7 @@ export function connectCircuit(text, { leds = [], warm = [] } = {}) {
   for (const control of controls) inputs[control] = `ui.${control}.on`;
   if (!Object.keys(probes).length) probes.lw_first = `v(${nodes[0]})`; // the simulator wants at least one
 
-  const names = new Map([...pins].map(([gpio, node]) => [node, `GPIO${gpio}`]));
+  const names = new Map([...pins].map(([pin, node]) => [node, labelOf(pin)]));
   const listed = nodes.filter((node) => !node.startsWith(COPPER_NODE));
   const lamps = leds.filter((led) => elements.has(led.element.toLowerCase()))
     .map((led) => ({ led: led.ref, label: `${led.ref} LED, ${colourText(led)}`, wire: elements.get(led.element.toLowerCase())[0], visible: led.word !== 'infrared' }));
@@ -227,10 +242,11 @@ export function connectCircuit(text, { leds = [], warm = [] } = {}) {
   const kept = new Set([...new Set([...first, ...all])].slice(0, MOST_WAVES));
   const seen = all.filter((wave) => kept.has(wave));
   // the voltages that must not be too high for the chip, also in a circuit with too many nodes to show them all
-  const limits = [...(supply ? [[supply, 'Supply of the chip']] : []), ...[...pins].map(([gpio, node]) => [node, `GPIO${gpio}`])].filter(([node]) => node !== '0');
+  const watched = [...(supply ? [[supply, 'Supply of the chip']] : []), ...[...pins].map(([pin, node]) => [node, labelOf(pin)])].filter(([node]) => node !== '0');
+  const limits = isC3 ? watched : [];
   // the output of a regulator is measured inside its model, which costs the solver nothing
   const inside = [...wavesOf(hot)].filter((name) => name.includes('#')).map((name) => name.replace(/^board\./, ''));
-  const trace = [...new Set([...seen.map(([kind, name]) => `${kind}(${name})`), ...limits.map(([node]) => `v(${node})`), ...(fed ? ['i(Vlw_chip)'] : []), ...inside])];
+  const trace = [...new Set([...seen.map(([kind, name]) => `${kind}(${name})`), ...watched.map(([node]) => `v(${node})`), ...(fed ? ['i(Vlw_chip)'] : []), ...inside])];
   const period = hz >= 20 && hz <= 1000 ? hz : 500; // the meters look at one period of this
   const heat = hot.filter((part) => [...wavesOf([part])].every((name) => trace.includes(name.replace(/^board\./, '')))).map((part) => ({ ...part, seconds: 1 / period }));
   const label = (node) => (names.has(node) && names.get(node).toLowerCase() !== node.toLowerCase() ? `${node} (${names.get(node)})` : node);
@@ -246,8 +262,9 @@ export function connectCircuit(text, { leds = [], warm = [] } = {}) {
   const pin = [...pins.values()].find((node) => node !== '0') ?? nodes[0];
   const other = listed.find((node) => node !== pin && node !== supply && !names.has(node));
   return {
+    chip,
     // JSON is YAML too
-    system: JSON.stringify({ name: 'own-circuit', chip: 'esp32c3', external_devices: externalDevices(devices), cosim_models: [board] }),
+    system: JSON.stringify({ name: 'own-circuit', chip: chip.id, external_devices: externalDevices(devices), cosim_models: [board] }),
     circuit: {
       buttons: [...controls.map((name) => {
         if (/^quiet$/i.test(name)) return noiseButton(`ui.${name}.on`);
@@ -258,6 +275,7 @@ export function connectCircuit(text, { leds = [], warm = [] } = {}) {
       bare,
       lamps: lamps.map((lamp) => ({ ...lamp, wire: `board.i(${lamp.wire})` })),
       supply: fed ? { volts: 3.3, enable: Boolean(enable) } : undefined,
+      pins: watched.map(([node, name]) => [`board.v(${node})`, name]),
       limits: limits.map(([node, name]) => [`board.v(${node})`, name]),
       heat: heat.length ? heat : undefined,
       hz: period,

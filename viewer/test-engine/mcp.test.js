@@ -82,6 +82,23 @@ test('check says pass, fail and not checked', async () => {
   assert.match(tests[3].why, /U7/);
 });
 
+test('an STM32: its pins by name, its own clock, and a program that is asked for', async () => {
+  copyFileSync(here('../projects/blue-pill/board.kicad_pcb'), join(root, 'blue-pill.kicad_pcb'));
+  copyFileSync(here('../../tests/fixtures/stm32f103-blinky.elf'), join(root, 'arm.elf'));
+  assert.match(await use('open_project', { board: 'blue-pill.kicad_pcb' }), /Give a program for the STM32F103C8 too/);
+  assert.match(await use('open_project', { board: 'blue-pill.kicad_pcb', firmware: 'blink.elf' }), /not a program for the STM32F103C8/);
+  const open = await use('open_project', { board: 'blue-pill.kicad_pcb', firmware: 'arm.elf' });
+  assert.deepEqual([open.chip, open.pins], ['STM32F103C8', [{ pin: 'PA5', node: 'LED' }]]);
+  const { result, chip_ms: ms } = await use('check', { tests: [
+    { type: 'serial_contains', text: 'LED ON\n', within_ms: 400 },
+    { type: 'level', pin: 'PA5', is: 'high', within_ms: 20 },
+    { type: 'volts', red: 'PA5', min: 3, max: 3.2, within_ms: 20 },
+  ] });
+  assert.equal(result, 'pass');
+  assert.ok(ms < 440, `${ms} ms`);
+  near((await use('probe', { ref: 'R1', pad: '1' })).amps, 0.0037, 0.0003);
+});
+
 test('a probe on mains says that it is mains, and run tells only what is new', async () => {
   await use('open_project', { board: 'mains.kicad_pcb', add: 'VMAINS LINE 0 SIN(0 325.27 50)' });
   await use('run', { ms: 21 });

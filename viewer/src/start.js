@@ -30,7 +30,7 @@ const card = ({ href, onclick, picture, title, text, tags = [] }) => make(href ?
 $('cards').append(
   ...programs.map((p) => card({ href: `#/${p.id}`, picture: p.picture ?? pictureOf(p.board), title: p.title, text: p.summary, tags: p.tags })),
   card({ onclick: () => useOwn({ circuit: newCircuit, ...own?.files }, !own?.files.circuit), title: 'Your own circuit', text: 'Write it as a SPICE circuit, or open one, or open a KiCad board. The pins of the chip connect by name, and every wire can be measured.', tags: ['.cir', '.kicad_pcb'] }),
-  card({ onclick: () => $('file').click(), title: 'Your own firmware', text: 'Open an ESP32-C3 program from Arduino or ESP-IDF, or drop it here. It stays on this device.', tags: ['.bin', '.elf'] }),
+  card({ onclick: () => $('file').click(), title: 'Your own firmware', text: 'Open a program for an ESP32-C3, STM32F103, STM32F401, CH32V203 or CH32V003, or drop it here. It stays on this device.', tags: ['.bin', '.elf', '.hex'] }),
   card({ onclick: () => { $('import').scrollIntoView(); $('import-hw').focus({ preventScroll: true }); }, title: 'A project from GitHub', text: 'Bring in a KiCad board and its program from public repositories, a .zip or a folder.', tags: ['GitHub', '.zip'] }),
 );
 $('boards').append(...catalog.models.map((m) => card({
