@@ -26,12 +26,13 @@ const SURFACE = { mask: '#406a00', copper: '#8c6200', pad: '#7c48ff', silk: '#9c
 /** A drawing of one side -> texture. The geometry gives positions in metres as texture coordinates */
 function sheet(shape, scale, draw, more) {
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(shape.width * scale)), height: Math.max(1, Math.round(shape.height * scale)) });
+  const size = [canvas.width, canvas.height];
   const g = canvas.getContext('2d');
   draw(g, scale);
   const map = Object.assign(new THREE.CanvasTexture(canvas), { anisotropy: 16, ...more });
   map.repeat.set(1 / (shape.width * M), 1 / (shape.height * M));
   map.offset.set(0.5, 0.5);
-  return { map, g, again: (paint) => { paint(g, scale); map.needsUpdate = true; } };
+  return { map, g, again: (paint = draw) => { if (canvas.width !== size[0]) [canvas.width, canvas.height] = size; paint(g, scale); map.needsUpdate = true; } };
 }
 
 /** Vias under the mask: only a shallow dent shows */
@@ -72,7 +73,8 @@ function shades(g, shape, side, scale) {
 }
 
 /**
- * -> { material: as the board looks, result: the material for colours that must be read exactly, showCopper(lines, full), showHeat(map, full), dispose() }
+ * -> { material: as the board looks, result: the material for colours that must be read exactly, showCopper(lines, full), showHeat(map, full),
+ *   restore(): draw it again after the graphics card was lost, dispose() }
  * detail: 'full', or 'light' for slow devices
  */
 export function boardFace(shape, side, detail = 'full') {
@@ -102,6 +104,7 @@ export function boardFace(shape, side, detail = 'full') {
     result,
     showCopper: (lines, full) => show((g, k) => drawCopper(g, shape, side, k, lines, full)),
     showHeat: (heat, full) => show((g, k) => drawHeat(g, shape, side, k, heat, full)),
+    restore: () => { for (const { again } of [looks, surface, shade]) again(); },
     dispose: () => { for (const { map } of [looks, surface, shade, shown].filter(Boolean)) map.dispose(); material.dispose(); result.dispose(); },
   };
 }

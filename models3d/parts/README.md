@@ -1,6 +1,6 @@
 # Part models from KiCad
 
-406 packages that many boards use, from 0201 resistors to ESP32 modules: 7.9 MB in all, 2 to 120 kB each. The viewer loads a model when a board needs it.
+406 packages that many boards use, from 0201 resistors to ESP32 modules: 7.9 MB in all, up to 140 kB each. The viewer loads a model when a board needs it.
 
 **Licence: [CC BY-SA 4.0 with KiCad's exception](LICENSE), for everything in this folder. The rest of the repository is MIT.** Boards that you draw or show with these models are not affected by the licence. If you pass on the models themselves, keep this file, the licence and the credit.
 

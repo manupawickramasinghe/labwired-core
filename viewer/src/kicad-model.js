@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { boardFace } from './board-face.js';
 import { isButton, isLed } from './kicad-parts.js';
 import { material } from './materials.js';
+import { lightOf } from './own-board.js';
 import { buildPart } from './part-build.js';
 import { index, loadModel } from './part-library.js';
 import { fill, markOf } from './part-marks.js';
@@ -140,11 +141,14 @@ export async function modelOf(shape, { detail = 'full' } = {}) {
       own.push(mesh);
       return mesh;
     };
+    // the body of a round LED is coloured, that of a small one is clear
+    const tint = led && part.own.pads.some((p) => p.drill) && lightOf(part).colour;
+    const glass = tint && `#${new THREE.Color(tint).multiplyScalar(0.55).getHexString()}`;
     for (const { surfaces, place, one } of models) {
       const high = (s) => topOf(s.geometry).y;
       for (const s of surfaces.toSorted((a, b) => high(b) - high(a))) {
         const what = { lead: 'lead', mark: 'mark', led: led ? 'led' : 'part', plunger: button ? 'plunger' : 'part' }[s.role] ?? 'part';
-        add(s.geometry, material(s.finish, s.colour), what, place);
+        add(s.geometry, material(s.finish, (what === 'led' && glass) || s.colour), what, place);
       }
       const text = one?.name === 'ESP32-C3-SuperMini' ? '' : markOf(part); // that one brings its own lettering
       const top = text && surfaces.filter((s) => s.role !== 'mark' && INK[s.finish]).toSorted((a, b) => high(b) - high(a))[0];
@@ -185,13 +189,16 @@ export async function modelOf(shape, { detail = 'full' } = {}) {
     if (heat) for (const face of Object.values(faces)) face.showHeat(heat, full);
     else group.userData.showCopper(null);
     if (heat) wear('result');
-    for (const own of new Set(blocks.map((block) => block.material))) {
-      if (heat && !solid.has(own)) solid.set(own, { transparent: own.transparent, opacity: own.opacity, depthWrite: own.depthWrite });
-      Object.assign(own, heat ? { transparent: true, opacity: 0.22, depthWrite: false } : solid.get(own) ?? {}, { needsUpdate: true });
+    if (heat) for (const own of new Set(blocks.map((block) => block.material))) {
+      if (!solid.has(own)) solid.set(own, { transparent: own.transparent, opacity: own.opacity, depthWrite: own.depthWrite });
+      Object.assign(own, { transparent: true, opacity: 0.22, depthWrite: false, needsUpdate: true });
+    } else {
+      for (const [own, was] of solid) Object.assign(own, was, { needsUpdate: true });
+      solid.clear();
     }
-    if (!heat) solid.clear();
   };
   group.userData.sources = made.map(({ part, how, model }) => ({ ref: part.ref, footprint: part.footprint, how, model }));
+  group.userData.restore = () => { for (const face of Object.values(faces)) face.restore(); };
   group.userData.dispose = () => { group.userData.showHeat(null); for (const face of Object.values(faces)) face.dispose(); };
   return group;
 }

@@ -65,6 +65,8 @@ export class BoardScene {
     this.controls.addEventListener('start', () => { this.#fitted = false; });
     this.controls.addEventListener('change', () => this.draw());
     new ResizeObserver(() => this.#resize()).observe(canvas);
+    // a phone may take the graphics card away in the background: the board draws its faces again
+    canvas.addEventListener('webglcontextrestored', () => { this.model?.userData.restore?.(); this.#shadowsMoved(); this.draw(); });
   }
 
   /**
@@ -486,10 +488,10 @@ export class BoardScene {
     if (!ref || !this.model) return !ref;
     const own = this.#meshes().filter((m) => !m.isInstancedMesh && !m.userData.sheet && (m.userData.ref ?? partName(m.userData.name).split(' ')[0]) === ref);
     if (!own.length) return false;
-    const colour = getComputedStyle(this.canvas).getPropertyValue('--accent-text').trim();
-    const known = CSS.supports('color', colour) && !colour.startsWith('light-dark') ? colour : '#4d94f5';
-    const tint = new THREE.MeshBasicMaterial({ color: known, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, toneMapped: false });
-    const line = new THREE.MeshBasicMaterial({ color: known, side: THREE.DoubleSide, toneMapped: false });
+    this.canvas.style.color = 'var(--accent-text, #6aa9ff)'; // so that the browser works out the colour of the theme
+    const { color } = getComputedStyle(this.canvas);
+    const tint = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, toneMapped: false });
+    const line = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, toneMapped: false });
     const meshes = own.map((mesh) => {
       const copy = new THREE.Mesh(mesh.geometry, tint);
       copy.matrixAutoUpdate = false;

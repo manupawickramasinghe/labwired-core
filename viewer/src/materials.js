@@ -17,9 +17,9 @@ const made = new Map();
 export function material(finish, colour) {
   const [metalness, roughness, usual] = FINISHES[finish] ?? FINISHES.black;
   const own = new THREE.Color();
-  if (TRUER[finish] || !colour) own.set(TRUER[finish] ?? usual);
-  else if (Array.isArray(colour)) own.setRGB(...colour);
-  else own.set(colour);
+  if (typeof colour === 'string') own.set(colour);
+  else if (TRUER[finish] || !colour) own.set(TRUER[finish] ?? usual);
+  else own.setRGB(...colour);
   const key = `${finish} ${own.getHexString()}`;
   if (!made.has(key)) made.set(key, Object.assign(new THREE.MeshStandardMaterial({ color: own, metalness, roughness }), { name: finish }));
   return made.get(key);

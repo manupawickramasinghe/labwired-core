@@ -1,4 +1,5 @@
 // The parts of an own KiCad board in 3D: CAD models, packages from the pads, and what the view can do with them.
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { board, openBoard, part } from './helpers.js';
@@ -61,6 +62,25 @@ test('views, fit, selection, axes and scale', async ({ page }) => {
   expect(await select('R99')).toMatchObject({ found: false, selected: null });
   expect(await select(null)).toMatchObject({ found: true, more: 0, selected: null });
   await expect(page.evaluate(() => window.labwiredViewer.scene.view('inside'))).rejects.toThrow('There is no view "inside"');
+});
+
+test('the cross of axes and the scale follow the view', async ({ page }) => {
+  await openBoard(page, strip);
+  // the page may not have them yet, so they are put there as it would do it
+  const source = readFileSync(new URL('../src/view-aids.js', import.meta.url), 'utf8').replace(/^export /gm, '');
+  await page.evaluate(`{ ${source}; window.takeAway = mountViewAids(document.getElementById('view').parentElement, window.labwiredViewer.scene); }`);
+  const letters = () => page.locator('.view-axes text').evaluateAll((all) => Object.fromEntries(all.map((t) => [t.textContent, [Number(t.getAttribute('x')), Number(t.getAttribute('y'))].map(Math.round)])));
+  const look = async (view) => { await page.evaluate((v) => new Promise((done) => { const { scene: s } = window.labwiredViewer; const stop = s.watch(() => { stop(); done(); }); s.view(v); }), view); return letters(); };
+  expect((await look('top')).X).toEqual([30, 0]);
+  expect((await look('bottom')).X).toEqual([-30, 0]);
+  const scale = page.locator('.view-scale');
+  await expect(scale).toHaveText(/^(1|2|5|10|20) mm$/);
+  const [far, wide] = [parseFloat(await scale.textContent()), (await scale.boundingBox()).width];
+  expect(wide).toBeGreaterThan(40);
+  await page.evaluate(() => { const { scene: s } = window.labwiredViewer; s.camera.position.sub(s.controls.target).multiplyScalar(0.2).add(s.controls.target); s.controls.update(); });
+  await expect.poll(async () => parseFloat(await scale.textContent())).toBeLessThan(far);
+  await page.evaluate(() => window.takeAway());
+  await expect(page.locator('.view-axes, .view-scale')).toHaveCount(0);
 });
 
 test('opening own boards again and again does not pile up memory on the graphics card', async ({ page }) => {
