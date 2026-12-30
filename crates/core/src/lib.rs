@@ -2652,6 +2652,7 @@ impl<C: Cpu> Machine<C> {
         self.reset()?;
         self.restart_elf();
         self.bus.reset_esp32c3_pms();
+        self.bus.reset_esp32c3_interrupts();
         self.cpu.on_supply_reset(cause);
         for peripheral in &mut self.bus.peripherals {
             peripheral.dev.on_supply_reset(cause);
