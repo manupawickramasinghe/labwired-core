@@ -91,8 +91,6 @@ Not simulated for these chips yet: their own current, a reset by a low supply, a
 
 On the start page, under **Import from GitHub**, paste a link to a public repository with a KiCad board, and a second one if the program is somewhere else. `owner/repository` is enough, and a link to a branch, a folder or a file works too. If there is one board and one program for the ESP32-C3, they open by themselves. If there are more, you choose. The page looks into up to 8 boards and offers those with an ESP32-C3 first.
 
-![Choosing a board and a program from two repositories](docs/import.jpg)
-
 - **A program is recognised by its contents**, not by its name. If a repository holds what a PlatformIO or ESP-IDF build leaves behind, the page joins the bootloader, the partition table and the app into the one file that the chip needs.
 - **Source code is not compiled here.** The page says what kind of project it is and shows the commands that make the right file on your own computer, with the Docker images of ESP-IDF and ESPHome, PlatformIO or arduino-cli. Then open that file, and the board that was found is kept. These commands run the project's own build scripts, so use them only for a project that you trust.
 - **Files of a release** are listed as links. GitHub does not let other pages read them, so you download and open them yourself.

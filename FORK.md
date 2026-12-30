@@ -33,7 +33,11 @@ Each row is one or more small pull requests, tested before they are opened.
 | 15 | A local MCP server for AI agents | Done: [#43](https://github.com/manupawickramasinghe/labwired-core/pull/43) |
 | 16 | STM32 and WCH chips in the viewer | First five chips done: [#40](https://github.com/manupawickramasinghe/labwired-core/pull/40), [#47](https://github.com/manupawickramasinghe/labwired-core/pull/47). More in the [backlog](fork/BACKLOG.md) |
 | 17 | Second release: [notes](fork/releases/0.2.0.md) | Done: [0.2.0](https://github.com/manupawickramasinghe/labwired-core/releases/tag/fork-v0.2.0) |
-| 18 | Every Zektopic board opens, runs and is checked: [test results](fork/BOARD-TESTS.md), [checklist](fork/CHECKLIST.md), [features](fork/FEATURES.md) and a [comparison](fork/COMPARISON.md) with Altium, Ansys, Cadence and open tools | Planned, starting with F01 |
+| 18 | A design like an engineering tool, one list of commands for people and agents, and real CAD parts: [design](fork/DESIGN.md) | Done with 0.3.0 |
+| 19 | LEDs with a chip inside (WS2812, SK6812) on the ESP32-C3 | Done with 0.3.0 |
+| 20 | Third release: [notes](fork/releases/0.3.0.md) | [0.3.0](https://github.com/manupawickramasinghe/labwired-core/releases/tag/fork-v0.3.0) |
+| 21 | **A review of boards that AI agents design,** with a report: [goal](fork/REVIEW.md). First step: no check passes that did not look | In progress |
+| 22 | Every Zektopic board opens, runs and is checked: [test results](fork/BOARD-TESTS.md), [checklist](fork/CHECKLIST.md), [features](fork/FEATURES.md) and a [comparison](fork/COMPARISON.md) with Altium, Ansys, Cadence and open tools | Planned, starting with F01 |
 
 ## 3D models
 
