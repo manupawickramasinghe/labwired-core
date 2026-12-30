@@ -57,7 +57,7 @@ const PINS = {
 };
 
 /** The nodes of a part by role, or null if its pins are not certain */
-function pinsOf(part, kind) {
+export function pinsOf(part, kind) {
   const { package: known, ...roles } = PINS[kind];
   const named = Object.entries(roles).map(([role, [, ...names]]) => [role, part.pads.find((p) => p.name && names.includes(p.name.toUpperCase()))]);
   const found = named.every(([, pad]) => pad) ? named

@@ -6,7 +6,10 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { circuitChecks } from './circuit.js';
+import { readBoard } from '../viewer/src/kicad.js';
 import { kicadChecks } from './kicad.js';
+import { markedPads } from './parts.js';
+import { protectionChecks } from './protection.js';
 import { resultOf, sarifOf, textOf } from './result.js';
 import { readSettings } from './settings.js';
 
@@ -36,6 +39,20 @@ function linesOf(folder) {
   };
 }
 
+function protectionOf(board, mains) {
+  try {
+    const text = readFileSync(board, 'utf8');
+    const read = readBoard(text);
+    const nets = new Set(read.parts.flatMap((p) => p.pads.map((pad) => pad.net)));
+    const wrong = mains.filter((net) => !nets.has(net));
+    const found = protectionChecks(read, { mains, marks: markedPads(text) });
+    if (wrong.length) found.notChecked.push({ check: 'settings/mains', why: `there is no net ${wrong.join(', ')} on this board`, important: true });
+    return found;
+  } catch (error) {
+    return { findings: [], notChecked: [{ check: 'protection', why: `the parts of the board could not be read: ${error.message}`, important: true }], assumptions: [] };
+  }
+}
+
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { firmware: { type: 'string' }, settings: { type: 'string' }, report: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   if (values.help) { process.stdout.write(`${USE}\n`); return 0; }
@@ -46,14 +63,15 @@ async function main() {
   if (values.firmware && !existsSync(values.firmware)) throw new Error(`There is no program ${values.firmware}.`);
   const own = values.settings ?? join(dirname(board), 'boardscan.yaml');
   if (values.settings && !existsSync(own)) throw new Error(`There is no settings file ${own}.`);
-  let settings = { ignore: [], later: [] };
+  let settings = { ignore: [], mains: [], later: [] };
   if (existsSync(own)) try { settings = readSettings(readFileSync(own, 'utf8')); } catch (error) { throw new Error(`${own}: ${error.message}`); }
 
   const kicad = await kicadChecks(board, { program: process.env.KICAD_CLI || undefined, seconds: Number(process.env.BOARDSCAN_SECONDS) || undefined });
   const circuit = await circuitChecks(board, values.firmware && resolve(values.firmware));
+  const protection = protectionOf(board, settings.mains);
   const files = [board, board.replace(/pcb$/, 'sch'), board.replace(/pcb$/, 'pro'), board.replace(/pcb$/, 'dru'), own, values.firmware].filter((f) => f && existsSync(f));
   const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url)));
-  const result = resultOf({ version, board: basename(board), files: files.map((f) => ({ name: basename(f), sha256: createHash('sha256').update(readFileSync(f)).digest('hex') })), kicad: kicad.version, settings, runs: [kicad, circuit] });
+  const result = resultOf({ version, board: basename(board), files: files.map((f) => ({ name: basename(f), sha256: createHash('sha256').update(readFileSync(f)).digest('hex') })), kicad: kicad.version, settings, runs: [kicad, protection, circuit] });
   if (values.report) {
     const here = relative(process.cwd(), dirname(board));
     const uriOf = (name) => encodeURI((here.startsWith('..') || isAbsolute(here) ? name : join(here, name)).split(sep).join('/'));

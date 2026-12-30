@@ -72,7 +72,7 @@ test('no fault, but later checks do not exist yet: exit code 2, never a pass', a
   const { code, json, text } = await scan();
   assert.equal(code, 2);
   assert.equal(json.verdict, 'not checked');
-  assert.ok(json.not_checked.some((n) => n.important && n.check === 'protection'));
+  assert.ok(json.not_checked.some((n) => n.important && n.check === 'current'));
   assert.ok(json.not_checked.some((n) => n.important && n.check === 'heat'));
   assert.doesNotMatch(text, /\bpass(ed)?\b/i);
 });
@@ -143,6 +143,22 @@ test('settings that nothing uses yet are said, and unknown ones are refused', as
   const wrong = await scan({ files: { 'boardscan.yaml': 'ignroe: []\n' } });
   assert.equal(wrong.code, 2);
   assert.match(wrong.stderr, /ignroe/);
+});
+
+test('mains in the settings has to name nets of this board', async () => {
+  const good = await scan({ files: { 'boardscan.yaml': 'mains: [LAMP]\n' } });
+  assert.equal(gap(good.json, 'settings/mains'), undefined);
+  const typo = await scan({ files: { 'boardscan.yaml': 'mains: [LNE]\n' } });
+  assert.match(gap(typo.json, 'settings/mains').why, /LNE/);
+});
+
+test('a missing protection is a fault of the board, whatever KiCad says', async () => {
+  const pcb = readFileSync(here('boards/lamp/lamp.kicad_pcb'), 'utf8').replace(/\)\s*$/, `(footprint "x:Q" (layer "F.Cu") (at 95 105) (property "Reference" "Q1") (property "Value" "AO3400A") (pad "1" smd rect (at 0 0) (net "DRIVE") (pinfunction "G")) (pad "2" smd rect (at 1 0) (net "GND") (pinfunction "S")) (pad "3" smd rect (at 2 0) (net "OUT") (pinfunction "D")))
+    (footprint "x:J" (layer "F.Cu") (at 95 100) (property "Reference" "J1") (property "Value" "LOAD") (pad "1" smd rect (at 0 0) (net "OUT"))))`);
+  const { code, json, sarif } = await scan({ files: { 'lamp.kicad_pcb': pcb } });
+  assert.equal(code, 1);
+  assert.deepEqual(json.findings.map((f) => [f.rule, f.parts, f.places[0].x_mm]), [['protection/gate-floats', ['Q1'], 95]]);
+  assert.ok(sarif.runs[0].results[0].locations[0].physicalLocation.region.startLine > 1);
 });
 
 test('libraries that are not on this computer are a gap, not 40 warnings', async () => {
