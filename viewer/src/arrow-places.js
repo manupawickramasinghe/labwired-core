@@ -56,7 +56,7 @@ export function piecesOf(arrows, full, gap, most) {
     return { back, density, strength: strength(density), square, at, turn: Math.atan2(to[1] - from[1], to[0] - from[0]), count: 1 };
   });
   const room = most - lines.reduce((sum, l) => sum + l.count, 0);
-  let every = Math.max(1, Math.round((gap * (only ? 1.4 : 1)) / BLOCK)); // fewer and larger ones if the whole board is full of them
+  let every = Math.max(1, Math.round((gap * (only ? 1.6 : 1)) / BLOCK)); // fewer and larger ones if the whole board is full of them
   const thinned = () => areas.filter(({ square }) => square.every((v) => ((v % every) + every) % every === 0));
   while (every < 50 && thinned().length > room) every += 1;
   return [...lines, ...thinned().map((a) => ({ ...a, step: every * BLOCK }))].filter((p) => p.count);

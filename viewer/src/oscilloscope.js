@@ -286,6 +286,7 @@ export class Oscilloscope {
     paintScreen(g, w, h, view, this.#marks(), colours);
     g.font = `13px ${colours.mono}`;
     g.textBaseline = 'middle';
+    g.textAlign = 'left';
     const say = (text, row, colour) => { g.fillStyle = colour; g.fillText(text, 12, h + 8 + line * (row + 0.5)); };
     say([`${timeText(this.per, 0)}/div`, ...this.#cursorValues().map((v) => v.join(' '))].join('   '), 0, colours.text);
     view.traces.forEach(({ trace, seen, step }, i) => say([`${i + 1}  ${this.#name(trace)}`, step ? `${short(withUnit(step, trace.unit))}/div` : '', ...VALUES.map(([key, text]) => `${text} ${valueText(key, seen, trace.unit)}`)].join('   '), i + 1, trace.color));

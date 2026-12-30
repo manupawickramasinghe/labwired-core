@@ -228,7 +228,10 @@ export class Results {
     });
     if (!parts.length) return void this.#paint('parts', {});
     const [first, ...others] = parts.toSorted((a, b) => b.value - a.value);
-    const flag = ({ ref, value, text }) => ({ value, text: () => text, at: { part: ref }, where: ref, spot: spotOf(scene, ref) });
+    const flag = ({ ref, value, text }) => {
+      const spot = spotOf(scene, ref);
+      return { value, text: () => text, at: { part: ref }, where: `${ref}${spot?.[1] < 0 ? ', on the back' : ''}`, spot };
+    };
     const dark = (circuit.heat ?? []).length - parts.length;
     this.#set({
       draw: () => {
@@ -425,7 +428,7 @@ function spotOf(scene, ref) {
   scene.model.traverse((o) => { if (o.isMesh && (o.userData.name ?? o.name).startsWith(`${ref} `)) box.expandByObject(o); });
   if (box.isEmpty()) return null;
   const middle = box.getCenter(new THREE.Vector3());
-  return [middle.x, middle.y > 0 ? box.max.y : box.min.y, middle.z];
+  return [middle.x, middle.y > 0 ? box.max.y : box.min.y, middle.z]; // 0 is the back of the board
 }
 
 /** The place on the board itself under a point of the canvas, through the parts: { at: [x, y] in mm from its middle, back }, or null */
