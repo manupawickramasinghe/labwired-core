@@ -3,9 +3,12 @@
 import { gridOf, heatFlow, powerOn, spread, warmest } from '../src/board-heat.js';
 import { steadyParts } from '../src/copper-loss.js';
 import { RHO } from '../src/copper-net.js';
+import { crossSections } from '../src/copper-sections.js';
 import { arrowsOf, lossesOf } from '../src/flow.js';
 import { isPlug } from '../src/kicad-parts.js';
 import { KEPT_SECONDS } from './session.js';
+
+export { crossSections };
 
 const POWER = `the power of the last ${KEPT_SECONDS} s`; // that is what heatOf() takes the average of
 const STEADY = `Open board after some minutes with ${POWER}. Estimate`;
@@ -104,22 +107,6 @@ const HEAT = {
 
 /** The nets whose currents do not follow from the simulation, with the parts that are the reason */
 const unknownNets = (currents) => [...currents.nets.values()].filter((net) => net.unknown.length).map((net) => ({ net: net.name, why: net.unknown }));
-const SHARE = 0.1; // of the net's current: a cut across less of it is only a corner of an area
-/**
- * The current through whole cross-sections: every track, and the straight cuts across the areas. net: a NetCopper. parts: from steadyParts(), or
- * one list of steady currents. -> [{ kind: 'track' or 'area', layer, line, width, amps, density }], the densest first.
- * One cell of an area is no cross-section: next to a pad, which counts as a perfect conductor, it shows a peak that gets higher with smaller cells.
- */
-export function crossSections({ network: { tracks, cuts, links }, volts, board: { layers } }, parts) {
-  const flows = parts.map((amps) => { const v = volts(amps); return links.map(([a, b, siemens]) => (v[a] - v[b]) * siemens); });
-  const of = (kind) => ({ layer, line, width, links: own }) => {
-    const amps = Math.hypot(...flows.map((flow) => own.reduce((sum, i) => sum + (flow[i] ?? 0), 0)));
-    return { kind, layer, line, width, amps, density: amps / width / layers[layer].thickness };
-  };
-  const all = Math.max(0, ...(parts[0] ?? []).map((_, i) => Math.hypot(...parts.map((amps) => amps[i]))));
-  return [...tracks.map(of('track')), ...cuts.map(of('area')).filter((cut) => cut.amps >= SHARE * all)].sort((a, b) => b.density - a.density);
-}
-
 const COPPERS = {
   'current-density': ({ nets, squares, last }) => {
     const [rows, lines] = [[], []];

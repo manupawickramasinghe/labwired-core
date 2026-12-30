@@ -89,7 +89,8 @@ export class CopperPanel {
   /**
    * Hear again and again what the copper does, also while the program is paused. what: 'density' (RMS over the last period),
    * 'flow' or 'lost' (at the moment when alternating current is strongest), or null for no more
-   * hear: gets { lines: 7 numbers each, see drawCopper() in kicad-draw.js, arrows: see flow.js, or null, most: the highest value in lines }
+   * hear: gets { lines: 7 numbers each, see drawCopper() in kicad-draw.js, arrows: see flow.js, or null, most: the highest value in lines,
+   * top: the densest cross-section { net, side, line, width, amps, density }, or null. A cell at a pad can have more, which means nothing }
    */
   look(what, hear) {
     this.#looking = what && { what, hear };
@@ -148,7 +149,7 @@ export class CopperPanel {
       if (data.lines && data.shows === this.#looking?.what) {
         let most = 0;
         for (let i = 6; i < data.lines.length; i += 7) most = Math.max(most, data.lines[i]);
-        this.#looking.hear({ lines: data.lines, arrows: data.arrows, most });
+        this.#looking.hear({ lines: data.lines, arrows: data.arrows, most, top: data.top });
       } else if (this.#looking && this.last) { // another view was chosen while the worker was busy, and the program may be paused
         this.#next = 0;
         this.update(...this.last);
@@ -281,9 +282,9 @@ class OwnView {
     this.arrows(null);
     if (view.checked) this.paint(new Float32Array(), 1); // the bare copper, until there are currents
     else this.paint(null);
-    this.panel.look(view.checked ? what : null, ({ lines, arrows, most }) => {
+    this.panel.look(view.checked ? what : null, ({ lines, arrows, most, top }) => {
       const lost = what === 'lost';
-      const end = roundUp(Math.max(most, lost ? 1e-4 : 0.1));
+      const end = roundUp(lost ? Math.max(most, 1e-4) : Math.max(top?.density ?? 0, 0.1));
       full.textContent = lost ? withUnit(end, 'V') : `${end} A/mm²`;
       this.paint(lines, end);
       this.arrows(arrows, end);

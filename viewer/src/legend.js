@@ -38,9 +38,10 @@ export class Legend {
       make('label', { className: 'field' }, make('span', { textContent: 'Highest' }), this.high),
       make('label', { className: 'field' }, make('span', { textContent: 'Lowest' }), this.low),
       make('label', { className: 'field' }, make('span', { textContent: 'Colours' }), this.stepped), this.extra);
+    this.note = make('p', { className: 'legend-note', hidden: true });
     this.more = iconButton('settings', 'Range and colours of the legend', { className: 'legend-more', text: 'Range', 'aria-expanded': false, onclick: () => this.#open(this.settings.hidden) });
     this.box = make('section', { className: 'legend', data: { region: 'legend' }, 'aria-label': 'Legend', hidden: true },
-      this.unit, make('div', { className: 'legend-scale' }, this.bar, this.ticks, this.pointer), this.more, this.settings);
+      this.unit, make('div', { className: 'legend-scale' }, this.bar, this.ticks, this.pointer), this.note, this.more, this.settings);
     this.box.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || this.settings.hidden) return;
       e.stopPropagation();
@@ -67,8 +68,8 @@ export class Legend {
     this.changed({ low: this.#auto ? null : low, high: this.#auto ? null : high, stepped: this.stepped.selectedIndex === 1 });
   }
 
-  /** range: from rangeOf(). above, below: true if the result goes beyond the range */
-  show(range, { name = '', above = false, below = false, auto = true } = {}) {
+  /** range: from rangeOf(). above, below: true if the result goes beyond the range. note: a few words below the bar */
+  show(range, { name = '', above = false, below = false, auto = true, note = '' } = {}) {
     this.#range = range;
     this.box.hidden = false;
     this.box.setAttribute('aria-label', `Legend: ${name}, ${range.unit}`);
@@ -80,6 +81,8 @@ export class Legend {
       textContent: `${above && i === ticks.length - 1 ? '≥ ' : below && !i ? '≤ ' : ''}${range.text(v)}`,
       style: `bottom: ${part(v) * 100}%`,
     })));
+    this.note.textContent = note;
+    this.note.hidden = !note;
     this.auto.checked = auto;
     this.stepped.selectedIndex = range.bands ? 1 : 0;
     for (const [e, v] of [[this.low, range.low], [this.high, range.high]]) {

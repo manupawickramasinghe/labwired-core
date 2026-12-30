@@ -220,7 +220,7 @@ export class ProbePanel {
     const against = black ? black.wave : null;
     const read = (mode) => withUnit(red ? this.#volts(red.wave, against, mode) : null, 'V');
     const amps = this.#current;
-    const through = { pad: () => `into ${red.place.ref} pad ${amps.pads?.join(' and ') ?? red.place.number}`, track: () => 'through this track', area: () => '' }[red?.place.kind];
+    const through = { pad: () => `into ${red.place.ref} pad ${amps.pads?.join(' and ') ?? red.place.number}`, track: () => 'through this track', area: () => `across ${amps.width?.toFixed(2)} mm of this area` }[red?.place.kind];
     if (readings) {
       for (const mode of ['dc', 'ac', 'pp']) showReading(readings[mode].output, read(mode));
       showReading(readings.amps.output, withUnit(amps?.amps ?? null, 'A'));
@@ -231,7 +231,7 @@ export class ProbePanel {
     }
     note.textContent = this.#missed || (red?.why ?? black?.why
       ?? (red && black && red.place.net === black.place.net && red.place.kind !== 'pin' ? 'Both leads are on the same net. It counts as one point here; the Copper list says what is lost in it.'
-        : red && !this.bench.waves()?.samples.length ? 'Run the program to measure.' : (readings && amps?.why) || ''));
+        : red && !this.bench.waves()?.samples.length ? 'Run the program to measure.' : (readings && amps?.why) || (amps?.width ? `Average over the ${amps.width.toFixed(2)} mm of copper across. At this place ${amps.here.toPrecision(2)} A/mm²${amps.here > amps.density * 1.02 ? ', a local peak' : ''}.` : '')));
     clear.disabled = !red && !black;
     keep.disabled = !red?.wave || (black && black.wave === undefined);
   }

@@ -25,6 +25,7 @@
   background: var(--text-1); color: var(--surface-1); font: 600 var(--size-xs)/1.3 var(--mono);
 }
 .legend-mark::after { content: ''; position: absolute; left: 100%; top: calc(50% - 1px); width: 21px; border-top: 2px solid var(--text-1); }
+.legend-note { margin: 0 0 var(--gap-1); width: 84px; font-size: var(--size-xs); line-height: 1.3; color: var(--text-2); }
 .legend-more { margin-left: calc(-1 * var(--gap-1)); }
 .legend-settings {
   position: absolute; right: calc(100% + var(--gap-2)); bottom: -1px; width: 216px; display: grid; gap: var(--gap-2); padding: var(--gap-3);
@@ -117,13 +118,11 @@
 .meter { padding: var(--gap-2) 0; border-bottom: 1px solid var(--rule); font: var(--size-s)/1.4 var(--font); color: var(--text-1); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-1); }
 .meter header { display: flex; align-items: center; gap: var(--gap-1); color: var(--text-2); }
 .meter header > svg { flex: none; }
-.meter header b { font-weight: 600; color: var(--text-1); white-space: nowrap; }
-.meter-place { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--size-xs); }
+.meter header b { flex: 1; font-weight: 600; color: var(--text-1); white-space: nowrap; }
 .meter-row { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2); }
 .meter-value { color: var(--text-2); font-family: var(--font); white-space: nowrap; }
 .meter-value b { font: 600 var(--size-xl)/1.3 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-1); }
-.meter-row .pick { display: block; }
-.meter-row .pick span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.meter .pick span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* said aloud, and in the tooltip */
 .meter-row select { max-width: 128px; }
 .meter-trend dl { margin: 0; display: flex; flex-wrap: wrap; gap: 0 var(--gap-3); font-size: var(--size-xs); }
 .meter-trend dl div { display: flex; gap: 4px; }
@@ -131,8 +130,11 @@
 .meter-trend dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .trend { flex: 1 1 40px; min-width: 0; max-width: 96px; height: 22px; }
 .trend polyline { fill: none; stroke: var(--text-2); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
-.meter-leads { display: grid; gap: var(--gap-1); }
-.meter-leads .pick { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: var(--gap-2); color: var(--text-2); }
+.meter-leads { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--gap-2); }
+.meter-leads .pick { position: relative; display: flex; align-items: center; gap: 6px; }
+.meter-leads .pick:not(:only-child)::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--text-3); background: #d62f2f; }
+.meter-leads .pick:last-child:not(:only-child)::before { background: #17181a; }
+.meter-leads select { flex: 1; }
 .meter-tools { display: flex; gap: var(--gap-2); padding: var(--gap-2) 0; }
 
 .probe-box { font: var(--size-s)/1.4 var(--font); color: var(--text-1); display: grid; gap: var(--gap-2); }

@@ -48,7 +48,7 @@ const RESULTS = {
   },
   'current-density': {
     title: 'Current density', unit: 'A/mm²', scale: 'amount', hint: 'Colours the copper by how much current its cross-section carries',
-    about: 'The current through each mm² of the copper\'s cross-section, RMS over the last period, for steady current in copper at 20 °C. Grey copper carries next to none, or a current that the simulator does not show. The inner layers cannot be seen here.',
+    about: 'The current through each mm² of the copper\'s cross-section, RMS over the last period, for steady current in copper at 20 °C. The highest value is the average over a whole track or a straight cut across an area. Next to a pad, which counts as a perfect conductor, single places show more than there is. Grey copper carries next to none, or a current that the simulator does not show. The inner layers cannot be seen here.',
   },
   'current-flow': {
     title: 'Current flow', unit: 'A/mm²', scale: 'amount', hint: 'Arrows along the copper, from plus to minus',
@@ -273,35 +273,44 @@ export class Results {
     });
   }
 
-  #copper({ lines, arrows, most }) {
+  #copper({ lines, arrows, most, top }) {
     const [flow, lost] = [this.name === 'current-flow', this.name === 'voltage-drop'];
-    const highest = highestOf(lines);
+    // a density is that of a whole cross-section: the peak of one cell at a pad only says how small the cells are
+    const highest = lost ? highestOf(lines) : top && { value: top.density, at: [0, 1].map((k) => (top.line[0][k] + top.line[1][k]) / 2), back: top.side === 'back' };
+    const value = highest?.value ?? 0;
     const text = (v) => { // in the unit of the legend
       const { by, unit } = this.#shown.range;
       return `${v * by >= 100 ? (v * by).toFixed(0) : Number((v * by).toPrecision(3))} ${unit}`;
     };
     const { thickness, middle } = this.#board;
-    const flag = highest && most > 0 && {
-      value: highest.value, text: () => text(highest.value), at: { mm: rounded(highest.at.map((v, k) => v - middle[k])), side: highest.back ? 'back' : 'front' }, where: '',
-      spot: [(highest.at[0] - middle[0]) * M, highest.back ? 0 : thickness * M, (highest.at[1] - middle[1]) * M],
+    const mm = highest?.at.map((v, k) => v - middle[k]);
+    const flag = value > 0 && {
+      value, text: () => text(value), where: '', spot: [mm[0] * M, highest.back ? 0 : thickness * M, mm[1] * M],
+      at: { mm: rounded(mm), side: highest.back ? 'back' : 'front' },
     };
+    if (flag && top) {
+      Object.assign(flag, { where: `${top.net}${top.side === 'front' ? '' : top.side === 'back' ? ', on the back' : ', inside the board'}` });
+      flag.at = { net: top.net, ...flag.at, side: top.side, width_mm: Number(top.width.toFixed(3)), amps: top.amps };
+    }
+    const peaks = !lost && most > value * 1.02;
     this.#set({
       draw: () => {
-        const range = this.#range(0, most);
+        const range = this.#range(0, value);
         this.#paint('copper', lines, range);
-        if (flow) this.bench.scene()?.showFlow(arrows, { full: highestOf(arrows)?.value ?? 1 }, middle);
+        if (flow) this.bench.scene()?.showFlow(arrows, { full: value || 1 }, middle);
         return range;
       },
       highest: flag || null,
       lowest: null, // most copper carries nothing, and each net loses nothing where it begins
+      legendNote: peaks ? 'Local peaks at pads are higher' : '',
       sub: lost ? 'From the start of each net' : `RMS over the last period${flow ? ', arrows from plus to minus' : ''}`,
-      note: ['Estimate', !(most > 0) && 'no known current'].filter(Boolean).join(' · '),
+      note: ['Estimate', !(value > 0) && 'no known current'].filter(Boolean).join(' · '),
       read: ({ at, back }) => {
-        const value = currentOn(lines, [at[0] + middle[0], at[1] + middle[1]], back);
-        return value === null ? null : { value, text: text(value) };
+        const here = currentOn(lines, [at[0] + middle[0], at[1] + middle[1]], back);
+        return here === null ? null : { value: here, text: `${text(here)}${!lost && here > value * 1.02 ? ', local peak' : ''}` };
       },
     });
-    if (flag) this.#nameNet(flag, highest);
+    if (flag && lost) this.#nameNet(flag, highest);
   }
 
   /** The net at the highest place: the worker knows it */
@@ -328,7 +337,7 @@ export class Results {
     shown.draw = () => {
       const range = (shown.range = draw());
       const goesOver = (sign) => [shown.highest, shown.lowest].some((f) => f && (sign > 0 ? f.value > range.high * (1 + 1e-9) : f.value < range.low - 1e-9 * Math.abs(range.low)));
-      this.legend.show(range, { name: RESULTS[this.name].title, above: goesOver(1), below: goesOver(-1), auto: !this.#ranges.has(this.name) });
+      this.legend.show(range, { name: RESULTS[this.name].title, above: goesOver(1), below: goesOver(-1), auto: !this.#ranges.has(this.name), note: shown.legendNote });
       this.#say();
       this.#flag();
       this.#read();

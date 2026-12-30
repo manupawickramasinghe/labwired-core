@@ -10,7 +10,7 @@ import { Oscilloscope } from './oscilloscope.js';
 import { Trend } from './trend.js';
 import { MODES, Waves, reading, withUnit } from './waves.js';
 
-const choice = (label, options, selected, onchange) => make('label', { className: 'pick' }, make('span', { textContent: label }),
+const choice = (label, options, selected, onchange) => make('label', { className: 'pick', title: label }, make('span', { textContent: label }),
   make('select', { 'aria-label': label, onchange: (e) => onchange(options[e.target.selectedIndex][0]) }, ...options.map(([value, text]) => make('option', { textContent: text, selected: value === selected }))));
 
 /** The list of meters, and the buttons that add one */
@@ -54,7 +54,7 @@ export class Instruments {
     this.where.meters.replaceChildren();
     if (this.where.addAmmeter) this.where.addAmmeter.disabled = !circuit.wires.length;
     this.meters = [];
-    circuit.meters.forEach((m) => this.addMeter(m.unit, m, false));
+    circuit.meters.forEach((m) => this.addMeter(m.unit, m));
     this.scope.open(circuit);
   }
 
@@ -86,32 +86,25 @@ export class Instruments {
     return `${name(red)}${unit === 'V' ? ` to ${black ? name(black) : 'ground'}` : ''}`;
   }
 
-  /** open: show the choice of its leads at once */
-  addMeter(unit, from = {}, open = true) {
+  addMeter(unit, from = {}) {
     const { nodes, wires } = this.circuit;
     const meter = { unit, red: (unit === 'A' ? wires : nodes)[0][0], black: '', mode: 'ac', ...from };
     const name = `${unit === 'A' ? 'Ammeter' : 'Voltmeter'} ${++this.#count[unit]}`;
     meter.name = name;
     meter.output = make('output', { className: 'meter-value', textContent: '–', 'aria-label': `${name} reading` });
     meter.trend = new Trend(unit);
-    const place = make('span', { className: 'meter-place' });
     const changed = () => {
-      place.textContent = place.title = this.#place(meter);
       meter.trend.clear();
       this.draw();
     };
-    const leads = make('div', { className: 'meter-leads', hidden: !open }, ...this.#leads(unit, meter, changed));
-    const settings = iconButton('settings', `Leads of ${name}`, { 'aria-expanded': open, onclick: () => {
-      leads.hidden = !leads.hidden;
-      settings.setAttribute('aria-expanded', !leads.hidden);
-    } });
+    const leads = make('div', { className: 'meter-leads' }, ...this.#leads(unit, meter, changed));
     const mode = choice('Reading', Object.entries(MODES).filter(([, m]) => !m.hidden).map(([k, m]) => [k, m.label]), meter.mode, (v) => { meter.mode = v; changed(); });
     const box = make('section', { className: 'meter', 'aria-label': name },
-      make('header', {}, icon(unit === 'A' ? 'ammeter' : 'voltmeter'), make('b', { textContent: name }), place, settings, iconButton('close', `Remove ${name}`, { onclick: () => {
+      make('header', {}, icon(unit === 'A' ? 'ammeter' : 'voltmeter'), make('b', { textContent: name }), iconButton('close', `Remove ${name}`, { onclick: () => {
         box.remove();
         this.meters.splice(this.meters.indexOf(meter), 1);
       } })),
-      make('div', { className: 'meter-row' }, meter.output, meter.trend.svg, mode), meter.trend.box, leads);
+      make('div', { className: 'meter-row' }, meter.output, meter.trend.svg, mode), leads, meter.trend.box);
     this.meters.push(meter);
     this.where.meters.append(box);
     changed();

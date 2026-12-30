@@ -61,6 +61,8 @@ test('one result at a time, with its title, legend, highest value and the value 
   const density = await state(page);
   expect(density.highest.value).toBeCloseTo(28.571, 1);
   expect([density.result, density.unit, density.low, density.high]).toEqual(['current-density', 'A/mm²', 0, 30]);
+  expect(density.highest.at).toMatchObject({ net: 'IN', side: 'front', width_mm: 1 });
+  expect(density.highest.at.amps).toBeCloseTo(1, 2);
   await expect(legend.locator('.legend-ticks span')).toHaveText(['0', '5', '10', '15', '20', '25', '30']);
   await expect(page.locator('.flag.high')).toHaveText('Max28.6 A/mm²IN');
   const track = await spot(page, 115, 95);
@@ -178,6 +180,11 @@ test('the probe and the meters fit 390 px, without anything that sticks out', as
   await page.mouse.click(track.x, track.y);
   await expect(page.getByLabel('Probe, DC')).toHaveText(/^(4\.9\d\d|5\.000) V$/, { timeout: 15_000 });
   await expect(page.getByLabel('Probe, Current, RMS')).toHaveText('1.000 A', { timeout: 15_000 });
+  // on the area the average over its 8 mm counts: 1 A / (8 mm x 0.035 mm) = 3.57 A/mm². Nearer to J1 the chip's current is added
+  const area = await spot(page, 150, 104);
+  await page.mouse.click(area.x, area.y);
+  await expect(page.getByLabel('Probe, Density')).toHaveText('3.6 A/mm²', { timeout: 15_000 });
+  await expect(page.locator('[data-region=probe]')).toContainText('Average over the 8.00 mm of copper across.');
   await picture(page, 'phone');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   for (const region of ['probe', 'meters', 'scope', 'copper']) {
