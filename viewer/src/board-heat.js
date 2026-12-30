@@ -4,6 +4,7 @@
 // cells heat flows through the copper of all layers and the glass fibre between them: conductance = sum of k t over both,
 // for copper times the share of the cell that it covers. Each cell gives heat to the air from both sides, h W for each m²
 // and degree. The power of a part goes into the cells under it, that of the copper into the cells where it is lost.
+// A part that stands up from the board gives heat to the air by its own surface too, see bodiesOn().
 // Lengths are in mm, with 0, 0 in the middle of the board, as in readShape().
 import { boxOf, isInside, stretches } from './plane.js';
 
@@ -11,6 +12,8 @@ const COPPER = 0.39; // W/(mm K)
 const FIBRE = 0.0003; // FR-4, across and along it differ; this is a usual value for the direction along the board
 const CELLS = 120; // along the longer side
 const FINEST = 0.25; // mm
+const TALL = 4; // mm: flatter parts have next to no surface of their own
+const CONTACT = 65; // W/(m² K): 0.4 mm of air under a part, 0.026 W/(m K)
 const ROWS = 3; // lines through each cell on which the copper is measured
 
 /** A track as a polygon, with square ends */
@@ -72,30 +75,58 @@ function cellsIn({ size, columns, rows, from, on }, [x1, y1, x2, y2]) {
   return best === -1 ? [] : [best];
 }
 
-/** Watts for each cell. sources: [{ box, watts }], spread evenly over the box */
-export function powerOn(grid, sources) {
+/** Watts for each cell. sources: [{ box, watts, ref: of the part, if it is one }], spread evenly over the box. bodies: from bodiesOn() */
+export function powerOn(grid, sources, bodies) {
   const power = new Float64Array(grid.on.length);
-  for (const { box, watts } of sources) {
+  for (const { box, watts, ref } of sources) {
     const cells = cellsIn(grid, box);
-    for (const i of cells) power[i] += watts / cells.length;
+    for (const i of cells) power[i] += (watts * (bodies?.shares.get(ref) ?? 1)) / cells.length;
   }
   return power;
+}
+
+/**
+ * Parts that stand up from the board, such as a relay. Such a body is equally warm all through. It gives heat to the air by its top and its sides, and trades
+ * heat with the board under it. So a part of its own power never gets into the board, and a warm board is cooled by it.
+ *   body to air: Ga = h (top + sides). Body to board: Gc = CONTACT x its place. The board gets Gc / (Gc + Ga) of the power, and gives
+ *   Gc Ga / (Gc + Ga) for each degree through the body, instead of h x its place straight to the air.
+ * Only the air gap counts for the contact. The pins carry heat too, but leaving them out gives the warmer answer.
+ * parts: [{ ref, box, height in mm }]. -> { shares: Map(ref -> of its power into the board), cools: W/K for each cell, more than without the bodies }
+ */
+export function bodiesOn(grid, parts, h) {
+  const shares = new Map();
+  const cools = new Float64Array(grid.on.length);
+  const covered = new Set();
+  for (const { ref, box: [x1, y1, x2, y2], height } of parts) {
+    if (!(height >= TALL)) continue;
+    const [w, d] = [x2 - x1, y2 - y1];
+    const cells = cellsIn(grid, [x1, y1, x2, y2]);
+    const air = h * (w * d + 2 * (w + d) * height) * 1e-6;
+    const board = CONTACT * w * d * 1e-6;
+    shares.set(ref, board / (board + air));
+    for (const i of cells) {
+      cools[i] += (board * air) / (board + air) / cells.length;
+      if (!covered.has(i)) cools[i] -= h * 1e-6 * grid.size ** 2; // this side of the board has no air any more
+      covered.add(i);
+    }
+  }
+  return { shares, cools };
 }
 
 /** Conductance from a cell to its neighbour, W/K: half a cell of each, one after the other */
 const between = ({ on, conducts }, a, b) => (on[a] && on[b] ? (2 * conducts[a] * conducts[b]) / (conducts[a] + conducts[b]) : 0);
 
 /**
- * How much warmer than the air each cell gets, in degrees. h: W/(m² K) for each side. start: an earlier answer, to be quicker.
+ * How much warmer than the air each cell gets, in degrees. h: W/(m² K) for each side. start: an earlier answer, to be quicker. bodies: from bodiesOn()
  * Conjugate gradients: the matrix is symmetric and positive, because every cell gives heat to the air.
  */
-export function spread(grid, power, h, start) {
+export function spread(grid, power, h, start, bodies) {
   const { columns, rows, size, on } = grid;
   const count = on.length;
   const air = 2 * h * 1e-6 * size * size;
   const right = Float64Array.from({ length: count }, (_, i) => (i % columns < columns - 1 ? between(grid, i, i + 1) : 0));
   const down = Float64Array.from({ length: count }, (_, i) => (i < columns * (rows - 1) ? between(grid, i, i + columns) : 0));
-  const own = Float64Array.from({ length: count }, (_, i) => air + right[i] + down[i] + (i % columns ? right[i - 1] : 0) + (i >= columns ? down[i - columns] : 0));
+  const own = Float64Array.from({ length: count }, (_, i) => air + (bodies?.cools[i] ?? 0) + right[i] + down[i] + (i % columns ? right[i - 1] : 0) + (i >= columns ? down[i - columns] : 0));
   const apply = (x, into) => {
     for (let i = 0; i < count; i++) into[i] = own[i] * x[i];
     for (let i = 0; i < count; i++) {

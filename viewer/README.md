@@ -50,7 +50,7 @@ Drag the edge of a dock to resize it, or double-click it for the usual size. The
 
 The title says what is shown and when, and the info button what it rests on. The legend has round values; a mark shows the value under the pointer. *Range* sets its ends by hand, colours in steps, and the temperature of the air. Two flags show the highest and the lowest place.
 
-**Why two temperatures?** They answer two questions and can differ by tens of degrees. The temperature of the board adds up the heat of all parts and of the copper, and shows the warmest spot. The figure of a part knows only its own heat, in free air. For the relay of the ESPurna board with a heater of 4 A on, the board gets 85 °C at its warmest spot under the relay and about 60 °C on average there, while the relay by itself would be at about 50 °C. The board map also lets all heat of a part leave through the board, and none from the part itself, so under tall parts such as a relay it is on the high side. The MCP server gives both for each part, and its tests take the higher one.
+**Why two temperatures?** They answer two questions and can differ by tens of degrees. The temperature of the board adds up the heat of all parts and of the copper, and shows the warmest spot. The figure of a part knows only its own heat, in free air. For the relay of the ESPurna board with a heater of 4 A on, the board gets 59 °C at its warmest spot under the relay and about 42 °C on average there, while the relay by itself would be at about 50 °C. Tall parts such as a relay give heat to the air by their own surface too, by the usual height of their kind. The MCP server gives both for each part, and its tests take the higher one.
 
 ## Running your own program
 

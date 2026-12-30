@@ -1,7 +1,7 @@
 // Heat in a board, against formulas from textbooks.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { gridOf, heatFlow, powerOn, spread, warmest } from '../src/board-heat.js';
+import { bodiesOn, gridOf, heatFlow, powerOn, spread, warmest } from '../src/board-heat.js';
 
 /** A board of w x h mm, its middle at 100, 100 in the file. copper: polygons on the front, by size around the middle */
 const boardOf = (w, h, { copper = [], holes = [], thickness = 1.6 } = {}) => {
@@ -41,6 +41,33 @@ test('a strip with copper, warmed at one end, cools towards the other like the f
   near(t[row], 376.6, 376.6 * 0.01);
   const at = (mm) => (376.6 * Math.cosh(37.62 * (0.1 - mm / 1000))) / Math.cosh(3.762);
   for (const mm of [10, 25, 50, 99]) near(t[row + Math.floor(mm / 0.25)], at(mm + 0.125), 376.6 * 0.01, `${mm} mm`);
+});
+
+test('a tall part gives a part of its heat to the air by itself', () => {
+  // 50 x 40 mm all under one body of 10 mm with 1 W. To the air: 10 x (0.002 + 2 x 0.09 x 0.01) m² = 0.038 W/K. To the board: 65 x 0.002 = 0.13 W/K.
+  // The board gets 0.13 / 0.168 = 0.774 W. It loses 10 x 0.002 = 0.02 W/K below and 0.13 x 0.038 / 0.168 = 0.0294 W/K through the body: 15.66 degrees
+  const grid = gridOf(...boardOf(50, 40));
+  const box = [-25, -20, 25, 20];
+  const bodies = bodiesOn(grid, [{ ref: 'K1', box, height: 10 }], 10);
+  const t = spread(grid, powerOn(grid, [{ ref: 'K1', box, watts: 1 }], bodies), 10, undefined, bodies);
+  near(bodies.shares.get('K1'), 0.7738, 1e-4);
+  near(Math.min(...t), 15.66, 0.01);
+  near(Math.max(...t), 15.66, 0.01);
+  // the whole watt leaves: below, and from the body, which is (1 W + 0.13 T) / 0.168 warmer
+  near(15.66 * 0.02 + ((1 + 0.13 * 15.66) / 0.168) * 0.038, 1, 1e-3);
+});
+
+test('a tall part without power cools the board, a flat one changes nothing, and two on one place do not make cold', () => {
+  const grid = gridOf(...boardOf(40, 40, { copper: [[-20, -20, 20, 20]] }));
+  const power = powerOn(grid, [{ box: [-2, -2, 2, 2], watts: 1 }]);
+  const most = (parts) => { const bodies = bodiesOn(grid, parts, 10); return warmest(grid, spread(grid, power, 10, undefined, bodies)).warmer; };
+  const box = [5, -10, 15, 10];
+  const bare = most([]);
+  near(most([{ ref: 'U1', box, height: 1.8 }]), bare, 1e-6);
+  near(most([{ ref: 'U1', box, height: undefined }]), bare, 1e-6);
+  const cooled = most([{ ref: 'K1', box, height: 15 }]);
+  assert.ok(cooled < bare - 1, `${cooled} ${bare}`);
+  assert.ok(Math.min(...spread(grid, power, 10, undefined, bodiesOn(grid, [{ ref: 'K1', box, height: 15 }, { ref: 'K2', box, height: 15 }], 10))) > 0);
 });
 
 test('a board and a source in its middle give the same to all sides, and the arrows lead away', () => {
