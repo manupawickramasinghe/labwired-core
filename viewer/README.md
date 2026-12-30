@@ -364,6 +364,13 @@ An agent can do the same as a person, with the same words. [AGENTS.md](AGENTS.md
 
 The engine is LabWired's Rust simulator, built for the browser. Without it the board still shows and the pins work by hand, but programs do not run.
 
-`./build-engine.sh` puts it in `viewer/public/engine`. The build needs several GB of memory, so you can also download the `engine` file from a green [fork-engine](https://github.com/manupawickramasinghe/labwired-core/actions/workflows/fork-engine.yml) run and unpack it there. `npm run test:engine` boots a real ESP32-C3 program in it.
+The quick way takes it from the newest release, a download of 13 MB, and checks it against the release's SHA-256:
+
+```sh
+npm run fetch-engine            # or a certain one: npm run fetch-engine 0.2.0
+npm run test:engine             # runs real programs in it
+```
+
+If you change the Rust code, or need something newer than the release, `./build-engine.sh` builds it into `viewer/public/engine`. That takes several GB of memory.
 
 Boards come from [`models3d`](../models3d/README.md).

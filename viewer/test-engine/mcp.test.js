@@ -169,6 +169,7 @@ test('results on the board: the numbers follow from the current of the LED, 3.77
   near(amps, 0.00377, 0.00001);
   const density = await use('result', { show: 'current-density' });
   near(density.rows.find((r) => r.net === 'LED').a_per_mm2, amps / (0.3 * 0.035), 1e-4); // the track is 0.3 mm wide and 35 um thick
+  assert.deepEqual(density.rows.map((r) => [r.kind, r.layer, r.width_mm]), Array(4).fill(['track', 'F.Cu', 0.3]));
   const led = (await use('result', { show: 'voltage-drop' })).rows.find((r) => r.net === 'LED');
   near(led.volts, amps * led.highest_ohms.ohms, 1e-7);
   const flow = (await use('result', { show: 'current-flow' })).rows.find((r) => r.net === 'LED');

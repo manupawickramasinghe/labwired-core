@@ -2,6 +2,8 @@
 
 What comes next, in this order. What already works is in [PHYSICS.md](PHYSICS.md) and [viewer/README.md](../viewer/README.md).
 
+The [test of all Zektopic boards](BOARD-TESTS.md) added more: a [checklist](CHECKLIST.md) of what is missing, and [features](FEATURES.md) with files, acceptance tests and an order, ready for a coding agent. The points below are part of them: 1 is F26, 2 is F21 and F24, 4 goes with F17, and "checks before the start" is F40. Points 3, 5 and 6 and the CAD models are only here.
+
 ## Next
 
 1. **Interrupts of Rust programs on the ESP32-C3.** Five of upstream's tests with `esp-hal` and Embassy fail as soon as the event scheduler is on, as it is in the browser and on the command line (`cargo test -p labwired-core --features event-scheduler --test esp c3_esp_hal_interrupts`). The programs start, but their interrupts never run. Upstream runs these tests without the scheduler only, so it does not see it.

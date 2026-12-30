@@ -17,6 +17,7 @@ use crate::common;
 use labwired_core::boot::esp32c3_rom::{install_fast_boot_rom, prepare_fast_boot_cpu};
 use labwired_core::boot::esp32s3_rom::RomImages;
 use labwired_core::bus::SystemBus;
+use labwired_core::cpu::RiscV;
 use labwired_core::system::riscv::configure_riscv;
 use labwired_core::{Cpu as _, Machine};
 
@@ -25,6 +26,13 @@ use labwired_core::{Cpu as _, Machine};
 /// Returns the console text once the app prints its verdict or `steps` run
 /// out. `Machine::step` never idle-fast-forwards.
 fn run_fixture(fixture: &str, hand_over_cpu: bool, steps: usize) -> String {
+    let (mut machine, sink) = boot_fixture(fixture, hand_over_cpu);
+    run_to_verdict(&mut machine, &sink, steps)
+}
+
+type Console = std::sync::Arc<std::sync::Mutex<Vec<u8>>>;
+
+fn boot_fixture(fixture: &str, hand_over_cpu: bool) -> (Machine<RiscV>, Console) {
     let (chip, manifest) = common::system("configs/systems/esp32c3-devkit.yaml");
     let mut bus = SystemBus::from_config(&chip, &manifest).expect("ESP32-C3 peripherals");
     assert!(install_fast_boot_rom(
@@ -43,9 +51,15 @@ fn run_fixture(fixture: &str, hand_over_cpu: bool, steps: usize) -> String {
     }
     let mut machine = Machine::new(cpu, bus);
     machine.load_firmware(&image).expect("load fixture");
-    let sp_top = (chip.ram.base + chip.ram.size) as u32;
-    machine.cpu.set_sp(sp_top & !0xF);
+    let sp = (chip.ram.base + chip.ram.size) as u32 & !0xF;
+    machine.cpu.set_sp(sp);
     machine.cpu.set_pc(image.entry_point as u32);
+    machine.capture_elf_boot(&image, sp);
+    (machine, sink)
+}
+
+/// The console text once the app prints its verdict or `steps` run out.
+fn run_to_verdict(machine: &mut Machine<RiscV>, sink: &Console, steps: usize) -> String {
     let uart = || String::from_utf8_lossy(&sink.lock().unwrap()).into_owned();
     for chunk in 0..steps / 10_000 {
         for _ in 0..10_000 {
@@ -128,4 +142,26 @@ fn esp32c3_embassy_async_uart_loopback_frames_arrive() {
         16_000_000,
     );
     assert!(uart.contains("LW-C3 uart-async PASS\n"), "{uart:?}");
+}
+
+/// The mask ROM hands the same CPU state over after every reset. When the
+/// supply comes back, the program starts again and its interrupts work again:
+/// not a stale one from before, into handlers that are not set up yet.
+#[test]
+fn esp32c3_esp_hal_interrupts_work_again_after_the_supply_was_lost() {
+    let (mut machine, sink) = boot_fixture("tests/fixtures/esp32c3-esp-hal-irq.elf", true);
+    machine.attach_supply();
+    machine.set_supply_volts(3.3);
+    let first = run_to_verdict(&mut machine, &sink, 6_000_000);
+    assert!(first.contains("LW-C3 irq PASS\n"), "{first:?}");
+
+    sink.lock().unwrap().clear();
+    machine.set_supply_volts(0.0);
+    for _ in 0..1_000 {
+        machine.step().expect("held in reset");
+    }
+    machine.set_supply_volts(3.3);
+    let second = run_to_verdict(&mut machine, &sink, 6_000_000);
+    assert_eq!(count(&second, "LW-C3 swi hits "), 3, "{second:?}");
+    assert!(second.contains("LW-C3 irq PASS\n"), "{second:?}");
 }

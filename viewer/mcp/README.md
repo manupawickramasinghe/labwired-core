@@ -94,5 +94,6 @@ The whole is *pass* only if every test passed. It is *fail* if a test failed, or
 
 - Only the [chips that the viewer runs](../README.md#stm32-and-wch-chips). All limits of [your own circuit](../README.md#your-own-circuit) count here too.
 - One project at a time. A call stops after 50 seconds of real time, because many clients give up after a minute, and can be repeated.
+- `current-density` is the average over the whole width of a track, or over a straight cut along or across the board through an area. An area that runs diagonally counts up to 1.4 times too wide, so its density is up to 30 % too low. Peaks of single cells next to pads are given as `local_peak`.
 - The pictures are flat: no 3D models, and only the copper on the outside.
 - A simulation does not show that a real board works, or that it is safe on mains.

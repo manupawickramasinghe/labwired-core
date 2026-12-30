@@ -1,6 +1,9 @@
 // MCP over standard input and output: one JSON-RPC 2.0 message a line, with no outside packages.
+import { readFileSync } from 'node:fs';
 import { StringDecoder } from 'node:string_decoder';
 
+/** Of this program; VERSIONS are those of the protocol */
+export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version;
 export const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 
 export const chooseVersion = (wanted) => (VERSIONS.includes(wanted) ? wanted : VERSIONS[0]);
@@ -34,7 +37,7 @@ export function serve({
   prompts,
   resources,
   instructions,
-  serverInfo = { name: 'labwired-local', version: '0.1.0' },
+  serverInfo = { name: 'labwired-local', version: VERSION },
 } = {}) {
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
   const write = (message) => output.write(`${JSON.stringify(message)}\n`);
