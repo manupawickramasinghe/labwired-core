@@ -3,8 +3,8 @@
 // From the ESP32-C3 datasheet v2.5. Table 5-1, absolute maximum ratings: -0.3 V to 3.6 V on the supply pins; beyond
 // that "may cause permanent damage". It gives no line for the other pins. Table 5-4 lets an input go from -0.3 V to
 // 0.3 V above the supply, which is the same 3.6 V at 3.3 V.
-const LOWEST = -0.3;
-const HIGHEST = 3.6;
+export const LOWEST = -0.3;
+export const HIGHEST = 3.6;
 const MARGIN = 0.001; // so that 3.6 V itself, give or take a rounding, is no alarm
 // One wrong value of the calculation lasts one step, and ringing jumps to the other side at every step. Three steps in
 // a row on the same side are neither. The simulator cannot say anything about shorter events in any case.

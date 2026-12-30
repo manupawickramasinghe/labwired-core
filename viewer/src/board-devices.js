@@ -2,7 +2,7 @@
 //
 // A device is one line of the circuit, so it can be changed, removed or added by hand:
 // * device U2 = bme280 sda=GPIO6 scl=GPIO7 address=0x76
-import { C3 } from './chips.js';
+import { C3, NO_CHIP } from './chips.js';
 import { readValue } from './kicad-parts.js';
 
 const strap = (pins, low, high, more) => ({ pins, low, high, ...more });
@@ -98,7 +98,7 @@ export function devicesOf(board, { text, left, wired, kind = C3 }) {
     // the names of its pins, else of the nets on them, as on a plug-in module
     const find = (is) => part.pads.find((p) => is(short(p.name))) ?? part.pads.find((p) => !p.name && is(short(p.net?.replace(/^.*\//, ''))));
     if (kind !== C3) {
-      reasons.set(ref, `sensors and displays work with the ESP32-C3 only for now, not with the ${kind.name}`);
+      reasons.set(ref, kind === NO_CHIP ? 'sensors and displays are simulated together with a program only' : `sensors and displays work with the ESP32-C3 only for now, not with the ${kind.name}`);
       continue;
     }
     const [sda, scl] = [find(isSda), find(isScl)].map((pad) => ({ net: pad?.net, pin: gpio(pad?.net) }));

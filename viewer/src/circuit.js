@@ -3,14 +3,17 @@
 // A pin connects by the name of its node: GPIO8, or PA5 on an STM32 or CH32. A circuit with other names, such as one made from a KiCad
 // board, says what belongs together in comments: "* pin GPIO8 = LED" and "* pin 3V3 = VCC".
 // "* pin EN = RESET" is the chip's enable pin: held low, it switches the chip off.
+// "* chip none" is a circuit alone: its nodes are never pins, whatever they are called.
 import { externalDevices, readDevices, withoutPullUp } from './board-devices.js';
 import { externalStrips, readStrips } from './strips.js';
-import { C3, chipCalled, labelOf, listOf, names as chipNames, pinCalled, routeOf } from './chips.js';
+import { C3, NO_CHIP, chipCalled, labelOf, listOf, names as chipNames, pinCalled, routeOf } from './chips.js';
 import { colourText } from './own-board.js';
 import { heatParts, wavesOf } from './own-heat.js';
 
 const SUPPLY = /^\+?(3v3|3\.3v|v3v3|v33|vdd3v3)$/i;
 const VDD = /^(vdd|vcc)$/i; // for chips whose own pin is called that
+/** This line in a circuit says that it may be empty: a board that is only looked at */
+export const NOTHING = '* nothing to simulate';
 const CHIP = /^\*\s*chip\s+(\S.*?)\s*$/i;
 // From the ESP32-C3 datasheet v2.5. Table 5-7: 335 mA at most while the radio sends. Table 5-9: 1 uA when switched off. What the processor takes is in
 // configs/chips/esp32c3.yaml, and the simulator says how much it was in each step. All are taken as resistances at
@@ -120,7 +123,7 @@ export function readCircuit(text, fallback = C3) {
     const sine = /\bsin\s*\(\s*\S+\s+\S+\s+([^\s)]+)/i.exec(code);
     if (sine) hz ??= number(sine[1]) || undefined;
   });
-  if (!nodes.size) throw new Error('There are no parts in this circuit. It should be a SPICE circuit, with lines such as "R1 GPIO8 led 330".');
+  if (!nodes.size && !lines.includes(NOTHING)) throw new Error('There are no parts in this circuit. It should be a SPICE circuit, with lines such as "R1 GPIO8 led 330".');
 
   const pins = new Map();
   let supply = null;
@@ -132,6 +135,7 @@ export function readCircuit(text, fallback = C3) {
     if (pins.has(pin)) throw new Error(`${labelOf(pin)} is connected twice.`);
     pins.set(pin, node);
   };
+  if (said.length && chip === NO_CHIP) throw new Error(`Line ${said[0].line}: this circuit says "* chip none", so it has no pins. Take out one of the two.`);
   for (const { pin, node, line } of said) {
     const known = isGround(node) ? '0' : nodes.get(node.toLowerCase());
     if (!known) throw new Error(`Line ${line}: no part is connected to "${node}".`);
@@ -140,7 +144,7 @@ export function readCircuit(text, fallback = C3) {
     else if (chip === C3 && EN.test(pin)) enable = known;
     else throw new Error(`Line ${line}: "${pin}" is not a pin. Use ${chip === C3 ? 'GPIO8, 3V3 or EN' : `${chip.pins[0]} or 3V3`}.`);
   }
-  if (!said.length) {
+  if (!said.length && chip !== NO_CHIP) {
     for (const node of nodes.values()) {
       if (chip === C3 ? /^gpio\d+$/i.test(node) : looksLikePin(node)) connect(node, node);
       else if (isSupply(node)) supply ??= node;
@@ -191,12 +195,13 @@ const chipParts = (rail, core, enable) => [
 export function connectCircuit(text, { leds = [], warm = [], fallback } = {}) {
   const read = readCircuit(text, fallback);
   const { chip, lines, devices, strips, nodes, wires, elements, pins, supply, enable, controls, step, hz } = read;
+  if (!nodes.length) return { chip, system: JSON.stringify({ name: 'own-circuit', chip: chip.id }), circuit: { empty: true, buttons: [], devices, strips, bare: [], lamps: [], pins: [], limits: [], hz: 500, nodes: [], wires: [], meters: [], scope: [] } };
   const bare = withoutPullUp(devices, read, number);
   const rail = supply ?? 'lw_rail';
   const inputs = {};
   const outputs = {};
   const probes = {};
-  const parts = supply ? [] : ['Vlw_rail lw_rail 0 3.3'];
+  const parts = supply || chip === NO_CHIP ? [] : ['Vlw_rail lw_rail 0 3.3'];
   for (const pin of chip.pins.filter((p) => pins.has(p))) {
     const [node, route] = [pins.get(pin), routeOf(pin)];
     parts.push(...pinParts(chip, pin, node, rail));
@@ -262,7 +267,9 @@ export function connectCircuit(text, { leds = [], warm = [], fallback } = {}) {
     outputs,
     config: { netlist_text: [...lines, ...parts, '.end'].join('\n'), vdd: 3.3, substeps: 1, ...(fed ? { photoresistors: FOLLOW } : {}), probes, trace },
   };
-  const pin = [...pins.values()].find((node) => node !== '0') ?? nodes[0];
+  // without a chip, a supply is the best thing to look at first
+  const source = chip === NO_CHIP ? [...elements.values()].find(([name, node]) => /^V/i.test(name) && listed.includes(node))?.[1] : undefined;
+  const pin = [...pins.values()].find((node) => node !== '0') ?? source ?? nodes[0];
   const other = listed.find((node) => node !== pin && node !== supply && !names.has(node));
   return {
     chip,
