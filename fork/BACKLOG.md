@@ -4,15 +4,15 @@ What comes next, in this order. What already works is in [PHYSICS.md](PHYSICS.md
 
 ## Next
 
-1. **WS2812 LEDs on the ESP32-C3.** Its RMT unit does not send its data signal in the simulator yet, so these common LEDs stay dark.
-2. **The whole power supply.** USB socket, battery, charger and more regulators, so that a board runs from its real input.
-3. **More of the STM32 and WCH chips:** their own current, a reset by a low supply, a warning about too much voltage, NRST and BOOT0, 5 V for the CH32V003, and sensors and displays on the board.
-4. **More chips.** The simulator knows many already. Those with a complete pin list come first: CH32V307, CH32X035, STM32G0, STM32L4, STM32F411.
-5. **Import from GitHub for STM32 and WCH projects.** Today the import looks for ESP32-C3 boards and programs.
-6. **Pins that connect as soon as a part is added next to them.** Of 670 real ESP32-C3 designs, 26 % still have no connected pin.
+1. **The whole power supply.** USB socket, battery, charger and more regulators, so that a board runs from its real input.
+2. **More of the STM32 and WCH chips:** their own current, a reset by a low supply, a warning about too much voltage, NRST and BOOT0, 5 V for the CH32V003, and sensors and displays on the board.
+3. **More chips.** The simulator knows many already. Those with a complete pin list come first: CH32V307, CH32X035, STM32G0, STM32L4, STM32F411.
+4. **Import from GitHub for STM32 and WCH projects.** Today the import looks for ESP32-C3 boards and programs.
+5. **Pins that connect as soon as a part is added next to them.** Of 670 real ESP32-C3 designs, 26 % still have no connected pin.
 
 ## Later
 
+- LED strips: their current and supply, a warning when 3.3 V is too low for their data input, APA102, and STM32 and WCH chips.
 - Checks before the start, in plain language: a missing pull-up, an LED without a resistor, a pin that must not be low at the start.
 - Tests that are recorded by clicking, and run again by the MCP server.
 - Sensors and displays on the SPI bus, and the missing sensor models.

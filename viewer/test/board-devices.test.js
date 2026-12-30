@@ -58,7 +58,7 @@ test('a module without pin names, by the nets on its pins', () => {
 test('what cannot be simulated stays in the list, with the reason', () => {
   const why = (...parts) => Object.fromEntries(found(...parts).left.map((l) => [l.ref, l.why]));
   assert.match(why(part('U3', 'LIS3DH', { 1: 'SDA', 2: 'SCL' })).U3, /motion sensor .* no model yet/);
-  assert.match(why(part('D1', 'WS2812B', { 1: '+3V3', 2: '', 3: 'GND', 4: 'X5' })).D1, /does not send its data signal yet/);
+  assert.match(why(part('D1', 'APA102', { 1: '+3V3', 2: '', 3: 'GND', 4: 'X5' })).D1, /wants a clock signal too/);
   assert.match(why(part('J3', 'OLED', { 1: 'GND', 2: '+3V3', 3: 'SCL', 4: 'SDA' })).J3, /does not say which kind\. .*: \* device J3 = oled-ssd1306 sda=GPIO4 scl=GPIO7$/);
   assert.match(why(part('J3', 'OLED', { 1: 'GND', 2: '+3V3' })).J3, /does not say which kind$/);
   assert.match(why(bme({ 2: ['X5', 'CSB'] })).U2, /by SPI/);

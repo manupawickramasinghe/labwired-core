@@ -16,6 +16,7 @@ import ch32Picture from '../projects/ch32v003/picture.jpg';
 import bluePillBoard from '../projects/blue-pill/board.kicad_pcb?raw';
 import ch32Board from '../projects/ch32v003/board.kicad_pcb?raw';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
+import { isStripLed, stripsOf } from './strips.js';
 import { devicesOf, idOf, inputsOf, isDisplay, mayShow } from './board-devices.js';
 import { C3, oneOf } from './chips.js';
 import { EXAMPLE, chipOf, connectCircuit, noiseButton } from './circuit.js';
@@ -135,7 +136,12 @@ export function circuitOfBoard(name, text) {
   const simulated = circuitFromBoard(board);
   const { chip, kind, made, nodes, owners } = simulated;
   if (!chip) throw new Error(whyNoChip(board.parts));
-  const { lines, left } = devicesOf(board, simulated);
+  const devices = devicesOf(board, simulated);
+  const strips = kind === C3 ? stripsOf(board, { ...simulated, left: devices.left }) : { lines: [], left: devices.left };
+  const lines = [...devices.lines, ...strips.lines];
+  // a board with nothing but such LEDs is a circuit too
+  if (lines.length && !/^[a-z]/im.test([simulated.text, ...lines].join('\n'))) lines.push('V3V3 3V3 0 3.3');
+  const { left } = strips;
   const circuit = simulated.text.replace(/\.end$/, () => [...lines, '.end'].join('\n'));
   return {
     name: name.replace(/\.[^.]*$/, '.cir'),

@@ -179,10 +179,15 @@ export class BoardScene {
     requestAnimationFrame(step);
   }
 
-  /** lit: from 0, dark, to 1, as bright as it gets */
-  setLed(key, lit) {
+  /** lit: from 0, dark, to 1, as bright as it gets. rgb: [r, g, b], each up to 1, for an LED that changes its colour */
+  setLed(key, lit, rgb) {
     const level = Number(lit);
     const led = this.#leds.get(key);
+    if (rgb) {
+      led.color.setRGB(...rgb, THREE.SRGBColorSpace);
+      led.light.color.copy(led.color);
+      led.glow.material.color.copy(led.color);
+    }
     const { material, glow, light, base, color } = led;
     led.level = level;
     material.color.copy(base).lerp(color, level);

@@ -52,7 +52,7 @@ export const isDisplay = (type) => type.startsWith('oled-');
 
 /** Known parts that stay dark, and why */
 const NOT_YET = [
-  [/WS281\d|SK6812|SK9822|APA102|XL-?\d{4}RGBC|NEOPIXEL/i, 'an LED with a chip inside: this simulator\'s ESP32-C3 does not send its data signal yet'],
+  [/SK9822|APA102/i, 'an LED with a chip inside that wants a clock signal too: not connected here yet'],
   [/SH1106/i, 'a display that has no model yet'],
   [/ST77\d\d|GC9A01|ILI9\d{3}|SSD16\d\d|SSD13[35]\d/i, 'a display on the SPI bus: not connected here yet'],
   [/LIS[23]DH|LSM6DS|LSM303|LSM9DS|ICM-?426[07]\d|KXTJ3|QMI8658|MMA845|QMC5883|HMC5883|MMC5/i, 'a motion sensor or compass that has no model yet'],

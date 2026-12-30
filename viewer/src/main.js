@@ -1,6 +1,7 @@
 import catalog from '../../models3d/models.json';
 import { Board } from './board.js';
 import { deviceNote, isDisplay } from './board-devices.js';
+import { coloursOf } from './strips.js';
 import { CopperPanel } from './copper-panel.js';
 import { ProbePanel } from './probe-panel.js';
 import { BoardHeatPanel } from './board-heat-panel.js';
@@ -12,7 +13,7 @@ import { SCALE, degreesText, heatColour, heatOf, powerText } from './heat.js';
 import { Instruments } from './instruments.js';
 import { Limits, limitText } from './limits.js';
 import { drawDisplay } from './display.js';
-import { brightness } from './own-board.js';
+import { brightness, lightOfData } from './own-board.js';
 import { withUnit } from './waves.js';
 import { pressable } from './press.js';
 import { supplyText } from './supply.js';
@@ -51,7 +52,7 @@ function pinRow(gpio) {
 }
 
 /** A program may start to drive pins before its 3D board is there */
-const showLeds = () => scene.board === board && board.leds.forEach((led) => scene.setLed(led.key, board.brightness(led)));
+const showLeds = () => scene.board === board && board.leds.forEach((led) => scene.setLed(led.key, board.brightness(led), board.colour(led)));
 
 /** Put another board on the bench: its pins, its names and its 3D model */
 async function useBoard({ board: id, ownBoard }) {
@@ -344,6 +345,7 @@ function buildCircuit() {
   $('no-circuit').hidden = Boolean(circuit);
   if (!circuit?.heat && scene.board === board) scene.setHeat(null);
   buildDevices(circuit?.devices ?? [], circuit?.bare ?? []);
+  buildStrips(circuit?.strips ?? []);
   if (!circuit) return;
   $('controls').hidden = !circuit.buttons.length && !circuit.lamps.length;
   switched = {};
@@ -408,8 +410,33 @@ function valueRow(component, { key, label, unit, min, max, value }) {
   number.setAttribute('aria-label', `${component} ${name}`);
   return element('label', {}, element('span', { textContent: name }), number, slider);
 }
+// ---- LEDs with a chip inside ----
+let strips = new Map(); // name of the first LED -> { strip, dots: [element] }
+function buildStrips(found) {
+  strips = new Map(found.map((strip) => [strip.id, { strip, dots: strip.leds.map((name) => element('span', { className: 'dot', title: name })) }]));
+  $('strips').hidden = !found.length;
+  $('strip-list').replaceChildren(...[...strips.values()].map(({ strip, dots }) => {
+    const row = element('div', { className: 'strip', role: 'img' }, ...dots);
+    row.setAttribute('aria-label', `Colours of ${strip.id}`);
+    return element('section', { className: 'device' }, element('h3', { textContent: strip.leds.length > 1 ? `${strip.id} to ${strip.leds.at(-1)}` : strip.id }), element('p', { className: 'hint', textContent: `Data from ${strip.data}${strip.leds.length > 1 ? ', from one LED to the next' : ''}.` }), row);
+  }));
+}
+/** bytes: what the LEDs received, or none to turn them dark */
+function drawStrip({ strip, dots }, bytes = []) {
+  coloursOf(strip, bytes).forEach((colour, i) => {
+    const { level, rgb } = lightOfData(colour);
+    dots[i].style.background = level ? `rgb(${rgb.map((v) => Math.round(255 * v * level)).join(' ')})` : '';
+    dots[i].title = `${strip.leds[i]}: ${colour ? `red ${colour.r}, green ${colour.g}, blue ${colour.b}${strip.type === 'sk6812' ? `, white ${colour.w}` : ''}` : 'no data yet'}`;
+    board.setGlow(`led_${strip.leds[i]}`, level, rgb);
+  });
+  showLeds();
+}
 function showPictures(pictures) {
   for (const picture of pictures) {
+    if (strips.has(picture.name)) {
+      drawStrip(strips.get(picture.name), picture.bytes);
+      continue;
+    }
     const canvas = screens.get(picture.name);
     if (!canvas) continue;
     drawDisplay(canvas, picture);
@@ -417,6 +444,7 @@ function showPictures(pictures) {
   }
 }
 function darkScreens() {
+  for (const strip of strips.values()) drawStrip(strip);
   for (const [name, canvas] of screens) {
     canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
     if (scene.board === board) scene.setPicture(name, null);
@@ -562,7 +590,7 @@ async function start() {
       gpios: board.gpios,
       values: { ...switched, ...dropped() },
       measured: [...measured.values()],
-      program: { system: copper.system() ?? program.system, chip: program.chip, displays: [...screens.keys()], ...parts },
+      program: { system: copper.system() ?? program.system, chip: program.chip, displays: [...screens.keys(), ...strips.keys()], ...parts },
     });
   } catch (error) {
     fail(error.message);

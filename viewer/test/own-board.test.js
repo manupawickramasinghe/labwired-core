@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { connectCircuit } from '../src/circuit.js';
 import { circuitFromBoard } from '../src/kicad-parts.js';
 import { readBoard } from '../src/kicad.js';
-import { brightness, lightOf, partsOf } from '../src/own-board.js';
+import { brightness, lightOf, lightOfData, partsOf } from '../src/own-board.js';
 import { Waves } from '../src/waves.js';
 
 const word = (value, footprint = 'LED_SMD:LED_0603_1608Metric', fields = {}) => lightOf({ value, footprint, fields }).word;
@@ -72,6 +72,20 @@ test('the LEDs of a board are measured, also on a board with more nodes than the
 test('an LED with more pads, such as one with a chip inside, is not taken for a simple one', () => {
   const rgb = open(footprint('D1', 'WS2812B LED', { 1: '+3V3', 2: 'OUT', 3: 'GND', 4: 'LED' }));
   assert.deepEqual([rgb.leds, rgb.left.map((p) => p.why)], [[], ['pins not known']]);
+  assert.deepEqual(rgb.parts, { led_D1: { name: 'D1 WS2812B LED', kind: 'ws2812' } }, 'its colour comes with the data');
   const cooled = open(footprint('D1', 'LED', { 1: 'GND', 2: 'A', 3: 'GND' }, { 1: 'K', 2: 'A' }));
   assert.equal(cooled.leds.length, 1);
+});
+
+test('the light of an LED with a chip inside, from what it was told', () => {
+  assert.deepEqual(lightOfData(null), { level: 0 });
+  assert.deepEqual(lightOfData({ r: 0, g: 0, b: 0, w: 0 }), { level: 0 });
+  assert.deepEqual(lightOfData({ r: 255, g: 0, b: 0, w: 0 }), { level: 1, rgb: [1, 0, 0] });
+  // a quarter of the light looks half as bright, and is the same colour
+  const dim = lightOfData({ r: 0, g: 64, b: 0, w: 0 });
+  assert.ok(Math.abs(dim.level - 0.5) < 0.002 && dim.rgb[1] === 1);
+  // the white LED of an SK6812 RGBW makes red pale: 127 + 128 and 128 of 255
+  const pale = lightOfData({ r: 127, g: 0, b: 0, w: 128 });
+  assert.equal(pale.level, 1);
+  assert.ok(Math.abs(pale.rgb[1] - (128 / 255) ** (1 / 2.2)) < 1e-9 && pale.rgb[1] === pale.rgb[2]);
 });

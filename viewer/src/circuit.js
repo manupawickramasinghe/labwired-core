@@ -4,6 +4,7 @@
 // board, says what belongs together in comments: "* pin GPIO8 = LED" and "* pin 3V3 = VCC".
 // "* pin EN = RESET" is the chip's enable pin: held low, it switches the chip off.
 import { externalDevices, readDevices, withoutPullUp } from './board-devices.js';
+import { externalStrips, readStrips } from './strips.js';
 import { C3, chipCalled, labelOf, listOf, names as chipNames, pinCalled, routeOf } from './chips.js';
 import { colourText } from './own-board.js';
 import { heatParts, wavesOf } from './own-heat.js';
@@ -88,7 +89,7 @@ export function chipOf(text) {
 
 /**
  * fallback: the chip, if the circuit does not say one
- * -> { chip: see chips.js, lines, devices: see board-devices.js, nodes: [name], wires: [name], elements: Map(name in lower case -> words of its line), pins: Map(pin -> node), supply: node or null, enable: node or null, controls: [name], step: seconds, hz }
+ * -> { chip: see chips.js, lines, devices: see board-devices.js, strips: see strips.js, nodes: [name], wires: [name], elements: Map(name in lower case -> words of its line), pins: Map(pin -> node), supply: node or null, enable: node or null, controls: [name], step: seconds, hz }
  * Only what the page needs to know. The simulator reads the circuit itself, and is the one to say what is wrong in it.
  */
 export function readCircuit(text, fallback = C3) {
@@ -147,7 +148,9 @@ export function readCircuit(text, fallback = C3) {
   }
   const devices = readDevices(lines, C3.pins);
   if (devices.length && chip !== C3) throw new Error(`Sensors and displays work with the ESP32-C3 only for now, not with the ${chip.name}. Take out the lines that start with "* device".`);
-  return { chip, lines, devices, nodes: [...nodes.values()], wires, elements, pins, supply, enable, controls: [...controls.values()], step, hz };
+  const strips = readStrips(lines, C3.pins);
+  if (strips.length && chip !== C3) throw new Error(`LEDs with a chip inside work with the ESP32-C3 only for now, not with the ${chip.name}. Take out the lines that start with "* leds".`);
+  return { chip, lines, devices, strips, nodes: [...nodes.values()], wires, elements, pins, supply, enable, controls: [...controls.values()], step, hz };
 }
 
 /** Parts that stand for one pin: it drives high, drives low or lets go, and has a pull-up and a pull-down */
@@ -187,7 +190,7 @@ const chipParts = (rail, core, enable) => [
  */
 export function connectCircuit(text, { leds = [], warm = [], fallback } = {}) {
   const read = readCircuit(text, fallback);
-  const { chip, lines, devices, nodes, wires, elements, pins, supply, enable, controls, step, hz } = read;
+  const { chip, lines, devices, strips, nodes, wires, elements, pins, supply, enable, controls, step, hz } = read;
   const bare = withoutPullUp(devices, read, number);
   const rail = supply ?? 'lw_rail';
   const inputs = {};
@@ -264,7 +267,7 @@ export function connectCircuit(text, { leds = [], warm = [], fallback } = {}) {
   return {
     chip,
     // JSON is YAML too
-    system: JSON.stringify({ name: 'own-circuit', chip: chip.id, external_devices: externalDevices(devices), cosim_models: [board] }),
+    system: JSON.stringify({ name: 'own-circuit', chip: chip.id, external_devices: [...externalDevices(devices), ...externalStrips(strips)], cosim_models: [board] }),
     circuit: {
       buttons: [...controls.map((name) => {
         if (/^quiet$/i.test(name)) return noiseButton(`ui.${name}.on`);
@@ -272,6 +275,7 @@ export function connectCircuit(text, { leds = [], warm = [], fallback } = {}) {
         return { label: press ? `Press ${name.replace(/^press_?/i, '') || 'button'}` : name, signal: `ui.${name}.on`, ...(press ? { seconds: 0.1 } : { stays: true }) };
       }), ...(fed ? [{ label: 'Wi-Fi burst: 335 mA for 1 ms', signal: 'ui.lw_send.on', seconds: SEND_SECONDS }] : [])],
       devices,
+      strips,
       bare,
       lamps: lamps.map((lamp) => ({ ...lamp, wire: `board.i(${lamp.wire})` })),
       supply: fed ? { volts: 3.3, enable: Boolean(enable) } : undefined,
