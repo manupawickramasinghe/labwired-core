@@ -3,184 +3,267 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Run real ESP32 firmware on an accurate 3D board, together with its circuit. Free and open source, in your browser.">
+  <meta name="description" content="Run real microcontroller firmware on an accurate 3D board, together with its circuit. Free and open source, in your browser.">
   <title>LabWired: run real firmware on a 3D board</title>
   <link rel="icon" href="data:,">
+  <link vite-ignore rel="alternate" type="text/plain" href="./llms.txt" title="Guide for AI agents">
   <script type="module" src="/src/start.js"></script>
 </head>
 <body data-page="start">
-  <header id="bar">
-    <a id="home" href="#/">LabWired <small>open fork</small></a>
-    <div id="bench-bar">
-      <strong id="project-name"></strong>
-      <button type="button" id="run" class="main">Run</button>
-      <button type="button" id="restart" disabled>Restart</button>
-      <select id="speed" aria-label="Speed" autocomplete="off"><option value="slow">Slow motion</option><option value="full">Full speed</option></select>
-      <span id="time">Not started</span>
-      <span class="gap"></span>
-      <button type="button" class="toggle" data-panel="project" aria-controls="project">Project</button>
-      <button type="button" class="toggle" data-panel="serial-panel" aria-controls="serial-panel">Serial</button>
-      <button type="button" class="toggle" data-panel="instruments" aria-controls="instruments">Instruments</button>
-    </div>
-    <button type="button" id="settings-open">Settings</button>
+  <!-- Buttons with data-command get their name, icon, key and state from src/actions.js, see bindControls() in src/controls.js -->
+  <header id="bar" data-region="title-bar">
+    <a id="home" href="#/" title="Start page">LabWired</a>
+    <button type="button" id="menu-all" class="icon-only" aria-label="Menu"></button>
+    <div id="menus" role="menubar" aria-label="Menus" data-region="menus"></div>
+    <label id="project-switch" data-region="project" title="Change the project"><span id="project-name"></span><select id="choice" aria-label="Project" autocomplete="off"></select></label>
+    <button type="button" id="search-open" data-command="app.search"></button>
+    <button type="button" id="settings-open" data-command="app.settings" data-show="icon"></button>
   </header>
 
-  <main id="start">
-    <h1>Run real firmware on a real board, in your browser</h1>
-    <p id="lead">The chip, the board and its circuit are simulated together on this device. Nothing of yours is uploaded, and you need no account.</p>
-    <p id="start-error" role="alert" hidden></p>
-    <div id="cards"></div>
-    <section id="import" aria-labelledby="import-title">
-      <h2 id="import-title">Import from GitHub</h2>
-      <p class="hint">Paste links to public repositories: one with a KiCad board, and one with the program if it is somewhere else. A link to a folder or a file works too. Your browser gets the files straight from GitHub.</p>
-      <form id="import-form">
-        <label>Hardware <input id="import-hw" type="text" inputmode="url" placeholder="https://github.com/owner/board" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-        <label>Firmware <input id="import-fw" type="text" inputmode="url" placeholder="Only if it is in another repository" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-        <button id="import-go" class="main">Import</button>
-      </form>
-      <p class="hint">Or open a project from this device: <button type="button" id="import-zip" class="link">a .zip file</button> or <button type="button" id="import-folder" class="link">a folder</button>. It stays on this device.</p>
-      <p id="import-status" role="status"></p>
-      <p id="import-error" role="alert" hidden></p>
-      <div id="import-found"></div>
-      <form id="import-choice" hidden>
-        <label>Board <select id="import-hw-file" autocomplete="off"></select></label>
-        <label>Program <select id="import-fw-file" autocomplete="off"></select></label>
-        <button id="import-open" class="main">Open</button>
-      </form>
-      <div id="import-notes"></div>
-      <div id="import-build"></div>
-    </section>
-    <h2>Boards</h2>
-    <div id="boards"></div>
-    <p class="hint">Free and open source. <a href="https://github.com/manupawickramasinghe/labwired-core">Source code</a>, <a href="https://github.com/manupawickramasinghe/labwired-core/blob/main/FORK.md">plan</a>. A simulation cannot show that a board is safe on mains voltage.</p>
+  <div id="toolbar" data-region="toolbar">
+    <div class="group" role="group" aria-label="Simulation">
+      <button type="button" id="run" class="main" data-command="sim.run" data-show="both"></button>
+      <button type="button" id="restart" data-command="sim.restart" data-show="icon"></button>
+      <select id="speed" aria-label="Speed" title="How fast the chip runs" data-command="sim.speed" autocomplete="off"><option value="slow">Slow motion</option><option value="full">Full speed</option></select>
+    </div>
+    <div class="group" role="group" aria-label="Results">
+      <button type="button" id="result-choice" aria-haspopup="menu" aria-expanded="false" title="What the board shows"></button>
+    </div>
+    <div class="group" role="group" aria-label="Measure">
+      <button type="button" data-command="measure.probe" data-show="both"></button>
+      <button type="button" data-command="measure.voltmeter" data-show="icon"></button>
+      <button type="button" data-command="measure.ammeter" data-show="icon"></button>
+      <button type="button" data-command="measure.scope-channel" data-show="icon"></button>
+    </div>
+    <div class="group" role="group" aria-label="View">
+      <button type="button" data-command="view.fit" data-show="icon"></button>
+      <button type="button" data-command="view.top" data-show="icon"></button>
+      <button type="button" data-command="view.bottom" data-show="icon"></button>
+      <button type="button" data-command="view.three-quarter" data-show="icon"></button>
+      <button type="button" data-command="view.turn-over" data-show="icon"></button>
+      <button type="button" data-command="view.pin-names" data-show="icon"></button>
+    </div>
+    <div class="group end" role="group" aria-label="Panels">
+      <button type="button" data-command="view.explorer" data-show="icon" aria-controls="explorer"></button>
+      <button type="button" data-command="view.console" data-show="icon" aria-controls="bottom"></button>
+      <button type="button" data-command="view.inspector" data-show="icon" aria-controls="inspector"></button>
+    </div>
+  </div>
+
+  <main id="start" data-region="start-page">
+    <aside id="start-side">
+      <h1>Open a project</h1>
+      <div class="actions">
+        <button type="button" data-command="file.open" data-show="both"></button>
+        <button type="button" data-command="file.open-folder" data-show="both"></button>
+        <button type="button" data-command="file.import" data-show="both"></button>
+        <button type="button" data-command="file.new-circuit" data-show="both"></button>
+      </div>
+      <p class="hint">Or drop files anywhere: a KiCad board, a SPICE circuit, a program (.bin, .elf, .hex) or a .zip. They stay on this device.</p>
+      <section id="recent" aria-labelledby="recent-title" data-region="recent" hidden>
+        <h2 id="recent-title">Recent</h2>
+        <ul id="recent-list"></ul>
+      </section>
+      <p class="hint foot">Free and open source: <a href="https://github.com/manupawickramasinghe/labwired-core">source code</a>, <a href="https://github.com/manupawickramasinghe/labwired-core/blob/main/FORK.md">plan</a>. A simulation cannot show that a board is safe on mains voltage.</p>
+    </aside>
+    <div id="start-main">
+      <p id="start-error" class="alert" role="alert" hidden></p>
+      <section aria-labelledby="examples-title" data-region="examples">
+        <h2 id="examples-title">Examples</h2>
+        <div id="cards"></div>
+      </section>
+      <section id="import" aria-labelledby="import-title" data-region="import">
+        <h2 id="import-title">Import from GitHub</h2>
+        <form id="import-form">
+          <label>Hardware <input id="import-hw" type="text" inputmode="url" placeholder="github.com/owner/board" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+          <label>Firmware <input id="import-fw" type="text" inputmode="url" placeholder="Only if it is in another repository" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+          <button id="import-go">Import</button>
+        </form>
+        <p class="hint">Links to public repositories, folders or files. Your browser gets them straight from GitHub.</p>
+        <p id="import-status" role="status"></p>
+        <p id="import-error" class="alert" role="alert" hidden></p>
+        <div id="import-found"></div>
+        <form id="import-choice" hidden>
+          <label>Board <select id="import-hw-file" autocomplete="off"></select></label>
+          <label>Program <select id="import-fw-file" autocomplete="off"></select></label>
+          <button id="import-open" class="main">Open</button>
+        </form>
+        <div id="import-notes"></div>
+        <div id="import-build"></div>
+      </section>
+      <section aria-labelledby="boards-title" data-region="boards">
+        <h2 id="boards-title">Boards</h2>
+        <div id="boards"></div>
+      </section>
+    </div>
   </main>
   <input type="file" id="file" accept=".bin,.elf,.cir,.ckt,.net,.sp,.spi,.spice,.kicad_pcb,.kicad_sch,.kicad_pro,.zip" multiple hidden aria-label="Program or circuit file">
   <input type="file" id="folder" webkitdirectory hidden aria-label="Project folder">
 
   <div id="bench">
-    <aside id="project" aria-label="Project">
-      <h1 id="title"></h1>
-      <p id="size" class="hint"></p>
-      <h2><label for="choice">Program</label></h2>
-      <select id="choice" autocomplete="off"></select>
-      <div class="row"><button type="button" id="open">Open file…</button><button type="button" id="edit-circuit" hidden>Edit circuit</button></div>
-      <p id="program-error" role="alert" hidden></p>
-      <p id="program-note" class="hint"></p>
-      <details open>
-        <summary>Pins</summary>
-        <p class="hint" id="pins-hint"></p>
-        <div id="pins"></div>
-      </details>
-      <p class="hint">3D model: <a id="credit"></a></p>
+    <aside id="explorer" class="dock" aria-label="Explorer" data-region="explorer">
+      <header class="dock-head"><h2>Explorer</h2><button type="button" data-command="view.explorer" data-show="fold"></button></header>
+      <div id="board-head"><h1 id="title"></h1><p id="size"></p></div>
+      <input type="search" id="filter" placeholder="Filter parts, nets and pins" aria-label="Filter parts, nets and pins" autocomplete="off" spellcheck="false">
+      <div id="tree" role="treegrid" aria-label="Parts, nets and pins" data-region="tree"></div>
+      <p id="model-credit">3D model: <a id="credit"></a></p>
     </aside>
-    <div id="stage">
-      <canvas id="view" aria-label="3D view of the board. Drag to turn, scroll to zoom, press and hold a button of the board."></canvas>
-      <div id="presses"></div>
-      <div id="labels" hidden></div>
-      <p id="status" role="status">Loading the board…</p>
-      <output id="part" hidden></output>
-      <div id="heat-key" class="key" hidden><span>Estimate:</span><span>20 °C</span><span id="scale" class="scale"></span><span>100 °C</span><span>Grey: not worked out</span></div>
-      <div id="copper-key" class="key" hidden><span>0</span><span id="copper-scale" class="scale"></span><span id="copper-full">–</span><select id="copper-what" aria-label="What the copper shows" autocomplete="off"><option value="density">Current density</option><option value="flow">Current flow</option><option value="lost">Voltage lost</option></select><span id="copper-about">Current in the copper</span></div>
-      <div id="warm-key" class="key" hidden><span id="warm-low">–</span><span id="warm-scale" class="scale"></span><span id="warm-high">–</span><select id="wind" aria-label="Air around the board" autocomplete="off"><option value="10">Still air</option><option value="25">Light draught</option></select><span><b id="warm-said" role="status"></b> Estimate for an open board after some minutes.</span></div>
-      <div id="tools">
-        <label id="names"><input type="checkbox" id="show-labels" autocomplete="off"> Pin names</label>
-        <label id="heat-toggle" hidden><input type="checkbox" id="show-heat" autocomplete="off"> Heat</label>
-        <label id="copper-toggle" hidden><input type="checkbox" id="show-copper" autocomplete="off"> Copper</label>
-        <button type="button" id="flow-toggle" aria-pressed="false" title="Show which way the current goes in the copper" hidden>Current flow</button>
-        <button type="button" id="warm-toggle" aria-pressed="false" title="Show how heat spreads through the board" hidden>Heat flow</button>
-        <button type="button" id="probe-toggle" aria-pressed="false" title="Measure on the board itself (P)" hidden>Probe</button>
-        <button type="button" id="turn">Turn over</button>
-        <button type="button" id="reset">Reset view</button>
+    <div class="sash" data-sash="explorer" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of the explorer" aria-controls="explorer"></div>
+
+    <div id="centre">
+      <div id="program-error" class="alert" role="alert" hidden></div>
+      <section id="danger" class="alert" aria-labelledby="danger-title" hidden>
+        <strong id="danger-title" role="alert"></strong>
+        <button type="button" data-command="view.messages" data-show="text"></button>
+      </section>
+      <div id="stage" data-region="viewport">
+        <canvas id="view" aria-label="3D view of the board. Drag to turn, scroll to zoom, click to select, press and hold a button of the board."></canvas>
+        <div id="presses"></div>
+        <div id="labels" hidden></div>
+        <p id="status" role="status">Loading the board…</p>
+        <output id="part" hidden></output>
+        <div id="axes"></div>
+        <div id="measure" role="img" aria-label="Scale at the middle of the board"></div>
+        <div id="heat-key" class="key" data-region="legend" hidden><b id="heat-name"></b><span class="ends"><span id="heat-low">20 °C</span><span id="scale" class="scale"></span><span id="heat-high">100 °C</span></span><span>Estimate: grey parts are not worked out</span></div>
+        <div id="copper-key" class="key" data-region="legend" hidden><b id="copper-name"></b><span class="ends"><span>0</span><span id="copper-scale" class="scale"></span><span id="copper-full">–</span></span><span id="copper-about"></span></div>
+        <div id="warm-key" class="key" data-region="legend" hidden><b id="warm-name"></b><span class="ends"><span id="warm-low">–</span><span id="warm-scale" class="scale"></span><span id="warm-high">–</span></span><span id="warm-said" role="status"></span><span>Estimate for an open board after some minutes</span><select id="wind" aria-label="Air around the board" autocomplete="off"><option value="10">Still air</option><option value="25">Light draught</option></select></div>
       </div>
+      <div class="sash" data-sash="bottom" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Height of the console" aria-controls="bottom"></div>
+      <section id="bottom" class="dock" aria-label="Console, oscilloscope and messages" data-region="bottom">
+        <header class="dock-head"><div role="tablist" aria-label="Console, oscilloscope and messages"></div><button type="button" data-command="view.console" data-show="fold"></button></header>
+        <div id="panel-console" class="panel" role="tabpanel" data-title="Console" data-region="console"><pre id="serial" tabindex="0" aria-label="Serial output"></pre></div>
+        <div id="panel-scope" class="panel" role="tabpanel" data-title="Oscilloscope" data-region="oscilloscope">
+          <p id="scope-empty" class="empty"></p>
+          <div id="scope-screen"><canvas id="scope" aria-label="Oscilloscope screen"></canvas></div>
+          <div id="scope-side">
+            <div class="row"><label class="pick" id="scope-time"></label><button type="button" id="freeze" aria-pressed="false">Freeze</button></div>
+            <div id="channels"></div>
+            <button type="button" id="add-channel" data-command="measure.scope-channel" data-show="own">+ Channel</button>
+          </div>
+        </div>
+        <div id="panel-messages" class="panel" role="tabpanel" data-title="Messages" data-region="messages">
+          <div id="message-filter" role="group" aria-label="Show"></div>
+          <ul id="message-list"></ul>
+        </div>
+      </section>
     </div>
-    <section id="danger" aria-labelledby="danger-title" hidden>
-      <strong id="danger-title" role="alert"></strong>
-      <ul id="danger-list"></ul>
-      <p class="hint">Limits from the ESP32-C3 datasheet. Protection inside the chip is not simulated, so a weak source may do less harm than it seems.</p>
-    </section>
-    <section id="serial-panel" aria-label="Serial output">
-      <pre id="serial" tabindex="0" aria-label="Serial output"></pre>
-    </section>
-    <aside id="instruments" aria-label="Instruments">
-      <p id="no-circuit" class="hint">This project has no circuit to measure. Try <a href="#/espurna-v2">ESPurna v2</a>, or <button type="button" id="add-circuit" class="link">add your own circuit</button>.</p>
-      <section id="circuit" hidden>
-        <section id="probe" aria-label="Probe" hidden>
-          <h2>Probe</h2>
-          <p class="hint">Click a pad, a track or an area of the board. Shift and click puts the black lead there. Drag still turns the board.</p>
-          <dl id="probe-leads"></dl>
-          <output id="probe-volts">–</output>
-          <output id="probe-current"></output>
-          <p class="hint" id="probe-note" role="status"></p>
-          <div class="row"><button type="button" id="probe-black" aria-pressed="false">Place the black lead</button><button type="button" id="probe-keep">Add to the instruments</button><button type="button" id="probe-clear">Remove the leads</button></div>
-        </section>
+
+    <div class="sash" data-sash="inspector" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of the inspector" aria-controls="inspector"></div>
+    <aside id="inspector" class="dock" aria-label="Inspector" data-region="inspector">
+      <header class="dock-head"><div role="tablist" aria-label="Inspector"></div><button type="button" data-command="view.inspector" data-show="fold"></button></header>
+      <div id="panel-selection" class="panel" role="tabpanel" data-title="Selection" data-region="selection"></div>
+
+      <div id="panel-instruments" class="panel" role="tabpanel" data-title="Instruments" data-region="instruments">
+        <p id="no-circuit" class="empty">This project has no circuit to measure. <button type="button" id="add-circuit" class="link" data-command="file.new-circuit" data-show="own">Add your own circuit</button></p>
+        <div id="circuit" hidden>
+          <section id="probe" aria-label="Probe" hidden>
+            <h3>Probe <button type="button" class="explain" data-explain="probe"></button></h3>
+            <dl id="probe-leads"></dl>
+            <output id="probe-volts">–</output>
+            <output id="probe-current"></output>
+            <p class="hint" id="probe-note" role="status"></p>
+            <div class="row"><button type="button" id="probe-black" aria-pressed="false">Place the black lead</button><button type="button" id="probe-keep">Add to the instruments</button><button type="button" id="probe-clear" data-command="measure.clear" data-show="own">Remove the leads</button></div>
+          </section>
+          <details open>
+            <summary>Meters</summary>
+            <div id="meters"></div>
+            <div class="row"><button type="button" id="add-voltmeter" data-command="measure.voltmeter" data-show="own">+ Voltmeter</button><button type="button" id="add-ammeter" data-command="measure.ammeter" data-show="own">+ Ammeter</button></div>
+          </details>
+          <details open id="temperature">
+            <summary>Temperature <button type="button" class="explain" data-explain="temperature"></button></summary>
+            <label class="field" id="air-row"><span>Air, °C</span><input id="air" type="number" min="-40" max="85" step="1" value="25"></label>
+            <table class="list"><thead><tr><th scope="col">Part</th><th scope="col">Temperature</th><th scope="col">Power</th></tr></thead><tbody id="heat"></tbody></table>
+          </details>
+          <details open id="copper" hidden>
+            <summary>Copper <button type="button" class="explain" data-explain="copper"></button></summary>
+            <table><thead><tr><th>Net</th><th>Resists</th><th>Loses</th><th>Heat</th></tr></thead><tbody id="copper-rows"></tbody></table>
+            <button type="button" id="copper-more" class="link" hidden></button>
+            <p class="hint" id="copper-note" role="status"></p>
+            <label id="copper-in"><input type="checkbox" id="copper-put" autocomplete="off"> Put this copper into the circuit</label>
+            <p class="hint" id="copper-said" role="status"></p>
+          </details>
+        </div>
+      </div>
+
+      <div id="panel-controls" class="panel" role="tabpanel" data-title="Controls" data-region="controls">
+        <p id="no-controls" class="empty">Nothing around the chip can be controlled here. Set its pins by hand in the Explorer.</p>
         <details open id="controls">
-          <summary>Controls</summary>
+          <summary>Circuit</summary>
           <div id="circuit-buttons" class="row"></div>
           <dl id="lamps"></dl>
-        </details>
-        <details open id="devices">
-          <summary>Sensors and displays</summary>
-          <p id="bus-note" class="hint" role="note" hidden></p>
-          <div id="device-list"></div>
-          <p class="hint">Made up here, and handed to the program over I2C as the real part would. They always count as powered.</p>
-        </details>
-        <details open id="strips">
-          <summary>LED strips</summary>
-          <div id="strip-list"></div>
-          <p class="hint">Each LED shows the last colour that it was sent. Their own current is not simulated: at full white one LED takes up to about 60 mA.</p>
         </details>
         <details open id="supply">
           <summary>Supply</summary>
           <div id="supply-tools"><label id="rail"><span>3.3 V rail</span><input id="volts" type="range" min="0" max="3.6" step="0.05" value="3.3"><output id="volts-now">3.30 V</output></label>
-          <div class="row"><button type="button" id="dip">Dip to 2.2 V for 5 ms</button><button type="button" id="volts-reset">Back to 3.3 V</button></div></div>
+          <div class="row"><button type="button" id="dip" data-command="control.dip" data-show="own">Dip to 2.2 V for 5 ms</button><button type="button" id="volts-reset">Back to 3.3 V</button></div></div>
           <p id="chip-state" role="status">–</p>
         </details>
-        <details open>
-          <summary>Meters</summary>
-          <div id="meters"></div>
-          <div class="row"><button type="button" id="add-voltmeter">+ Voltmeter</button><button type="button" id="add-ammeter">+ Ammeter</button></div>
+        <details open id="devices">
+          <summary>Sensors and displays <button type="button" class="explain" data-explain="devices"></button></summary>
+          <p id="bus-note" class="hint" role="note" hidden></p>
+          <div id="device-list"></div>
         </details>
-        <details open>
-          <summary>Oscilloscope</summary>
-          <canvas id="scope" aria-label="Oscilloscope screen"></canvas>
-          <div class="row"><label class="pick" id="scope-time"></label><button type="button" id="freeze" aria-pressed="false">Freeze</button></div>
-          <div id="channels"></div>
-          <button type="button" id="add-channel">+ Channel</button>
+        <details open id="strips">
+          <summary>LED strips <button type="button" class="explain" data-explain="strips"></button></summary>
+          <div id="strip-list"></div>
         </details>
-        <details open id="copper" hidden>
-          <summary>Copper</summary>
-          <table><thead><tr><th>Net</th><th>Resists</th><th>Loses</th><th>Heat</th></tr></thead><tbody id="copper-rows"></tbody></table>
-          <button type="button" id="copper-more" class="link" hidden></button>
-          <p class="hint" id="copper-note" role="status"></p>
-          <label id="copper-in"><input type="checkbox" id="copper-put" autocomplete="off"> Put this copper into the circuit</label>
-          <p class="hint" id="copper-said" role="status"></p>
-          <p class="hint">The highest resistance between two pads of a net, and what the net loses now: an estimate from the board file, for steady current in copper at 20 °C, averaged over the last period. Solder is left out, and so is copper that is warm or thinner than it should be. What you connected counts as on the net's connector: the first line on its first pin, the next on its next. The warming is a rule of thumb (IPC-2221) for one long track in still air. This cannot show that a board is safe.</p>
-        </details>
-        <details open id="temperature">
-          <summary>Temperature</summary>
-          <label class="pick" id="air-row"><span>Air, °C</span><input id="air" type="number" min="-40" max="85" step="1" value="25"></label>
-          <div id="heat"></div>
-          <p class="hint">Estimates from datasheets, for a part that goes on like this for a long time. A part that is not listed is not worked out. The parts do not warm each other here, and nobody has measured this board. In a closed box the air is warmer than the room.</p>
-        </details>
-      </section>
+      </div>
     </aside>
+    <div id="narrow-tabs" role="tablist" aria-label="Panels"></div>
   </div>
 
-  <dialog id="circuit-editor" aria-labelledby="circuit-name">
-    <h2 id="circuit-name"></h2>
+  <footer id="statusbar" data-region="status-bar">
+    <span id="sim-state" data-state="idle">Stopped</span>
+    <span id="time" title="How long the chip has run, on its own clock">Not started</span>
+    <span id="pace" title="How fast the chip runs, compared with a real one"></span>
+    <span class="gap"></span>
+    <span id="status-selection"></span>
+    <span id="status-place" title="Place of the pointer on the board, from its lower left corner"></span>
+    <button type="button" id="status-messages" data-command="view.messages" data-show="own"></button>
+  </footer>
+
+  <dialog id="search" aria-label="Search" data-region="search"></dialog>
+
+  <dialog id="circuit-editor" aria-labelledby="circuit-name" data-region="circuit-editor">
+    <header><h2 id="circuit-name"></h2></header>
     <p class="hint">A SPICE circuit, one part a line. A node called <code>GPIO0</code> to <code>GPIO21</code> is that pin of the chip, <code>3V3</code> is its supply and <code>0</code> is ground. A 0 V source in a wire measures its current: <code>V2 a b 0</code>.</p>
     <details id="circuit-left" hidden><summary id="circuit-left-title"></summary><ul id="circuit-left-list"></ul></details>
     <textarea id="circuit-text" spellcheck="false" autocapitalize="off" aria-label="Circuit"></textarea>
-    <p id="circuit-error" role="alert" hidden></p>
-    <div class="row"><button type="button" id="circuit-save">Save to a file</button><button type="button" id="circuit-cancel">Cancel</button><button type="button" id="circuit-use" class="main">Use this circuit</button></div>
+    <p id="circuit-error" class="alert" role="alert" hidden></p>
+    <footer class="row"><button type="button" id="circuit-save">Save to a file</button><span class="gap"></span><button type="button" id="circuit-cancel">Cancel</button><button type="button" id="circuit-use" class="main">Use this circuit</button></footer>
   </dialog>
 
-  <dialog id="settings" aria-labelledby="settings-title">
+  <dialog id="settings" aria-labelledby="settings-title" data-region="settings">
     <form method="dialog">
-      <h2 id="settings-title">Settings</h2>
-      <label>Appearance <select id="set-theme" autocomplete="off"><option value="auto">Same as the device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-      <label>3D detail <select id="set-detail" autocomplete="off"><option value="full">Full</option><option value="light">Lower, for slow devices</option></select></label>
-      <div class="row"><button type="button" id="set-reset">Restore defaults</button><button class="main">Done</button></div>
+      <header><h2 id="settings-title">Settings</h2></header>
+      <label class="field"><span>Appearance</span><select id="set-theme" autocomplete="off"><option value="dark">Dark</option><option value="light">Light</option><option value="auto">Same as the device</option></select></label>
+      <label class="field"><span>3D detail</span><select id="set-detail" autocomplete="off"><option value="full">Full</option><option value="light">Lower, for slow devices</option></select></label>
+      <footer class="row"><button type="button" id="set-reset">Restore defaults</button><span class="gap"></span><button class="main">Done</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="keys" aria-labelledby="keys-title" data-region="keys">
+    <form method="dialog">
+      <header><h2 id="keys-title">Keys and mouse</h2></header>
+      <table id="keys-list" class="list"></table>
+      <footer class="row"><span class="gap"></span><button class="main">Done</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="help" aria-labelledby="help-title" data-region="help">
+    <form method="dialog">
+      <header><h2 id="help-title">About LabWired</h2></header>
+      <p>Runs the real program of a microcontroller together with the circuit around it, on this device. Nothing of yours is uploaded.</p>
+      <ol>
+        <li><b>Open</b> a KiCad board, a circuit or a program, or one of the examples.</li>
+        <li><b>Run</b> it, and read what it prints in the Console.</li>
+        <li><b>Click</b> a part, a net or a pin to see everything about it.</li>
+        <li><b>Measure</b> with the probe, the meters and the oscilloscope.</li>
+        <li><b>Choose a result</b>, such as the temperature, to see it on the board.</li>
+      </ol>
+      <p class="hint">Messages lists what is estimated and what is not simulated. A simulation cannot show that a board is safe on mains voltage.</p>
+      <p class="hint">Free and open source, MIT licence. <a href="https://github.com/manupawickramasinghe/labwired-core/blob/main/viewer/README.md">How to use it</a>, <a href="https://github.com/manupawickramasinghe/labwired-core">source code</a>.</p>
+      <footer class="row"><span class="gap"></span><button class="main">Done</button></footer>
     </form>
   </dialog>
 </body>

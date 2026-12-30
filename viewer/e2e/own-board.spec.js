@@ -1,6 +1,6 @@
 // An own KiCad board comes to life: its LEDs light from their simulated current.
 import { expect, test } from '@playwright/test';
-import { board, ledColour, openBoard, part } from './helpers.js';
+import { board, chooseResult, ledColour, openBoard, part, showPanel } from './helpers.js';
 
 const chip = part('U1', 'ESP32-C3 SuperMini', { 2: 'GND', 3: '+3V3', 6: 'unconnected-(U1-IO2-Pad6)', 9: 'unconnected-(U1-IO5-Pad9)', 12: 'BLINK', 13: 'BOOT' }, { at: [-14, -8], size: 3 });
 
@@ -52,6 +52,7 @@ test('a push button on the 3D board is pressed as long as the mouse, a key or a 
   const control = page.getByRole('button', { name: 'Press SW1', exact: true });
   const volts = page.getByLabel('Voltmeter 1 reading');
   await page.getByLabel('Red lead').selectOption('BOOT (GPIO9)');
+  await showPanel(page, 'Controls');
   const up = await plunger(page, 'SW1 BOOT');
 
   await page.mouse.move(...await at(page, 'SW1 BOOT'));
@@ -120,8 +121,8 @@ test('the heat view of an own board: an estimate, and grey where nothing is know
     part('R1', '100', { 1: '+3V3', 2: 'GND' }, { at: [6, 6], size: 3, footprint: 'R_1206_3216Metric' }),
     part('C1', '100n', { 1: '+3V3', 2: 'GND' }, { at: [6, -8], size: 3 })));
   await page.getByRole('button', { name: 'Run' }).click();
-  await page.getByLabel('Heat').check();
-  await expect(page.locator('#heat-key')).toContainText('Estimate:');
+  await chooseResult(page, 'Temperature of the parts');
+  await expect(page.locator('#heat-key')).toContainText('Estimate');
   const row = page.locator('.part-heat').filter({ hasText: 'R1 100' });
   await expect(row.locator('.watts')).toHaveText('109 mW', { timeout: 40_000 }); // 3.3 V squared / 100 ohm
   await expect(row.locator('.degrees')).toHaveText('42 to 62 °C'); // 25 + 0.1089 x 157 to 340

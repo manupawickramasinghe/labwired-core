@@ -217,6 +217,8 @@ export function openProject({ firmware, circuit }, from) {
     files: { firmware, circuit },
     system,
     circuit: around && withInputs(around),
+    left: circuit?.left ?? [], // the parts that are not simulated
+    chipName: chip.name,
     ...alone,
     copper: circuit?.copper && { ...circuit.copper, text: circuit.text, ...connecting },
     chip: c3,

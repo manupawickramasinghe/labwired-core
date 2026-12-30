@@ -1,6 +1,7 @@
 // Every board of the catalogue on the bench, and the way from one to another.
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { chooseResult, pinRow, showPanel, whyNotResult } from './helpers.js';
 
 const { models } = JSON.parse(readFileSync(new URL('../../models3d/models.json', import.meta.url)));
 const ready = (page) => expect(page.locator('html[data-ready=true]')).toBeAttached({ timeout: 40_000 });
@@ -21,7 +22,7 @@ test('each board opens from its card with its own pins, names and 3D model', asy
     await expect(page.locator('#title')).toHaveText(model.title);
     await ready(page);
     const gpios = new Set([...model.pins, ...Object.values(model.parts)].map((p) => p.gpio).concat(model.gpios).filter((g) => g !== undefined));
-    await expect(page.locator('#pins fieldset')).toHaveCount(gpios.size);
+    await expect(page.locator('#tree [data-kind=pin]')).toHaveCount(gpios.size);
     await expect(page.locator('#labels .tag')).toHaveCount(model.pins.length);
     await expect(page.locator('#run')).toBeDisabled();
     const shown = await page.evaluate(() => {
@@ -32,7 +33,7 @@ test('each board opens from its card with its own pins, names and 3D model', asy
     });
     expect(shown, model.id).toEqual({ same: true, boards: 1, chip: model.parts.chip.name });
     const gpio = [...gpios][0];
-    await page.locator('#pins fieldset').filter({ has: page.locator('legend', { hasText: new RegExp(`^GPIO${gpio}$`) }) }).getByLabel('High').check();
+    await pinRow(page, `GPIO${gpio}`).getByLabel('High').check();
     expect(await page.evaluate((g) => window.labwiredViewer.board.level(g), gpio)).toBe(1);
     await page.locator('#home').click();
   }
@@ -77,8 +78,8 @@ test('the ESPurna project runs on its own board, whose LEDs shine from the lower
   await page.goto('/#/espurna-v2');
   await ready(page);
   await expect(page.locator('#title')).toHaveText('ESPurna-H v2.0');
-  await expect(page.locator('#names')).toBeHidden(); // it has no header
-  await expect(page.locator('fieldset', { hasText: 'GPIO10' })).toContainText('K1 SRD-05VDC-SL-C relay');
+  await expect(page.getByRole('button', { name: 'Pin names' })).toBeDisabled(); // it has no header
+  await expect(pinRow(page, 'GPIO10')).toContainText('K1 SRD-05VDC-SL-C relay');
 
   // light around the blue LED, from below: brighter once GPIO8 is low
   await page.getByRole('button', { name: 'Turn over' }).click();
@@ -109,7 +110,7 @@ test('the heat view colours the parts with a known temperature, follows it, and 
   test.setTimeout(90_000);
   await page.goto('/#/blink');
   await ready(page);
-  await expect(page.getByLabel('Heat')).toBeHidden(); // nothing to show there
+  expect(await whyNotResult(page, 'Temperature of the parts')).toContain('no circuit'); // nothing to show there
   await page.evaluate(() => (location.hash = '#/espurna-v2'));
   await expect(page.locator('#title')).toHaveText('ESPurna-H v2.0');
   await ready(page);
@@ -119,7 +120,7 @@ test('the heat view colours the parts with a known temperature, follows it, and 
     return found;
   }, part);
   const before = await Promise.all(['K1 ', 'U1 ', 'U5 '].map(colour));
-  await page.getByLabel('Heat', { exact: true }).check();
+  await chooseResult(page, 'Temperature of the parts');
   await expect(page.locator('#heat-key')).toBeVisible();
   const grey = await colour('U1 '); // the supply module is not worked out
   expect(await colour('U5 ')).toBe(grey); // and Espressif gives no figure for the chip
@@ -128,6 +129,7 @@ test('the heat view colours the parts with a known temperature, follows it, and 
 
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(page.locator('#serial')).toContainText('relay=0', { timeout: 40_000 });
+  await showPanel(page, 'Controls');
   await page.getByRole('button', { name: 'Press the wall button' }).click();
   await expect.poll(() => colour('K1 '), { timeout: 20_000 }).not.toBe(cool);
   expect(await colour('U1 ')).toBe(grey);
@@ -147,7 +149,7 @@ test('the heat view colours the parts with a known temperature, follows it, and 
   expect(off.part).toBe('K1 SRD-05VDC-SL-C relay');
   for (const i of [0, 1, 2]) expect(Math.abs(off.seen[i] - off.want[i]), JSON.stringify(off)).toBeLessThan(40);
 
-  await page.getByLabel('Heat', { exact: true }).uncheck();
+  await chooseResult(page, 'None');
   await expect(page.locator('#heat-key')).toBeHidden();
   expect(await Promise.all(['K1 ', 'U1 ', 'U5 '].map(colour))).toEqual(before);
 });

@@ -10,9 +10,10 @@ const tools = [
   { name: 'broken', description: 'fails', inputSchema: { type: 'object' }, handler: () => { throw new Error('no such board'); } },
 ];
 /** Sends these pieces of text and gives every line of the answer */
-async function talk(...pieces) {
+const talk = (...pieces) => talkTo({ tools }, ...pieces);
+async function talkTo(server, ...pieces) {
   const [input, output] = [new PassThrough(), new PassThrough()];
-  const done = serve({ input, output, tools, log: () => {} });
+  const done = serve({ input, output, log: () => {}, ...server });
   for (const piece of pieces) input.write(piece);
   input.end();
   await done;
@@ -56,4 +57,35 @@ test('tools: a list, a result with data, and a failure that the agent can read. 
   assert.equal(slow.result.content[0].text, 'late');
   assert.deepEqual(sum.result, { content: [{ type: 'text', text: '5' }], structuredContent: { sum: 5 } });
   assert.deepEqual(broken.result, { content: [{ type: 'text', text: 'no such board' }], isError: true });
+});
+
+test('a title, a description of the answer and hints are listed, an older name of a tool is not, but it works', async () => {
+  const more = { title: 'Add', outputSchema: { type: 'object' }, annotations: { readOnlyHint: true } };
+  const [list, old, missing] = await talkTo({ tools: [{ ...tools[0], ...more }, { ...tools[1], hidden: true }] }, call(1, 'tools/list'), call(2, 'tools/call', { name: 'slow' }), call(3, 'tools/call', { name: 'plus' }));
+  const { handler, ...shown } = { ...tools[0], ...more };
+  assert.deepEqual(list.result.tools, [shown]);
+  assert.equal(old.result.content[0].text, 'late');
+  assert.match(missing.error.message, /Unknown tool "plus"\. There are: add\.$/);
+});
+
+test('prompts, resources and instructions, if the server has any', async () => {
+  const server = {
+    tools, instructions: 'Start with add.',
+    prompts: [{ name: 'try', title: 'Try it', description: 'tries', arguments: [{ name: 'board', description: 'its path', required: true }], text: ({ board }) => `Try ${board}` }],
+    resources: [{ uri: 'x://guide', name: 'guide', title: 'Guide', mimeType: 'text/markdown', read: () => '# Guide' }],
+  };
+  const answers = await talkTo(server, call(1, 'initialize', {}), call(2, 'prompts/list'), call(3, 'prompts/get', { name: 'try', arguments: { board: 'a' } }), call(4, 'prompts/get', { name: 'try' }), call(5, 'prompts/get', { name: 'no' }),
+    call(6, 'resources/list'), call(7, 'resources/read', { uri: 'x://guide' }), call(8, 'resources/read', { uri: 'x://no' }), call(9, 'resources/templates/list'));
+  const [hello, prompts, prompt, without, noPrompt, resources, resource, noResource, templates] = answers;
+  assert.deepEqual([hello.result.capabilities, hello.result.instructions], [{ tools: {}, prompts: {}, resources: {} }, 'Start with add.']);
+  assert.deepEqual(Object.keys(prompts.result.prompts[0]), ['name', 'title', 'description', 'arguments']);
+  assert.deepEqual(prompt.result.messages, [{ role: 'user', content: { type: 'text', text: 'Try a' } }]);
+  assert.match(without.error.message, /needs "board" \(its path\)/);
+  assert.match(noPrompt.error.message, /There are: try/);
+  assert.deepEqual(resources.result.resources, [{ uri: 'x://guide', name: 'guide', title: 'Guide', mimeType: 'text/markdown' }]);
+  assert.deepEqual(resource.result.contents, [{ uri: 'x://guide', mimeType: 'text/markdown', text: '# Guide' }]);
+  assert.match(noResource.error.message, /There are: x:\/\/guide/);
+  assert.deepEqual(templates.result, { resourceTemplates: [] });
+  const [none] = await talk(call(1, 'prompts/list'));
+  assert.equal(none.error.code, -32601);
 });
