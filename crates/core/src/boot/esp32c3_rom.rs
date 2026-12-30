@@ -737,6 +737,8 @@ const MSTATUS_MIE: u32 = 1 << 3;
 ///   so the model's default `mtimecmp = 0` must not pend MTIP.
 pub fn prepare_fast_boot_cpu(cpu: &mut crate::cpu::RiscV) {
     cpu.mstatus |= MSTATUS_MIE;
+    // Loading the program resets the CPU, and so does a supply that comes back.
+    cpu.mstatus_at_start = MSTATUS_MIE;
     cpu.mtimecmp = u64::MAX;
 }
 

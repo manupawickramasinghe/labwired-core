@@ -413,6 +413,10 @@ pub struct RiscV {
     // HP configuration storage only. No PMP/PMA enforcement or cache timing.
     hp_config: std::collections::BTreeMap<u16, u32>,
     pub(crate) reset_vector: u32,
+    /// `mstatus` bits that are set when the program starts, also after a reset.
+    /// A fast boot leaves out the mask ROM, which sets `MIE` before it hands
+    /// over; see `boot::esp32c3_rom::prepare_fast_boot_cpu`.
+    pub(crate) mstatus_at_start: u32,
     pub hwlp_regs: [u32; 6],
 
     /// RV32F register file `f0..f31` as IEEE 754 binary32 bit patterns.
@@ -545,6 +549,7 @@ impl RiscV {
             hwlp_state: 0,
             hp_config: Default::default(),
             reset_vector: 0,
+            mstatus_at_start: 0,
             hwlp_regs: [0; 6],
             f: [0; 32],
             fcsr: 0,
@@ -2734,7 +2739,11 @@ impl Cpu for RiscV {
         // enabled by the previous run must not fire before its handler is set
         // up again.
         self.mstatus &= !(1 << 3 | 1 << 17);
+        self.mstatus |= self.mstatus_at_start;
         self.mie = 0;
+        // Debug spec, "Trigger Module": a reset disables every trigger. esp-hal
+        // guards its stack with one, and start-up code writes there.
+        self.triggers = trigger::TriggerModule::default();
         self.pc = self.reset_vector;
         self.invalidate_fetch_window();
         Ok(())
