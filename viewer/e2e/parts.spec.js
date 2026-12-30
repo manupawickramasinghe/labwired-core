@@ -69,7 +69,7 @@ test('the cross of axes and the scale follow the view', async ({ page }) => {
   // the page may not have them yet, so they are put there as it would do it
   const source = readFileSync(new URL('../src/view-aids.js', import.meta.url), 'utf8').replace(/^export /gm, '');
   await page.evaluate(`{ ${source}; window.takeAway = mountViewAids(document.getElementById('view').parentElement, window.labwiredViewer.scene); }`);
-  const letters = () => page.locator('.view-axes text').evaluateAll((all) => Object.fromEntries(all.map((t) => [t.textContent, [Number(t.getAttribute('x')), Number(t.getAttribute('y'))].map(Math.round)])));
+  const letters = () => page.locator('.view-axes text').evaluateAll((all) => Object.fromEntries(all.map((t) => [t.textContent, [Number(t.getAttribute('x')), Number(t.getAttribute('y'))].map((v) => Math.round(v) + 0)])));
   const look = async (view) => { await page.evaluate((v) => new Promise((done) => { const { scene: s } = window.labwiredViewer; const stop = s.watch(() => { stop(); done(); }); s.view(v); }), view); return letters(); };
   expect((await look('top')).X).toEqual([30, 0]);
   expect((await look('bottom')).X).toEqual([-30, 0]);

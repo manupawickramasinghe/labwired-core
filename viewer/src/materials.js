@@ -50,7 +50,7 @@ export function studio(renderer) {
   }
   walls.setAttribute('color', new THREE.BufferAttribute(shade, 3));
   room.add(new THREE.Mesh(walls, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-  add(new THREE.PlaneGeometry(13, 9), 5.2, [-3, 12, 5]);
+  add(new THREE.PlaneGeometry(13, 9), 4.4, [-3, 12, 5]);
   add(new THREE.PlaneGeometry(4, 12), 4.2, [13, 6, 2]);
   add(new THREE.PlaneGeometry(4, 10), 2.6, [-14, 5, -4]);
   add(new THREE.PlaneGeometry(14, 2.4), 3.6, [0, 6, -14]);
