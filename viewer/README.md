@@ -254,6 +254,10 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/settings.js` | Choices kept on the device |
 | `src/main.js` | The workbench: joins the board, the program and the instruments |
 
+## For AI agents
+
+[mcp/](mcp/README.md) has a small MCP server with the same simulator. An agent such as Claude Code opens a board and a program with it, runs and probes them, and gets *pass*, *fail* or *not checked* for its tests. It runs on your computer, without an account and without the network.
+
 ## The simulator engine
 
 The engine is LabWired's Rust simulator, built for the browser. Without it the board still shows and the pins work by hand, but programs do not run.
