@@ -58,8 +58,46 @@ test('pads, holes and vias of every kind', () => {
   assert.equal(one('smd rect', '(layers "F.Paste")').front.pads.length, 0);
   const hole = shape(SQUARE, '(footprint "x:y" (layer "F.Cu") (at 120 110) (pad "" np_thru_hole circle (at 0 0) (size 3 3) (drill 3) (layers "*.Cu")))');
   assert.deepEqual([hole.drills.length, hole.front.pads.length, hole.parts.length], [1, 0, 0]);
-  const via = shape(SQUARE, '(via (at 121 110) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu"))');
-  assert.deepEqual([via.front.pads.length, via.back.pads.length, via.drills[0].x], [1, 1, 1]);
+});
+
+test('vias are under the solder mask, unless the board or the via says otherwise', () => {
+  const via = (more = '', ...board) => {
+    const s = shape(SQUARE, `(via (at 121 110) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") ${more})`, ...board);
+    assert.equal(s.drills[0].x, 1);
+    return [s.front, s.back].map(({ pads, zones }) => [pads.length, zones.length].join()).join(' ');
+  };
+  const [covered, bare] = ['0,1', '1,0'];
+  assert.equal(via(), `${covered} ${covered}`);
+  assert.equal(via('(tenting none)'), `${bare} ${bare}`);
+  assert.equal(via('(tenting front)'), `${covered} ${bare}`);
+  assert.equal(via('(tenting (front no) (back yes))'), `${bare} ${covered}`);
+  assert.equal(via('', '(setup (tenting back))'), `${bare} ${covered}`);
+  assert.equal(via('', '(setup (pcbplotparams (viasonmask true)))'), `${bare} ${bare}`);
+});
+
+test('what a part model needs: its place, its pads without the turn of the footprint, and the models it names', () => {
+  const s = shape(SQUARE, `(footprint "x:R_0603" (layer "B.Cu") (at 121 112 90) (property "Reference" "R1")
+    (fp_rect (start -2 -1) (end 2 1) (layer "B.Fab") (stroke (width 0.1)))
+    (pad "1" smd rect (at 5 0 90) (size 2 1) (layers "B.Cu") (pinfunction "A")) (pad "2" thru_hole oval (at -5 1 180) (size 3 1) (drill oval 2 0.8) (layers "*.Cu"))
+    (model "\${KICAD8_3DMODEL_DIR}/Resistor_SMD.3dshapes/R_0603_1608Metric.wrl" (offset (xyz 1 2 3)) (scale (xyz 1 1 2)) (rotate (xyz 0 0 -90)))
+    (model "C:/old/thing.step" (at (xyz 0.1 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0))) (model "gone.step" (hide yes)))`);
+  const [{ at, models, own }] = s.parts;
+  assert.deepEqual(at, [1, 2, 90]);
+  assert.deepEqual(models, [
+    { name: 'R_0603_1608Metric', offset: [1, 2, 3], rotate: [0, 0, -90], scale: [1, 1, 2] },
+    { name: 'thing', offset: [2.54, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1] },
+  ]);
+  assert.deepEqual([own.box, own.drawn], [[-2, -1, 2, 1], true]);
+  assert.deepEqual(own.pads, [
+    { number: '1', name: 'A', kind: 'smd', shape: 'rect', at: [5, 0], size: [2, 1], turn: 0, drill: null },
+    { number: '2', name: '', kind: 'thru_hole', shape: 'oval', at: [-5, 1], size: [3, 1], turn: 90, drill: [2, 0.8] },
+  ]);
+});
+
+test('what the board house was asked for', () => {
+  const stackup = (layers, finish) => shape(SQUARE, `(setup (stackup ${layers} (copper_finish "${finish}")))`).looks;
+  assert.deepEqual(stackup('(layer "F.SilkS" (color "White")) (layer "F.Mask" (color "Black"))', 'ENIG'), { mask: 'Black', silk: 'White', finish: 'ENIG' });
+  assert.deepEqual(stackup('(layer "F.Cu")', 'None'), {});
 });
 
 test('tracks and filled areas, on the outer layers only', () => {
@@ -80,7 +118,7 @@ test('lettering: references filled in, hidden texts left out, the back mirrored'
 });
 
 test('drawing goes from the mask up: copper, lettering, pads, holes', () => {
-  const s = shape(SQUARE, '(segment (start 100 110) (end 140 110) (width 0.5) (layer "F.Cu"))', '(gr_text "HI" (at 120 110) (layer "F.SilkS") (effects (font (size 1 1))))', '(via (at 121 110) (size 0.6) (drill 0.3))');
+  const s = shape(SQUARE, '(segment (start 100 110) (end 140 110) (width 0.5) (layer "F.Cu"))', '(gr_text "HI" (at 120 110) (layer "F.SilkS") (effects (font (size 1 1))))', '(via (at 121 110) (size 0.6) (drill 0.3) (tenting none))');
   const calls = [];
   const state = {};
   const g = new Proxy(state, {
