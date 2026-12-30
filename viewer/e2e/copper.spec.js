@@ -1,5 +1,6 @@
 // The copper of an opened KiCad board: resistances, losses while it runs, the same inside the circuit, and as colours.
 import { expect, test } from '@playwright/test';
+import { chooseResult, whyNotResult } from './helpers.js';
 
 const part = (ref, value, at, pads) => `(footprint "x:${value}" (layer "F.Cu") (at ${at}) (property "Reference" "${ref}") (property "Value" "${value}") ${pads.map(([n, x, net]) => `(pad "${n}" smd rect (at ${x} 0) (size 1 1) (layers "F.Cu") (net "${net}"))`).join(' ')})`;
 // IN runs 50 mm at 0.5 mm wide, from the edge of the plug's pad to that of R1: 100 squares of 0.4926 mOhm
@@ -35,7 +36,7 @@ test('one track: its resistance, what it loses, and the circuit with it', async 
   const { x, y, width, height } = await page.locator('#view').boundingBox();
   const spot = { x: x + width / 2 - 60, y: y + height / 2 - 60, width: 120, height: 120 };
   const before = await page.screenshot({ clip: spot });
-  await page.getByLabel('Copper', { exact: true }).check();
+  await chooseResult(page, 'Current density');
   await expect(page.locator('#copper-full')).toHaveText('100 A/mm²', { timeout: 10_000 });
   await page.waitForTimeout(300);
   expect((await page.screenshot({ clip: spot })).equals(before)).toBe(false);
@@ -56,5 +57,5 @@ test('a project that is not from a KiCad board has no copper to show', async ({ 
   await page.goto('/#/espurna-v2');
   await expect(page.locator('html[data-ready=true]')).toBeAttached({ timeout: 40_000 });
   await expect(page.locator('#copper')).toBeHidden();
-  await expect(page.locator('#copper-toggle')).toBeHidden();
+  expect(await whyNotResult(page, 'Current density')).toContain('Only for a KiCad board');
 });

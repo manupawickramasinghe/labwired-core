@@ -1,5 +1,6 @@
 // Pointing the meters and the oscilloscope at the running circuit.
 import { expect, test } from '@playwright/test';
+import { showPanel } from './helpers.js';
 
 test('meters and scope measure whatever they are pointed at', async ({ page }) => {
   test.setTimeout(120_000);
@@ -31,6 +32,7 @@ test('meters and scope measure whatever they are pointed at', async ({ page }) =
   await expect(box('Voltmeter 2')).toHaveCount(0);
 
   // the scope: four channels at most, each with its own scale
+  await showPanel(page, 'Oscilloscope');
   const add = page.getByRole('button', { name: '+ Channel' });
   await add.click();
   await add.click();

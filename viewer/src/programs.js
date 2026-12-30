@@ -172,14 +172,14 @@ function boardOf(name, text, board, made, absent, chip) {
         id: `own/${(opened += 1)}`, // each file is another board, whatever its name
         title: board.title || name.replace(/\.[^.]*$/, ''),
         board_mm: [mm(shape.width), mm(shape.height), shape.thickness],
-        source: { credit: `Drawn from ${name}. Parts are simple blocks` },
+        source: { credit: `Drawn from ${name}. Part models: KiCad libraries, CC BY-SA 4.0` },
         parts,
         pins: [],
         gpios: chip.pins,
       },
       leds,
       warm,
-      build: async () => (await import('./kicad-model.js')).modelOf(shape),
+      build: async (look) => (await import('./kicad-model.js')).modelOf(shape, look),
     };
   } catch (error) {
     return { problem: error.message };
@@ -218,6 +218,8 @@ export function openProject({ firmware, circuit }, from) {
     files: { firmware, circuit },
     system,
     circuit: around && withInputs(around),
+    left: circuit?.left ?? [], // the parts that are not simulated
+    chipName: chip.name,
     ...alone,
     copper: circuit?.copper && { ...circuit.copper, text: circuit.text, ...connecting },
     chip: c3,

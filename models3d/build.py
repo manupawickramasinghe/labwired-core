@@ -27,7 +27,7 @@ TOL_MM, TOL_RAD = 0.03, 0.5
 # part name in ", <finish>", which picks (metallic, roughness) here. The colour itself
 # always comes from the CAD file.
 FINISH = {
-    "pcb": (0.0, 0.45), "gold": (1.0, 0.28), "pin": (1.0, 0.28), "brass": (1.0, 0.35), "steel": (1.0, 0.33),
+    "pcb": (0.0, 0.45), "gold": (1.0, 0.28), "pin": (1.0, 0.28), "brass": (1.0, 0.35), "steel": (1.0, 0.33), "shield": (1.0, 0.33),
     "tin": (1.0, 0.38), "solder": (1.0, 0.42), "xtop": (1.0, 0.36), "silk": (0.0, 0.65), "mark": (0.0, 0.6),
     "ic": (0.0, 0.55), "black": (0.0, 0.5), "plunger": (0.0, 0.5), "white": (0.0, 0.45), "red": (0.0, 0.45),
     "blue": (0.0, 0.45), "cap": (0.0, 0.5), "res": (0.0, 0.4), "ceramic": (0.0, 0.5),

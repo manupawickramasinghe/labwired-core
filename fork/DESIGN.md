@@ -81,6 +81,20 @@ Every result uses the same frame:
 - Colours are even to the eye and work for colour-blind people: *viridis*-like for amounts, a warm one for temperature. No rainbow.
 - Parts that hide the result turn to glass.
 
+What each one shows, on the page and in the MCP server alike:
+
+| Name | Shows | Unit |
+|---|---|---|
+| `temperature` | How warm each place of the board gets | °C |
+| `heat-flow` | The same, with arrows where the heat goes | °C, arrows in W/mm |
+| `parts-temperature` | How warm each part gets, from datasheet figures | °C |
+| `parts-heat` | The power that each part turns into heat | W |
+| `current-density` | Current for the size of the copper | A/mm² |
+| `current-flow` | The same, with arrows from plus to minus | A/mm² |
+| `voltage-drop` | Voltage lost on the way through the copper | V |
+
+The two temperatures are two estimates: the board as a whole, and each part by itself. They can differ, and the notes say why.
+
 ## The same for people and for agents
 
 `viewer/src/commands.js` holds everything that can be done, once. Toolbar, menus, keys, the search and agents run the same commands.
@@ -100,7 +114,7 @@ Names of commands:
 |---|---|
 | `file.` | `open`, `import`, `edit-circuit`, `start-page` |
 | `sim.` | `run` (Space), `restart`, `speed` |
-| `result.` | `none`, `temperature`, `parts-heat`, `heat-flow`, `current-density`, `current-flow`, `voltage-drop` |
+| `result.` | `none`, `temperature`, `heat-flow`, `parts-temperature`, `parts-heat`, `current-density`, `current-flow`, `voltage-drop` |
 | `measure.` | `probe` (P), `voltmeter`, `ammeter`, `scope-channel`, `clear` |
 | `view.` | `fit` (F), `top`, `bottom`, `three-quarter`, `turn-over`, `pin-names`, `explorer`, `inspector`, `console`, `theme` |
 | `select.` | `part`, `net`, `pin`, `nothing` (Escape) |

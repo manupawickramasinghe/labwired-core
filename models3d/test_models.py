@@ -2,6 +2,7 @@
 
     python3 -m pytest models3d
 """
+import hashlib
 import json
 import pathlib
 import re
@@ -10,6 +11,7 @@ import pytest
 
 import build
 import glb
+import parts
 
 HERE = pathlib.Path(__file__).resolve().parent
 MODELS = json.loads((HERE / "models.json").read_text())["models"]
@@ -151,3 +153,68 @@ def test_a_colour_that_is_not_known_is_refused():
            "materials": [{"pbrMetallicRoughness": {"baseColorFactor": [0.3, 0.9, 0.9, 1]}}]}
     with pytest.raises(SystemExit, match="R1 1k has the unknown colour"):
         build.name_kicad_parts(doc, {"id": "x", "labels": {"R1": "1k"}})
+
+
+# --- single parts from KiCad's library, see parts/README.md ---
+
+PARTS = HERE / "parts"
+SOURCES = json.loads((PARTS / "sources.json").read_text())
+INDEX = json.loads((PARTS / "index.json").read_text())
+
+
+def test_every_part_has_a_source_a_hash_and_the_licence():
+    names = {p.stem for p in (PARTS / "glb").glob("*.glb")}
+    assert names == set(SOURCES["parts"]) == set(INDEX) and len(names) > 300
+    commit = SOURCES["source"]["commit"]
+    assert re.fullmatch(r"[0-9a-f]{40}", commit) and re.fullmatch(r"[0-9a-f]{40}", SOURCES["footprints"]["commit"])
+    for name, part in SOURCES["parts"].items():
+        assert part["url"].startswith(f"{SOURCES['source']['repo']}/-/raw/{commit}/"), name
+        assert re.fullmatch(r"[0-9a-f]{64}", part["sha256"]), name
+        data = (PARTS / "glb" / f"{name}.glb").read_bytes()
+        assert hashlib.sha256(data).hexdigest() == part["glb_sha256"], name
+        assert "CC BY-SA 4.0" in glb.read(data)[0]["asset"]["copyright"], name
+    licence = (PARTS / "LICENSE").read_text()
+    assert "Attribution-ShareAlike 4.0 International" in licence and "waives article 3" in licence
+    assert "MIT" in (PARTS / "README.md").read_text()
+
+
+def test_the_parts_are_small():
+    sizes = [p.stat().st_size for p in (PARTS / "glb").glob("*.glb")]
+    assert sum(sizes) < 8_000_000 and max(sizes) < 150_000
+
+
+# real sizes from the names and data sheets: width, height above the board, depth in mm
+SIZES = {
+    "R_0402_1005Metric": (1.0, 0.35, 0.5), "R_0805_2012Metric": (2.0, None, 1.25), "C_1206_3216Metric": (3.2, None, 1.6),
+    "LQFP-48_7x7mm_P0.5mm": (9.0, 1.6, 9.0), "LQFP-100_14x14mm_P0.5mm": (16.0, 1.6, 16.0), "SOIC-8_3.9x4.9mm_P1.27mm": (6.0, 1.75, 4.9),
+    "QFN-32-1EP_5x5mm_P0.5mm_EP3.45x3.45mm": (5.0, None, 5.0), "ESP32-C3-WROOM-02": (18.0, 3.2, 20.0),
+}
+
+
+@pytest.mark.parametrize("name", SIZES)
+def test_parts_have_their_real_size(name):
+    lo, hi = part_bounds(name)
+    for got, want in zip((hi[0] - lo[0], hi[1], hi[2] - lo[2]), SIZES[name]):
+        assert want is None or got == pytest.approx(want, abs=0.12)
+
+
+def part_bounds(name):
+    corners = parts.corners_of((PARTS / "glb" / f"{name}.glb").read_bytes(), "")
+    return corners.min(axis=0), corners.max(axis=0)
+
+
+@pytest.mark.parametrize("name", sorted(INDEX))
+def test_every_lead_stands_on_its_pad(name):
+    """In KiCad's own footprint, every pad has a corner of the part on it, or beside it by at most 0.15 mm"""
+    entry = INDEX[name]
+    corners = parts.placed(parts.corners_of((PARTS / "glb" / f"{name}.glb").read_bytes(), ""), entry.get("place"))
+    low = corners[corners[:, 1] < 0.12]
+    # a large pad under the middle is met by a flat face, whose corners are elsewhere, and is often drawn as many small ones
+    numbers = [pad[0] for pad in entry["pads"]]
+    leads = [pad for pad in entry["pads"] if numbers.count(pad[0]) < 5 and pad[0]]
+    empty = [pad[0] for pad in leads if not parts.over(low, pad, 0.15).any()]
+    assert empty == ODD.get(name, [])
+
+
+# the coin itself is the contact, and is not part of the holder
+ODD = {"BatteryHolder_Keystone_3034_1x20mm": ["2"]}

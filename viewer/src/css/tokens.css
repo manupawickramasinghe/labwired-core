@@ -8,10 +8,13 @@
   --accent-fill: #1f6fd6; --on-accent-fill: #ffffff; --accent-text: light-dark(#1a5fb8, #6aa9ff); --accent-wash: light-dark(#1f6fd61f, #6aa9ff26);
   --good: light-dark(#19724a, #4cb782); --warning: light-dark(#8f5b00, #e0a030); --bad-text: light-dark(#b3261e, #f4837b);
   --screen: #10141a; --screen-grid: #2a323c; --screen-text: #d6dee6; /* oscilloscope and console, dark in both looks */
+  --marked: #6aa9ff; /* what is selected on the 3D board, over masks of any colour */
+  --screen-dim: #959fab; --lead-red: #d62f2f; --lead-black: #17181a; /* the leads of the probe, as on the board */
   --font: 'IBM Plex Sans', system-ui, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, monospace;
   --size-xs: 11px; --size-s: 12px; --size-m: 13px; --size-l: 15px; --size-xl: 20px;
   --gap-1: 4px; --gap-2: 8px; --gap-3: 12px; --gap-4: 16px; --gap-6: 24px;
   --control: 28px; --radius: 3px;
+  --veil: light-dark(#1a1f2540, #0000008c); /* behind a dialog */
   --lift: 0 6px 20px light-dark(#1a1f2533, #00000080); /* menus and dialogs only */
 }
 :root[data-theme=light] { color-scheme: light; }

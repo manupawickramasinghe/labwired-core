@@ -1,0 +1,40 @@
+/* Viewport, explorer, selection, console and messages */
+#stage { position: relative; overflow: hidden; background: linear-gradient(var(--view-top), var(--view-bottom)); }
+#view { width: 100%; height: 100%; display: block; touch-action: none; } #view:active { cursor: grabbing; } #view.probing { cursor: crosshair !important; } #view:focus-visible { outline-offset: -2px; }
+#status { position: absolute; inset: 0; margin: auto; height: 1.5em; text-align: center; color: var(--text-2); }
+#labels, #presses { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.tag, #part { background: var(--surface-2); border: 1px solid var(--rule); border-radius: var(--radius); font-size: var(--size-xs); white-space: nowrap; } .tag { position: absolute; padding: 0 5px; font-family: var(--mono); }
+#part { position: absolute; left: 50%; translate: -50%; bottom: var(--gap-3); padding: 3px var(--gap-2); font-size: var(--size-s); pointer-events: none; }
+#presses button { position: absolute; left: 0; top: 0; height: 22px; font-size: var(--size-xs); pointer-events: none; } #presses button:not(:focus-visible) { opacity: 0; }
+
+#axes, #measure { position: absolute; bottom: var(--gap-2); pointer-events: none; color: var(--text-2); } #axes { left: var(--gap-2); } #axes line { stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; } #axes text { fill: var(--text-1); font: 600 var(--size-xs) var(--mono); }
+#measure { right: var(--gap-3); bottom: var(--gap-3); display: grid; justify-items: center; font: var(--size-xs) var(--mono); } #measure .bar { height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px; }
+
+/* explorer */
+#board-head { padding: var(--gap-2) var(--gap-3); display: flex; align-items: baseline; gap: var(--gap-2); } #board-head h1 { flex: 1; font-size: var(--size-m); overflow-wrap: anywhere; } #size { color: var(--text-3); font: var(--size-xs) var(--mono); white-space: nowrap; }
+#filter { flex: none; margin: 0 var(--gap-2) var(--gap-2); font-size: var(--size-s); }
+#tree { flex: 1; overflow: auto; border-top: 1px solid var(--rule); } #model-credit { flex: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: var(--gap-1) var(--gap-3); border-top: 1px solid var(--rule); color: var(--text-3); font-size: var(--size-xs); } #credit { color: inherit; }
+#tree [role=row] { display: flex; align-items: center; gap: var(--gap-2); height: 24px; padding: 0 var(--gap-2) 0 26px; font-size: var(--size-s); cursor: default; } #tree [role=row]:hover { background: var(--surface-2); } #tree [aria-selected=true], #tree [aria-selected=true]:hover { background: var(--accent-wash); box-shadow: inset 2px 0 var(--accent-text); }
+#tree .group-row { position: sticky; top: 0; z-index: 1; padding-left: var(--gap-2); background: var(--surface-1); border-bottom: 1px solid var(--rule); } .group-row [role=gridcell] { flex: 1; display: flex; align-items: center; gap: var(--gap-1); } .count { margin-left: auto; color: var(--text-3); font: var(--size-xs) var(--mono); }
+#tree .name { flex: none; display: flex; align-items: center; gap: 6px; min-width: 64px; max-width: 65%; } #tree .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #tree .icon { width: 14px; height: 14px; color: var(--text-3); } #tree .warning .name .icon { color: var(--warning); } #tree .absent { color: var(--text-3); }
+#tree .said { flex: 1; min-width: 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #tree .number { margin-left: auto; color: var(--text-2); font-size: var(--size-xs); white-space: nowrap; }
+
+/* the level of a pin: one of three. While a program runs, only what it is */
+.levels { display: flex; border: 0; margin: 0; padding: 0; min-width: 0; font-size: var(--size-xs); } .levels legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.levels label { position: relative; padding: 0 5px; line-height: 18px; border: solid var(--rule); border-width: 1px 0 1px 1px; color: var(--text-3); } .levels label:first-of-type { border-radius: var(--radius) 0 0 var(--radius); } .levels label:last-of-type { border-width: 1px; border-radius: 0 var(--radius) var(--radius) 0; }
+.levels input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; } .levels label:has(:checked) { background: var(--surface-3); color: var(--text-1); } .levels label:has(:focus-visible) { outline: 2px solid var(--accent-text); }
+.levels:disabled label { color: var(--text-2); } .levels:disabled label:nth-of-type(1) { color: var(--text-3); } .levels label:nth-of-type(3):has(:checked) { color: var(--text-1); font-weight: 600; } .levels:disabled label { border-color: transparent; background: none; } .levels:disabled label:not(:has(:checked)) { display: none; }
+
+@media (hover: hover) { #tree [role=row]:not(:hover, :focus-within, [aria-selected=true]) .levels:enabled label { border-color: transparent; background: none; } #tree [role=row]:not(:hover, :focus-within, [aria-selected=true]) .levels:enabled label:not(:has(:checked)) { color: transparent; } #tree [role=row]:not(:hover, :focus-within, [aria-selected=true]) .levels label:first-of-type:has(:checked) { color: var(--text-3); } }
+
+/* selection */
+#panel-selection, #panel-instruments, #panel-controls { padding: 0 var(--gap-3) var(--gap-4); }
+.thing { display: flex; align-items: center; gap: var(--gap-2); min-height: 40px; border-bottom: 1px solid var(--rule); } .thing .icon { color: var(--accent-text); } .thing h3 { font-size: var(--size-l); overflow-wrap: anywhere; } .thing > span { color: var(--text-2); overflow-wrap: anywhere; }
+.notice { display: flex; gap: var(--gap-2); padding: var(--gap-2) 0; font-size: var(--size-s); border-bottom: 1px solid var(--rule); } .notice .icon { color: var(--warning); }
+#panel-selection > :is(table, .row, button) { margin-top: var(--gap-3); } #panel-selection .empty { padding: var(--gap-3) 0; }
+
+/* console and messages */
+#panel-console { background: var(--screen); overflow: hidden; } #serial { margin: 0; height: 100%; overflow: auto; background: var(--screen); color: var(--screen-text); padding: var(--gap-2) var(--gap-3); font-size: var(--size-s); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; } #serial:empty::before { content: 'What the program prints appears here.'; color: var(--screen-dim); font-family: var(--font); }
+#panel-messages { display: flex; flex-direction: column; } #message-filter { flex: none; display: flex; gap: var(--gap-1); padding: var(--gap-1) var(--gap-2); border-bottom: 1px solid var(--rule); } #message-filter button { height: 24px; font-size: var(--size-s); border-color: transparent; background: none; } #message-filter button[aria-pressed=true] { background: var(--accent-wash); } #message-filter .icon { width: 14px; height: 14px; } #message-filter b { font: var(--size-xs) var(--mono); color: var(--text-3); }
+#message-list { flex: 1; overflow: auto; padding: 0; list-style: none; font-size: var(--size-s); } #message-list li:not(.empty) { display: grid; grid-template-columns: 16px 84px minmax(0, 1fr); gap: var(--gap-2); padding: 5px var(--gap-3); border-bottom: 1px solid var(--rule); } #message-list .icon { width: 14px; height: 14px; margin-top: 1px; } .about { overflow-wrap: anywhere; } #message-list span.about { color: var(--text-2); } #message-list .text { max-width: 110ch; }
+@media (max-width: 860px) { #tree [role=row] { height: 34px; } .levels label { line-height: 26px; padding: 0 9px; } #message-list li:not(.empty) { grid-template-columns: 16px 76px minmax(0, 1fr); } }

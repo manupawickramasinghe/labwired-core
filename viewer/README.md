@@ -14,13 +14,29 @@ npx playwright install chromium && npm run build && npm run e2e   # the page its
 
 Drag to turn the board, *Turn over* for its other side, scroll to zoom, point at a part to see its name. While a program runs, press and hold the buttons of the board with the mouse or a finger, or reach them with Tab and hold Space.
 
-The start page lists the projects and the boards. Each has its own address, such as `#/espurna-v2` or `#/board/esp32-s3-supermini`. Programs run on the ESP32-C3 and on [a few STM32 and WCH chips](#stm32-and-wch-chips); on the other boards you can look around and set pins by hand. In the workbench, *Project*, *Serial* and *Instruments* fold away to give the board more room, and *Settings* has the appearance and the 3D detail.
+The start page lists your recent projects, the examples and the boards. Each has its own address, such as `#/espurna-v2` or `#/board/esp32-s3-supermini`. Programs run on the ESP32-C3 and on [a few STM32 and WCH chips](#stm32-and-wch-chips); on the other boards you can look around and set pins by hand. 
+## Finding your way
+
+The design and its rules are in [DESIGN.md](../fork/DESIGN.md).
+
+| Place | What is there |
+|---|---|
+| Menus and toolbar | Everything that can be done. An icon tells its name and key if you point at it. What is not possible now says why |
+| Search (Ctrl+K) | Commands, and the parts, nets and pins of the project, by a few letters |
+| *Explorer*, left | All parts, nets with their voltage, and pins with their level. Type in the filter to find one. While no program runs, point at a pin to set it by hand |
+| *Inspector*, right | *Selection*: everything about what you clicked. *Instruments*: probe, meters, temperatures, copper. *Controls*: buttons, supply, sensors, displays, LED strips |
+| Below the board | *Console*: what the program prints. *Oscilloscope*. *Messages*: voltages beyond a limit, mistakes found in the circuit before it runs, parts that are not simulated with the reason, and how far the estimates go |
+| Status bar | State, chip time, how fast the chip runs compared with a real one, the selection, the place of the pointer, and the number of messages |
+
+Click a part, a track or a header pin on the board, or a row in a list: it is selected everywhere, with a frame around the part or the copper of the net in blue. *Results* chooses what the board shows: one of the temperature of the parts, their heat, the heat flow, the current density, the current flow and the voltage drop, or nothing.
+
+Drag the edge of a dock to resize it, or double-click it for the usual size. The docks fold away with E, I and C. Sizes, the look (dark, light, or as the device has it) and the recent projects stay on this device. On a narrow screen the docks are tabs under the board. All keys are under *Help > Keys and mouse*, or press `?`.
 
 **Run** starts a real ESP32-C3 program in LabWired's simulator, inside the page. Its serial output appears as it is sent, and its pins drive the LEDs. *Slow motion* makes fast programs visible. Without a program running, you can set the pins by hand.
 
 ## Running your own program
 
-Press **Open file…** or drop the file on the page. It never leaves your browser.
+Press **Open file…** (Ctrl+O) or drop the file on the page. It never leaves your browser.
 
 | Made with | Open this file |
 |---|---|
@@ -71,7 +87,7 @@ Limits: GitHub answers 60 questions an hour without an account, and an import ta
 
 ## Your own circuit
 
-Press **Your own circuit** on the start page, or open a `.cir`, `.ckt`, `.net`, `.sp`, `.spi` or `.spice` file. Open a circuit and a program together, or one after the other. *Edit circuit* changes the circuit as text, and saves it to a file.
+Press **New circuit…** on the start page or in the *File* menu, or open a `.cir`, `.ckt`, `.net`, `.sp`, `.spi` or `.spice` file. Open a circuit and a program together, or one after the other. *Edit circuit* changes the circuit as text, and saves it to a file.
 
 ![A blink signal and the same signal after a filter](docs/own-circuit.jpg)
 
@@ -102,7 +118,15 @@ The value of a part says which chip it is, not its footprint. Files of KiCad 5 h
 
 It knows resistors, capacitors, coils, ferrite beads, fuses, push buttons, common diodes, LEDs and small transistors, and AMS1117, MCP1700, MCP6001, BAV199DW, ACS712, HLK-PM01 and SRD-05VDC. Anything else is left out and listed, never guessed. To teach it a part, add it to `src/kicad-parts.js`. Part models are typical values from datasheets, not the makers' own models. The tracks count as perfect wires until you ask for their [copper](#the-copper).
 
-The board itself is shown in 3D: its real outline, holes, tracks, pads and lettering on both sides. Its parts are simple blocks in the right place, with the size drawn in the footprint and a usual height, because the file only names the exact 3D models. Point at one for its name. Parts that are not fitted are not shown.
+The board itself is shown in 3D: its real outline, holes, tracks, pads and lettering on both sides. Vias lie under the solder mask, unless the file says otherwise, and the mask, the lettering and the pads have the colours that the file asks the board house for (green, white and gold if it does not). Point at a part for its name. Parts that are not fitted are not shown.
+
+**Its parts** look like the real ones, in their true size:
+
+1. **CAD models** of 406 common packages, from [KiCad's own library](../models3d/parts/README.md) (CC BY-SA 4.0). The page takes the model that the file names, with its shift and turn, or finds one by the name of the footprint: KiCad's old and new names, those of IPC-7351 and EasyEDA, or only a size such as `0603`. Then it compares the pads. A model whose leads would not stand on them is turned, or not used. A tested limit: in KiCad's own footprints each lead is on its pad or at most 0.15 mm beside it.
+2. **A package built from its own pads and outline** for every other footprint: leads, metal ends, pins, a shield or a shell. Its outline is that of the file, but its height is only the usual one for such a part, because a footprint does not say it.
+3. **Nothing** for test points, mounting holes, marks and pads for wires.
+
+The text on a part is its value from the file, and on resistors and coils the usual three-digit code (`331` for 330 ohm). It is not a photograph: the real part may say something else, or nothing. If a model file cannot be loaded, the part is built from its pads.
 
 ![The ESPurna-H v2 board, opened from its KiCad file, with its heater on](docs/own-board.jpg)
 
@@ -112,7 +136,7 @@ The board itself is shown in 3D: its real outline, holes, tracks, pads and lette
 
 - **LEDs** light from the simulated current through them, not from a pin, so an LED the wrong way round stays dark. *Controls* shows the current. The colour comes from a word such as *red* in the value, a colour field, the footprint or the description; otherwise the LED is white, and the page says that its colour is not known. The brightness follows the average current since the last picture, so fast PWM looks dim. 20 mA is full brightness, and the curve below that is a choice for the screen, not a measurement. Plain RGB LEDs with four pins stay dark; LEDs with a chip inside have [their own part](#led-strips).
 - **Push buttons** (`SW1`) can be pressed and held on the 3D board, or clicked under *Controls*. A button between `EN` and ground resets the chip if the board has a pull-up resistor on EN.
-- **Heat** colours a part by its estimated temperature. The power comes from the simulated voltage and current; the degrees per watt come from datasheets, listed in [own-heat.js](src/own-heat.js). It knows chip resistors from 0402 to 2512, LEDs in 0603, diodes in SOD-123 and SMA, AMS1117, MCP1700, the coil of the SRD-05VDC relay and ACS712. For the chip, and for LEDs and diodes of other sizes, only the power is shown. Transistors, fuses, capacitors and all other parts stay grey, because their losses are not known.
+- **Results > Temperature of the parts** colours a part by its estimated temperature. The power comes from the simulated voltage and current; the degrees per watt come from datasheets, listed in [own-heat.js](src/own-heat.js). It knows chip resistors from 0402 to 2512, LEDs in 0603, diodes in SOD-123 and SMA, AMS1117, MCP1700, the coil of the SRD-05VDC relay and ACS712. For the chip, and for LEDs and diodes of other sizes, only the power is shown. Transistors, fuses, capacitors and all other parts stay grey, because their losses are not known.
 
 **Its sensors and displays.**
 
@@ -125,7 +149,7 @@ The page follows SDA and SCL of a known part through the nets of the board to th
 - **What the simulator cannot notice:** missing pull-up resistors, a part without supply, and a short on the bus. The page says when it finds no pull-up resistor on SDA or SCL.
 - **Not simulated:** parts connected by SPI, also LEDs with a clock line such as APA102; and parts without a model, such as LIS3DH and SHTC3. They stay in the list of parts that are not simulated, with the reason.
 
-*Serial* shows UART0, and also what a program says only on the chip's own USB port, as most Arduino sketches for small ESP32-C3 boards do.
+The *Console* shows UART0, and also what a program says only on the chip's own USB port, as most Arduino sketches for small ESP32-C3 boards do.
 
 The ESPurna-H v2 board opened this way gives the same readings as the circuit drawn by hand, within 1 %. A test checks this with the board's real file and firmware.
 
@@ -177,21 +201,21 @@ Currents are RMS values over the last period, from the same calculation as [the 
 
 ### Current flow
 
-**Current flow** shows the copper of a KiCad board with arrows that run the way the current goes, from plus to minus. Colours show the density, and faster arrows a stronger current. Next to the scale you can switch to *Current density* alone or to *Voltage lost*, which colours each net by how much is lost since its highest place. Turn the board over for the other side; inner layers count, but cannot be seen.
+**Results > Current flow** shows the copper of a KiCad board with arrows that run the way the current goes, from plus to minus. Colours show the density, and faster arrows a stronger current. *Current density* shows the colours alone, and *Voltage drop* colours each net by how much is lost since its highest place. Turn the board over for the other side; inner layers count, but cannot be seen.
 
 Current that never turns is shown as its average. Alternating current is shown at the moment when it is strongest, the same moment for all nets. A net on which some current is not known has no arrows; the *Copper* list says why. If your device asks for less motion, the arrows stand still.
 
 ### Heat flow
 
-**Heat flow** colours a KiCad board by its temperature, with arrows that show where the heat goes. The parts turn to glass, so that the place stays visible. Next to the scale you see the warmest place, the power that it comes from, and the parts that are missing because their power is not known.
+**Results > Temperature and heat flow** colours a KiCad board by its temperature, with arrows that show where the heat goes. The parts turn to glass, so that the place stays visible. Next to the scale you see the warmest place, the power that it comes from, and the parts that are missing because their power is not known.
 
 The board counts as one layer of cells, at most 120 along its longer side. Heat flows between them through the copper of all layers (390 W/(m K)) and the glass fibre (0.3), and leaves on both sides to the air: 10 W for each m² and degree in still air, 25 in a light draught. These are usual round figures. The heat comes from the parts and from the losses in the copper.
 
-What it does not know: a case, a heat sink, other warm things nearby, and parts that give their heat to the air by themselves, which would make the board cooler. It shows the state after some minutes, not the way there. The *Temperature* list and the *Heat* view are another estimate, of the parts themselves, with figures from datasheets that already contain a board. The two are not added up. Neither has been compared with a measured board.
+What it does not know: a case, a heat sink, other warm things nearby, and parts that give their heat to the air by themselves, which would make the board cooler. It shows the state after some minutes, not the way there. The *Temperature* list and the result *Temperature of the parts* are another estimate, of the parts themselves, with figures from datasheets that already contain a board. The two are not added up. Neither has been compared with a measured board.
 
 ### The copper
 
-For a board from a KiCad file, *Copper* in the instruments panel lists what its tracks, vias and filled areas resist, and while a program runs also the voltage and power they lose. Tick *Copper* above the board to see where the current is: the parts step aside, and the copper takes the colour of its current for each mm² of its cross-section.
+For a board from a KiCad file, *Copper* in the instruments panel lists what its tracks, vias and filled areas resist, and while a program runs also the voltage and power they lose. Choose *Results > Current density* to see where the current is: the parts step aside, and the copper takes the colour of its current for each mm² of its cross-section.
 
 ![The copper of the ESPurna-H v2 board with a 4 A heater on](docs/copper.jpg)
 
@@ -234,7 +258,7 @@ It is an estimate:
 - The figures are for all peripherals switched on. What a program switches off makes no difference.
 - The button stands in for the radio, which is not simulated.
 
-**Too much voltage.** If the circuit puts more than 3.6 V or less than -0.3 V on the chip's supply or on a connected pin, a message above the board names the pin, the voltage and for how long. It stays until the program starts again. This also works for KiCad boards and for the ESPurna project.
+**Too much voltage.** If the circuit puts more than 3.6 V or less than -0.3 V on the chip's supply or on a connected pin, a warning appears above the board, and *Messages* names the pin, the voltage and for how long. It stays until the program starts again. This also works for KiCad boards and for the ESPurna project.
 
 ![The warning about 5 V on GPIO3](docs/too-much-voltage.jpg)
 
@@ -250,7 +274,7 @@ Limits:
 
 ## Circuits
 
-**ESPurna v2** in the program list runs firmware and circuit together: the solver and the chip advance side by side, 20 µs at a time. The firmware prints what *it* measures, and the instruments show what the circuit does, so you can compare. See [its folder](projects/espurna-v2/README.md).
+**ESPurna v2** on the start page runs firmware and circuit together: the solver and the chip advance side by side, 20 µs at a time. The firmware prints what *it* measures, and the instruments show what the circuit does, so you can compare. See [its folder](projects/espurna-v2/README.md).
 
 **Instruments.** Add as many voltmeters and ammeters as you like. A voltmeter has a red and a black lead to put on any two points, and reads AC (RMS), DC (average) or peak to peak. The oscilloscope has up to four channels, each with its own scale, 1 to 10 ms per division, and a freeze button. The meters are ideal: they don't load the circuit.
 
@@ -262,7 +286,7 @@ Limits:
 
 **Sensor noise.** The current sensor has the typical noise of its datasheet. With the heater off, the firmware therefore prints about 0.02 A instead of 0.000 A, much as a real board would. The button *Sensor noise* takes it away.
 
-**Temperature.** For four parts of the ESPurna board, the page works out the power from the running circuit and the datasheets, and from that the temperature the part settles at. Set the air temperature yourself. The figures and their sources are in [heat.js](projects/espurna-v2/heat.js). They are estimates: "or more" means that a cause of heat has no figure, or that the figure is for a board that cools better. The parts don't warm each other. Tick *Heat* above the board to see the temperatures as colours; parts without a figure stay grey. Your own KiCad board has the same view.
+**Temperature.** For four parts of the ESPurna board, the page works out the power from the running circuit and the datasheets, and from that the temperature the part settles at. Set the air temperature yourself. The figures and their sources are in [heat.js](projects/espurna-v2/heat.js). They are estimates: "or more" means that a cause of heat has no figure, or that the figure is for a board that cools better. The parts don't warm each other. Choose *Results > Temperature of the parts* to see them as colours; parts without a figure stay grey. Your own KiCad board has the same view.
 
 ![Heat view](docs/heat.jpg)
 
@@ -278,7 +302,11 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/circuit.js` | Reads a circuit file and connects it to the chip's pins |
 | `src/kicad.js`, `src/kicad-parts.js`, `src/sexpr.js` | Turn a KiCad board into a circuit |
 | `src/kicad-chip.js` | Finds the ESP32-C3 on a KiCad board, and which pin is behind which pad |
-| `src/kicad-shape.js`, `src/kicad-draw.js`, `src/kicad-model.js` | Turn a KiCad board into a 3D model |
+| `src/kicad-shape.js`, `src/kicad-draw.js`, `src/board-face.js`, `src/kicad-model.js` | Turn a KiCad board into a 3D model |
+| `src/part-models.js` | Finds the CAD model for a footprint and lays it on the pads. No drawing, so it is easy to test |
+| `src/part-library.js`, `src/part-build.js`, `src/part-marks.js` | Load CAD models when a board needs them, build packages from pads, and write on parts |
+| `src/materials.js` | What gold, tin, plastic and solder mask look like, and the light of the studio |
+| `src/view-aids.js` | A cross of axes and a scale to lay over the 3D view |
 | `src/own-board.js`, `src/own-heat.js` | What the LEDs, buttons and warm parts of a KiCad board are |
 | `src/board-devices.js` | Finds the sensors and displays of a board, and their place on the I2C bus |
 | `src/display.js` | Draws the picture of a display |
@@ -286,7 +314,7 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/kicad-copper.js`, `src/copper-net.js`, `src/plane.js` | Read the copper of a KiCad board, and work out its resistance between pads |
 | `src/copper-loss.js`, `src/copper.worker.js` | What currents lose in the copper, off the page's own thread |
 | `src/copper-circuit.js` | Which current flows into which pad, and the circuit with the copper in it |
-| `src/copper-panel.js` | The list of nets in the instruments panel |
+| `src/copper-panel.js` | The list of nets under *Instruments* |
 | `src/firmware.js` | Tells what kind of file it is, or what to do instead. Joins the parts of a program |
 | `src/import.js` | The import on the start page |
 | `src/github.js` | Checks links and addresses, and gets files from public repositories |
@@ -298,9 +326,20 @@ A press of the wall button lasts 80 ms on the chip's clock, however long you cli
 | `src/heat.js` | Where part temperatures settle, from their power |
 | `src/waves.js` | The circuit's last 100 ms, and what a meter and a scope show for it |
 | `src/serial.js` | Removes terminal colour codes from the serial text |
-| `src/start.js` | The start page, settings and panels. Loads the rest when a project is opened |
-| `src/settings.js` | Choices kept on the device |
+| `src/start.js` | The shell: start page, menus, dialogs, keys. Loads the rest when a project is opened |
 | `src/main.js` | The workbench: joins the board, the program and the instruments |
+| `src/actions.js`, `src/commands.js` | The table of all commands, and how they are run |
+| `src/controls.js`, `src/menu.js`, `src/search.js`, `src/docks.js` | Buttons, menus, the search and the docks. They only run commands |
+| `src/contents.js`, `src/explorer.js` | The parts, nets and pins of a project, and the Explorer |
+| `src/selection.js`, `src/inspector.js`, `src/highlight.js` | What is selected, what is known about it, and how the board shows it |
+| `src/controls-panel.js`, `src/presses.js` | The Controls tab, and the buttons of the 3D board |
+| `src/result-choice.js` | One result at a time |
+| `src/messages.js`, `src/messages-panel.js`, `src/check-circuit.js`, `src/explain.js` | The list of messages, mistakes in a circuit, and the longer explanations |
+| `src/views.js`, `src/view-marks.js`, `src/pin-names.js` | Ways to look at the board, axes, scale, and names of pins |
+| `src/pace.js`, `src/levels.js` | How fast the chip runs, and the voltage of every net |
+| `src/page-state.js` | What the page shows, as plain data |
+| `src/settings.js` | Choices kept on the device |
+| `src/icons.js`, `src/css/`, `src/fonts/` | Icons, styles and IBM Plex (OFL, see its licence there) |
 
 ## For AI agents
 

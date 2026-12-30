@@ -27,3 +27,30 @@ export async function openBoard(page, ...files) {
   await page.getByRole('button', { name: 'Use this circuit' }).click();
   await page.locator('html[data-ready=true]').waitFor({ state: 'attached', timeout: 40_000 });
 }
+
+/** Brings a panel to the front: 'Selection', 'Instruments', 'Controls', 'Console', 'Oscilloscope' or 'Messages' */
+export const showPanel = (page, name) => page.getByRole('tab', { name }).filter({ visible: true }).click();
+
+/** The one choice of what the board shows. name: 'None', 'Heat flow', ... */
+export async function chooseResult(page, name) {
+  await page.locator('#result-choice').click();
+  await page.getByRole('menuitemradio', { name, exact: true }).click();
+}
+/** Can this project show it? Then null, else the reason */
+export async function whyNotResult(page, name) {
+  await page.locator('#result-choice').click();
+  const item = page.getByRole('menuitemradio', { name, exact: true });
+  const why = (await item.getAttribute('aria-disabled')) ? await item.getAttribute('title') : null;
+  await page.keyboard.press('Escape');
+  return why;
+}
+
+/** The row of a pin in the Explorer, by its name on the board or on the chip */
+export const pinRow = (page, name) => page.locator(`#tree [data-kind=pin]:is([data-pin="${name}"], [data-id="${name}"])`);
+/** Texts of the list of messages, from one source or from all */
+export const messages = (page, source) => page.locator(`#message-list li${source ? `[data-source=${source}]` : ''} .text`);
+
+export async function editCircuit(page) {
+  await page.getByRole('menuitem', { name: 'File' }).click();
+  await page.getByRole('menuitem', { name: 'Edit circuit' }).click();
+}

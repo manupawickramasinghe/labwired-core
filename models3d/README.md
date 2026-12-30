@@ -14,6 +14,8 @@ Models of real boards and parts, made from CAD with real dimensions. The viewer 
 | `esp32-s31-zero` | 18.00 x 28.00 x 1.60 mm | [esp32-unified-supermini-kicad](https://github.com/Zektopic/esp32-unified-supermini-kicad), drawn in FreeCAD from the maker's design files and photos | MIT |
 | `espurna-h-v2` | 50.00 x 43.20 x 1.51 mm | [espurna-board](https://github.com/Zektopic/espurna-board), drawn in KiCad, with the C3 SuperMini on its lower side | No licence file yet; KiCad part models CC-BY-SA 4.0 with the [KiCad exception](https://www.kicad.org/libraries/license/) |
 
+**Single parts**, such as resistors, chips and connectors, are in [`parts/`](parts). They come from KiCad's library and have their own licence, CC BY-SA 4.0.
+
 How each dimension was found, and how sure it is, is in that project's [verification record](https://github.com/Zektopic/esp32-unified-supermini-kicad/blob/main/docs/verification.md).
 
 ## How it works
