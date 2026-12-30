@@ -63,6 +63,7 @@ export class CopperPanel {
   #looking = null; // { what: 'density', 'flow' or 'lost', hear } of a result that is on the board
   #asked = new Map(); // question of the probe -> what to do with the answer
   #turn = 0;
+  watched = false; // somebody looks at a net elsewhere on the page
 
   /** where: from copperElements() */
   constructor(where) {
@@ -183,9 +184,9 @@ export class CopperPanel {
     this.#worker.postMessage({ type: 'currents', id: this.#id, squares: this.#circuit.squares(samples), lines: Boolean(what), shows: what, moments: what && what !== 'density' ? this.#circuit.moment(samples) : null });
   }
 
-  /** Nobody looks into a list behind another tab */
+  /** Nobody looks into a list behind another tab, unless a net is selected */
   get #isSeen() {
-    return this.where.section.offsetParent !== null;
+    return this.watched || this.where.section.offsetParent !== null;
   }
 
   // ---- for the probe ----

@@ -54,3 +54,13 @@ export async function editCircuit(page) {
   await page.getByRole('menuitem', { name: 'File' }).click();
   await page.getByRole('menuitem', { name: 'Edit circuit' }).click();
 }
+
+/** What the title of the result and its legend say: { title, sub, note, unit, ticks }, or null while nothing is shown */
+export const shownResult = (page) => page.evaluate(() => {
+  const [title, legend] = ['.result-title', '.legend'].map((c) => document.querySelector(`#stage ${c}`));
+  if (title.hidden) return null;
+  const [name, sub, note] = title.children;
+  return { title: name.textContent, sub: sub.textContent, note: note.textContent, legend: !legend.hidden, unit: legend.querySelector('.legend-unit').textContent, ticks: [...legend.querySelectorAll('.legend-ticks span')].map((t) => t.textContent) };
+});
+/** The result with its numbers, see results.state() */
+export const resultState = (page) => page.evaluate(() => window.labwiredViewer.bench.results.state());

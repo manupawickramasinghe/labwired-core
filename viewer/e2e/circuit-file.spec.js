@@ -97,7 +97,7 @@ test('a Wi-Fi burst on a weak supply resets the chip, and a capacitor cures it',
   await page.locator('#file').setInputFiles([{ name: 'weak.cir', mimeType: '', buffer: Buffer.from('V1 battery 0 3.3\nR1 battery 3V3 3\nR2 GPIO8 0 1meg\n') }]);
   await page.locator('#file').setInputFiles(HELLO); // keeps the circuit
   await page.getByRole('button', { name: 'Run' }).click();
-  await page.getByRole('button', { name: '+ Ammeter' }).click();
+  await page.locator('#meters').getByRole('button', { name: 'Add an ammeter' }).click();
   await meter.getByLabel('Reading', { exact: true }).selectOption('DC, average');
   await expect(meter.getByLabel('Wire').locator('option:checked')).toHaveText('The chip');
   await expect(reads(page, 'Ammeter 1')).toHaveText(/^27\.\d\d mA$/, { timeout: 30_000 });

@@ -13,7 +13,7 @@ export class Inspector {
 
   /**
    * bench: { contents(), about(): [[name, text]] of the project, volts(net): text, heat(part): { degrees, watts, note } or undefined,
-   *          lamp(part): text or undefined, level(gpio), byHand(), set(gpio, level), measure(net), trace(net), control(part): is it in Controls }
+   *          lamp(part): text or undefined, copper(net): { ohms, lost } or undefined, level(gpio), byHand(), set(gpio, level), measure(net), trace(net), control(part): is it in Controls }
    */
   constructor(selection, bench) {
     Object.assign(this, { selection, bench });
@@ -86,6 +86,7 @@ export class Inspector {
       ...(wave === undefined ? [make('p', { className: 'notice' }, icon('warning'), make('span', { textContent: 'No simulated part is on this net, so it has no voltage here.' }))] : []),
       make('dl', { className: 'facts' },
         ...(wave === undefined ? [] : [row('Voltage', this.#value(() => this.bench.volts(id)))]),
+        ...(this.bench.copper(id) ? [row('Copper resists', this.#value(() => this.bench.copper(id)?.ohms)), row('Loses now', this.#value(() => this.bench.copper(id)?.lost))] : []),
         ...(pin ? [row('Pin of the chip', this.#link('pin', pin.id))] : []),
         ...(pads.length ? [row('Pads', String(pads.length))] : [])),
       ...(wave ? [make('div', { className: 'row' },

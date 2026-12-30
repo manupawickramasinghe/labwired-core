@@ -31,6 +31,7 @@ import { Selection } from './selection.js';
 import { SerialText } from './serial.js';
 import { setUpMarks } from './view-marks.js';
 import { look } from './views.js';
+import { withUnit } from './waves.js';
 
 const files = import.meta.glob('../../models3d/glb/*.glb', { query: '?url', import: 'default', eager: true });
 const MAX_SERIAL = 20_000;
@@ -92,6 +93,11 @@ const inspector = new Inspector(selection, {
   volts: (net) => volts.get(net),
   heat: (part) => heat.get(part),
   lamp: (part) => controls.lampOf(part),
+  copper: (name) => {
+    const net = copper.nets.find((n) => n.name === name);
+    const { volts: lost, watts } = copper.losses.get(name) ?? {};
+    return net && { ohms: withUnit(net.ohms[net.most[0]][net.most[1]], 'Ω'), lost: watts === undefined ? '–' : `${withUnit(lost, 'V')}, ${withUnit(watts, 'W')}` };
+  },
   level: (gpio) => board.level(gpio),
   byHand,
   set: setPin,
@@ -144,6 +150,7 @@ function showSelected(chosen) {
   if (nets.has(net)) highlight.net(nets.get(net), program.ownBoard.middle, back);
 }
 selection.watch((chosen) => {
+  copper.watched = chosen?.kind === 'net';
   showSelected(chosen);
   commands.changed();
 });
@@ -648,4 +655,4 @@ export function apply(settings) {
 }
 
 // The tests drive the board through this.
-window.labwiredViewer = { get board() { return board; }, scene };
+window.labwiredViewer = { get board() { return board; }, scene, bench };
