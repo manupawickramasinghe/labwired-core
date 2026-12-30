@@ -1,10 +1,14 @@
 // The six results that the page can show on a board, as numbers and as something to paint. The names are those of the
 // page's commands: result.temperature and so on. Lengths are in mm with 0, 0 in the middle of the board, as in readShape().
 import { gridOf, heatFlow, powerOn, spread, warmest } from '../src/board-heat.js';
+import { steadyParts } from '../src/copper-loss.js';
 import { RHO } from '../src/copper-net.js';
+import { crossSections } from '../src/copper-sections.js';
 import { arrowsOf, lossesOf } from '../src/flow.js';
 import { isPlug } from '../src/kicad-parts.js';
 import { KEPT_SECONDS } from './session.js';
+
+export { crossSections };
 
 const POWER = `the power of the last ${KEPT_SECONDS} s`; // that is what heatOf() takes the average of
 const STEADY = `Open board after some minutes with ${POWER}. Estimate`;
@@ -13,7 +17,7 @@ export const RESULTS = {
   temperature: { title: 'Temperature', unit: '°C', about: 'how warm the board gets, as a map', when: STEADY },
   'parts-heat': { title: 'Heat of the parts', unit: '°C', about: 'power and temperature of each part by itself', when: `Each part alone in still air, after some minutes with ${POWER}. Estimate from datasheets` },
   'heat-flow': { title: 'Heat flow', unit: 'W/mm', about: 'which way the heat goes through the board', when: STEADY },
-  'current-density': { title: 'Current density', unit: 'A/mm²', about: 'where the copper is narrow for its current', when: `${COPPER}, RMS` },
+  'current-density': { title: 'Current density', unit: 'A/mm²', about: 'where the copper is narrow for its current', when: `${COPPER}, RMS, averaged over the whole width of a track or area` },
   'current-flow': { title: 'Current flow', unit: 'A', about: 'which way the current goes, and how much in and out of each part', when: `${COPPER}. Average; alternating current at the moment when it is strongest` },
   'voltage-drop': { title: 'Voltage drop', unit: 'V', about: 'the voltage lost in the copper of each net', when: `${COPPER}. Average; alternating current at the moment when it is strongest` },
 };
@@ -107,12 +111,13 @@ const COPPERS = {
   'current-density': ({ nets, squares, last }) => {
     const [rows, lines] = [[], []];
     for (const [name, own] of squares) {
-      let best = null;
-      for (const { layer, line, width, density } of nets.get(name).under(own, true).lines) {
-        if (density > (best?.density ?? 0)) best = { density, width, at: [0, 1].map((k) => (line[0][k] + line[1][k]) / 2) };
+      const [best] = crossSections(nets.get(name), steadyParts(own));
+      let peak = 0;
+      for (const { layer, line, width, density, cell } of nets.get(name).under(own, true).lines) {
+        if (cell) peak = Math.max(peak, density);
         if (density > 1e-6 && (layer === 0 || layer === last)) lines.push(layer && 1, ...line.flat(), width, density);
       }
-      if (best) rows.push({ net: name, a_per_mm2: best.density, width_mm: best.width, at: best.at });
+      if (best?.amps) rows.push({ net: name, a_per_mm2: best.density, kind: best.kind, layer: nets.get(name).board.layers[best.layer].name, width_mm: best.width, amps: best.amps, local_peak: peak > best.density ? peak : null, at: [0, 1].map((k) => (best.line[0][k] + best.line[1][k]) / 2) });
     }
     rows.sort((a, b) => b.a_per_mm2 - a.a_per_mm2);
     return { rows, value: (r) => r.a_per_mm2, paint: { lines } };
@@ -123,8 +128,7 @@ const COPPERS = {
       return { net: name, amps: pins.reduce((sum, p) => sum + Math.max(0, p.amps), 0), alternating: !steady, from: pins.filter((p) => p.amps > 0), to: pins.filter((p) => p.amps < 0).map((p) => ({ ...p, amps: -p.amps })) };
     }).sort((a, b) => b.amps - a.amps);
     const arrows = [...moments].flatMap(([name, { amps }]) => arrowsOf(nets.get(name).flow(amps), last));
-    let densest = 0;
-    for (let i = 6; i < arrows.length; i += 7) densest = Math.max(densest, arrows[i]);
+    const densest = Math.max(0, ...[...moments].map(([name, { amps }]) => crossSections(nets.get(name), [amps])[0]?.density ?? 0));
     return { rows, value: (r) => r.amps, paint: { arrows, scale: { min: 0, max: densest, unit: 'A/mm²' } } };
   },
   'voltage-drop': ({ nets, moments, squares, last }) => {

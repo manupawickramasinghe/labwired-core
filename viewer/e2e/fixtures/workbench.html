@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Results and instruments, for the page tests</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../src/css/tokens.css">
+  <link rel="stylesheet" href="../../src/css/results.css">
+  <style>
+    html, body { margin: 0; height: 100%; }
+    body { display: grid; grid-template: 44px minmax(0, 1fr) 250px / minmax(0, 1fr) 320px; background: var(--surface-1); color: var(--text-1); font: var(--size-m)/1.4 var(--font); }
+    #bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--rule); overflow: auto; }
+    #bar button { height: var(--control); padding: 0 8px; white-space: nowrap; background: var(--surface-3); color: var(--text-1); border: 1px solid var(--rule); border-radius: var(--radius); font: var(--size-s) var(--font); }
+    #bar button[aria-pressed=true] { background: var(--accent-fill); color: var(--on-accent-fill); }
+    #stage { position: relative; background: linear-gradient(var(--view-top), var(--view-bottom)); overflow: hidden; min-height: 0; }
+    #view { display: block; width: 100%; height: 100%; touch-action: none; }
+    #label { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 2px 8px; background: var(--surface-2); border: 1px solid var(--rule); border-radius: var(--radius); }
+    #label[hidden] { display: none; }
+    #side { grid-row: 2 / -1; grid-column: 2; overflow: auto; padding: 0 12px; border-left: 1px solid var(--rule); }
+    #side h2 { font-size: var(--size-m); margin: 12px 0 4px; }
+    #dock { padding: 8px 12px; border-top: 1px solid var(--rule); min-height: 0; overflow: auto; box-sizing: border-box; }
+    @media (max-width: 860px) {
+      body { display: block; height: auto; }
+      #bar { height: 44px; }
+      #stage { height: 420px; }
+      #side { border: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div id="bar"></div>
+  <div id="stage"><canvas id="view"></canvas><output id="label" hidden></output></div>
+  <aside id="side"><h2>Probe</h2><div id="probe" hidden></div><h2>Meters</h2><div id="meters"></div><h2>Copper</h2><div id="copper"></div></aside>
+  <section id="dock"></section>
+  <script type="module" src="workbench.js"></script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 // Works out the copper of a board off the page's own thread: a large ground area takes about a second.
-import { NetCopper } from './copper-loss.js';
+import { NetCopper, steadyParts } from './copper-loss.js';
+import { crossSections, sectionAt } from './copper-sections.js';
 import { arrowsOf, lossesOf, strong } from './flow.js';
 import { gridOf, heatFlow, powerOn, spread, warmest } from './board-heat.js';
 import { RHO } from './copper-net.js';
@@ -56,13 +57,20 @@ onmessage = ({ data }) => {
     } else if (type === 'through') {
       const { place, squares } = data;
       const lines = nets.get(place.net)?.under(squares, true).lines ?? [];
-      postMessage({ type: 'found', id, turn: data.turn, place: currentAt(lines, place, board.layers[place.layer].thickness) });
+      const here = currentAt(lines, place, board.layers[place.layer].thickness);
+      const net = nets.get(place.net);
+      // of an area the average over its cross-section counts: one cell at a pad shows more than there is
+      const section = here && place.kind === 'area' ? sectionAt(crossSections(net, steadyParts(squares)), place, net.network.cells[0].size) : null;
+      postMessage({ type: 'found', id, turn: data.turn, place: section ? { amps: section.amps, density: section.density, width: section.width, here: here.density } : here });
     } else {
       const losses = new Map();
       const lines = [];
+      let top = null; // the densest cross-section of all nets
       for (const [name, squares] of data.squares) {
         const { lines: own = [], ...loss } = nets.get(name).under(squares, data.lines);
         losses.set(name, loss);
+        const [best] = data.lines && data.shows !== 'lost' ? crossSections(nets.get(name), steadyParts(squares)) : [];
+        if (best?.density > (top?.density ?? 0)) top = { ...best, net: name, side: best.layer === 0 ? 'front' : best.layer === last ? 'back' : 'inside' };
         // the inner layers cannot be seen
         for (const { layer, line, width, density } of own) if (density > 0.01 && (layer === 0 || layer === last)) lines.push(layer && 1, ...line.flat(), width, density);
       }
@@ -73,7 +81,7 @@ onmessage = ({ data }) => {
       let densest = 0;
       for (let i = 6; i < arrows.length; i += 7) densest = Math.max(densest, arrows[i]);
       const shown = drops ?? lines;
-      postMessage({ type: 'losses', id, shows: data.shows, losses, lines: data.lines ? Float32Array.from(shown) : null, arrows: data.shows === 'flow' ? strong(arrows, densest) : null });
+      postMessage({ type: 'losses', id, shows: data.shows, losses, top, lines: data.lines ? Float32Array.from(shown) : null, arrows: data.shows === 'flow' ? strong(arrows, densest) : null });
     }
   } catch (error) {
     postMessage({ type: 'error', id, message: error.message });
