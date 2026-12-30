@@ -1,0 +1,2450 @@
+{
+ "source": {
+  "repo": "https://gitlab.com/kicad/libraries/kicad-packages3D",
+  "commit": "4a6e8abdfbf6755da658a166776997053f93cb63",
+  "license": "CC BY-SA 4.0 with the KiCad libraries exception",
+  "credit": "KiCad Libraries contributors"
+ },
+ "footprints": {
+  "repo": "https://gitlab.com/kicad/libraries/kicad-footprints",
+  "commit": "a2aff252521d9e11c0b157b3d99c910e47f3ccfc"
+ },
+ "parts": {
+  "Aosong_DHT11_5.5x12.0_P2.54mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Sensor.3dshapes/Aosong_DHT11_5.5x12.0_P2.54mm.step",
+   "footprint": "Sensor.pretty/Aosong_DHT11_5.5x12.0_P2.54mm.kicad_mod",
+   "sha256": "f75187ecb6d7be216920621f0894406bd7837fe353bf0ff5f09c99a790e61108",
+   "glb_sha256": "c71a451af6e11baf46ece2ca5856405c44b2b3643962747a70cb86e7aa614a82"
+  },
+  "BarrelJack_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_BarrelJack.3dshapes/BarrelJack_Horizontal.step",
+   "footprint": "Connector_BarrelJack.pretty/BarrelJack_Horizontal.kicad_mod",
+   "sha256": "53f1b2714ed169b5e314b9b42cc9943303769e29e0debdfb4ef7a0e2c4f369dd",
+   "glb_sha256": "9465e08214e923a47f9d53a6ab490e8fefbcda2d79b728fc0b8185eaf579facb"
+  },
+  "BatteryHolder_Keystone_3034_1x20mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Battery.3dshapes/BatteryHolder_Keystone_3034_1x20mm.step",
+   "footprint": "Battery.pretty/BatteryHolder_Keystone_3034_1x20mm.kicad_mod",
+   "sha256": "93bea30816b66fbb8227eb1c8431b5c56d093d424705c522eeed8c51b0738a94",
+   "glb_sha256": "53f4b6126fec6c9814f832d11c4cf73740c164b3279c9c50ea312d2a8cdda496"
+  },
+  "Bosch_LGA-14_3x2.5mm_P0.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_LGA.3dshapes/Bosch_LGA-14_3x2.5mm_P0.5mm.step",
+   "footprint": "Package_LGA.pretty/Bosch_LGA-14_3x2.5mm_P0.5mm.kicad_mod",
+   "sha256": "a441fc384db400c96db6affec2f9c22a5d76b0729e0f2fc46c53746be60b76ca",
+   "glb_sha256": "41df6c6e9d78cd25c13b088fb3df831abc61abd7bc73e7ee99479ce657e9ac80"
+  },
+  "Bosch_LGA-8_2.5x2.5mm_P0.65mm_ClockwisePinNumbering": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_LGA.3dshapes/Bosch_LGA-8_2.5x2.5mm_P0.65mm_ClockwisePinNumbering.step",
+   "footprint": "Package_LGA.pretty/Bosch_LGA-8_2.5x2.5mm_P0.65mm_ClockwisePinNumbering.kicad_mod",
+   "sha256": "52ce10ea1a6ad1544c3399c9b5fe10717df6e95598d13bdee97aa508af643ef0",
+   "glb_sha256": "8f81d0e148fe428f57f53d248d6722b61fec092500ae1cfa055e199d6ccdcb3b"
+  },
+  "Bosch_LGA-8_2x2.5mm_P0.65mm_ClockwisePinNumbering": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_LGA.3dshapes/Bosch_LGA-8_2x2.5mm_P0.65mm_ClockwisePinNumbering.step",
+   "footprint": "Package_LGA.pretty/Bosch_LGA-8_2x2.5mm_P0.65mm_ClockwisePinNumbering.kicad_mod",
+   "sha256": "e40b9bfd401a1b66ee8877c23819fa47a6675384f5e9fcf6b7f43efbeb3818cc",
+   "glb_sha256": "dcf96c976a6ea5fde7c25f1a567f762131f9e08cd54094224397b98802192a74"
+  },
+  "Bosch_LGA-8_3x3mm_P0.8mm_ClockwisePinNumbering": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_LGA.3dshapes/Bosch_LGA-8_3x3mm_P0.8mm_ClockwisePinNumbering.step",
+   "footprint": "Package_LGA.pretty/Bosch_LGA-8_3x3mm_P0.8mm_ClockwisePinNumbering.kicad_mod",
+   "sha256": "4f4d9f09cdb4546c9c860b528ebfd7be6e2d351d468ebd9765ccb8653a213b85",
+   "glb_sha256": "e1e0ddd530d3687002f21694ed1cafba91be999bd419be548b5b62d6dd51e070"
+  },
+  "Buzzer_TDK_PS1240P02BT_D12.2mm_H6.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Buzzer_Beeper.3dshapes/Buzzer_TDK_PS1240P02BT_D12.2mm_H6.5mm.step",
+   "footprint": "Buzzer_Beeper.pretty/Buzzer_TDK_PS1240P02BT_D12.2mm_H6.5mm.kicad_mod",
+   "sha256": "cb1475e85535e7871cd3c7cb0fdec7ebad3a327812895f1277c4af83fdd90189",
+   "glb_sha256": "edfdcdcb70100d17b07535173a60ecc796853ac936ba118a03a93fb177a2c724"
+  },
+  "CP_EIA-3216-18_Kemet-A": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_Tantalum_SMD.3dshapes/CP_EIA-3216-18_Kemet-A.step",
+   "footprint": "Capacitor_Tantalum_SMD.pretty/CP_EIA-3216-18_Kemet-A.kicad_mod",
+   "sha256": "eb8dd8439d7308bedc45f035fb97ba75c9c8db4ae2913256dfb99050e00be2f0",
+   "glb_sha256": "c3344a8799b8647b7e746d4faa77f8532e6f3ae73f4412e633390b46a85518d4"
+  },
+  "CP_EIA-3528-21_Kemet-B": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_Tantalum_SMD.3dshapes/CP_EIA-3528-21_Kemet-B.step",
+   "footprint": "Capacitor_Tantalum_SMD.pretty/CP_EIA-3528-21_Kemet-B.kicad_mod",
+   "sha256": "dfe18bc321e2772dd597027a289d8e13b7b6f0320cfdd8f41c4492bdfe9f7f0c",
+   "glb_sha256": "f50048085ef5d791207e047515405822d4ea3c644bfedd62aeb56b342df7a4d9"
+  },
+  "CP_EIA-6032-28_Kemet-C": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_Tantalum_SMD.3dshapes/CP_EIA-6032-28_Kemet-C.step",
+   "footprint": "Capacitor_Tantalum_SMD.pretty/CP_EIA-6032-28_Kemet-C.kicad_mod",
+   "sha256": "328acba14273b2549d644fc7a2a742c63370374d878e4f20086d728ef5a87171",
+   "glb_sha256": "df5d5ded8cbcfec499a5eba2bd13187ed59d0703b9d237ddc19863118c9f8976"
+  },
+  "CP_EIA-7343-31_Kemet-D": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_Tantalum_SMD.3dshapes/CP_EIA-7343-31_Kemet-D.step",
+   "footprint": "Capacitor_Tantalum_SMD.pretty/CP_EIA-7343-31_Kemet-D.kicad_mod",
+   "sha256": "1d578cc03d3128d635ae0205945d796d728d36c1e32e83d288ba1795bc01429b",
+   "glb_sha256": "df03e1cfd730e4e7c1a1070d74090deda7a16149da17de736822cd90fc022a62"
+  },
+  "CP_Elec_10x10": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_SMD.3dshapes/CP_Elec_10x10.step",
+   "footprint": "Capacitor_SMD.pretty/CP_Elec_10x10.kicad_mod",
+   "sha256": "8af72237638a055d91e7b5db024aa87cce0ae52e62a77308a6489843773d9c38",
+   "glb_sha256": "a55dc393aee2f7e50b96acb6e699e6e715af59faf7f8f2b5ea2c682bb301bfbe"
+  },
+  "CP_Elec_4x5.4": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_SMD.3dshapes/CP_Elec_4x5.4.step",
+   "footprint": "Capacitor_SMD.pretty/CP_Elec_4x5.4.kicad_mod",
+   "sha256": "6b6de343280a3e1271e2e2c1c93ec52bb333a72ac1f58e85f2a2b2b189e0e73e",
+   "glb_sha256": "ef1ab272fe45ddb71d91c2a2888e39d562a6b5a1eee3ff5e96c5cb4de196828f"
+  },
+  "CP_Elec_5x5.4": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_SMD.3dshapes/CP_Elec_5x5.4.step",
+   "footprint": "Capacitor_SMD.pretty/CP_Elec_5x5.4.kicad_mod",
+   "sha256": "bbccd1f297129a1c86745dc531025be69b049530f562c20fca3b9594156f1105",
+   "glb_sha256": "07a19f11085cbd6486b7ba6c874c0e152fdf9e203faef7c9c96c1dcc82d80d5c"
+  },
+  "CP_Elec_6.3x5.4": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_SMD.3dshapes/CP_Elec_6.3x5.4.step",
+   "footprint": "Capacitor_SMD.pretty/CP_Elec_6.3x5.4.kicad_mod",
+   "sha256": "46f919e715e7690f361feabe141d4bd6686ba8f411c7ff5092774b828dd02c71",
+   "glb_sha256": "c8f48f09448d7a52b61f574ea55003cf27d96ff4ccb1913db90461c6f40e2065"
+  },
+  "CP_Elec_6.3x7.7": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_SMD.3dshapes/CP_Elec_6.3x7.7.step",
+   "footprint": "Capacitor_SMD.pretty/CP_Elec_6.3x7.7.kicad_mod",
+   "sha256": "c2a2efc3a0562b25c21f2b732dd2d6f0c3ff67148e12d40edff0e8fbdf71989b",
+   "glb_sha256": "1ed9aed37c1d5babead89204639cc89ca57871150695859f7f8133a4894f10f9"
+  },
+  "CP_Elec_8x10": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_SMD.3dshapes/CP_Elec_8x10.step",
+   "footprint": "Capacitor_SMD.pretty/CP_Elec_8x10.kicad_mod",
+   "sha256": "eac826caddc87349153805510154d3cd62a11307d11e10b3761a8acf8712a37a",
+   "glb_sha256": "82afb432611693e1137dea571477512f8c239748a7d2a36e89b2d30be8c18c9e"
+  },
+  "CP_Elec_8x6.2": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_SMD.3dshapes/CP_Elec_8x6.2.step",
+   "footprint": "Capacitor_SMD.pretty/CP_Elec_8x6.2.kicad_mod",
+   "sha256": "d2b26d2768e925af630b6414d1d3beefdefbdbf7978fce0325bf28418e59d7ba",
+   "glb_sha256": "03feeea25b90911942145d98f5f35c0d55e96bd0256bde1dd4816d1e0bfbf887"
+  },
+  "CP_Radial_D10.0mm_P5.00mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/CP_Radial_D10.0mm_P5.00mm.step",
+   "footprint": "Capacitor_THT.pretty/CP_Radial_D10.0mm_P5.00mm.kicad_mod",
+   "sha256": "7367f35dd5439e325ba3912de65e9200831fdc6698080ffd056cd268649ba41d",
+   "glb_sha256": "37dd1d85736001ec326aa586003cd7c5f7059b3a97b12e9114504a497bff370f"
+  },
+  "CP_Radial_D12.5mm_P5.00mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/CP_Radial_D12.5mm_P5.00mm.step",
+   "footprint": "Capacitor_THT.pretty/CP_Radial_D12.5mm_P5.00mm.kicad_mod",
+   "sha256": "4af2049efd64e317802a3024f620e8378a4d9f92536ceecd120b2aa4b5462163",
+   "glb_sha256": "bb34f704fe5ef34206993e0bbc398c01398fba92de8a73d6b1f3c303050c0acf"
+  },
+  "CP_Radial_D16.0mm_P7.50mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/CP_Radial_D16.0mm_P7.50mm.step",
+   "footprint": "Capacitor_THT.pretty/CP_Radial_D16.0mm_P7.50mm.kicad_mod",
+   "sha256": "6ff24b1ad7161c52fa605740f3e2cf292a57964021404ee4b828c6577e1ba561",
+   "glb_sha256": "b13f8b7dd081ea795c26ca8f913fb4b18bdf4d841e0d53a2ab084aaba4aa2a85"
+  },
+  "CP_Radial_D18.0mm_P7.50mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/CP_Radial_D18.0mm_P7.50mm.step",
+   "footprint": "Capacitor_THT.pretty/CP_Radial_D18.0mm_P7.50mm.kicad_mod",
+   "sha256": "ae2d8bf5ddd7b73271c87f1ad63a3849077d694adcf3577672131e4ba0364c02",
+   "glb_sha256": "2b5f7c06e5dfc57cfd9094af35edf4bc4b692bf44afed604d4163ad237b2017d"
+  },
+  "CP_Radial_D4.0mm_P2.00mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/CP_Radial_D4.0mm_P2.00mm.step",
+   "footprint": "Capacitor_THT.pretty/CP_Radial_D4.0mm_P2.00mm.kicad_mod",
+   "sha256": "d12e113a9a9973bff7ad8dbe0d925a509a308b8851c179cabdde2d620ec7eff1",
+   "glb_sha256": "b921320aa55e07c8ab9fcd0088ec9216e1d5e9d3da80ac46f2495cfe0b7eb2c7"
+  },
+  "CP_Radial_D5.0mm_P2.00mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/CP_Radial_D5.0mm_P2.00mm.step",
+   "footprint": "Capacitor_THT.pretty/CP_Radial_D5.0mm_P2.00mm.kicad_mod",
+   "sha256": "96f77599ffdd30a40b9738a02543510138a4977d6427f42fef3fdd584405fc1d",
+   "glb_sha256": "840978ed21347853f5bc6d4c0972738831de1b071a9e6e5c5fbc27f2ae7c03dc"
+  },
+  "CP_Radial_D5.0mm_P2.50mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/CP_Radial_D5.0mm_P2.50mm.step",
+   "footprint": "Capacitor_THT.pretty/CP_Radial_D5.0mm_P2.50mm.kicad_mod",
+   "sha256": "79deea96d81cb1e938ee80b9d546043f1678e6c4ce86a997adb27a3ea46f5108",
+   "glb_sha256": "0cfb152c7ce753561127fc22d984f5cceb4f0f637cf71656f83e2e159be1435a"
+  },
+  "CP_Radial_D6.3mm_P2.50mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/CP_Radial_D6.3mm_P2.50mm.step",
+   "footprint": "Capacitor_THT.pretty/CP_Radial_D6.3mm_P2.50mm.kicad_mod",
+   "sha256": "39dc7bf95fed00917ab20af81ff9e25a70f8d003bc07cffea11840489a11933e",
+   "glb_sha256": "8c9764a7c042eb57f9f71f2db3dfe3d4e051ff28b6f69081d23100be26a86326"
+  },
+  "CP_Radial_D8.0mm_P3.50mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/CP_Radial_D8.0mm_P3.50mm.step",
+   "footprint": "Capacitor_THT.pretty/CP_Radial_D8.0mm_P3.50mm.kicad_mod",
+   "sha256": "abedfe603cd28231e16fb158d7b3f8875be74514f602e356364f48f073d0ef8e",
+   "glb_sha256": "00e95f4e07502f1d1a63db393a3fe4855b2b6514c92f7b5eb2f2f475a46f4a6a"
+  },
+  "C_0201_0603Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_SMD.3dshapes/C_0201_0603Metric.step",
+   "footprint": "Capacitor_SMD.pretty/C_0201_0603Metric.kicad_mod",
+   "sha256": "453afba1c6e8ad718c79c3b370606cdf345221d24ac8202778236e8b3bfb19c7",
+   "glb_sha256": "fc88163e7ef0d95c097345c8062c0a04db0f50287cfb8dd7b1619c973fc5973e"
+  },
+  "C_0402_1005Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_SMD.3dshapes/C_0402_1005Metric.step",
+   "footprint": "Capacitor_SMD.pretty/C_0402_1005Metric.kicad_mod",
+   "sha256": "03e44c4b2b727b8d4b6b1fd598cbd12dd5e614f1dfeefa96a92a07e3a3b312a2",
+   "glb_sha256": "3313528e15dc1b8d1d25243e9de659a98e0ab87a4ca7205b628064b6d1b5a4db"
+  },
+  "C_0603_1608Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_SMD.3dshapes/C_0603_1608Metric.step",
+   "footprint": "Capacitor_SMD.pretty/C_0603_1608Metric.kicad_mod",
+   "sha256": "4857b3dc717675bf1fb22edda622ac3b3ae03cf44d81eefaf3fa3ba3a86d84c1",
+   "glb_sha256": "4f92afc7fdd954bf34c5f90b8c87a2499fbe596ef7e88ab6512c9c624c5d3dde"
+  },
+  "C_0805_2012Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_SMD.3dshapes/C_0805_2012Metric.step",
+   "footprint": "Capacitor_SMD.pretty/C_0805_2012Metric.kicad_mod",
+   "sha256": "9a669c1a2f1ea25b88b401acef6efeaa80a067bd7da9db6993de719a7fbe155c",
+   "glb_sha256": "8a9ce56ec5ba74385c42008bc7ab4ac5e8e85b8f31fcdf45522c34585d8dc271"
+  },
+  "C_1206_3216Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_SMD.3dshapes/C_1206_3216Metric.step",
+   "footprint": "Capacitor_SMD.pretty/C_1206_3216Metric.kicad_mod",
+   "sha256": "11e948c72c90e2b6322436b72745f40ff4e8ba0da64fb2a0df943dfa61e89c1a",
+   "glb_sha256": "8dc4efdf4573b0026e9ef5b06a04663d73367697ab5b109115ad2a48edbe5401"
+  },
+  "C_1210_3225Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_SMD.3dshapes/C_1210_3225Metric.step",
+   "footprint": "Capacitor_SMD.pretty/C_1210_3225Metric.kicad_mod",
+   "sha256": "f8510481c5044113cf49b0fa6dd54ddab9224508bd6808e1afab8ef0cefdefc9",
+   "glb_sha256": "3424363e57c782f48e4f7be97994e086fdf49f3dad2ad7ce3f3840c34ba86677"
+  },
+  "C_1808_4520Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_SMD.3dshapes/C_1808_4520Metric.step",
+   "footprint": "Capacitor_SMD.pretty/C_1808_4520Metric.kicad_mod",
+   "sha256": "229af50a03a786ab452737c600ec2c4cbdf700cd1e7530bab69a8e9fffba4a94",
+   "glb_sha256": "852ecee49015b16af49fbbee944da91dff3b076a13f9594b6793827e695a4bea"
+  },
+  "C_1812_4532Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_SMD.3dshapes/C_1812_4532Metric.step",
+   "footprint": "Capacitor_SMD.pretty/C_1812_4532Metric.kicad_mod",
+   "sha256": "be9e130425233dd580e42f23cf98ed84335b8e1671ef374a8d185999ab4c2d93",
+   "glb_sha256": "4a5be7c0d6812f745c8bce93ba025625a919e268825077cc22c888d061a90d1b"
+  },
+  "C_2220_5750Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_SMD.3dshapes/C_2220_5750Metric.step",
+   "footprint": "Capacitor_SMD.pretty/C_2220_5750Metric.kicad_mod",
+   "sha256": "1a60085b73865333329ed5d226bf83cf3c9cc17629a75c881068a7d923308f08",
+   "glb_sha256": "baeb3cea678b8c37e1dc3c58c9c38d53ffb3320a1a82e89bb8ab37c3cc7213d4"
+  },
+  "C_Disc_D10.5mm_W5.0mm_P10.00mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/C_Disc_D10.5mm_W5.0mm_P10.00mm.step",
+   "footprint": "Capacitor_THT.pretty/C_Disc_D10.5mm_W5.0mm_P10.00mm.kicad_mod",
+   "sha256": "dc56917ff5b7bc241aa7e017f64e555338b640b4542ccfa41cbbcf2c62b4afaa",
+   "glb_sha256": "57c32dbeaaae159a48217b3f758d090565e93cd75ff8277f28e9bc89b0a401e1"
+  },
+  "C_Disc_D10.5mm_W5.0mm_P7.50mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/C_Disc_D10.5mm_W5.0mm_P7.50mm.step",
+   "footprint": "Capacitor_THT.pretty/C_Disc_D10.5mm_W5.0mm_P7.50mm.kicad_mod",
+   "sha256": "3b7a2df9ae467503479292734a84ae393b5f20475052dafa27c2383178c293f8",
+   "glb_sha256": "1a9a395780997ff22c911660bc85b58da39148fa4654ef4483f4b60472eb538d"
+  },
+  "C_Disc_D3.0mm_W1.6mm_P2.50mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/C_Disc_D3.0mm_W1.6mm_P2.50mm.step",
+   "footprint": "Capacitor_THT.pretty/C_Disc_D3.0mm_W1.6mm_P2.50mm.kicad_mod",
+   "sha256": "6d3d1b0baf252db55b60891d13619da7638f6452aff6f3e494442cec6dca3625",
+   "glb_sha256": "9d907c393ff5198f98287014ba5e188f97ee5cf0d994ee78eb5fa2592cf5354e"
+  },
+  "C_Disc_D4.7mm_W2.5mm_P5.00mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/C_Disc_D4.7mm_W2.5mm_P5.00mm.step",
+   "footprint": "Capacitor_THT.pretty/C_Disc_D4.7mm_W2.5mm_P5.00mm.kicad_mod",
+   "sha256": "752ffdba4f8815a54cc0f7e1bd8f430dd68385e5c14ce385ec30ab8ac6c293fe",
+   "glb_sha256": "6a7555dece1f7a8d0e1495516599aafa5210472023620f61a0ad0364ed475455"
+  },
+  "C_Disc_D5.0mm_W2.5mm_P2.50mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/C_Disc_D5.0mm_W2.5mm_P2.50mm.step",
+   "footprint": "Capacitor_THT.pretty/C_Disc_D5.0mm_W2.5mm_P2.50mm.kicad_mod",
+   "sha256": "7d12adb68ab129e45af16ec2557a388c93aae06b4b52bc45238c17d6e4b76f49",
+   "glb_sha256": "6edfe01cfa9eb4a278d137eb8cbcde3183901436dd3692a8b1a0915927be2dbb"
+  },
+  "C_Disc_D5.0mm_W2.5mm_P5.00mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/C_Disc_D5.0mm_W2.5mm_P5.00mm.step",
+   "footprint": "Capacitor_THT.pretty/C_Disc_D5.0mm_W2.5mm_P5.00mm.kicad_mod",
+   "sha256": "5739d7f7288da1879d2a2e4a8d7f4d1ac5e5ad712d777b40e647ec559cf8ecba",
+   "glb_sha256": "d0cf5081935f18e7b652ec9e51192ab6d7dab570ab8a4ba2cca9f6ee5a909532"
+  },
+  "C_Disc_D7.5mm_W5.0mm_P7.50mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/C_Disc_D7.5mm_W5.0mm_P7.50mm.step",
+   "footprint": "Capacitor_THT.pretty/C_Disc_D7.5mm_W5.0mm_P7.50mm.kicad_mod",
+   "sha256": "6c57d9a795cfa7c0fb6a4e649c409cebc12b538d5e1620ae81f86d4c71d82276",
+   "glb_sha256": "c4356ea00f52acefdddbf6f751257d5279c8da990dd4f17c9173d49a7bb36bbd"
+  },
+  "C_Rect_L13.0mm_W6.0mm_P10.00mm_FKS3_FKP3_MKS4": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/C_Rect_L13.0mm_W6.0mm_P10.00mm_FKS3_FKP3_MKS4.step",
+   "footprint": "Capacitor_THT.pretty/C_Rect_L13.0mm_W6.0mm_P10.00mm_FKS3_FKP3_MKS4.kicad_mod",
+   "sha256": "f1ba300b7b4ca97aca906bc6a10e5f561c3aba46e93d1f0749410a26043bca2c",
+   "glb_sha256": "da3c3bce7450e35918028609cb2fc8f56f8652dd68d9120ef25119277075d648"
+  },
+  "C_Rect_L18.0mm_W7.0mm_P15.00mm_FKS3_FKP3": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/C_Rect_L18.0mm_W7.0mm_P15.00mm_FKS3_FKP3.step",
+   "footprint": "Capacitor_THT.pretty/C_Rect_L18.0mm_W7.0mm_P15.00mm_FKS3_FKP3.kicad_mod",
+   "sha256": "69a391ed5d512080361fdfbec31d098702281b2f91a28004abc217f462f6f97b",
+   "glb_sha256": "c8c97e2dd650498732487fa23221f09b9e84115d63b7c85131cd9aa0170a380e"
+  },
+  "C_Rect_L7.0mm_W3.5mm_P5.00mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Capacitor_THT.3dshapes/C_Rect_L7.0mm_W3.5mm_P5.00mm.step",
+   "footprint": "Capacitor_THT.pretty/C_Rect_L7.0mm_W3.5mm_P5.00mm.kicad_mod",
+   "sha256": "363d44337a3f159944a05be11c339f77957c37061c87796d39ad307a37370fff",
+   "glb_sha256": "2127530120c06fc2536f7e4504ef4100e26a12f612cd2003a692c5859b55aa7b"
+  },
+  "Converter_ACDC_Hi-Link_HLK-5Mxx": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Converter_ACDC.3dshapes/Converter_ACDC_Hi-Link_HLK-5Mxx.step",
+   "footprint": "Converter_ACDC.pretty/Converter_ACDC_Hi-Link_HLK-5Mxx.kicad_mod",
+   "sha256": "3345aba215fb658e28dcf8096d49e15edc4e5ddda016478f5841bd05ee818df4",
+   "glb_sha256": "38a13d654ad7ed5cd1ea6f3c06dd618a327c70215a7172c2aaa08ffc0adc995b"
+  },
+  "Converter_ACDC_Hi-Link_HLK-PMxx": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Converter_ACDC.3dshapes/Converter_ACDC_Hi-Link_HLK-PMxx.step",
+   "footprint": "Converter_ACDC.pretty/Converter_ACDC_Hi-Link_HLK-PMxx.kicad_mod",
+   "sha256": "74ba39243368fcf3e8ce7a62a328fb0fb75c6dea6c6308ec9dc63a9794cc17c5",
+   "glb_sha256": "9b3339ced107928944567bb174255940c04b47b832bbee6fd530941f5958c3b9"
+  },
+  "Crystal_C26-LF_D2.1mm_L6.5mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_C26-LF_D2.1mm_L6.5mm_Vertical.step",
+   "footprint": "Crystal.pretty/Crystal_C26-LF_D2.1mm_L6.5mm_Vertical.kicad_mod",
+   "sha256": "6349d128f372aa42b8d91288fbea54452472e1d887f008d1e5e358882c372af8",
+   "glb_sha256": "52dc8104d8b9056f8fd3cc3a4ce29b67633828e5904566697586e7d39e89431f"
+  },
+  "Crystal_HC49-4H_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_HC49-4H_Vertical.step",
+   "footprint": "Crystal.pretty/Crystal_HC49-4H_Vertical.kicad_mod",
+   "sha256": "a9ae95c1817e0b5582cdf365f85938d48624c7fd30154f3c590e899fe52c8378",
+   "glb_sha256": "d94e5a19cf83ec9d9f7f0441239cb95d2e8f9b1cf3c316808bb5555a33d0a3c2"
+  },
+  "Crystal_HC49-U_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_HC49-U_Vertical.step",
+   "footprint": "Crystal.pretty/Crystal_HC49-U_Vertical.kicad_mod",
+   "sha256": "fed1737a3be53a7a0d467995772cf9220633ef20adde57c13b486a613956985a",
+   "glb_sha256": "45da9b89d608480b2368e2287899d96ae6192c346f37ac122e1a017b10cf5194"
+  },
+  "Crystal_SMD_0603-4Pin_6.0x3.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_SMD_0603-4Pin_6.0x3.5mm.step",
+   "footprint": "Crystal.pretty/Crystal_SMD_0603-4Pin_6.0x3.5mm.kicad_mod",
+   "sha256": "e50af9b70c793faaecb088c661820364018ac40e70f35150649e3661e2714765",
+   "glb_sha256": "b0ceda6ccc238e23370f8c534daf7f0e5eab87c2ce7d27f96f3961b75663c614"
+  },
+  "Crystal_SMD_2016-4Pin_2.0x1.6mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_SMD_2016-4Pin_2.0x1.6mm.step",
+   "footprint": "Crystal.pretty/Crystal_SMD_2016-4Pin_2.0x1.6mm.kicad_mod",
+   "sha256": "eea7262e5781943394ac3ed4f9d076ea60a9856fdf5911f6ab502d1fcc1b0836",
+   "glb_sha256": "2ebcc543765c1fa615b1ddaf33d37072658a5dce9b3658ba2f4c92e3a5c31088"
+  },
+  "Crystal_SMD_2520-4Pin_2.5x2.0mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_SMD_2520-4Pin_2.5x2.0mm.step",
+   "footprint": "Crystal.pretty/Crystal_SMD_2520-4Pin_2.5x2.0mm.kicad_mod",
+   "sha256": "cd0c53e8a35a3cb36fc18e5248a2acf382b94b62d156b7bb9cc398eef3e21c4a",
+   "glb_sha256": "fbb82b378711c39545ca9ff8ceb76c0d7226bc4115744ef46a3dd4b989b5e61f"
+  },
+  "Crystal_SMD_3215-2Pin_3.2x1.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_SMD_3215-2Pin_3.2x1.5mm.step",
+   "footprint": "Crystal.pretty/Crystal_SMD_3215-2Pin_3.2x1.5mm.kicad_mod",
+   "sha256": "70191ff5204d0ce50e154f75b1186923e3123cfdb58d647b5cce319de5485701",
+   "glb_sha256": "4248e0b78ebb754602e60998748dd7fd56279234c53899d754a5532257c082b8"
+  },
+  "Crystal_SMD_3225-4Pin_3.2x2.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_SMD_3225-4Pin_3.2x2.5mm.step",
+   "footprint": "Crystal.pretty/Crystal_SMD_3225-4Pin_3.2x2.5mm.kicad_mod",
+   "sha256": "d2a89df82ee5f0f56ef23ee59c8161b8d4e92af2b21959d72778316dde3f9f22",
+   "glb_sha256": "e54f062405a67cf8792ca5f6722982f1102429d38c7bf9a3eb59b4ac2e0c5ebe"
+  },
+  "Crystal_SMD_5032-2Pin_5.0x3.2mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_SMD_5032-2Pin_5.0x3.2mm.step",
+   "footprint": "Crystal.pretty/Crystal_SMD_5032-2Pin_5.0x3.2mm.kicad_mod",
+   "sha256": "8db55547119e47f2a8f852b629b1df468b0a50286dbb4b62a50e10c6115975cc",
+   "glb_sha256": "ff3691ed5d2be5e4ec509b29ac40ec38dc99326b5f8dac476d2d56ada95c1e08"
+  },
+  "Crystal_SMD_HC49-SD": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Crystal.3dshapes/Crystal_SMD_HC49-SD.step",
+   "footprint": "Crystal.pretty/Crystal_SMD_HC49-SD.kicad_mod",
+   "sha256": "dd38aecf8628f7c874854f509a085f8692ce3b6264ab09ced3b167e99ad5eb5e",
+   "glb_sha256": "52d1f5977c2e51df263ef92af91f0b6e8a5ff70349e4f4a42e69a24bf4c20d37"
+  },
+  "DFN-10-1EP_3x3mm_P0.5mm_EP1.65x2.38mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/DFN-10-1EP_3x3mm_P0.5mm_EP1.65x2.38mm.step",
+   "footprint": "Package_DFN_QFN.pretty/DFN-10-1EP_3x3mm_P0.5mm_EP1.65x2.38mm.kicad_mod",
+   "sha256": "5e22c110efcd805fa35d4392b4639e154a2905da9e306fce746be7ba719cee35",
+   "glb_sha256": "73cc862d3cd6f5acfcc4a8f2ed1d03f8bd9387207784b53ca7d8191cbec6c9ba"
+  },
+  "DFN-12-1EP_3x3mm_P0.45mm_EP1.65x2.38mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/DFN-12-1EP_3x3mm_P0.45mm_EP1.65x2.38mm.step",
+   "footprint": "Package_DFN_QFN.pretty/DFN-12-1EP_3x3mm_P0.45mm_EP1.65x2.38mm.kicad_mod",
+   "sha256": "b003748f4786f0a97d3c03cca2f88410608185759f7e927ece5cff939b44385e",
+   "glb_sha256": "4b3fa18d1f097eb29400d01f72dd0c79265ca051dcfb9e6088d4afe6bc70ebf3"
+  },
+  "DFN-6-1EP_2x2mm_P0.65mm_EP1x1.6mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/DFN-6-1EP_2x2mm_P0.65mm_EP1x1.6mm.step",
+   "footprint": "Package_DFN_QFN.pretty/DFN-6-1EP_2x2mm_P0.65mm_EP1x1.6mm.kicad_mod",
+   "sha256": "9adcc63271a8d92de5c344103df65530465381f8c230b3c709e36700672df2e0",
+   "glb_sha256": "585f27599940aae576b751de08b6eba4cd69674c7a922efc928696c713e33f04"
+  },
+  "DFN-8-1EP_2x2mm_P0.5mm_EP0.6x1.2mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/DFN-8-1EP_2x2mm_P0.5mm_EP0.6x1.2mm.step",
+   "footprint": "Package_DFN_QFN.pretty/DFN-8-1EP_2x2mm_P0.5mm_EP0.6x1.2mm.kicad_mod",
+   "sha256": "914cd301aa2efff54a7c18fe40fe21c25b277d6109b6cb10afb266387128ddd0",
+   "glb_sha256": "07289aa1c0c56bcf69847a8e59d584bb0c28efbcd35b8708119a084f65d6a4eb"
+  },
+  "DFN-8-1EP_2x3mm_P0.5mm_EP0.61x2.2mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/DFN-8-1EP_2x3mm_P0.5mm_EP0.61x2.2mm.step",
+   "footprint": "Package_DFN_QFN.pretty/DFN-8-1EP_2x3mm_P0.5mm_EP0.61x2.2mm.kicad_mod",
+   "sha256": "d1a0c43ea32a8b2ce1b2e57208cef09b38462bda190e1253857c35649bfc56f7",
+   "glb_sha256": "32e44f208346ac46bd3f2adcb66f0bb56697d52a4c294f6e36d5c195daa9a6a3"
+  },
+  "DFN-8-1EP_3x2mm_P0.5mm_EP1.3x1.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/DFN-8-1EP_3x2mm_P0.5mm_EP1.3x1.5mm.step",
+   "footprint": "Package_DFN_QFN.pretty/DFN-8-1EP_3x2mm_P0.5mm_EP1.3x1.5mm.kicad_mod",
+   "sha256": "9c8bfd3e0369ff6b1c43ac179e27cbd279dfc62d951e38954ac67dcefb6dfd8d",
+   "glb_sha256": "ca7dcde6dcce76dec0f8135c7c245bb557192caa15233019a031a16178c10188"
+  },
+  "DFN-8-1EP_3x3mm_P0.65mm_EP1.55x2.4mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/DFN-8-1EP_3x3mm_P0.65mm_EP1.55x2.4mm.step",
+   "footprint": "Package_DFN_QFN.pretty/DFN-8-1EP_3x3mm_P0.65mm_EP1.55x2.4mm.kicad_mod",
+   "sha256": "113b3987035c6f315a2a5c49dcedc349f8184b3b415289cb0cb67e90e82112b4",
+   "glb_sha256": "174eb3aabae84128d71681446875ba3919b737b7a7900a52714bcce4b6193b6e"
+  },
+  "DFN-8-1EP_6x5mm_P1.27mm_EP4x4mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/DFN-8-1EP_6x5mm_P1.27mm_EP4x4mm.step",
+   "footprint": "Package_DFN_QFN.pretty/DFN-8-1EP_6x5mm_P1.27mm_EP4x4mm.kicad_mod",
+   "sha256": "8ab6e6ba960b457bb18256ad157dbe9e35d6500c76ffe7c83fc099acc89acd90",
+   "glb_sha256": "f5d1afd462da86f1568db18a8dd4508260c0d8bced31c238708c23506bf5329e"
+  },
+  "DIP-14_W7.62mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DIP.3dshapes/DIP-14_W7.62mm.step",
+   "footprint": "Package_DIP.pretty/DIP-14_W7.62mm.kicad_mod",
+   "sha256": "3dae072a95c64bee0d1e58be8e75383639f5017ab982de1749d05808a4eed058",
+   "glb_sha256": "db97a44badb25a32612e1a59768c5d0ee840f79ed97489885945121bb84f3fde"
+  },
+  "DIP-16_W7.62mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DIP.3dshapes/DIP-16_W7.62mm.step",
+   "footprint": "Package_DIP.pretty/DIP-16_W7.62mm.kicad_mod",
+   "sha256": "17a30b1f0ab3fd5384a1231e3c63c394888d5b952c542a8c189e023ed3467464",
+   "glb_sha256": "f95dca0fcbdcc3e5c0a4c1e7dbae46581adc958966779090c56d586455df3f55"
+  },
+  "DIP-18_W7.62mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DIP.3dshapes/DIP-18_W7.62mm.step",
+   "footprint": "Package_DIP.pretty/DIP-18_W7.62mm.kicad_mod",
+   "sha256": "c9e1ad672f0603e5818e9d0329669eb09ec9fa91bae3fdad8cdfa245e05c3b5f",
+   "glb_sha256": "d87e7434133ae7df0cbf0c7743b30df27a08b0e1592687adc1e4b6bede72e3f6"
+  },
+  "DIP-20_W7.62mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DIP.3dshapes/DIP-20_W7.62mm.step",
+   "footprint": "Package_DIP.pretty/DIP-20_W7.62mm.kicad_mod",
+   "sha256": "ca359c9b9e0ce94efcb6c96866513f659eef6517d629ace3c4a0a779f6fd57bb",
+   "glb_sha256": "5ae330f11a8b0f3848d022debaf6ed69048fcdf347a61c90c3eb5b66c22635de"
+  },
+  "DIP-24_W15.24mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DIP.3dshapes/DIP-24_W15.24mm.step",
+   "footprint": "Package_DIP.pretty/DIP-24_W15.24mm.kicad_mod",
+   "sha256": "235c13c98a0fd4a3b54a9135990ab210d1cf276aec115eeb917616fb4bb41d54",
+   "glb_sha256": "90a57b1ce83cd9f54eaeb5d3300e29e6d408da932eae70cffe789db269452321"
+  },
+  "DIP-28_W15.24mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DIP.3dshapes/DIP-28_W15.24mm.step",
+   "footprint": "Package_DIP.pretty/DIP-28_W15.24mm.kicad_mod",
+   "sha256": "fe57368cd24dc3b7388d2e9f116f8cb9af7a6876fe2a481c308e0a39cbd35d78",
+   "glb_sha256": "21d15e02ec2937e4c4d477c996183be4b68c4f54a2b6ca32e10d83f57fa27f2d"
+  },
+  "DIP-28_W7.62mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DIP.3dshapes/DIP-28_W7.62mm.step",
+   "footprint": "Package_DIP.pretty/DIP-28_W7.62mm.kicad_mod",
+   "sha256": "7bf4503e368ad9b7a3eddfa94bc8dee656da5d6921b677e17307b3d7f29177ab",
+   "glb_sha256": "d000701db8ae4ca9fcc504b208866c5ed7dc505d8b27b9cd7fc91be5cfb69fe8"
+  },
+  "DIP-40_W15.24mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DIP.3dshapes/DIP-40_W15.24mm.step",
+   "footprint": "Package_DIP.pretty/DIP-40_W15.24mm.kicad_mod",
+   "sha256": "56fb239cc3f47dd58a0eac0bd4aeae847d6aac80463bd6713647a9e06bc34a04",
+   "glb_sha256": "d156d281ef4112fea472d4bb9d2a9daf019608335fa0b9ce2a56828ec86c9df7"
+  },
+  "DIP-4_W7.62mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DIP.3dshapes/DIP-4_W7.62mm.step",
+   "footprint": "Package_DIP.pretty/DIP-4_W7.62mm.kicad_mod",
+   "sha256": "39490b2c17b5f36ae3fdd5fdd2952f6879a060ff6cbc6d0241e3d6262fd0f215",
+   "glb_sha256": "a8def418af443b16f40c1283988127d342588ce861057e7eeb67c1fd54e3ca99"
+  },
+  "DIP-6_W7.62mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DIP.3dshapes/DIP-6_W7.62mm.step",
+   "footprint": "Package_DIP.pretty/DIP-6_W7.62mm.kicad_mod",
+   "sha256": "a4460ddeadf04a1914d6bacbeb5b59d684aa99d513b0a3b223dbfdd0c77830c1",
+   "glb_sha256": "ca932fc341c6631f432ca7989f0fda0673b2e613d4781d81610b78d90581b4c9"
+  },
+  "DIP-8_W7.62mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DIP.3dshapes/DIP-8_W7.62mm.step",
+   "footprint": "Package_DIP.pretty/DIP-8_W7.62mm.kicad_mod",
+   "sha256": "4a377a56a8d9e9c0b86c095ef9ecc1869ac19e7f5069a3247b294250bf4f235d",
+   "glb_sha256": "1154af805afd0a2ab86024e6cc61ed5aa9ef6dc3b169b6b828e9cf8529c78b17"
+  },
+  "D_0603_1608Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_0603_1608Metric.step",
+   "footprint": "Diode_SMD.pretty/D_0603_1608Metric.kicad_mod",
+   "sha256": "b6c3db4577543309a6fc7af7bc65e6ca9d773b00c75ad23026795f850c77df21",
+   "glb_sha256": "5b5c69ffc9e8318a2da2d99ecd2958cd610a522ddbed8f31dd4b31000a221add"
+  },
+  "D_0805_2012Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_0805_2012Metric.step",
+   "footprint": "Diode_SMD.pretty/D_0805_2012Metric.kicad_mod",
+   "sha256": "e57b6b5f65824bd2b4c07e54f0995ec59a10a6d4fbe0d79160a416d2943bec3f",
+   "glb_sha256": "a0a20d875eb29946b08e9462309435823ec068e728302c0aef019b2ecec8703d"
+  },
+  "D_1206_3216Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_1206_3216Metric.step",
+   "footprint": "Diode_SMD.pretty/D_1206_3216Metric.kicad_mod",
+   "sha256": "3228ff4cbfd85428ba824c177ed04ce2e3a0a0e80330f425d64b88e29356168e",
+   "glb_sha256": "de40cf1c0bb91a9782422ee2a476a998424b0b0f3a10b8fdb6661c5742d49a52"
+  },
+  "D_DO-201AD_P15.24mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_THT.3dshapes/D_DO-201AD_P15.24mm_Horizontal.step",
+   "footprint": "Diode_THT.pretty/D_DO-201AD_P15.24mm_Horizontal.kicad_mod",
+   "sha256": "74dfc3e30557da83985dc913a3e74e2db498d62d061b20b48cba0cdf7b37301b",
+   "glb_sha256": "3a9981d9d50dbc6e73d67767d72882373fe596502621fa8435cfec0df017bb84"
+  },
+  "D_DO-35_SOD27_P10.16mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_THT.3dshapes/D_DO-35_SOD27_P10.16mm_Horizontal.step",
+   "footprint": "Diode_THT.pretty/D_DO-35_SOD27_P10.16mm_Horizontal.kicad_mod",
+   "sha256": "947a3ca7b329d83acedea65f61ff014d4b9207b8091ec17c4cfc4a9fb2f64524",
+   "glb_sha256": "fbf87967d21e1bb8d80c9828599de1db881a79800ad12209dfea9f2fed7198c7"
+  },
+  "D_DO-35_SOD27_P7.62mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_THT.3dshapes/D_DO-35_SOD27_P7.62mm_Horizontal.step",
+   "footprint": "Diode_THT.pretty/D_DO-35_SOD27_P7.62mm_Horizontal.kicad_mod",
+   "sha256": "9704292191fcb13b3dfc88c1e572df18313ac20023bb230486c878d8dddfdb54",
+   "glb_sha256": "6e906ef32817876c5347187cca352f364e2eab2b0c95c2f11aa131a7f2874468"
+  },
+  "D_DO-41_SOD81_P10.16mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_THT.3dshapes/D_DO-41_SOD81_P10.16mm_Horizontal.step",
+   "footprint": "Diode_THT.pretty/D_DO-41_SOD81_P10.16mm_Horizontal.kicad_mod",
+   "sha256": "c3e23d4b276811b74eecb329bd4480209ad3dbc8cf6e6e3f2a5b542c5ca343c1",
+   "glb_sha256": "b583eef5d854233ce19f3550e4fb5f1bf66c1df697ac9ae2f3e6641ef9874d69"
+  },
+  "D_DO-41_SOD81_P12.70mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_THT.3dshapes/D_DO-41_SOD81_P12.70mm_Horizontal.step",
+   "footprint": "Diode_THT.pretty/D_DO-41_SOD81_P12.70mm_Horizontal.kicad_mod",
+   "sha256": "ada1be8764f44b45d2c3369b15ddc537d7da6e9f6f1510452de0566fea092764",
+   "glb_sha256": "57c74ae40f593b25da81f3fb85754996a6fa579e7a3f15d4476cd8b84037cba9"
+  },
+  "D_DO-41_SOD81_P7.62mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_THT.3dshapes/D_DO-41_SOD81_P7.62mm_Horizontal.step",
+   "footprint": "Diode_THT.pretty/D_DO-41_SOD81_P7.62mm_Horizontal.kicad_mod",
+   "sha256": "54224b96794da2d3e883d00d93ec842070564fd9a2f30450e94bce120fa67b3d",
+   "glb_sha256": "db34ecaa5e207945f3791f59b75b3e99cbc011a69bf774e971c64c13c43879c4"
+  },
+  "D_MELF": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_MELF.step",
+   "footprint": "Diode_SMD.pretty/D_MELF.kicad_mod",
+   "sha256": "3b1fa81e2e3ea0ef2e0ddbeb3f62b354a14174610250e6069a5076959a63f835",
+   "glb_sha256": "cda501f47166fece29ffa95600c783bbda9381ee146c2cafae46207844b910e6"
+  },
+  "D_MiniMELF": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_MiniMELF.step",
+   "footprint": "Diode_SMD.pretty/D_MiniMELF.kicad_mod",
+   "sha256": "bab3a3356a14efb0438caca9adf53472dea34425715606e933f092f87f73f650",
+   "glb_sha256": "2f98f47acaee5795700b037ffd00054896023a109176985dadaaff97096fd46f"
+  },
+  "D_PowerDI-123": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_PowerDI-123.step",
+   "footprint": "Diode_SMD.pretty/D_PowerDI-123.kicad_mod",
+   "sha256": "410f089a7313f1a95a73673ec50c20dcb9a78ee899671318e4a5d75c7059c7bd",
+   "glb_sha256": "43b5ce54d1bae093b148c6fd98f045fc764fb5f3e49977f09ba83b2901bee7e1"
+  },
+  "D_SMA": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_SMA.step",
+   "footprint": "Diode_SMD.pretty/D_SMA.kicad_mod",
+   "sha256": "1cfddd4e3b1bf22b8fc6ee3258c2aade882ed7b85b528e23b9db42437775a1db",
+   "glb_sha256": "45c2abf670be7dfa73a62bd9c9fa469b8b126492b8b1397159fad951ceaca630"
+  },
+  "D_SMB": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_SMB.step",
+   "footprint": "Diode_SMD.pretty/D_SMB.kicad_mod",
+   "sha256": "029466277d91e9f5492556be93e46611049e07115c7913880c547afa96058ed4",
+   "glb_sha256": "133c5bdc7879927bdd6b61a2abd7dff2c8bafa2f430c61d6c5b0527adb3d535b"
+  },
+  "D_SMC": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_SMC.step",
+   "footprint": "Diode_SMD.pretty/D_SMC.kicad_mod",
+   "sha256": "30dab4c2e22239b7e3694a4d45304e04255c6b70a79d28e9c34c6072ba647991",
+   "glb_sha256": "13eaf6b9f913395f4029aec46bcbc129fc7f7a32af7a3b95a87dd135b9237da8"
+  },
+  "D_SMF": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_SMF.step",
+   "footprint": "Diode_SMD.pretty/D_SMF.kicad_mod",
+   "sha256": "975744dfb68222ac12c4526a1d1a96cde7f8c71c46bcd23a886ac44532259021",
+   "glb_sha256": "9894172127b1740e794b3c8a650e54625805cd08f8d254027d435f5f55f9e063"
+  },
+  "D_SOD-123": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_SOD-123.step",
+   "footprint": "Diode_SMD.pretty/D_SOD-123.kicad_mod",
+   "sha256": "b3dc4065573abc72e3d5b4cca0e908f72a24205a41b6284b1f75ccacbe99adf8",
+   "glb_sha256": "a81b863d71f6eb8beb64e61a5c5778868ee840a945f24e1c836052ec8dbce0fe"
+  },
+  "D_SOD-123F": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_SOD-123F.step",
+   "footprint": "Diode_SMD.pretty/D_SOD-123F.kicad_mod",
+   "sha256": "132323445e3d1f9231e81c083cd88a33cd204dd8b96063bb2ed1f3ab4470c7e7",
+   "glb_sha256": "261be1228d8ab6f7c23c49b6e505a31fb445234d2c65e74151145a6fec988b45"
+  },
+  "D_SOD-128": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_SOD-128.step",
+   "footprint": "Diode_SMD.pretty/D_SOD-128.kicad_mod",
+   "sha256": "c98f6c45e31c085ad7293f96c19813d749b20d47245b9c5c01f816003df24d8c",
+   "glb_sha256": "35d6f1c2d294decab66d02271c6cfc0b4a32e8e6631d004f78a75a7d3ed10491"
+  },
+  "D_SOD-323": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_SOD-323.step",
+   "footprint": "Diode_SMD.pretty/D_SOD-323.kicad_mod",
+   "sha256": "cd8619b2119cd95683a2c5e660ab4f2d4db674f696cd6f9e9756f221171a214d",
+   "glb_sha256": "603226036246468df7178e76b7cc49366bb4c7a500b937243792770566ff9873"
+  },
+  "D_SOD-323F": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_SOD-323F.step",
+   "footprint": "Diode_SMD.pretty/D_SOD-323F.kicad_mod",
+   "sha256": "be5930ed2efe5eca953bd400465c68e8d6fe18bbed65f5a40cb96114f48e8ca0",
+   "glb_sha256": "e868b20e72701800f5085bb33ad3946c202723eb0c0ba38c5f3fb64a3829a994"
+  },
+  "D_SOD-523": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_SOD-523.step",
+   "footprint": "Diode_SMD.pretty/D_SOD-523.kicad_mod",
+   "sha256": "b525222377930c32abea58606bffba3aaf171cc66ac292b82d28a82d646d995d",
+   "glb_sha256": "37b27f52e80f642fb3087058d9d8648f5f492caa34044672a982c8823cfa54cf"
+  },
+  "D_SOD-882": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_SOD-882.step",
+   "footprint": "Diode_SMD.pretty/D_SOD-882.kicad_mod",
+   "sha256": "b109a9e50feebcf8bae5a230cf805dc06e2eb2b9d976f1922b195c16710c5415",
+   "glb_sha256": "806420f9d5b44ed035414f346acd5560d49f22dcac87ade1686e16617f236d7c"
+  },
+  "D_SOD-923": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Diode_SMD.3dshapes/D_SOD-923.step",
+   "footprint": "Diode_SMD.pretty/D_SOD-923.kicad_mod",
+   "sha256": "2ab2eb57942276dc90db0148894bc98e40b6ed97c8a35c3c24e1f40fc146235f",
+   "glb_sha256": "8cd4c004bc5dcfa345124b8c1d6f42da16a7e621a8bc90f4eb70cc9edcc2c3fb"
+  },
+  "ESP-12E": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Module.3dshapes/ESP-12E.step",
+   "footprint": "RF_Module.pretty/ESP-12E.kicad_mod",
+   "sha256": "984f7bce88206d1f9efd21f272d5cc12f0cb9556f6b2b29385b0d2f2f2011079",
+   "glb_sha256": "6b1ffe66241e853684751f2423e0fafdf81243ad4e12af03ffbfab745089c905"
+  },
+  "ESP32-C3-WROOM-02": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Module.3dshapes/ESP32-C3-WROOM-02.step",
+   "footprint": "RF_Module.pretty/ESP32-C3-WROOM-02.kicad_mod",
+   "sha256": "f7afb37f9a5bed39f55fd50f01ffd9083799beba37178ee192e8049ae992974c",
+   "glb_sha256": "54a8e8ad7a021e94da2b4f7a7d412508df490f147af7fe770e9ed554a684d2b5"
+  },
+  "ESP32-C3-WROOM-02U": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Module.3dshapes/ESP32-C3-WROOM-02U.step",
+   "footprint": "RF_Module.pretty/ESP32-C3-WROOM-02U.kicad_mod",
+   "sha256": "15c0785e98be8288554a0c2f4fca13be12b0eb1fc0882f214230b6b00039f52e",
+   "glb_sha256": "ee55c9b689b05152c42df161f20c21f955f06df1302cf4652cf1bb158d57fe82"
+  },
+  "ESP32-S3-WROOM-1": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Module.3dshapes/ESP32-S3-WROOM-1.step",
+   "footprint": "RF_Module.pretty/ESP32-S3-WROOM-1.kicad_mod",
+   "sha256": "3e35bb7ba7d030d88855fcf968398c8670934c7dca08b4e30b2c578bc1e13954",
+   "glb_sha256": "cf9632494d6065484541c5983dbe16e42884d98f8911a6bc81ca97cc09049539"
+  },
+  "ESP32-S3-WROOM-2": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Module.3dshapes/ESP32-S3-WROOM-2.step",
+   "footprint": "RF_Module.pretty/ESP32-S3-WROOM-2.kicad_mod",
+   "sha256": "e88ac2637f3517b79b2070ac6850dd3aad42cadd602673d7477251347a850605",
+   "glb_sha256": "6ca9dba96625e640f4931159be952d5f3f96a430a8d0d3e51dd187edd93f433d"
+  },
+  "ESP32-WROOM-32": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Module.3dshapes/ESP32-WROOM-32.step",
+   "footprint": "RF_Module.pretty/ESP32-WROOM-32.kicad_mod",
+   "sha256": "35a8a3ad9783ddd103ce8d2cb5caf20511a8f729e009f18dd6e7ca447c66a739",
+   "glb_sha256": "a2a698b4cf0adaf0d91a9e6806a714a4c491f52b38c8d8ef99f4c2e5ef783469"
+  },
+  "ESP32-WROOM-32E": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Module.3dshapes/ESP32-WROOM-32E.step",
+   "footprint": "RF_Module.pretty/ESP32-WROOM-32E.kicad_mod",
+   "sha256": "57f41a512434023f19bef010df050e42a80a478b62cf87b8b96868b490791bee",
+   "glb_sha256": "fb38a70c74cc513a9be405bec8ee617c7f46527abe3f7706957888bae664c0f9"
+  },
+  "ESP32-WROOM-32U": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Module.3dshapes/ESP32-WROOM-32U.step",
+   "footprint": "RF_Module.pretty/ESP32-WROOM-32U.kicad_mod",
+   "sha256": "b8538fb3d98edf87f70861610e1ae38f15507d34965bf7d9bfaa6a804d2aa1f3",
+   "glb_sha256": "e3a0499e3d17799fd69b7d4db7960273dd6546a8e6c767dc57d4ab581edcca9c"
+  },
+  "Fuse_0402_1005Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Fuse.3dshapes/Fuse_0402_1005Metric.step",
+   "footprint": "Fuse.pretty/Fuse_0402_1005Metric.kicad_mod",
+   "sha256": "c18cb5f8977e59e7f62917f145c9ee7efeeaf96ed4a69b0ffb965911153f2608",
+   "glb_sha256": "3fc53d59139e1a67d72080907e6ef93c520f0251057f6ae600e642ad38420595"
+  },
+  "Fuse_0603_1608Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Fuse.3dshapes/Fuse_0603_1608Metric.step",
+   "footprint": "Fuse.pretty/Fuse_0603_1608Metric.kicad_mod",
+   "sha256": "2178c56deff687266eecad5e197b7ab2d230afae45def1320cff0ea839f46b49",
+   "glb_sha256": "0f286dca260bc94b20fec26fc1c6ce5c7b6624b6d40396e7ffee9f90642ca05c"
+  },
+  "Fuse_0805_2012Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Fuse.3dshapes/Fuse_0805_2012Metric.step",
+   "footprint": "Fuse.pretty/Fuse_0805_2012Metric.kicad_mod",
+   "sha256": "bd29ccc62530d3bcfbbe078f12aac2a99ac75d01c043a2723a4bd36540aac146",
+   "glb_sha256": "3708cdb18943754e27d4ef329d62c7f170d4378a9457d63e594f385158b54d59"
+  },
+  "Fuse_1206_3216Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Fuse.3dshapes/Fuse_1206_3216Metric.step",
+   "footprint": "Fuse.pretty/Fuse_1206_3216Metric.kicad_mod",
+   "sha256": "5e6dcbe286696143d35a8ea37d91eef4b54ff3d1bd7c2c2b4dedda83d3f8e203",
+   "glb_sha256": "70057ea61802233324a62b326478cb0abd5adc9c67c058115f9bec75b72bdd11"
+  },
+  "Fuse_1210_3225Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Fuse.3dshapes/Fuse_1210_3225Metric.step",
+   "footprint": "Fuse.pretty/Fuse_1210_3225Metric.kicad_mod",
+   "sha256": "a2f37cb6e4b6f7a8f2d2ebbbf7feddc654cfba27f38f8a8a35d303017fabf2ba",
+   "glb_sha256": "23ff9c0d9486f0ee7f6f9d379c9b6ae4c144f820b5c3a500a70eebb12f77df3e"
+  },
+  "HTSSOP-16-1EP_4.4x5mm_P0.65mm_EP3.4x5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/HTSSOP-16-1EP_4.4x5mm_P0.65mm_EP3.4x5mm.step",
+   "footprint": "Package_SO.pretty/HTSSOP-16-1EP_4.4x5mm_P0.65mm_EP3.4x5mm.kicad_mod",
+   "sha256": "162c198aebee57d60d962a52091321dc07d3f4e6e991d64310c77e10a802cf8f",
+   "glb_sha256": "fab1b409fb4444597da3457d83189a4a70d2a4cb369183bc63261afedbaef3e8"
+  },
+  "HTSSOP-20-1EP_4.4x6.5mm_P0.65mm_EP3.4x6.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/HTSSOP-20-1EP_4.4x6.5mm_P0.65mm_EP3.4x6.5mm.step",
+   "footprint": "Package_SO.pretty/HTSSOP-20-1EP_4.4x6.5mm_P0.65mm_EP3.4x6.5mm.kicad_mod",
+   "sha256": "fa00bb36905740c1f79dc3a9305094118bcb85b4f26bcc1a923ae18bca943e06",
+   "glb_sha256": "48b89d3f0d1858325ce7e7aedfcd30e317d3d63e2b861bf669d9116426b68c37"
+  },
+  "IDC-Header_2x03_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_IDC.3dshapes/IDC-Header_2x03_P2.54mm_Vertical.step",
+   "footprint": "Connector_IDC.pretty/IDC-Header_2x03_P2.54mm_Vertical.kicad_mod",
+   "sha256": "6ea2efe2cbc695ad4f2351ed387619e1dc56364f4ff8c1b9556455ce5129ac12",
+   "glb_sha256": "52c96507b8222931a0600690a382153596716b3e446cd403ea61569c6b36bcc9"
+  },
+  "IDC-Header_2x05_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_IDC.3dshapes/IDC-Header_2x05_P2.54mm_Vertical.step",
+   "footprint": "Connector_IDC.pretty/IDC-Header_2x05_P2.54mm_Vertical.kicad_mod",
+   "sha256": "4ac293d6a2a02e11fb656cd94214ca3eee4fdb4219ec44112b35866a7c7bb127",
+   "glb_sha256": "af6d1f33209fe8e30501eabca8465e8ec9b2b05a88e4a7a5ab673d264e58fa9d"
+  },
+  "IDC-Header_2x08_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_IDC.3dshapes/IDC-Header_2x08_P2.54mm_Vertical.step",
+   "footprint": "Connector_IDC.pretty/IDC-Header_2x08_P2.54mm_Vertical.kicad_mod",
+   "sha256": "b5cb8ba55564999d7db361023fe8e370448ccb21865df04947edc053d5dded9e",
+   "glb_sha256": "598ce8079431d6bb556b0e4f0c914ad1151d2a6b614613d9687ab4ebe7b64bf2"
+  },
+  "IDC-Header_2x10_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_IDC.3dshapes/IDC-Header_2x10_P2.54mm_Vertical.step",
+   "footprint": "Connector_IDC.pretty/IDC-Header_2x10_P2.54mm_Vertical.kicad_mod",
+   "sha256": "ead9baddec8fef02cf617004b035cfd0f46d83b0f9023696f0c7bff39c2c6b55",
+   "glb_sha256": "e766e723d256995663ee8f6070f18e2852bae796ded387f4230bacc4ac8d4654"
+  },
+  "JST_GH_SM02B-GHS-TB_1x02-1MP_P1.25mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_GH_SM02B-GHS-TB_1x02-1MP_P1.25mm_Horizontal.step",
+   "footprint": "Connector_JST.pretty/JST_GH_SM02B-GHS-TB_1x02-1MP_P1.25mm_Horizontal.kicad_mod",
+   "sha256": "5a6b7dc9f24b3e12dafe0a70189e9b9102689f2fb2b2866ad35fa8605756ca8a",
+   "glb_sha256": "cd35f8d2c9c35908a0d8c6f67f04f15ac8b721166fa8891698bd87b17a73823a"
+  },
+  "JST_GH_SM04B-GHS-TB_1x04-1MP_P1.25mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_GH_SM04B-GHS-TB_1x04-1MP_P1.25mm_Horizontal.step",
+   "footprint": "Connector_JST.pretty/JST_GH_SM04B-GHS-TB_1x04-1MP_P1.25mm_Horizontal.kicad_mod",
+   "sha256": "aacba39c0ebf407941d81e202e5fc85121532adadfd38f26725330dea8815ac7",
+   "glb_sha256": "dea8d426b880420214b6def18cecf61e31950bad4831fe762c21a2c6a58dfca5"
+  },
+  "JST_GH_SM06B-GHS-TB_1x06-1MP_P1.25mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_GH_SM06B-GHS-TB_1x06-1MP_P1.25mm_Horizontal.step",
+   "footprint": "Connector_JST.pretty/JST_GH_SM06B-GHS-TB_1x06-1MP_P1.25mm_Horizontal.kicad_mod",
+   "sha256": "34ab88598f0e201dadfc72ee0492aa279ab0d4931a92da70a2536d69804cb5d3",
+   "glb_sha256": "058269367f4293bb5e5c5cddff579de4340f79e3939ff7bb5a28ef9e217ba199"
+  },
+  "JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical.step",
+   "footprint": "Connector_JST.pretty/JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical.kicad_mod",
+   "sha256": "cab512a9b16c7568ed6e0047c17de04c4dd11893cdee71cb33fb51768543f927",
+   "glb_sha256": "5f6ef6504ae6608b83ea525dc7edd606400a57f9f0892e59158472fb7042fa49"
+  },
+  "JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical.step",
+   "footprint": "Connector_JST.pretty/JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical.kicad_mod",
+   "sha256": "00cbe1522070150893f96728ffaa78070972f025d63c45f899e18b3060a41f2d",
+   "glb_sha256": "8a52912f9f042fd9286e295978e533badf24d73035de266908527df169a8f16c"
+  },
+  "JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical.step",
+   "footprint": "Connector_JST.pretty/JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical.kicad_mod",
+   "sha256": "0703774983dd0bf32b5175315a63ebb9c9439b35cb491768770aaa13ded27934",
+   "glb_sha256": "9d8fe55adad279d107c590b32afffb2778f61d44ea90f215ed15b028b78792b7"
+  },
+  "JST_PH_B5B-PH-K_1x05_P2.00mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_PH_B5B-PH-K_1x05_P2.00mm_Vertical.step",
+   "footprint": "Connector_JST.pretty/JST_PH_B5B-PH-K_1x05_P2.00mm_Vertical.kicad_mod",
+   "sha256": "24345d6c358cf3289b1aa2ce6df88d05df811a003aca35a75b154259bf6d4fa4",
+   "glb_sha256": "70b659efa138294e8b022b09d136f40d47a6975fc3a8de313900947901d47abe"
+  },
+  "JST_PH_B6B-PH-K_1x06_P2.00mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_PH_B6B-PH-K_1x06_P2.00mm_Vertical.step",
+   "footprint": "Connector_JST.pretty/JST_PH_B6B-PH-K_1x06_P2.00mm_Vertical.kicad_mod",
+   "sha256": "1d0765e02a2616f5c9b1964a97e519497f61884750f69aea3834ce71ed68380b",
+   "glb_sha256": "6610b0859722e4d30d58b2fb56c43982983b5022bf1907abe4a22a4f1a7372f2"
+  },
+  "JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal.step",
+   "footprint": "Connector_JST.pretty/JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal.kicad_mod",
+   "sha256": "5343f72b9fe095ba999c44c2d42c2045032162dd11066bd4d36865caf3d1fba2",
+   "glb_sha256": "a61a6ce2b5c04d6229d46486a184116ac3c52339dcb0bbd523b90b1c12c3d4e4"
+  },
+  "JST_PH_S3B-PH-K_1x03_P2.00mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_PH_S3B-PH-K_1x03_P2.00mm_Horizontal.step",
+   "footprint": "Connector_JST.pretty/JST_PH_S3B-PH-K_1x03_P2.00mm_Horizontal.kicad_mod",
+   "sha256": "7e9becae7d5b98a52563a1a638b94fd3c90d7e56e71caedeb779862e91147739",
+   "glb_sha256": "28f99bdde4f45ca05a25f5769d4d7cf2c97c7081b86f90509607845eb1f07d07"
+  },
+  "JST_PH_S4B-PH-K_1x04_P2.00mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_PH_S4B-PH-K_1x04_P2.00mm_Horizontal.step",
+   "footprint": "Connector_JST.pretty/JST_PH_S4B-PH-K_1x04_P2.00mm_Horizontal.kicad_mod",
+   "sha256": "163dc4473da14f2b543f0cbef4d8c81e1f9cb5ad8a7670d0f30a6faf5841528e",
+   "glb_sha256": "3246f690e63bff0541d04801cb6ef3c8ef4a65baaae490b10f7b2cb58c936c77"
+  },
+  "JST_SH_BM04B-SRSS-TB_1x04-1MP_P1.00mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_SH_BM04B-SRSS-TB_1x04-1MP_P1.00mm_Vertical.step",
+   "footprint": "Connector_JST.pretty/JST_SH_BM04B-SRSS-TB_1x04-1MP_P1.00mm_Vertical.kicad_mod",
+   "sha256": "8980de73cbad53eb5e794fa02d776853bd9e12958c401f80c4b4c723ec196b98",
+   "glb_sha256": "c341bae067a8ccb004ebba337997eb8d896b69a2b0cb36dff8668069cedd4f88"
+  },
+  "JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal.step",
+   "footprint": "Connector_JST.pretty/JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal.kicad_mod",
+   "sha256": "c7580ba6320b5978fc3e659ad51a0c3ae8aba7e2d06dfd92fed391446fa3c525",
+   "glb_sha256": "46e25ac5b48eac0ff458b7c6326cc4f810a1c124cc38361acd048b9096157bac"
+  },
+  "JST_SH_SM03B-SRSS-TB_1x03-1MP_P1.00mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_SH_SM03B-SRSS-TB_1x03-1MP_P1.00mm_Horizontal.step",
+   "footprint": "Connector_JST.pretty/JST_SH_SM03B-SRSS-TB_1x03-1MP_P1.00mm_Horizontal.kicad_mod",
+   "sha256": "2d236e5b20c8cc3dd36f10f0ea2096fe09667d6a6a22ecd1d9b6c3fe2392ca93",
+   "glb_sha256": "bb09002781e18c1523700f27f9bcc7c8c2b4620bfb3adb18764b850860c9bc29"
+  },
+  "JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal.step",
+   "footprint": "Connector_JST.pretty/JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal.kicad_mod",
+   "sha256": "4b0f89a75d3758add0041ca9e5ded3a780c23ef4e3e99bcc398b41177dff5d0f",
+   "glb_sha256": "40d4d0088041a9ecb53f9fd4ec7729e0abe9531f2dfca30775d1d7de9b302932"
+  },
+  "JST_SH_SM05B-SRSS-TB_1x05-1MP_P1.00mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_SH_SM05B-SRSS-TB_1x05-1MP_P1.00mm_Horizontal.step",
+   "footprint": "Connector_JST.pretty/JST_SH_SM05B-SRSS-TB_1x05-1MP_P1.00mm_Horizontal.kicad_mod",
+   "sha256": "4c29844e2d9b11ef1675df49f2721391945ba3764a3b04c72c2f20a5215c0e0c",
+   "glb_sha256": "04f74cff69990b9c4d9b2399e8d47d0dd47f372f75e782ed07e3ffd6b582193e"
+  },
+  "JST_SH_SM06B-SRSS-TB_1x06-1MP_P1.00mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_SH_SM06B-SRSS-TB_1x06-1MP_P1.00mm_Horizontal.step",
+   "footprint": "Connector_JST.pretty/JST_SH_SM06B-SRSS-TB_1x06-1MP_P1.00mm_Horizontal.kicad_mod",
+   "sha256": "470db6ec39ba9d16e8d1dde845be2fd86ecf9e8280643d8e226b3ef821c9716e",
+   "glb_sha256": "82b0f3541354a63c0af3ac32e09a59f538016dac969f1fdbaa20a0f8d02acad9"
+  },
+  "JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical.step",
+   "footprint": "Connector_JST.pretty/JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical.kicad_mod",
+   "sha256": "7287616fdad677e9b54cf5494f17efc4b3fb77be002659d73e215772393f20c6",
+   "glb_sha256": "66f719530b01a0d8d9b08ff4b56ef66a593230f4e3569abb99694d69b4633465"
+  },
+  "JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical.step",
+   "footprint": "Connector_JST.pretty/JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical.kicad_mod",
+   "sha256": "8800a66e739fc222ec36495d2d05fd0f79ba9423c3587c7169630591d024f36f",
+   "glb_sha256": "3da08311b976b6f729fd1f42de2b7f21f51b36bfc57406a80eb83dc6f221f068"
+  },
+  "JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical.step",
+   "footprint": "Connector_JST.pretty/JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical.kicad_mod",
+   "sha256": "7eb17ded8ec4a3216753a234254e22a2d8e07826f0816045bfb803a19cac75ea",
+   "glb_sha256": "34dc299ff420617ba67bcd0fc1e4247c83092872541fcf9b759b010b8b389a4d"
+  },
+  "JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical.step",
+   "footprint": "Connector_JST.pretty/JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical.kicad_mod",
+   "sha256": "8af7ded5ecaefc019081b2092b15a5a7a5b727e110fed3328bc806903f5d1a63",
+   "glb_sha256": "58c3d121a885c432db4b52bce3e0dd55b6f2cda799034c7864aa150a6ae83d93"
+  },
+  "JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_JST.3dshapes/JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical.step",
+   "footprint": "Connector_JST.pretty/JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical.kicad_mod",
+   "sha256": "5a74ac21b099c174928a7afd6783a9e1d26e23a1f2418d4cb4856ad6430e9c2a",
+   "glb_sha256": "35b5dbdf541480967dfdaf4c4df165def4e0486d01c2b6983fef09609d15ab42"
+  },
+  "Jack_3.5mm_CUI_SJ1-3523N_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_Audio.3dshapes/Jack_3.5mm_CUI_SJ1-3523N_Horizontal.step",
+   "footprint": "Connector_Audio.pretty/Jack_3.5mm_CUI_SJ1-3523N_Horizontal.kicad_mod",
+   "sha256": "f9cea25624791cf43ebfdad331f426b4a31e0c96e3ee23bca2b255576ea421db",
+   "glb_sha256": "54294076c60a1e8a9f066e11a2e3207309d8801ffededf889ba746a566159012"
+  },
+  "Johanson_2450AT18x100": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Antenna.3dshapes/Johanson_2450AT18x100.step",
+   "footprint": "RF_Antenna.pretty/Johanson_2450AT18x100.kicad_mod",
+   "sha256": "7d3afc869543ea1b697aee6824adc8f8b73ba56896d97c82088a686380379d63",
+   "glb_sha256": "408d0573fe9b5837e49e4a8c67aecfc639f6142c56df3565af13c431fed16106"
+  },
+  "Johanson_2450AT43F0100": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/RF_Antenna.3dshapes/Johanson_2450AT43F0100.step",
+   "footprint": "RF_Antenna.pretty/Johanson_2450AT43F0100.kicad_mod",
+   "sha256": "03529e112a2a13805afd61f45d81de8dd3c473bde8f5487d54d57a544e60a0bd",
+   "glb_sha256": "2db5884880521f6d433256bd10fbb1f2c7043b2a0d9508ed8bd411dcbb0e1867"
+  },
+  "LED_0402_1005Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/LED_SMD.3dshapes/LED_0402_1005Metric.step",
+   "footprint": "LED_SMD.pretty/LED_0402_1005Metric.kicad_mod",
+   "sha256": "401a17c0a337a26edbde24f58dabfc1560d6cb1bfb8c8fc5c31b8692e321eb12",
+   "glb_sha256": "906f21e41a6d938f7138be27c33b318709625e700f47090adcc5d9c05027371e"
+  },
+  "LED_0603_1608Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/LED_SMD.3dshapes/LED_0603_1608Metric.step",
+   "footprint": "LED_SMD.pretty/LED_0603_1608Metric.kicad_mod",
+   "sha256": "98343205ec260ec165026ba2d44329a23096779ac36c553ea84aa7b370242e6d",
+   "glb_sha256": "b1b908953965a9598d8ae9d3b6bb0b4fcc9a4b418cdee4d37557427106ce557f"
+  },
+  "LED_0805_2012Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/LED_SMD.3dshapes/LED_0805_2012Metric.step",
+   "footprint": "LED_SMD.pretty/LED_0805_2012Metric.kicad_mod",
+   "sha256": "0aa8b791804f5d72a2fc7d1bf231dd9959207d83df8ad801176fbc459f575b98",
+   "glb_sha256": "bd79708106ea1159750ddd770c2b17fd39fd8c98440f1f317e7003bdfff31694"
+  },
+  "LED_1206_3216Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/LED_SMD.3dshapes/LED_1206_3216Metric.step",
+   "footprint": "LED_SMD.pretty/LED_1206_3216Metric.kicad_mod",
+   "sha256": "9de47a5de5d40bcdc5dcc40d5b9d41fc41af90bbd37d25c17d211285e1c63a6e",
+   "glb_sha256": "4ac11a49070da3df0b423c4221e34467e52872c48b57f04f5a8904a9b7f91688"
+  },
+  "LED_D3.0mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/LED_THT.3dshapes/LED_D3.0mm.step",
+   "footprint": "LED_THT.pretty/LED_D3.0mm.kicad_mod",
+   "sha256": "e83c2186ad887c36d869f44e28c7b80646ea10cb388697b4380f5a2777268371",
+   "glb_sha256": "bb2b19429e8cbb2275dd3949441431df32bf25684d391488bc26cfd8815caf0a"
+  },
+  "LED_D5.0mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/LED_THT.3dshapes/LED_D5.0mm.step",
+   "footprint": "LED_THT.pretty/LED_D5.0mm.kicad_mod",
+   "sha256": "7cc5086e6ee1fb4853d1fb74675a61a436c8811204094823b31f04ce788e5d40",
+   "glb_sha256": "2cc47f94ff13ec0107f0089907ce76e111b0a37b46d10fddafcc0d8862c45d77"
+  },
+  "LED_D5.0mm-4_RGB": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/LED_THT.3dshapes/LED_D5.0mm-4_RGB.step",
+   "footprint": "LED_THT.pretty/LED_D5.0mm-4_RGB.kicad_mod",
+   "sha256": "5ab2bf36ecd6b2421a74a20ceb29571213ea84290a1d71859a2aa806499d30c2",
+   "glb_sha256": "f6fd7a451cf3cd6d0105bb877de0fc2b1d494609fd4399600a135f697c681d44"
+  },
+  "LED_RGB_5050-6": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/LED_SMD.3dshapes/LED_RGB_5050-6.step",
+   "footprint": "LED_SMD.pretty/LED_RGB_5050-6.kicad_mod",
+   "sha256": "36ee07e14bebd759485042827c957edf50dc2af11e1a3bc0b9e4322aa9caa48b",
+   "glb_sha256": "db8fb68ca6cc8ab80a0701a55ca00546639f4a186048c705680115b01d2e4b89"
+  },
+  "LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/LED_SMD.3dshapes/LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm.step",
+   "footprint": "LED_SMD.pretty/LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm.kicad_mod",
+   "sha256": "776d3a7c117aa937b50ffc7e613bac43c09249bd4ec3a2d8145879d2e23955dd",
+   "glb_sha256": "5498c1d0fa67768c01e50e0f8f3cfb3c0b68c69130971d50cb099406abd75708"
+  },
+  "LED_WS2812B-Mini_PLCC4_3.5x3.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/LED_SMD.3dshapes/LED_WS2812B-Mini_PLCC4_3.5x3.5mm.step",
+   "footprint": "LED_SMD.pretty/LED_WS2812B-Mini_PLCC4_3.5x3.5mm.kicad_mod",
+   "sha256": "b505c9b42f73800ae91f3df52a55895ce806f028c3f33a0b99f4bdd420336f72",
+   "glb_sha256": "6a8a5be067b5c19d2a9005356ecbbc6a159f1eecd9efc26cbb68932c40392a52"
+  },
+  "LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/LED_SMD.3dshapes/LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm.step",
+   "footprint": "LED_SMD.pretty/LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm.kicad_mod",
+   "sha256": "637199c792cc5581f13c630b8ea641c3d770ebc3f87475da122d395f340d713a",
+   "glb_sha256": "4d28674571d9f7b90b8bec455b02266fafa591433395fa04070d4e2fa9f35d96"
+  },
+  "LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/LED_SMD.3dshapes/LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm.step",
+   "footprint": "LED_SMD.pretty/LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm.kicad_mod",
+   "sha256": "70508878ff86ed998733b9742541c9e4b402fff67a7df516308eb95477234a01",
+   "glb_sha256": "69dcfc3465c532404b374ed5c01f1b9bdcae8e744cd5db13d60b802cd2ed6fab"
+  },
+  "LGA-12_2x2mm_P0.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_LGA.3dshapes/LGA-12_2x2mm_P0.5mm.step",
+   "footprint": "Package_LGA.pretty/LGA-12_2x2mm_P0.5mm.kicad_mod",
+   "sha256": "5e6c16287491528f89c09590e0d5dace14debf478226f74b45504eb906119145",
+   "glb_sha256": "23531fe12c231479ca3649e178e3436c63515b759f68a8ecb883fb69df376dd0"
+  },
+  "LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_LGA.3dshapes/LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y.step",
+   "footprint": "Package_LGA.pretty/LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y.kicad_mod",
+   "sha256": "135b7bb3b2262aa62b4493c9b0e06504cf329c6e4970fa84d0f8d063763daeb5",
+   "glb_sha256": "54d28bbc99e6bf98f034c21a0ccafc739d72829a4e2fc279cfdc922cc6e54c31"
+  },
+  "LGA-16_3x3mm_P0.5mm_LayoutBorder3x5y": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_LGA.3dshapes/LGA-16_3x3mm_P0.5mm_LayoutBorder3x5y.step",
+   "footprint": "Package_LGA.pretty/LGA-16_3x3mm_P0.5mm_LayoutBorder3x5y.kicad_mod",
+   "sha256": "32ea0fdb39b966c900a2e690c3331e3a96381c7076fd4c4732355fea7c2d78e9",
+   "glb_sha256": "350603396502146b57dbb9203a6879e2b630cf923d85b4f256ff4d48e3018ee3"
+  },
+  "LQFP-100_14x14mm_P0.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_QFP.3dshapes/LQFP-100_14x14mm_P0.5mm.step",
+   "footprint": "Package_QFP.pretty/LQFP-100_14x14mm_P0.5mm.kicad_mod",
+   "sha256": "51720097260ffba41c3062f85f67623721102fa535901c47cb555a1f444feeb3",
+   "glb_sha256": "f6a65d587efd2109d8c79e9624d09655aa60cd99d622a6f0854e42a0e9564c8b"
+  },
+  "LQFP-144_20x20mm_P0.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_QFP.3dshapes/LQFP-144_20x20mm_P0.5mm.step",
+   "footprint": "Package_QFP.pretty/LQFP-144_20x20mm_P0.5mm.kicad_mod",
+   "sha256": "b4d698da8bb7697b754adb5655c932342462d9b9341cdaa081b3604dbdf7559b",
+   "glb_sha256": "585a9ef86b7f4596436d4dc372b303015c143c30ef057f2b0277ee44b5dc79be"
+  },
+  "LQFP-32_5x5mm_P0.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_QFP.3dshapes/LQFP-32_5x5mm_P0.5mm.step",
+   "footprint": "Package_QFP.pretty/LQFP-32_5x5mm_P0.5mm.kicad_mod",
+   "sha256": "9f2be83a713ff62d2355f91718245c4e93f9a75ac14a804dc68810514dd9a3a3",
+   "glb_sha256": "df58ba730d31a67d9851f97d46536c43ad6e33dfcff9d5742de9d0ebff71b7f3"
+  },
+  "LQFP-32_7x7mm_P0.8mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_QFP.3dshapes/LQFP-32_7x7mm_P0.8mm.step",
+   "footprint": "Package_QFP.pretty/LQFP-32_7x7mm_P0.8mm.kicad_mod",
+   "sha256": "be0e412f1c66fee70039b0e109e0cc7c823161dda97593718afa97569bc61ce3",
+   "glb_sha256": "2011d8eb2c439b34baabefc5ee983f381a5c753d4024cb7ed003170ac6f8e42e"
+  },
+  "LQFP-44_10x10mm_P0.8mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_QFP.3dshapes/LQFP-44_10x10mm_P0.8mm.step",
+   "footprint": "Package_QFP.pretty/LQFP-44_10x10mm_P0.8mm.kicad_mod",
+   "sha256": "81aae6270b5c742bed79a8a35e9adf7fbed97c42e341e6b25ab20c1783b93b5d",
+   "glb_sha256": "88b5df85688e2d77c69736a2141cf951971933134b889235ed8329910bc16d5a"
+  },
+  "LQFP-48_7x7mm_P0.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_QFP.3dshapes/LQFP-48_7x7mm_P0.5mm.step",
+   "footprint": "Package_QFP.pretty/LQFP-48_7x7mm_P0.5mm.kicad_mod",
+   "sha256": "9dea352d93177c2904afd7d7b68ea8855ce1ab691f69f8b3e13655600514b6bf",
+   "glb_sha256": "aa3dbcefef534728e34125d74d269be0d677e90ae1e61e2a5ed2016fe2c49b6d"
+  },
+  "LQFP-64_10x10mm_P0.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_QFP.3dshapes/LQFP-64_10x10mm_P0.5mm.step",
+   "footprint": "Package_QFP.pretty/LQFP-64_10x10mm_P0.5mm.kicad_mod",
+   "sha256": "b0c827bc5c05552175d28affe44a5bd2ab45c9c36efff6ff07a74cc449b13db4",
+   "glb_sha256": "09373bad667c872e03e9cfa85ccb49a485676edde34d4bc29caf7206eb5a01df"
+  },
+  "LQFP-80_12x12mm_P0.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_QFP.3dshapes/LQFP-80_12x12mm_P0.5mm.step",
+   "footprint": "Package_QFP.pretty/LQFP-80_12x12mm_P0.5mm.kicad_mod",
+   "sha256": "f782bdbc6327d920be33e2b9906695d7c3690117933775c3f145eac71f2013ac",
+   "glb_sha256": "4709891415a1d004757b767a23e9154af0e6f82580e9ef381a7d35e2d09e3da7"
+  },
+  "L_0402_1005Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Inductor_SMD.3dshapes/L_0402_1005Metric.step",
+   "footprint": "Inductor_SMD.pretty/L_0402_1005Metric.kicad_mod",
+   "sha256": "8bf2ae2bbd9d8b716db21d8d7fb903fac5ba2696150c3ec2e35bcea17b208ff2",
+   "glb_sha256": "c6f5cdd97f3313800b4a124d0287b814792a1c34fd1ef5422842d7b3c38bb10f"
+  },
+  "L_0603_1608Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Inductor_SMD.3dshapes/L_0603_1608Metric.step",
+   "footprint": "Inductor_SMD.pretty/L_0603_1608Metric.kicad_mod",
+   "sha256": "b0136ad7160588d2f5dac8c85da84a35646db656b5bc54bbb873b6b548eedbb3",
+   "glb_sha256": "110a6dacc5aa5bb3f6288b7e5ea259f791e7a16a10d0aba3a6914c406cf0e97e"
+  },
+  "L_0805_2012Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Inductor_SMD.3dshapes/L_0805_2012Metric.step",
+   "footprint": "Inductor_SMD.pretty/L_0805_2012Metric.kicad_mod",
+   "sha256": "751a8ae26d20698bfe8303aa2fc7ec986a8b9a7154699b94bf2a13d4ad401425",
+   "glb_sha256": "ad018364dcaafc9e43d1767538d85f01c94ecad753ba184e632bc5184710c951"
+  },
+  "L_1206_3216Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Inductor_SMD.3dshapes/L_1206_3216Metric.step",
+   "footprint": "Inductor_SMD.pretty/L_1206_3216Metric.kicad_mod",
+   "sha256": "7a76ea34101f04e5f76cf96aa1ead38be0f0b388f5d21e9dafbb3047c495e5dd",
+   "glb_sha256": "1e49abe43c54a8ff0e35e1bf18fbb364327ff70622b85b0c7071fbe88d0da291"
+  },
+  "L_1210_3225Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Inductor_SMD.3dshapes/L_1210_3225Metric.step",
+   "footprint": "Inductor_SMD.pretty/L_1210_3225Metric.kicad_mod",
+   "sha256": "f73399f912d5bdb736d1e834d65517d3bfe017b7e95bfaf2a526961758a8983e",
+   "glb_sha256": "39f87da6a0447762ac9e5c8aa9119cdaf6e41e6d50b6c221c776c03f5f87466f"
+  },
+  "L_Abracon_ASPI-0628": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Inductor_SMD.3dshapes/L_Abracon_ASPI-0628.step",
+   "footprint": "Inductor_SMD.pretty/L_Abracon_ASPI-0628.kicad_mod",
+   "sha256": "66ac638bc8fd2bf3824d37f49a6a74ff45d510133c7797039043ce6bf9ea4bf9",
+   "glb_sha256": "469389c9d3c7b8ede13e745c96af2f06cce2c7d359a5017af064250fc6e5e798"
+  },
+  "L_Bourns-SRN4018": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Inductor_SMD.3dshapes/L_Bourns-SRN4018.step",
+   "footprint": "Inductor_SMD.pretty/L_Bourns-SRN4018.kicad_mod",
+   "sha256": "664d005edd26f38ccb014f9e7f740b5434ad2b3a21b84e35a379819cf1365186",
+   "glb_sha256": "62989efbd862686c6f7d886680eb92ab25430360aa49753a63e5c2ada2e6eaa1"
+  },
+  "L_Bourns_SRN6045TA": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Inductor_SMD.3dshapes/L_Bourns_SRN6045TA.step",
+   "footprint": "Inductor_SMD.pretty/L_Bourns_SRN6045TA.kicad_mod",
+   "sha256": "5464de33dcd974504045ea4d428515d8cab35e348d943f8073efb9df666ae346",
+   "glb_sha256": "4af4d4d3914c7135239e581736ac913b9606169d513c67dbea6272e56b16eae4"
+  },
+  "L_Chilisin_BMRA00050530": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Inductor_SMD.3dshapes/L_Chilisin_BMRA00050530.step",
+   "footprint": "Inductor_SMD.pretty/L_Chilisin_BMRA00050530.kicad_mod",
+   "sha256": "58bbee4fb9d88d6ee353def3dfe3154b40e7d96de493e9d9144dd8f4efd4ea6c",
+   "glb_sha256": "3f85a209df3dcd1a116ce5eebb979a7159f0dbd6d8f94fd6d03f1a5603a61f88"
+  },
+  "L_Sunlord_MWSA0603S": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Inductor_SMD.3dshapes/L_Sunlord_MWSA0603S.step",
+   "footprint": "Inductor_SMD.pretty/L_Sunlord_MWSA0603S.kicad_mod",
+   "sha256": "49c81480dd6d64f82c14c4cad40c9febaa9cccd5f94432c417deb1f964836af6",
+   "glb_sha256": "360b3802b03f3df88c013deef60654d74b46e0be6e06b673d2a63b832a562dbe"
+  },
+  "L_Sunlord_SWPA4030S": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Inductor_SMD.3dshapes/L_Sunlord_SWPA4030S.step",
+   "footprint": "Inductor_SMD.pretty/L_Sunlord_SWPA4030S.kicad_mod",
+   "sha256": "d4b86a2358a1aa286e351c21caa2c5e17f7feb88a18fcea01e2ac122a9ea41ce",
+   "glb_sha256": "10d9d4c3d1f73b95dca4217f885276e9b7dd7fa7a558feb4d3a743c96688e682"
+  },
+  "L_TDK_SLF7045": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Inductor_SMD.3dshapes/L_TDK_SLF7045.step",
+   "footprint": "Inductor_SMD.pretty/L_TDK_SLF7045.kicad_mod",
+   "sha256": "d593fb2e59c89eb80dcf1b80077dab5258d7d07dc7624ffc66b6206f3258668f",
+   "glb_sha256": "0e8d693737a463b09bf7706a3194f986d835acdd87b936533bc25948e2fe6869"
+  },
+  "L_Vishay_IHLP-2525": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Inductor_SMD.3dshapes/L_Vishay_IHLP-2525.step",
+   "footprint": "Inductor_SMD.pretty/L_Vishay_IHLP-2525.kicad_mod",
+   "sha256": "840e264ce6dbe67b84c1cf70c4f4c8cf9101eae124543df2874af8e6c8d718d4",
+   "glb_sha256": "daf71b8ae2fe982c299705312d38fffe1bd29d5e1348341f4a71b995d9a35515"
+  },
+  "L_Vishay_IHLP-4040": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Inductor_SMD.3dshapes/L_Vishay_IHLP-4040.step",
+   "footprint": "Inductor_SMD.pretty/L_Vishay_IHLP-4040.kicad_mod",
+   "sha256": "4dd674f523c1ac5dbe0c98881513e9e099f700c32d9843a749bbca757b75a405",
+   "glb_sha256": "2f3d8fc61317642c5896aaf6315aa29ad408a8e845ec716250f10f8fab62ab4a"
+  },
+  "MSOP-10-1EP_3x3mm_P0.5mm_EP1.68x1.88mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/MSOP-10-1EP_3x3mm_P0.5mm_EP1.68x1.88mm.step",
+   "footprint": "Package_SO.pretty/MSOP-10-1EP_3x3mm_P0.5mm_EP1.68x1.88mm.kicad_mod",
+   "sha256": "18605eed706df7bb9674107abe7aa36e0ba163a09c21a2cee6c75cfa291b7937",
+   "glb_sha256": "28cfd2ccc87ada7eaa17daba0417053e675013b682987fa319ae6cc0fa0468fa"
+  },
+  "MSOP-10_3x3mm_P0.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/MSOP-10_3x3mm_P0.5mm.step",
+   "footprint": "Package_SO.pretty/MSOP-10_3x3mm_P0.5mm.kicad_mod",
+   "sha256": "b8f88eac3ce221c2ccb0b5048f9ad49c2ef4af148f8ae50c4e232e357683f547",
+   "glb_sha256": "c0425781975411b472ea166e5e32bac5c152f57edceb4c8814f181ac4f71d388"
+  },
+  "MSOP-8-1EP_3x3mm_P0.65mm_EP1.68x1.88mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/MSOP-8-1EP_3x3mm_P0.65mm_EP1.68x1.88mm.step",
+   "footprint": "Package_SO.pretty/MSOP-8-1EP_3x3mm_P0.65mm_EP1.68x1.88mm.kicad_mod",
+   "sha256": "531731bc0888d66839315fa63738483c8811f5f3440acbc52a2d99c928e44e39",
+   "glb_sha256": "95331dd2014c07ff50e0c51f33ccf1cc3b13c135aa4a13a2adda7d1ee9cebd91"
+  },
+  "MSOP-8_3x3mm_P0.65mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/MSOP-8_3x3mm_P0.65mm.step",
+   "footprint": "Package_SO.pretty/MSOP-8_3x3mm_P0.65mm.kicad_mod",
+   "sha256": "847c4c5023fe1603fbd36900a5dcc4bd3901ba473f71d42c9a469f0236eaadf3",
+   "glb_sha256": "ca9fb63c3fa1b565321413a1fb9b6e36597eddad47d7b87bb44feb889743448a"
+  },
+  "PinHeader_1x01_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x01_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x01_P2.54mm_Vertical.kicad_mod",
+   "sha256": "e8c49ca8dadec0cccdda815f693b649b4eecfea22429e8c3bce881ac3ce235b9",
+   "glb_sha256": "947b283436305a41c6c3e65d86e6186343386969cf4da73a34470a15c88ae38f"
+  },
+  "PinHeader_1x02_P2.00mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.00mm.3dshapes/PinHeader_1x02_P2.00mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.00mm.pretty/PinHeader_1x02_P2.00mm_Vertical.kicad_mod",
+   "sha256": "3b27d7fabcf90b9ef99b70d6c3f233b6f8c633479a0f25e95bf17952e52d3af2",
+   "glb_sha256": "3c3e07a3600e8261ef65a055b50abf55ac9c7d1835868dc8d58861b0b130cddf"
+  },
+  "PinHeader_1x02_P2.54mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x02_P2.54mm_Horizontal.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x02_P2.54mm_Horizontal.kicad_mod",
+   "sha256": "433bdeece09baa59c6447f154b95f20145c63547819a58e8e01460bcbfb3fb2f",
+   "glb_sha256": "ce21f117a8398b2c0216415ba3503d454681cd5615ff3a0042f6ffb81bb7bbd5"
+  },
+  "PinHeader_1x02_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x02_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x02_P2.54mm_Vertical.kicad_mod",
+   "sha256": "ea4d0799007ebdd3945072bf255d673d2fe87eb05fda85fd8d7993ad9397da41",
+   "glb_sha256": "32ae0af09e31468aff51a28a7986ec0711a0f72e843addc06cf0dcbd06fd4ddc"
+  },
+  "PinHeader_1x03_P2.00mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.00mm.3dshapes/PinHeader_1x03_P2.00mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.00mm.pretty/PinHeader_1x03_P2.00mm_Vertical.kicad_mod",
+   "sha256": "70d7f8d58771a3accfc19395c677ef22932db53ac8139ee8a530f902424e229c",
+   "glb_sha256": "f844ffda13b642eece7f2656acd49f97bf2c5e378d250d3ca296ba403ca8cf9f"
+  },
+  "PinHeader_1x03_P2.54mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x03_P2.54mm_Horizontal.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x03_P2.54mm_Horizontal.kicad_mod",
+   "sha256": "4cf49f6b5b00c513df5baa7df659126f86304d5f7423ca21f93a2081260b45b6",
+   "glb_sha256": "2cf06a44446099d7c8940f3af5ac0b27b76b192935f048f098f4afc343437f67"
+  },
+  "PinHeader_1x03_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x03_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x03_P2.54mm_Vertical.kicad_mod",
+   "sha256": "b91b4ac5acf1a0d28a676703db972d17b8f11ef26a85b58d60786a69246b921b",
+   "glb_sha256": "0911926186b57ee39c13aa507767d9ba44b7c18bac4ac09886709c8c97cb2be8"
+  },
+  "PinHeader_1x04_P1.27mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_1.27mm.3dshapes/PinHeader_1x04_P1.27mm_Vertical.step",
+   "footprint": "Connector_PinHeader_1.27mm.pretty/PinHeader_1x04_P1.27mm_Vertical.kicad_mod",
+   "sha256": "a511990aca4a89310f730013888b967ebbbd3395910261cf8105a73db31b7942",
+   "glb_sha256": "192a1bed7b0664b0a8decc7b9bf66e98e90d89db61e5cd8e453fecb110cc9668"
+  },
+  "PinHeader_1x04_P2.00mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.00mm.3dshapes/PinHeader_1x04_P2.00mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.00mm.pretty/PinHeader_1x04_P2.00mm_Vertical.kicad_mod",
+   "sha256": "5c2062efda4bb74771b6af5d6911ff182a06801f1de54fe91eb1a01f0331a1a6",
+   "glb_sha256": "c7a6ff13ec77883b6d142d2d9f0485bbb3eba8d88d61656ebdd3ddc259addd4c"
+  },
+  "PinHeader_1x04_P2.54mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x04_P2.54mm_Horizontal.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x04_P2.54mm_Horizontal.kicad_mod",
+   "sha256": "4190d1914c9ca37b328734fc1d0146ec2c8727f98ff5522fbb396004d7eb5dee",
+   "glb_sha256": "6bcccc540b9fb817e7c6385a0a1559b918493012bcecc5181da5b52f900afb2c"
+  },
+  "PinHeader_1x04_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x04_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x04_P2.54mm_Vertical.kicad_mod",
+   "sha256": "a74079b8d06bda78847623b39ee1855ffd1d9a8c1e896b349e4f1dc2056d44d9",
+   "glb_sha256": "f05d08a7bfc0b69c151745d12573b702dfb4027ec9c8590f8509d89e5a23ad74"
+  },
+  "PinHeader_1x05_P2.00mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.00mm.3dshapes/PinHeader_1x05_P2.00mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.00mm.pretty/PinHeader_1x05_P2.00mm_Vertical.kicad_mod",
+   "sha256": "e196111587c0198bddc5de4eebdf3060ed8ddeffdab55c0497048bebeff10a27",
+   "glb_sha256": "2aea3aea5b578494ce318d7b144adf6ec341f2456dd78ab9f785ed846f6fb26a"
+  },
+  "PinHeader_1x05_P2.54mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x05_P2.54mm_Horizontal.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x05_P2.54mm_Horizontal.kicad_mod",
+   "sha256": "f25d9c44eb5290ddc494dd60f0ffa8c433b9d2e0745f0240d54d2c15a6fe0521",
+   "glb_sha256": "66de27ef9edd16c592223686f1de3a9775fbd93f18ed1ce7e65fa2adf488ad42"
+  },
+  "PinHeader_1x05_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x05_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x05_P2.54mm_Vertical.kicad_mod",
+   "sha256": "f03b716e453f6d4f2a111a227c671d96f92708e72a5a663cd4889296d021f4c3",
+   "glb_sha256": "77a5218ea11278104ae8ada47060247b334992de4a2fce587273989c6062ca79"
+  },
+  "PinHeader_1x06_P2.00mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.00mm.3dshapes/PinHeader_1x06_P2.00mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.00mm.pretty/PinHeader_1x06_P2.00mm_Vertical.kicad_mod",
+   "sha256": "4fba103dac83f9b0dee461cbfc8f70e5ae2296d75495ad48285a8e5b98e71636",
+   "glb_sha256": "a67b5b8e1c84fc30bc38330ec500b4b67f2f8c931eee40fd239c939e05ed3c74"
+  },
+  "PinHeader_1x06_P2.54mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x06_P2.54mm_Horizontal.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x06_P2.54mm_Horizontal.kicad_mod",
+   "sha256": "08b74d9531fa6ea07b99d9fe0a4109a51291eea159d2c07fee30dd697a463d86",
+   "glb_sha256": "61c9885d25e3cbeb0cdde1034db9022d6c9fb45e21d5fc62d689a0080c65070e"
+  },
+  "PinHeader_1x06_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x06_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x06_P2.54mm_Vertical.kicad_mod",
+   "sha256": "d6113af109a14a67c50dcefd1cfc7b43b59b59afa85d808b2319e2452da91318",
+   "glb_sha256": "be8f3cfdaab7b1dc13956022b573c40066cb96b168a92175a8d0efece178a767"
+  },
+  "PinHeader_1x07_P2.54mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x07_P2.54mm_Horizontal.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x07_P2.54mm_Horizontal.kicad_mod",
+   "sha256": "a5b20cb061a3f4a7ccc6de8ea805ca69924359b8c5aec6a5e5d95efe17b0be24",
+   "glb_sha256": "1b3c4b8966f532895018b7361427116462bdaa22d136ce8a4c9bde41681e5fe3"
+  },
+  "PinHeader_1x07_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x07_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x07_P2.54mm_Vertical.kicad_mod",
+   "sha256": "e2494ee514c349bfd27fc085f05e73e35a61d73b2303a72b707c562b1f6b7dc6",
+   "glb_sha256": "4c8e5cdb84bdcf4681c8e62826cef11e03deb236f294f2eccda4d91b9669c35c"
+  },
+  "PinHeader_1x08_P2.54mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x08_P2.54mm_Horizontal.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x08_P2.54mm_Horizontal.kicad_mod",
+   "sha256": "39cdc628cd6850cc3b150ed8505908fb17be9a543fb532ece11d5c41b3cc1fa0",
+   "glb_sha256": "37191993c12fe328916bd2f0136c105c2f1060f9a75d95b4b07c1af8ae531910"
+  },
+  "PinHeader_1x08_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x08_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x08_P2.54mm_Vertical.kicad_mod",
+   "sha256": "081e2b47a2d73a4502efc64d77b9002c9a28047b5776a46043c3d9ca37bac9e1",
+   "glb_sha256": "93d6cdc80a6199db112ba73218dfce99c5b9e127058eda2a22517a36cd70399d"
+  },
+  "PinHeader_1x09_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x09_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x09_P2.54mm_Vertical.kicad_mod",
+   "sha256": "b6918cc1bb482afe2d2f27f4d0daa20d605a2000e4770aac8f454efd643879a4",
+   "glb_sha256": "a9edbc04f37e59a6bfd40923dae6aab981400c3ba99d167c5388408ba5dce71a"
+  },
+  "PinHeader_1x10_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x10_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x10_P2.54mm_Vertical.kicad_mod",
+   "sha256": "a2f7a9c513c3be0cbd5de8cdd22fdbf1c2e3510c72d682fd089d252fe71b9dc7",
+   "glb_sha256": "b6890e6fa141ef5816eb07469b95862cfeb37aa26396c1df30d65fd16c45863b"
+  },
+  "PinHeader_1x12_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x12_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x12_P2.54mm_Vertical.kicad_mod",
+   "sha256": "f35fc5f6f6b86c58ab6945201dff9b08698d35a11a6c1afffca94d9db141ee8c",
+   "glb_sha256": "e03e01fb7449d75e95070e08601354f1d431307078e31c48f1f5be87f26d1ec9"
+  },
+  "PinHeader_1x14_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x14_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x14_P2.54mm_Vertical.kicad_mod",
+   "sha256": "39dfd3637dd67baea70179ebf53ac58e7a07092d0a0ea6667f885c44c4412ffa",
+   "glb_sha256": "1358c34b3ee6ca5ae818973877aa2bc179accd199f53bfa0160a5cbf8697e752"
+  },
+  "PinHeader_1x15_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x15_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x15_P2.54mm_Vertical.kicad_mod",
+   "sha256": "3c327e99fcf5cfb09302d4b26d693571fb2cc8aa1cb6cc06ff4d53d6ea736a8e",
+   "glb_sha256": "46efed95fd217fd3b81f91ecffd02a5b5f445a5afb9833864086e96f841cbe40"
+  },
+  "PinHeader_1x16_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x16_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x16_P2.54mm_Vertical.kicad_mod",
+   "sha256": "2a48461965908987ea0943d8f10aff9978760698c764355ee8c454b4a104d3f0",
+   "glb_sha256": "7154aa98b0c87bade133abfdd97b3d3ac78df2aa3578ccefce1d0dcdc3058d93"
+  },
+  "PinHeader_1x19_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x19_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x19_P2.54mm_Vertical.kicad_mod",
+   "sha256": "63d8798ceed593cbe756d87d79cdea62fb8010bed72363a93b879ce28521061b",
+   "glb_sha256": "cef540c39ea30638da7dabb369f57b51231ad9c6e6eb0802548e5d365f5d8ac5"
+  },
+  "PinHeader_1x20_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x20_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_1x20_P2.54mm_Vertical.kicad_mod",
+   "sha256": "dd12a941403093b0e24053307e5622c51c95907f0bb60f9f5d1c9d25c5442e20",
+   "glb_sha256": "193d33024e544c803abef43e70ba10b9d74521ea26001af35272685a4b1330e9"
+  },
+  "PinHeader_2x02_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_2x02_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_2x02_P2.54mm_Vertical.kicad_mod",
+   "sha256": "3688725e99073c4698d895fb9d823d00b7ba0782b9840636b210a99adad9efed",
+   "glb_sha256": "0caac59a22e179f33ad603746a80a15c2db03d9b0c11a1b25f16f4935477f146"
+  },
+  "PinHeader_2x03_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_2x03_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_2x03_P2.54mm_Vertical.kicad_mod",
+   "sha256": "30c87dd7aa515b02055124826d8c4054084971d49d819c644cd6b21295ac52c8",
+   "glb_sha256": "c6a22ddb07ffed87f0040f8a3e8cdcd972c277b0a02a27224ce91d61a2bb4be1"
+  },
+  "PinHeader_2x04_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_2x04_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_2x04_P2.54mm_Vertical.kicad_mod",
+   "sha256": "8c93c8dc19c54899e69e49abcf27681edd2e73c562bb405efbcc88fee20ac8d8",
+   "glb_sha256": "15f11c8a700dab9c48c5f13db66d6b4fc9be978eae8f40f10f58034a8975f04b"
+  },
+  "PinHeader_2x05_P1.27mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_1.27mm.3dshapes/PinHeader_2x05_P1.27mm_Vertical.step",
+   "footprint": "Connector_PinHeader_1.27mm.pretty/PinHeader_2x05_P1.27mm_Vertical.kicad_mod",
+   "sha256": "b5cabcd3e700ee74a3d8f64c687e718a0bc892653ead74bc00e8d4f534ffa575",
+   "glb_sha256": "f8c23c09df6493737c0012b88a6a17d90831a8cf499288854690653d3e9baabf"
+  },
+  "PinHeader_2x05_P1.27mm_Vertical_SMD": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_1.27mm.3dshapes/PinHeader_2x05_P1.27mm_Vertical_SMD.step",
+   "footprint": "Connector_PinHeader_1.27mm.pretty/PinHeader_2x05_P1.27mm_Vertical_SMD.kicad_mod",
+   "sha256": "d287b971aeda48cb67beb9ed000c622650132162ad000815a77524fb92021e0a",
+   "glb_sha256": "126b33b88f7d084bb80fa5afd19e1c5b4f3d412570b18f847b153afc0cd8fefe"
+  },
+  "PinHeader_2x05_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_2x05_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_2x05_P2.54mm_Vertical.kicad_mod",
+   "sha256": "cd99322b0ccc253157acbe9c5c672ce9b37dbcd4d59fb001240a93110052cdce",
+   "glb_sha256": "fdc5ce98a6262b9157eaaf7c17f12533cb9de95a4d08eed640aa77fdc4b6c409"
+  },
+  "PinHeader_2x06_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_2x06_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_2x06_P2.54mm_Vertical.kicad_mod",
+   "sha256": "ec18b0e945cb898ff557409338b8391746d4c7f4091943f8701e994d90f1bc2a",
+   "glb_sha256": "59d36e0760b4cf0e6104c2754fb4186b48cf7fcd58c9d0192fc57907df33acc7"
+  },
+  "PinHeader_2x07_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_2x07_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_2x07_P2.54mm_Vertical.kicad_mod",
+   "sha256": "f8d2903fcfb516de68b1f52f1ac04469ec7dadf9310fa19c6104493da8bdf8c0",
+   "glb_sha256": "6b6d9b83cf512770ee28ad0d786c1ae435cc27861662e94d2e36ca1dabca05cb"
+  },
+  "PinHeader_2x08_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_2x08_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_2x08_P2.54mm_Vertical.kicad_mod",
+   "sha256": "5a7d2f8d82d727fad3483901c856e208b440c5b5c552478a16c467d57a004191",
+   "glb_sha256": "79a533a233fd19da3c112391c225d89ace523515b7204fb3e4079e64f3301722"
+  },
+  "PinHeader_2x10_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_2x10_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_2x10_P2.54mm_Vertical.kicad_mod",
+   "sha256": "0e49b47f8c69859efe043c1071a608aeffed88093115ec940561ac35eee79be1",
+   "glb_sha256": "0dc441c23fa3bd6c268ae71857f2e7ace19cfbd233a2ba9a2cd4fd65971f482e"
+  },
+  "PinHeader_2x20_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinHeader_2.54mm.3dshapes/PinHeader_2x20_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinHeader_2.54mm.pretty/PinHeader_2x20_P2.54mm_Vertical.kicad_mod",
+   "sha256": "3e3ee5e050716acbc8e6e4fc2778dce66ea1c9b17bdf6583ec399dabef67e264",
+   "glb_sha256": "68a541548e6217a114d8d54a8b9c0ea3a4ec916f4fe890a35545ec3a3af1cd69"
+  },
+  "PinSocket_1x02_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x02_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_1x02_P2.54mm_Vertical.kicad_mod",
+   "sha256": "2ba6aa82de97b2d4407494139b38eca040f254144e7fec2dd853e04cc27e9860",
+   "glb_sha256": "daec05c1f46e77001976e179a7c2d07d3a9589d86990f50c43fffbc661505879"
+  },
+  "PinSocket_1x03_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x03_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_1x03_P2.54mm_Vertical.kicad_mod",
+   "sha256": "c9ee78622579ac4e6b7262405dee340bed1a9a9750495e7a821f39f91de369c2",
+   "glb_sha256": "014a6afc0b9f88e11b7dd6cd16587a5eebf332b489d19facb141852b84cd1432"
+  },
+  "PinSocket_1x04_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x04_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_1x04_P2.54mm_Vertical.kicad_mod",
+   "sha256": "0b6cc232aa72f09f14de4bc492e3ba9a06f711bfb0bc8197cb28fb6bea9b7be3",
+   "glb_sha256": "d2596e087dd36d40eaeeb1bf23b3a47df74361645e30d7f90db1e88085ff31e7"
+  },
+  "PinSocket_1x05_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x05_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_1x05_P2.54mm_Vertical.kicad_mod",
+   "sha256": "c65e07a9f21343c3a79efcdc9c439aab14cb7f68bb491c08d95d1fdc007b20e1",
+   "glb_sha256": "58604fa63ded475cf2d3770857a972a91ba207168f315cade1e1f863d9f26cc7"
+  },
+  "PinSocket_1x06_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x06_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_1x06_P2.54mm_Vertical.kicad_mod",
+   "sha256": "e2c12b7d840a927c9ecbbc30b30daffec4c4c3c2bb950dda98a971dc59fdc0f4",
+   "glb_sha256": "857253005654bcbd96de6470777f016e21d8842ee150ee125d63eb3c4d20c0fb"
+  },
+  "PinSocket_1x07_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x07_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_1x07_P2.54mm_Vertical.kicad_mod",
+   "sha256": "ea5b937912dc661ec5e804aac6b5afbf539195f619f3d2b7e9a031e44d0e1b40",
+   "glb_sha256": "c057151cf7ec86c6bb5f6e3aa2640890a3fa42659f9c492cdd657342fe665180"
+  },
+  "PinSocket_1x08_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x08_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_1x08_P2.54mm_Vertical.kicad_mod",
+   "sha256": "ea08834e672b1f96115f4d51e8db44b9d653dd2798afb956a0277425663d5832",
+   "glb_sha256": "84ecb24fb85ab241bb97db21f3c07bdd985dcb70faba6cbf8b7800784ce5a328"
+  },
+  "PinSocket_1x10_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x10_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_1x10_P2.54mm_Vertical.kicad_mod",
+   "sha256": "5a6ea3a16f7d7f68235527b0fca32147d1211714626ce9253e95275b0bf8a2b5",
+   "glb_sha256": "c138852f24214f5f4ea2973ade55b82efac76a53f91076ec7525a5eaaa285cc7"
+  },
+  "PinSocket_1x12_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x12_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_1x12_P2.54mm_Vertical.kicad_mod",
+   "sha256": "34b8ead6104d7dfde9212917fbd6f7c9e04e4ad5a64ad45e391f99451a4aaad4",
+   "glb_sha256": "d5a68b794e0bd9cc7b5594319ac6c63923c386e2697ec181324a38c9d5403005"
+  },
+  "PinSocket_1x15_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x15_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_1x15_P2.54mm_Vertical.kicad_mod",
+   "sha256": "4b4f737f040adb188dd340a2dd5bf9bebb5a1d4213a334ab5d2d8d17e96f8020",
+   "glb_sha256": "4475e1aec247fe0a5e9f174912ca7b11f709ec12cf51e05bf4b2c37000909656"
+  },
+  "PinSocket_1x16_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x16_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_1x16_P2.54mm_Vertical.kicad_mod",
+   "sha256": "5d50e749f0e1068dc3afbd10bd3d64dcb1cb70a7afe89b7c346a2d4a05a5dc7f",
+   "glb_sha256": "9f2dbaf27ed7ca9d55672ea48a23f95bb7472d566010a260d25bf75f25112f49"
+  },
+  "PinSocket_1x19_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x19_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_1x19_P2.54mm_Vertical.kicad_mod",
+   "sha256": "0af41344242feb15b748964c82325c9162056021f27df6085bed1b6faf1507b1",
+   "glb_sha256": "e077d18b2a2edd1cb190640577f99a4a16fb11d2c6954d5f7a4ed921d08d7e18"
+  },
+  "PinSocket_1x20_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x20_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_1x20_P2.54mm_Vertical.kicad_mod",
+   "sha256": "67a3d0f947fe942d90f24443ba7223e7a1eb2f68d501fe478af50aaadb16e107",
+   "glb_sha256": "0c564dbf55b9f537c27a251a7485ed2ca15f8cefb71c00da1832a53c2e03814d"
+  },
+  "PinSocket_2x02_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_2x02_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_2x02_P2.54mm_Vertical.kicad_mod",
+   "sha256": "63f92266f6fee5e71a6fbc1fe2f4750dfb453c799a8a64720d1696a79d0624fe",
+   "glb_sha256": "4364f7bcda4fccc7596f5c37deedec9aa6016eb1c7cc9942001ed17b1d7329fd"
+  },
+  "PinSocket_2x03_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_2x03_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_2x03_P2.54mm_Vertical.kicad_mod",
+   "sha256": "346e78c1d2aa44f358c7aa526db4817f703de06ad8c27213fa22c868adfaf72b",
+   "glb_sha256": "9898db47ba3442406bdf92a92fc22daf771c792e66d2d9933e930b9a56d75142"
+  },
+  "PinSocket_2x04_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_2x04_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_2x04_P2.54mm_Vertical.kicad_mod",
+   "sha256": "22ed9c34c1d3d16fe62e5dbbb4b1eadb9789ad786b2d048e70f817ab6910e4b7",
+   "glb_sha256": "de443dd4b2e4b9e402172832321f022b205462c7fb14eb886109e76c50071ad2"
+  },
+  "PinSocket_2x05_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_2x05_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_2x05_P2.54mm_Vertical.kicad_mod",
+   "sha256": "3cc786c1f1b7ceaa2d5f4b863bcf62db47596616d07fc30d3bc2ae7a1ee133d6",
+   "glb_sha256": "7822d9e47fe0cd22f54f78edc368b9fbb5b80416559cabae49d1c2dacee0944f"
+  },
+  "PinSocket_2x08_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_2x08_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_2x08_P2.54mm_Vertical.kicad_mod",
+   "sha256": "6fcd9a56e085d4000055f40b1ebdfe9ea94a455601b06dd12929fc53f98d5e95",
+   "glb_sha256": "1e827259cc4c2eef7427d0883ecaac61873f08d8887cf202517378a054537557"
+  },
+  "PinSocket_2x10_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_2x10_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_2x10_P2.54mm_Vertical.kicad_mod",
+   "sha256": "37bf4c47952cb0fbbe54813e5463aece0393fd93fc863a4376b8b7279150f885",
+   "glb_sha256": "83b62f353ea127e44ff2a430609323f4dc442536bb3b1c8e2c9dad5e3356aaff"
+  },
+  "PinSocket_2x20_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_PinSocket_2.54mm.3dshapes/PinSocket_2x20_P2.54mm_Vertical.step",
+   "footprint": "Connector_PinSocket_2.54mm.pretty/PinSocket_2x20_P2.54mm_Vertical.kicad_mod",
+   "sha256": "964ca9c969824b42d3f7412f7b3692eaecd9c9e99f66ed085d9548475f676d5a",
+   "glb_sha256": "8b89fb7c56ff36c6e3f741266418e428ec6b22e8d1283d97284b08d50b0900ca"
+  },
+  "Potentiometer_Bourns_3296W_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Potentiometer_THT.3dshapes/Potentiometer_Bourns_3296W_Vertical.step",
+   "footprint": "Potentiometer_THT.pretty/Potentiometer_Bourns_3296W_Vertical.kicad_mod",
+   "sha256": "6840ef2119b907fb521c96fbec3b264341231a06f36ecb9ee71e11da5bfcab4a",
+   "glb_sha256": "0a4033c6aab5882967e5dba219963bd2668efc55c6ba9740cdbed6775e1e9f92"
+  },
+  "QFN-16-1EP_3x3mm_P0.5mm_EP1.7x1.7mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-16-1EP_3x3mm_P0.5mm_EP1.7x1.7mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-16-1EP_3x3mm_P0.5mm_EP1.7x1.7mm.kicad_mod",
+   "sha256": "3eb81ffac423a66cdcfead8efe56401da171edaf1f2257049aad7b2d3900f6c8",
+   "glb_sha256": "7fdab3109494e31935de4ae2bad7043b209a3ef1138ecab421b9167f5ab9d0c4"
+  },
+  "QFN-16-1EP_4x4mm_P0.65mm_EP2.1x2.1mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-16-1EP_4x4mm_P0.65mm_EP2.1x2.1mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-16-1EP_4x4mm_P0.65mm_EP2.1x2.1mm.kicad_mod",
+   "sha256": "48f68d659577880fa6aa9c8abedaa53752e3996568a854cdc66723737d1217fb",
+   "glb_sha256": "e5995e7943fa3d0c07431ee8153138e6fa9bad43de6f2189408d4401fea1e8ce"
+  },
+  "QFN-20-1EP_3x4mm_P0.5mm_EP1.65x2.65mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-20-1EP_3x4mm_P0.5mm_EP1.65x2.65mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-20-1EP_3x4mm_P0.5mm_EP1.65x2.65mm.kicad_mod",
+   "sha256": "9305bb1f2217b3a3c4923c5aad9089084cd988b0009a6b8028004dfc00dac347",
+   "glb_sha256": "21acb0ec63676109ca23050c910636f6d54495d15180fbf4966ae371c3660e10"
+  },
+  "QFN-20-1EP_4x4mm_P0.5mm_EP2.5x2.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-20-1EP_4x4mm_P0.5mm_EP2.5x2.5mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-20-1EP_4x4mm_P0.5mm_EP2.5x2.5mm.kicad_mod",
+   "sha256": "c9476a1612023de37f27b4972110ab6ac6dc0eaf5ac48957a2e1c497650082a5",
+   "glb_sha256": "5341ec4ce259edff0197d7201f7933b398951256422a8bb702762d07daeae02b"
+  },
+  "QFN-20-1EP_4x5mm_P0.5mm_EP2.65x3.65mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-20-1EP_4x5mm_P0.5mm_EP2.65x3.65mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-20-1EP_4x5mm_P0.5mm_EP2.65x3.65mm.kicad_mod",
+   "sha256": "b7baaecccc8e434d25dca4018e56abf0d52bfa4ab833f927054939e1c879cf4e",
+   "glb_sha256": "19f0f222db5eecb2e7a5ddb3f8a1091158f810998688af62e1e94cf9dcbe33b7"
+  },
+  "QFN-24-1EP_3x3mm_P0.4mm_EP1.75x1.6mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-24-1EP_3x3mm_P0.4mm_EP1.75x1.6mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-24-1EP_3x3mm_P0.4mm_EP1.75x1.6mm.kicad_mod",
+   "sha256": "f8729f613859baaeb2ca705907e2c92ba0979aed3334ef65762c296772fae51e",
+   "glb_sha256": "824630e6df20a381b5418b3a2dd8fff7b271d67fe6f47710293abba70ef9ca2d"
+  },
+  "QFN-24-1EP_4x4mm_P0.5mm_EP2.7x2.7mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-24-1EP_4x4mm_P0.5mm_EP2.7x2.7mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-24-1EP_4x4mm_P0.5mm_EP2.7x2.7mm.kicad_mod",
+   "sha256": "f7d256794c4147daf24dcae0554fae18510315e565ad1e239b475be7fef80d8b",
+   "glb_sha256": "13c042cfcba7a6e23e5835623c49fcc3fe54e5a95bb3f68c48bba26cda6c9fc4"
+  },
+  "QFN-24-1EP_4x5mm_P0.5mm_EP2.65x3.65mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-24-1EP_4x5mm_P0.5mm_EP2.65x3.65mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-24-1EP_4x5mm_P0.5mm_EP2.65x3.65mm.kicad_mod",
+   "sha256": "dd34955bd2f41c7d5d4f45257df2b8077e42f694598de69e58ad55ad191eecae",
+   "glb_sha256": "29b6dcd97dc8fe6cb5af66066acdb9959c93118af2fca9f20d43d2e948def7ea"
+  },
+  "QFN-28-1EP_4x4mm_P0.4mm_EP2.4x2.4mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-28-1EP_4x4mm_P0.4mm_EP2.4x2.4mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-28-1EP_4x4mm_P0.4mm_EP2.4x2.4mm.kicad_mod",
+   "sha256": "1c8fcb5a12f8457461743a5b8913a43c45a5aecff0faa36eeb14b71c25c0c10a",
+   "glb_sha256": "fb305abf0ec192232ffa666e4aa4e76f39b71eacf9bb425b68d5dc61e08210b4"
+  },
+  "QFN-28-1EP_4x5mm_P0.5mm_EP2.65x3.25mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-28-1EP_4x5mm_P0.5mm_EP2.65x3.25mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-28-1EP_4x5mm_P0.5mm_EP2.65x3.65mm_ThermalVias.kicad_mod",
+   "sha256": "48aa251bacf21d954162686bdfb45ce6a61129dd85e19899afd5bb9f795d7b1c",
+   "glb_sha256": "c4328533b3847789f73ea9b77719fc019bb11b66e2300d018411a249824d6f8c"
+  },
+  "QFN-28-1EP_5x5mm_P0.5mm_EP3.35x3.35mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-28-1EP_5x5mm_P0.5mm_EP3.35x3.35mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-28-1EP_5x5mm_P0.5mm_EP3.35x3.35mm.kicad_mod",
+   "sha256": "e9d6d740f505b03e5aa0ac826330f9e269344b84656d051f50eb07ac162749eb",
+   "glb_sha256": "4039b87e9a04a768f0d7205beed3041a9234a4d7009cef429ae2f4435ea87848"
+  },
+  "QFN-28-1EP_6x6mm_P0.65mm_EP4.25x4.25mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-28-1EP_6x6mm_P0.65mm_EP4.25x4.25mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-28-1EP_6x6mm_P0.65mm_EP4.25x4.25mm.kicad_mod",
+   "sha256": "a6ef0eeaa21a9152c85bc25f606866f874d064810c9b9ccdad4ca757a0a09ab6",
+   "glb_sha256": "e585f762ffd25f1d4511038fd2cf91791c788737ed58344c0946068e8f69a739"
+  },
+  "QFN-32-1EP_4x4mm_P0.4mm_EP2.65x2.65mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-32-1EP_4x4mm_P0.4mm_EP2.65x2.65mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-32-1EP_4x4mm_P0.4mm_EP2.65x2.65mm.kicad_mod",
+   "sha256": "036d57f4ca89806899156f4a3f615afd11af3273825e96ddd647df4605d590d1",
+   "glb_sha256": "d3b13d33212478790a12ed487345f48068c108b057da77d841f237a70b8990a7"
+  },
+  "QFN-32-1EP_5x5mm_P0.5mm_EP3.45x3.45mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-32-1EP_5x5mm_P0.5mm_EP3.45x3.45mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-32-1EP_5x5mm_P0.5mm_EP3.45x3.45mm.kicad_mod",
+   "sha256": "ba0561bc79f5a9da290aa7993318c1df3e9b747fb31b8816e75afc092c57352b",
+   "glb_sha256": "b4eb90d6b740ccae90a90c658cb2f20aadabecf9c7ce69509277183ba0330356"
+  },
+  "QFN-32-1EP_7x7mm_P0.65mm_EP5.46x5.46mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-32-1EP_7x7mm_P0.65mm_EP5.46x5.46mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-32-1EP_7x7mm_P0.65mm_EP5.4x5.4mm.kicad_mod",
+   "sha256": "f8cb3647a783167910c468bc09d5de74223779876388b796a66718dc82b11a1a",
+   "glb_sha256": "73a7710a3f7f44621b4c9042fe43052befc5b4a72a0b5d479d75ed8d6a1dc621"
+  },
+  "QFN-40-1EP_5x5mm_P0.4mm_EP3.6x3.6mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-40-1EP_5x5mm_P0.4mm_EP3.6x3.6mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-40-1EP_5x5mm_P0.4mm_EP3.6x3.6mm.kicad_mod",
+   "sha256": "8f37bc7a9aab4742c34f137d9822c0352acc227532830034555744338483cdfc",
+   "glb_sha256": "e2a49b4853aca376cad9a33b7a7c24bd3b093dd1982be8ca486eabb8bf0ba662"
+  },
+  "QFN-40-1EP_6x6mm_P0.5mm_EP4.6x4.6mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-40-1EP_6x6mm_P0.5mm_EP4.6x4.6mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-40-1EP_6x6mm_P0.5mm_EP4.6x4.6mm.kicad_mod",
+   "sha256": "e5b4286c2329085d9ef7f90d5eb5bf41a435241ecc1baaf1383823b6d6a946ae",
+   "glb_sha256": "05492acbb7813a8f36555b3695af8722a9d7f93a39282630896c06693dfd2a89"
+  },
+  "QFN-48-1EP_7x7mm_P0.5mm_EP5.15x5.15mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-48-1EP_7x7mm_P0.5mm_EP5.15x5.15mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-48-1EP_7x7mm_P0.5mm_EP5.15x5.15mm.kicad_mod",
+   "sha256": "f2b38b0b4bf967c77e683e8d4599608b9f0503055ec535b93c4ebb5d0163e916",
+   "glb_sha256": "038a73c158071fadbbb6bd2ea29165d377482a50796d2fc0480cbcbc93eabf23"
+  },
+  "QFN-56-1EP_7x7mm_P0.4mm_EP4x4mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-56-1EP_7x7mm_P0.4mm_EP4x4mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-56-1EP_7x7mm_P0.4mm_EP4x4mm.kicad_mod",
+   "sha256": "b42d9b0c7a8d55564f4e9bb74be3ab877d958a268411c07a496787496cfb1b99",
+   "glb_sha256": "2182c0d6bf1c5487a5f6abb71a2c978d738a5e3b17e8e6f80aefb1ff27fdcd49"
+  },
+  "QFN-56-1EP_8x8mm_P0.5mm_EP4.5x5.2mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-56-1EP_8x8mm_P0.5mm_EP4.5x5.2mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-56-1EP_8x8mm_P0.5mm_EP4.5x5.2mm.kicad_mod",
+   "sha256": "54eb482f12c9d8b70c1bfc78306a1c34f412f3556e225cbd097840e5abdb7981",
+   "glb_sha256": "5489763dd26316fda018c16e4bb2c5594c3a6ae2c1ac2b514b4731bd81f4654b"
+  },
+  "QFN-64-1EP_8x8mm_P0.4mm_EP6.5x6.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-64-1EP_8x8mm_P0.4mm_EP6.5x6.5mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-64-1EP_8x8mm_P0.4mm_EP6.5x6.5mm.kicad_mod",
+   "sha256": "553641350988a3d949874ef3cbbe3efa6e239859177963f45ba4e900f4c74ccf",
+   "glb_sha256": "a0556641127d10afc91bd698a9d47533389d5b4d92ba5a114a91acf174c68e03"
+  },
+  "QFN-64-1EP_9x9mm_P0.5mm_EP6x6mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/QFN-64-1EP_9x9mm_P0.5mm_EP6x6mm.step",
+   "footprint": "Package_DFN_QFN.pretty/QFN-64-1EP_9x9mm_P0.5mm_EP6x6mm.kicad_mod",
+   "sha256": "dce07a86ec3fe3ca87eebdff13827f55e036ced5518fee01f85cec4a3f56366d",
+   "glb_sha256": "815b7c6059b64a994046581a7d68da03e1d83a0922c00595b61989b6af04d28c"
+  },
+  "RV_Disc_D12mm_W3.9mm_P7.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Varistor.3dshapes/RV_Disc_D12mm_W3.9mm_P7.5mm.step",
+   "footprint": "Varistor.pretty/RV_Disc_D12mm_W3.9mm_P7.5mm.kicad_mod",
+   "sha256": "a6cfa7f40d6c6fe28b83e255a64a802f37fcd925bba464d620fb6350efdb7107",
+   "glb_sha256": "e7c2b04d5b26e9b89d8b72b69601b864f54d08113b3917805c109a6f834e6cd8"
+  },
+  "RV_Disc_D15.5mm_W4.4mm_P7.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Varistor.3dshapes/RV_Disc_D15.5mm_W4.4mm_P7.5mm.step",
+   "footprint": "Varistor.pretty/RV_Disc_D15.5mm_W4.4mm_P7.5mm.kicad_mod",
+   "sha256": "cf3973ad21d687a201caf78b5f925d5dacda22a2da87656236ab1135e246c74e",
+   "glb_sha256": "02fbdd3bb0e77f45395eea83071f062cb3f564c79a46daabe0ccd413ae4a3293"
+  },
+  "RV_Disc_D7mm_W3.4mm_P5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Varistor.3dshapes/RV_Disc_D7mm_W3.4mm_P5mm.step",
+   "footprint": "Varistor.pretty/RV_Disc_D7mm_W3.4mm_P5mm.kicad_mod",
+   "sha256": "a215885ba0c74657283aa6952c423ae2ab9bda3de4a724c506f4fbf180a4a78f",
+   "glb_sha256": "82c1d136a37f84b5b995f97c947d5228c701b6d55d0dbf31d5bbb503ad22d757"
+  },
+  "R_0201_0603Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_SMD.3dshapes/R_0201_0603Metric.step",
+   "footprint": "Resistor_SMD.pretty/R_0201_0603Metric.kicad_mod",
+   "sha256": "33893da67f0e1d523ba6096fc78c9fb67e7770efb072fcf51f480f9365706a1d",
+   "glb_sha256": "585a219f1109a99b0ad51ae8ffcdc795f3fdc3439027ffb0e6b2a9847b095b08"
+  },
+  "R_0402_1005Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_SMD.3dshapes/R_0402_1005Metric.step",
+   "footprint": "Resistor_SMD.pretty/R_0402_1005Metric.kicad_mod",
+   "sha256": "91507e5af4251cb4ef38e04889c9b98da29904432bd83786bba13ae9b605eacb",
+   "glb_sha256": "e6e1f85816ed17259e17a48f614931aea1d56be4b8c49cdb1b2c44a821067790"
+  },
+  "R_0603_1608Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_SMD.3dshapes/R_0603_1608Metric.step",
+   "footprint": "Resistor_SMD.pretty/R_0603_1608Metric.kicad_mod",
+   "sha256": "1875571c326d0d9e96f36b4efeb8094068ef7619f0a449c781caf0b49c2e5861",
+   "glb_sha256": "ff23e505e2c51e7346cfde25c368f9c011316c88f29eecbc9cff4b45e109101b"
+  },
+  "R_0805_2012Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_SMD.3dshapes/R_0805_2012Metric.step",
+   "footprint": "Resistor_SMD.pretty/R_0805_2012Metric.kicad_mod",
+   "sha256": "ded342cdb394fb45395227beaaa75cc390613cf2581b29cd6d22c12abd6103b2",
+   "glb_sha256": "a0428fafa2760fc580de6c481e8668d877264967fcd15ceb8eaa53da3845e1b4"
+  },
+  "R_1206_3216Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_SMD.3dshapes/R_1206_3216Metric.step",
+   "footprint": "Resistor_SMD.pretty/R_1206_3216Metric.kicad_mod",
+   "sha256": "f5d1ea5c47935091292bd1c6c698e0df88d3d4bbf92bf66b4c97e49df5be9ebc",
+   "glb_sha256": "722f932426840d015bafd6183dc5f5a024fbbf198fa17be7b7472ebc85248c60"
+  },
+  "R_1210_3225Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_SMD.3dshapes/R_1210_3225Metric.step",
+   "footprint": "Resistor_SMD.pretty/R_1210_3225Metric.kicad_mod",
+   "sha256": "44b152a107ee844595f54f1205cd4e0e37cebb9635affbe45f530daada41d245",
+   "glb_sha256": "0dcf611248194c2d86041df6ee2b7ebdd377585f696103a53ae01c81620cbb1f"
+  },
+  "R_2010_5025Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_SMD.3dshapes/R_2010_5025Metric.step",
+   "footprint": "Resistor_SMD.pretty/R_2010_5025Metric.kicad_mod",
+   "sha256": "6f990878f55f2458c0263e55075c72360fd33db78dbf5aa5c5ba731c9bca560b",
+   "glb_sha256": "94f6b137b9bce8f25e89a8c41bb43561efecb7b3dc9eb8e4d858baded69bd39d"
+  },
+  "R_2512_6332Metric": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_SMD.3dshapes/R_2512_6332Metric.step",
+   "footprint": "Resistor_SMD.pretty/R_2512_6332Metric.kicad_mod",
+   "sha256": "76b2052a3c120193de7cdc0af99157b6f375e9a4af7721e3e3d012968c877f27",
+   "glb_sha256": "76068ff2de1b6d4528dc351140246a0993f21fc19321b464b4f04ed4ec64e7b4"
+  },
+  "R_Array_Convex_4x0402": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_SMD.3dshapes/R_Array_Convex_4x0402.step",
+   "footprint": "Resistor_SMD.pretty/R_Array_Convex_4x0402.kicad_mod",
+   "sha256": "36ded1f7b7c9e9dcddde3eb3200acdf1c0e0b60046893660e6f043afc2ec7fad",
+   "glb_sha256": "a116f3fa543e50fab325cf5cd8c8a6cd2d630454480fd05a76a0000502aa9db0"
+  },
+  "R_Array_Convex_4x0603": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_SMD.3dshapes/R_Array_Convex_4x0603.step",
+   "footprint": "Resistor_SMD.pretty/R_Array_Convex_4x0603.kicad_mod",
+   "sha256": "bec072c4d44e4c5ff693e18ede4078c7e66e7a670d53b00a20edd2c0aecdf3c2",
+   "glb_sha256": "c82a097baf21e663cb78eb7e1a5f2b721b52cfaa40c5470ea0e2d2834e2b940b"
+  },
+  "R_Axial_DIN0204_L3.6mm_D1.6mm_P5.08mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_THT.3dshapes/R_Axial_DIN0204_L3.6mm_D1.6mm_P5.08mm_Horizontal.step",
+   "footprint": "Resistor_THT.pretty/R_Axial_DIN0204_L3.6mm_D1.6mm_P5.08mm_Horizontal.kicad_mod",
+   "sha256": "252e8409322a830cf27878ddd35e430f3491778d410b2e1e2ab0a6d66f78a228",
+   "glb_sha256": "c835fe12914fa188d0b61126143425917a9365305ff531f51e36dec40c98eff3"
+  },
+  "R_Axial_DIN0204_L3.6mm_D1.6mm_P7.62mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_THT.3dshapes/R_Axial_DIN0204_L3.6mm_D1.6mm_P7.62mm_Horizontal.step",
+   "footprint": "Resistor_THT.pretty/R_Axial_DIN0204_L3.6mm_D1.6mm_P7.62mm_Horizontal.kicad_mod",
+   "sha256": "a68bc07f83e555444e1844fd40d0eadcb2b2fec94e4bc54969d2940836b12f5c",
+   "glb_sha256": "65d59fedb1ad82d95a3a70510cf35effb636bb9a72c27b22056e45f462e4c687"
+  },
+  "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_THT.3dshapes/R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal.step",
+   "footprint": "Resistor_THT.pretty/R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal.kicad_mod",
+   "sha256": "85bdadc9190739c38429da06b1d9c76ccf33aef9a0794a2e7a9dd5b58d9d05fe",
+   "glb_sha256": "bdb347c7469245bb42c2c871e24f1250951ffbe17559ad76425e7b3c9cf86c95"
+  },
+  "R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_THT.3dshapes/R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical.step",
+   "footprint": "Resistor_THT.pretty/R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical.kicad_mod",
+   "sha256": "aae7dcf956d8945ca411659b40aa693347b096c5741659e2c561bc1aea62d29f",
+   "glb_sha256": "bd92f853214ce0c6ca3cdb92f236a7b3a50c515e46808bb0bf01a41e99fda0e7"
+  },
+  "R_Axial_DIN0207_L6.3mm_D2.5mm_P5.08mm_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_THT.3dshapes/R_Axial_DIN0207_L6.3mm_D2.5mm_P5.08mm_Vertical.step",
+   "footprint": "Resistor_THT.pretty/R_Axial_DIN0207_L6.3mm_D2.5mm_P5.08mm_Vertical.kicad_mod",
+   "sha256": "6781515e86885b41d533492ffafff77a688e73cc7f24f42ac9b6960d0b19a9a0",
+   "glb_sha256": "ea8927fe3c17ef56ebd72c5877043b286b0ff591bdb40ca45f7ae71d92490a61"
+  },
+  "R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_THT.3dshapes/R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal.step",
+   "footprint": "Resistor_THT.pretty/R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal.kicad_mod",
+   "sha256": "46710ac36957e4073ef7e80153823ef7db1ea12932074cb71f43bc4b476a74dc",
+   "glb_sha256": "948ecc93fd4805f560a6697b4c79bc5707a0fc68223653a1669d5eb710c9749b"
+  },
+  "R_Axial_DIN0309_L9.0mm_D3.2mm_P12.70mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_THT.3dshapes/R_Axial_DIN0309_L9.0mm_D3.2mm_P12.70mm_Horizontal.step",
+   "footprint": "Resistor_THT.pretty/R_Axial_DIN0309_L9.0mm_D3.2mm_P12.70mm_Horizontal.kicad_mod",
+   "sha256": "ccfacca9fc7ae291c5d1d457d716f8bf1a41d9f9d558fab89ca042784fe0ad70",
+   "glb_sha256": "7fb9be9abb7c9816faf21aebdc26392beb6b672a60d16c73decbd2b86585d737"
+  },
+  "R_Axial_DIN0411_L9.9mm_D3.6mm_P15.24mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Resistor_THT.3dshapes/R_Axial_DIN0411_L9.9mm_D3.6mm_P15.24mm_Horizontal.step",
+   "footprint": "Resistor_THT.pretty/R_Axial_DIN0411_L9.9mm_D3.6mm_P15.24mm_Horizontal.kicad_mod",
+   "sha256": "be0f515631891f3cd1f9591c8d71132684131337f901f23ee56d7887f477d710",
+   "glb_sha256": "c8497a0edbd456ca71e3e4b3a78d814839e6c65cae4a4634a1f5195711e7692b"
+  },
+  "Relay_DPDT_Omron_G5V-2": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Relay_THT.3dshapes/Relay_DPDT_Omron_G5V-2.step",
+   "footprint": "Relay_THT.pretty/Relay_DPDT_Omron_G5V-2.kicad_mod",
+   "sha256": "134be1996912049fe5e4f61b898e6b268801877f6be09db8538128ce7331b573",
+   "glb_sha256": "068be919bc0f6ef7ea2e6e973143f37c5ca21f2b564c61397c1559db7c5fdc32"
+  },
+  "Relay_SPDT_HJR-4102": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Relay_THT.3dshapes/Relay_SPDT_HJR-4102.step",
+   "footprint": "Relay_THT.pretty/Relay_SPDT_HJR-4102.kicad_mod",
+   "sha256": "aea544006dd8eba805317f44d59d28f7723ac063b8e6e5206fc27cfacbc70620",
+   "glb_sha256": "8957ebba45654690ef5c4b25de49e98693a893425d6145cf4ae175a8db06523a"
+  },
+  "Relay_SPDT_Omron-G5LE-1": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Relay_THT.3dshapes/Relay_SPDT_Omron-G5LE-1.step",
+   "footprint": "Relay_THT.pretty/Relay_SPDT_Omron-G5LE-1.kicad_mod",
+   "sha256": "9bd32b9636e07f2c13bab1041f11c781549fd3c1ed30d76d1dcbceb9fde9a6a7",
+   "glb_sha256": "3d571021ed8e37fbb88e27c6d8121b208b94d9783e447196493dc196028aa2bd"
+  },
+  "Relay_SPDT_SANYOU_SRD_Series_Form_C": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Relay_THT.3dshapes/Relay_SPDT_SANYOU_SRD_Series_Form_C.step",
+   "footprint": "Relay_THT.pretty/Relay_SPDT_SANYOU_SRD_Series_Form_C.kicad_mod",
+   "sha256": "3d92616e573e298f066fde6cc7ba9cdcf7b25c78be1107297eab3af097728c71",
+   "glb_sha256": "191fc96c3562f40d996c722024ebb4c5d1d1deb5ddb00b6b422cd5460aea598b"
+  },
+  "Relay_SPST_Omron_G5NB": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Relay_THT.3dshapes/Relay_SPST_Omron_G5NB.step",
+   "footprint": "Relay_THT.pretty/Relay_SPST_Omron_G5NB.kicad_mod",
+   "sha256": "d355e51686924ae7e201faeb06be03801de597e269e75457ca6315eb16623c79",
+   "glb_sha256": "80764248dbd2ca25948bf396458921ef08329f11f3fef0b3afc02af62ec0beea"
+  },
+  "Relay_SPST_SANYOU_SRD_Series_Form_A": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Relay_THT.3dshapes/Relay_SPST_SANYOU_SRD_Series_Form_A.step",
+   "footprint": "Relay_THT.pretty/Relay_SPST_SANYOU_SRD_Series_Form_A.kicad_mod",
+   "sha256": "88e2aab5bcc5514a16e0749e58d73ed9d7ec57faa4ba5ff5f32171f434567463",
+   "glb_sha256": "aa2c3e69e61c53da7a6c79251f188bad327582f856a139f4cb8338652c184fa8"
+  },
+  "SC-59": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/SC-59.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/SC-59.kicad_mod",
+   "sha256": "80871145dfab13b31e346a8286772ea7455448c10dd3b9af1c58963df946f5d4",
+   "glb_sha256": "7c8d24ce8a392d19491a9b16b0a9676b5ff133c4e802c052f32344cc07fd48b1"
+  },
+  "SO-4_4.4x4.3mm_P2.54mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SO-4_4.4x4.3mm_P2.54mm.step",
+   "footprint": "Package_SO.pretty/SO-4_4.4x4.3mm_P2.54mm.kicad_mod",
+   "sha256": "ca80913863e6da12f24abe0b234bf5cc7d4de92074e53907c98f68ef2d1ebe52",
+   "glb_sha256": "04dc83bddddd6854a8dfbf07fb07b83da34b844efc9601944ebff202eb58673f"
+  },
+  "SOIC-14_3.9x8.7mm_P1.27mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SOIC-14_3.9x8.7mm_P1.27mm.step",
+   "footprint": "Package_SO.pretty/SOIC-14_3.9x8.7mm_P1.27mm.kicad_mod",
+   "sha256": "3b9a775da256c8afcc28dcddfbc2eb3f266107fe61ce8446d96f2c52b6f44a70",
+   "glb_sha256": "3977fbf29ae541c4413066453e0cc7dcf2b3d6c81a99fc6cf7270cd1c34e9387"
+  },
+  "SOIC-16W_7.5x10.3mm_P1.27mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SOIC-16W_7.5x10.3mm_P1.27mm.step",
+   "footprint": "Package_SO.pretty/SOIC-16W_7.5x10.3mm_P1.27mm.kicad_mod",
+   "sha256": "159663ceb2b4996b1b89d3111e4a355fc27de3e24d3570f50e5ed9086e0d73af",
+   "glb_sha256": "0fae3a1f8fa878907ed5673c0303dd0a110edfb494a2900fcaa25ad1a80c5785"
+  },
+  "SOIC-16_3.9x9.9mm_P1.27mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SOIC-16_3.9x9.9mm_P1.27mm.step",
+   "footprint": "Package_SO.pretty/SOIC-16_3.9x9.9mm_P1.27mm.kicad_mod",
+   "sha256": "d5eeddb4c0b304dc61950919b126fc61d7586abd5f16ab71a2a79759ec6498bf",
+   "glb_sha256": "dddc3bf316eede733871c89a3b56d5177c759f6ab042e840880320f160964510"
+  },
+  "SOIC-18W_7.5x11.6mm_P1.27mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SOIC-18W_7.5x11.6mm_P1.27mm.step",
+   "footprint": "Package_SO.pretty/SOIC-18W_7.5x11.6mm_P1.27mm.kicad_mod",
+   "sha256": "05ad7d4945131c76ec7b9448dd9cbb5376b56adcd564c58d93e50ca7870fab1f",
+   "glb_sha256": "8ebbab4222ee9fb09fe30f85f23092bf47800d1eb0e918ea802a4c2d840a5609"
+  },
+  "SOIC-20W_7.5x12.8mm_P1.27mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SOIC-20W_7.5x12.8mm_P1.27mm.step",
+   "footprint": "Package_SO.pretty/SOIC-20W_7.5x12.8mm_P1.27mm.kicad_mod",
+   "sha256": "59a10b341e6972b31d81802a048060326da627d8b92dcf4263064f4f62ec808e",
+   "glb_sha256": "e214d21cd7340f17fe9f619c86011fa430954bd8f3d0069a5cec167b3df28e09"
+  },
+  "SOIC-24W_7.5x15.4mm_P1.27mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SOIC-24W_7.5x15.4mm_P1.27mm.step",
+   "footprint": "Package_SO.pretty/SOIC-24W_7.5x15.4mm_P1.27mm.kicad_mod",
+   "sha256": "4b0d20f82f5b0124fecfe11c941274a3c865a30f7baee8b8fadd7df55972d4cd",
+   "glb_sha256": "e5e9411e8cba60a66818c1fcbbd9ac325bdc554e51a8772ab4147037bd64dc4a"
+  },
+  "SOIC-28W_7.5x17.9mm_P1.27mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SOIC-28W_7.5x17.9mm_P1.27mm.step",
+   "footprint": "Package_SO.pretty/SOIC-28W_7.5x17.9mm_P1.27mm.kicad_mod",
+   "sha256": "b889a13dbe9ec59e79fa9f1b5118b00bfa54f9582392335ff3365b64afc264b1",
+   "glb_sha256": "6e46cafad152c6cee64e4d463b24d5342c0d2a39b942025d16d4861c29cb852a"
+  },
+  "SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.05mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.05mm.step",
+   "footprint": "Package_SO.pretty/SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.05mm.kicad_mod",
+   "sha256": "bafdd075f39a47033d0ad2ad3632ced36d7301188abc0e79d94bad81e81a13a2",
+   "glb_sha256": "8269366eda639ec950ba31714b5ead2109065927eb4353c753d9424d41e6a254"
+  },
+  "SOIC-8_3.9x4.9mm_P1.27mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SOIC-8_3.9x4.9mm_P1.27mm.step",
+   "footprint": "Package_SO.pretty/SOIC-8_3.9x4.9mm_P1.27mm.kicad_mod",
+   "sha256": "07f46cff378d30e6c27dfd5a03092c795323f86d91c71fc7e743f4f418dc553a",
+   "glb_sha256": "f1bbd91a556a441c1ebc4360b0a538f24a73a4e1482527e3811ed7d23ec7ce09"
+  },
+  "SOIC-8_5.3x5.3mm_P1.27mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SOIC-8_5.3x5.3mm_P1.27mm.step",
+   "footprint": "Package_SO.pretty/SOIC-8_5.3x5.3mm_P1.27mm.kicad_mod",
+   "sha256": "121aee742692bb7bc9ef49972786ecb89d1b2d62ab089ed278651a884c800331",
+   "glb_sha256": "de29305c3e0f1c2fccd38f5083368736eceb1886768ee3592f21b2fc94069f16"
+  },
+  "SOIC-8_7.5x5.85mm_P1.27mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SOIC-8_7.5x5.85mm_P1.27mm.step",
+   "footprint": "Package_SO.pretty/SOIC-8_7.5x5.85mm_P1.27mm.kicad_mod",
+   "sha256": "7835b043f302f4e38c68e80e7290f961db6856aac23a2204bcf32fbed7df4481",
+   "glb_sha256": "dc4f786ef43c6d4cfc035c055edaee61b2782e831f062865128ff9abcaaccfc0"
+  },
+  "SOP-4_3.8x4.1mm_P2.54mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SOP-4_3.8x4.1mm_P2.54mm.step",
+   "footprint": "Package_SO.pretty/SOP-4_3.8x4.1mm_P2.54mm.kicad_mod",
+   "sha256": "f966be0315ede1d7c279b7361961651ad3bf041e8ee08b9486d3e8f3322ca8cf",
+   "glb_sha256": "97ce0d5520fe5413df0be2d8f5dc14b9ba9dbfc39c8d4df2646086408081f705"
+  },
+  "SOT-143": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/SOT-143.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/SOT-143.kicad_mod",
+   "sha256": "b35b433c0dc71ac416a9c731e744d2e0610f82ebe97275830f0e17cdcbe44512",
+   "glb_sha256": "d42cdf9d74133ea6baea45f025594e8fbb3226812d6ff78446aa0d5578ed3880"
+  },
+  "SOT-223": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/SOT-223.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/SOT-223.kicad_mod",
+   "sha256": "77ad6dbacc493cb619c728f26d2ddcf461eb0feb6b977b47d01d51e67016f654",
+   "glb_sha256": "a5fa2c1258280065b53870b2092cc3c8e7a8bf94220916f17fbbcbfaac06c883"
+  },
+  "SOT-23": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/SOT-23.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/SOT-23.kicad_mod",
+   "sha256": "dd5d1711204e1d8d26cd11490923bd84340820baa69538c385a4300ec2539bc0",
+   "glb_sha256": "87a6934cee69bcb0ba92b49d3540a825b04b7f65c6bd1e33bbd3016ca6cd0bf4"
+  },
+  "SOT-23-3": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/SOT-23-3.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/SOT-23-3.kicad_mod",
+   "sha256": "16964b14f93e6c778288a0c110b35f670fab733109c26f0da7dfc07cc3350040",
+   "glb_sha256": "87a6934cee69bcb0ba92b49d3540a825b04b7f65c6bd1e33bbd3016ca6cd0bf4"
+  },
+  "SOT-23-5": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/SOT-23-5.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/SOT-23-5.kicad_mod",
+   "sha256": "720a6eab0024069bbee68e7cb4c3ff1149468a34611225cdc852662c5d0ec2b7",
+   "glb_sha256": "4c64813c5efed0f5a527b2e69f3c7f1a304c52fce62835431fdd8420f921cf20"
+  },
+  "SOT-23-6": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/SOT-23-6.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/SOT-23-6.kicad_mod",
+   "sha256": "c9fe686b4d1b56927a41fa84a9bc1efb61d8a45a123a3db43bcaa05c2891d635",
+   "glb_sha256": "04bd85b6006fbab622990e3b3060232119e59a5069a8384fc83989c814d99ae1"
+  },
+  "SOT-23-8": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/SOT-23-8.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/SOT-23-8.kicad_mod",
+   "sha256": "b9dc5b435d49868df7491668d5322debfe5d699dbb41c2ad93a41518ec9b5007",
+   "glb_sha256": "774f9c74bd117ce943ca363238dee655aa261bb68faf1303951f4b221ea36bea"
+  },
+  "SOT-323_SC-70": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/SOT-323_SC-70.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/SOT-323_SC-70.kicad_mod",
+   "sha256": "acbf75a28fe41aa90efb38cd2b78220968d6eb6ebae1625dfd532dbeb268fece",
+   "glb_sha256": "ef1bd0b458245d49bdc9c150cb4f0d5b15e7d8731bb1bc2f5c46e04c3ac8fd7a"
+  },
+  "SOT-353_SC-70-5": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/SOT-353_SC-70-5.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/SOT-353_SC-70-5.kicad_mod",
+   "sha256": "2860de5b7b085919ff6e952148353f928798588d9f544dc69430545aff2ba908",
+   "glb_sha256": "60d455b2c4cf8eb366686ca2df1f1ef43e41d58a38c321db0c2f51a01f67ddec"
+  },
+  "SOT-363_SC-70-6": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/SOT-363_SC-70-6.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/SOT-363_SC-70-6.kicad_mod",
+   "sha256": "045cc95e18ee7a13d1623c3ce6604fc833049bdb4f952f68c26e3c5767d122e4",
+   "glb_sha256": "b53a220b477cac489c1705fd8577cc1f96894987163e62fcb7c9b30cc58d4e38"
+  },
+  "SOT-563": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/SOT-563.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/SOT-563.kicad_mod",
+   "sha256": "76c34aa4905777c0a8abe4718019904a3a9f8343cab7cc056f4516b7ef5165fc",
+   "glb_sha256": "37c4c51b1d97d6107526df269c16d767654503faed605df931af96cd1419171f"
+  },
+  "SOT-89-3": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/SOT-89-3.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/SOT-89-3.kicad_mod",
+   "sha256": "844c0bb504d0c383535d9845c6376fe7a4053241a2ede8d8ef694df3fcfc37c8",
+   "glb_sha256": "cc52491501598f6082b5627d23f934926116bed0d12923b1626f755d54b17515"
+  },
+  "SSOP-10_3.9x4.9mm_P1.00mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SSOP-10_3.9x4.9mm_P1.00mm.step",
+   "footprint": "Package_SO.pretty/SSOP-10_3.9x4.9mm_P1.00mm.kicad_mod",
+   "sha256": "67b52412e9c230c40c0bdcb2098b238633f27dfc65692a16abf3448995fbe697",
+   "glb_sha256": "c0a1f924261890016440bf22118169b27da0fc1824513520355c73806662aeaf"
+  },
+  "SSOP-16_3.9x4.9mm_P0.635mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SSOP-16_3.9x4.9mm_P0.635mm.step",
+   "footprint": "Package_SO.pretty/SSOP-16_3.9x4.9mm_P0.635mm.kicad_mod",
+   "sha256": "3b55ed1c8dc3eb976cfab8b1e135fd29a17f33ebf575a8a088a30e82c9a5f2ee",
+   "glb_sha256": "fb36181c9d71e128b27be71c7aa5dad4153ff65506a26f8c1b3e79ef17c33df0"
+  },
+  "SSOP-20_3.9x8.7mm_P0.635mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SSOP-20_3.9x8.7mm_P0.635mm.step",
+   "footprint": "Package_SO.pretty/SSOP-20_3.9x8.7mm_P0.635mm.kicad_mod",
+   "sha256": "f13262fece140c790280c9485c12f75a61c8e197e678764713ee7191b95d1eec",
+   "glb_sha256": "a28b66cb9600c2746785cae5603ee6da7361aa0ee025d0d60adb65055c4c9691"
+  },
+  "SSOP-20_5.3x7.2mm_P0.65mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SSOP-20_5.3x7.2mm_P0.65mm.step",
+   "footprint": "Package_SO.pretty/SSOP-20_5.3x7.2mm_P0.65mm.kicad_mod",
+   "sha256": "c9a01a276d0b4d9561efd58f2fcee56f52c1b6ab464ea7a0380cab4e87a924e6",
+   "glb_sha256": "477875a677eaa84491e8518cdd65651d12c999f9cea49c96cc4d6b195df410e8"
+  },
+  "SSOP-24_5.3x8.2mm_P0.65mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SSOP-24_5.3x8.2mm_P0.65mm.step",
+   "footprint": "Package_SO.pretty/SSOP-24_5.3x8.2mm_P0.65mm.kicad_mod",
+   "sha256": "77dd0a1fc7e70e9eda1bfde9dde937dc6e391803cff9978790523c850c85a21d",
+   "glb_sha256": "ebfa03a78e96c69eddd26e95798ce15b2224cb8a316bfdc47cbdc44c83fb2b4f"
+  },
+  "SSOP-28_5.3x10.2mm_P0.65mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/SSOP-28_5.3x10.2mm_P0.65mm.step",
+   "footprint": "Package_SO.pretty/SSOP-28_5.3x10.2mm_P0.65mm.kicad_mod",
+   "sha256": "7aa76979ae41da44bded1ed74115012868f2f3f5a757faf32bb9df4f92c1e313",
+   "glb_sha256": "8729772590990f40b09b3976156b4d9edf7b022ed2b3b2ecf14db0db9a325505"
+  },
+  "SW_PUSH-12mm_Wuerth-430476085716": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_THT.3dshapes/SW_PUSH-12mm_Wuerth-430476085716.step",
+   "footprint": "Button_Switch_THT.pretty/SW_PUSH-12mm_Wuerth-430476085716.kicad_mod",
+   "sha256": "f1b87a5426c4311424765f2ec1ed7bbdbd16bbbc15c0d9ac0598560240aa7c29",
+   "glb_sha256": "4a2931ed27023cf5ee522e4b622ba016cf096f43271cf8474b9c4979580c77ca"
+  },
+  "SW_PUSH_6mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_THT.3dshapes/SW_PUSH_6mm.step",
+   "footprint": "Button_Switch_THT.pretty/SW_PUSH_6mm.kicad_mod",
+   "sha256": "eb2ba2737299cc764145d8d10ea26d992f819ff5522fb3c0dfa2605b8221f9d6",
+   "glb_sha256": "a16a69956266428849f9ebaf2129e428fa8c4d8ff491220cbc34ff9c57fe33c9"
+  },
+  "SW_PUSH_6mm_H5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_THT.3dshapes/SW_PUSH_6mm_H5mm.step",
+   "footprint": "Button_Switch_THT.pretty/SW_PUSH_6mm_H5mm.kicad_mod",
+   "sha256": "4461bd8b9765c0569a962e3d7bf254d3f2785ff83e20b087ee0469fb2f89fe2c",
+   "glb_sha256": "f17220e6dd0a7068b7be4f510f03174e82b0c1853f9ed0847d6ac058b1c3aa68"
+  },
+  "SW_PUSH_6mm_H7.3mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_THT.3dshapes/SW_PUSH_6mm_H7.3mm.step",
+   "footprint": "Button_Switch_THT.pretty/SW_PUSH_6mm_H7.3mm.kicad_mod",
+   "sha256": "b7fff40308d1b98d1528a3bc44321d3be19831b837704a792b81b4e76eee94ed",
+   "glb_sha256": "a2b1ba7363d34ec963df76ead9a64fbb529d3a1351b28781f6d6c1994a7b1afc"
+  },
+  "SW_PUSH_6mm_H9.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_THT.3dshapes/SW_PUSH_6mm_H9.5mm.step",
+   "footprint": "Button_Switch_THT.pretty/SW_PUSH_6mm_H9.5mm.kicad_mod",
+   "sha256": "0da8e057bfec7e965543402cc87fe357434e7820a2789f54934d51fc388a7de0",
+   "glb_sha256": "832951745c6a2e8cb16eada135c0b0796ff749d1e020ffad23dd4e02f731771e"
+  },
+  "SW_Push_1P1T_NO_CK_KMR2": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_SMD.3dshapes/SW_Push_1P1T_NO_CK_KMR2.step",
+   "footprint": "Button_Switch_SMD.pretty/SW_Push_1P1T_NO_CK_KMR2.kicad_mod",
+   "sha256": "3bc8d332afe2964b582d8caddfabf0912a948d62325ecb4300adcefa2eadc874",
+   "glb_sha256": "5a2d517c93d7e9b72dd1f55a18b1afa02e26475c1afb608766a2e0f7212b1ae7"
+  },
+  "SW_SPDT_PCM12": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_SMD.3dshapes/SW_SPDT_PCM12.step",
+   "footprint": "Button_Switch_SMD.pretty/SW_SPDT_PCM12.kicad_mod",
+   "sha256": "a10ea113b1599b80249c9f289ca60875d1442ab8e7b62a025b047afe6e77cf92",
+   "glb_sha256": "04ecd4ef2971026c35f009326ad94eea3dbf27e64d0f7f7911a2dbab97b14c54"
+  },
+  "SW_SPST_B3S-1000": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_SMD.3dshapes/SW_SPST_B3S-1000.step",
+   "footprint": "Button_Switch_SMD.pretty/SW_SPST_B3S-1000.kicad_mod",
+   "sha256": "0316d6e13bff90dd0e5e6f86dc10440c73ba52f7693f75e74be603ab11036f2b",
+   "glb_sha256": "8c07abe89ac2bfd0e03edd28fdc10079b670e4004dc4b0d4554d7b68b4a67e1d"
+  },
+  "SW_SPST_B3U-1000P": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_SMD.3dshapes/SW_SPST_B3U-1000P.step",
+   "footprint": "Button_Switch_SMD.pretty/SW_SPST_B3U-1000P.kicad_mod",
+   "sha256": "4b5ee4da023d76030db22a90f5835f3691d5e4e9fc41b3f37b2c5922c65d307b",
+   "glb_sha256": "7da60e08683a7751b75a17ae19169b3554c0ff908f43f3559114ef77b28840d4"
+  },
+  "SW_SPST_EVQP2_ShortPushTravel_H2.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_SMD.3dshapes/SW_SPST_EVQP2_ShortPushTravel_H2.5mm.step",
+   "footprint": "Button_Switch_SMD.pretty/SW_SPST_EVQP2_ShortPushTravel_H2.5mm.kicad_mod",
+   "sha256": "a6e0fc3b078d195b8d481c4cd88336728bc1724e4fb1fa6422494f0ee8a30b31",
+   "glb_sha256": "c9222cae2d0b45524fc8c9a0e6cfcb4e8f7970a46879f9d9dd1f61958a2c047b"
+  },
+  "SW_SPST_EVQP7A": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_SMD.3dshapes/SW_SPST_EVQP7A.step",
+   "footprint": "Button_Switch_SMD.pretty/SW_SPST_EVQP7A.kicad_mod",
+   "sha256": "28d712379b70f17902644d5559d47aa89c4f375ddf61fe6eddcf5a8e6d91af8b",
+   "glb_sha256": "d6a421ec5c9d1a3c3ad8dea8d52e13730484564134f1bc470e9a4a99ff2c0947"
+  },
+  "SW_SPST_PTS645Sx43SMTR92": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_SMD.3dshapes/SW_SPST_PTS645Sx43SMTR92.step",
+   "footprint": "Button_Switch_SMD.pretty/SW_SPST_PTS645Sx43SMTR92.kicad_mod",
+   "sha256": "0f96aaea939669055fe08e06f6275530a17dbb16efbe00cbda2c29b71fc81d5e",
+   "glb_sha256": "8bc2f6dd2121089849d9b28ada774c929ede52c25b384c205df1efefac4f4190"
+  },
+  "SW_SPST_PTS810": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_SMD.3dshapes/SW_SPST_PTS810.step",
+   "footprint": "Button_Switch_SMD.pretty/SW_SPST_PTS810.kicad_mod",
+   "sha256": "03ea59013f361d6becd35559a0a130d1ad29f382cf861d2a1365880acf17005a",
+   "glb_sha256": "adba9f74900fee5b76670dd3c158cd8e7236ff2761114b91997aec52f3457560"
+  },
+  "SW_SPST_SKQG_WithStem": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_SMD.3dshapes/SW_SPST_SKQG_WithStem.step",
+   "footprint": "Button_Switch_SMD.pretty/SW_SPST_SKQG_WithStem.kicad_mod",
+   "sha256": "9b350b7fcf8e4dfb903602044057659e0b1a5d24a367b1b5e244791955935ca5",
+   "glb_sha256": "b759502ef7f67a300c4e14e3b242ae9459d3bf7bab2f6128cef0e5ab6a6341b6"
+  },
+  "SW_SPST_SKQG_WithoutStem": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_SMD.3dshapes/SW_SPST_SKQG_WithoutStem.step",
+   "footprint": "Button_Switch_SMD.pretty/SW_SPST_SKQG_WithoutStem.kicad_mod",
+   "sha256": "e329816af343852e41e6bb9e631173939cf0fa27aec26a8282704d24951ef77a",
+   "glb_sha256": "0e088a8b87695a73e1b5336d28a57c71e28291fc128085a66e18c8797b9158e2"
+  },
+  "SW_SPST_TL3342": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_SMD.3dshapes/SW_SPST_TL3342.step",
+   "footprint": "Button_Switch_SMD.pretty/SW_SPST_TL3342.kicad_mod",
+   "sha256": "23b1770b921df25f489d37b5636ad4a292f966c00638da7b5cb4b7f97d11c639",
+   "glb_sha256": "f695ade9139759eed495a5dbb4c69f8b6497f1f317ff418060bbb4bf758b18ee"
+  },
+  "SW_SPST_TS-1088-xR020": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_SMD.3dshapes/SW_SPST_TS-1088-xR020.step",
+   "footprint": "Button_Switch_SMD.pretty/SW_SPST_TS-1088-xR020.kicad_mod",
+   "sha256": "ebfe1a50181c9a502cd98b44b03a5ce8568ff7c77d4fd5906caaef4b9a290da8",
+   "glb_sha256": "cbdd22262aedd3c0de4a15a3d113044ce3c5cd616854c7bb2803033f7f6fd4d4"
+  },
+  "SW_Slide_SPDT_Straight_CK_OS102011MS2Q": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_THT.3dshapes/SW_Slide_SPDT_Straight_CK_OS102011MS2Q.step",
+   "footprint": "Button_Switch_THT.pretty/SW_Slide_SPDT_Straight_CK_OS102011MS2Q.kicad_mod",
+   "sha256": "bd8972b9b48a9ebf0234677fa76b5f752cb354283e07e409ddb81b9a3d9cac25",
+   "glb_sha256": "a194e6e0b4ceea3edee71418812535a259590666f5013374cfe2ee3819fbc92e"
+  },
+  "SW_TH_Tactile_Omron_B3F-100x": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_THT.3dshapes/SW_TH_Tactile_Omron_B3F-100x.step",
+   "footprint": "Button_Switch_THT.pretty/SW_TH_Tactile_Omron_B3F-100x.kicad_mod",
+   "sha256": "af86e67d5eb9f32dd54dbebfbba107aa3ca7fce4201554c4f4f51ff06827f84f",
+   "glb_sha256": "0dbc820bfd8c7358e73af449cbcc37c7202dd14f3901ceb2211bb6fd46ffbed1"
+  },
+  "SW_Tactile_SPST_Angled_PTS645Vx39-2LFS": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Button_Switch_THT.3dshapes/SW_Tactile_SPST_Angled_PTS645Vx39-2LFS.step",
+   "footprint": "Button_Switch_THT.pretty/SW_Tactile_SPST_Angled_PTS645Vx39-2LFS.kicad_mod",
+   "sha256": "44eb8cd5c2f46b43216af844e1064f65492aa205aa4e8c79f95f7bf4ab0306ef",
+   "glb_sha256": "2e7df96b3608aa49a8c4c4e270204aee45e842309dc5ed4c5370ba87aa725b83"
+  },
+  "TO-126-3_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_THT.3dshapes/TO-126-3_Vertical.step",
+   "footprint": "Package_TO_SOT_THT.pretty/TO-126-3_Vertical.kicad_mod",
+   "sha256": "6cb4ab2049af821a4bd7162ee7b11b91bdea76f43915d9c1fbb0cb1cdeeaa9c6",
+   "glb_sha256": "a8c71fdbfdfd3e20cef93a95cf8dcaca19e3b8c02e1923d61633c7bad774de94"
+  },
+  "TO-220-2_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_THT.3dshapes/TO-220-2_Vertical.step",
+   "footprint": "Package_TO_SOT_THT.pretty/TO-220-2_Vertical.kicad_mod",
+   "sha256": "7656d388eca6f6d919aeb1661b7e60b68bc363359af24e92c0d3447fa0fe5801",
+   "glb_sha256": "b1f0b397fa583903fd699022794b4718c4a0308905734bdc08b789da9a7a4a1a"
+  },
+  "TO-220-3_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_THT.3dshapes/TO-220-3_Vertical.step",
+   "footprint": "Package_TO_SOT_THT.pretty/TO-220-3_Vertical.kicad_mod",
+   "sha256": "7cb065d935df5771f0ba6e48ddd180863a121af76483dad7f18e667a7b68204a",
+   "glb_sha256": "403764bd7e3d23a1b400569c7674fab27883d6cd652248e8523edba807c7504d"
+  },
+  "TO-220-5_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_THT.3dshapes/TO-220-5_Vertical.step",
+   "footprint": "Package_TO_SOT_THT.pretty/TO-220-5_Vertical.kicad_mod",
+   "sha256": "d4360da9f542aea86ad80a12778ce82427286ab31a5484e2573c544bf1a3833d",
+   "glb_sha256": "26a9ef0390be59f9a58569f3a3fde27ba80119ecb06f2484a49f6a9a06d19f54"
+  },
+  "TO-247-3_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_THT.3dshapes/TO-247-3_Vertical.step",
+   "footprint": "Package_TO_SOT_THT.pretty/TO-247-3_Vertical.kicad_mod",
+   "sha256": "ec0db59b04bcea2e0db6f976bf3ab8644e761c8b0059239f77f4febd6dc9eff4",
+   "glb_sha256": "c6483016d49648fed7e6729665a9c3899b01fe063c82708fa7c7be839ea957e7"
+  },
+  "TO-252-2": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/TO-252-2.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/TO-252-2.kicad_mod",
+   "sha256": "3eb4c99603a4fe837c2fe9308bc174769ded87a785a0df48d2dc441432ee8b4c",
+   "glb_sha256": "3ebb40a0b549dc97c9985ea48df80839d644c71928176726d85183ac0d6bddc2"
+  },
+  "TO-252-3_TabPin2": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/TO-252-3_TabPin2.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/TO-252-3_TabPin2.kicad_mod",
+   "sha256": "d3b527bc2ffb1900637eb60126d6a2059bde4028a65379615039436cd5d49a84",
+   "glb_sha256": "5f31097959db6d52abf0a6aa6a85d0a8135e2e0ea4678d69a086b55c5e4d8dc8"
+  },
+  "TO-252-3_TabPin4": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/TO-252-3_TabPin4.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/TO-252-3_TabPin4.kicad_mod",
+   "sha256": "c0363942f7f3accae424c2be71d90c8d4709c4f5e0dd9fac6194355ec14e915c",
+   "glb_sha256": "5f31097959db6d52abf0a6aa6a85d0a8135e2e0ea4678d69a086b55c5e4d8dc8"
+  },
+  "TO-252-4": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/TO-252-4.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/TO-252-4.kicad_mod",
+   "sha256": "d85360b3e2359b76856869bda844e512876c2223b4cf36e7a7e1581f227bec7e",
+   "glb_sha256": "0b1ab0ecd86999430d175fa5a5440df05265a116db596f3559d21ba0ab6bfb0e"
+  },
+  "TO-263-2": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/TO-263-2.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/TO-263-2.kicad_mod",
+   "sha256": "804a3f76e4182a02567b2429bdc9a585b857158fb8543fccd29c8eb6780e1310",
+   "glb_sha256": "03d7bc99693aa4c01fd8917f5597c300bc6109336ad99aa0538ac15fffd60110"
+  },
+  "TO-263-3_TabPin2": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/TO-263-3_TabPin2.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/TO-263-3_TabPin2.kicad_mod",
+   "sha256": "f8d7f00ad233d49496cf0b53aca1891fcbc2d8d007dfe42465186627fedd54d0",
+   "glb_sha256": "e689cd2584e4cdacbe0776cb5615e15511d71db9a75d27c048a45981d18a464e"
+  },
+  "TO-263-5_TabPin3": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/TO-263-5_TabPin3.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/TO-263-5_TabPin3.kicad_mod",
+   "sha256": "6eb7602fde0bf04182dbee75d576f3cbac15f8c34950fb7588b41d0e7f6212cb",
+   "glb_sha256": "03661f49891ac31ca4a765e3c4f3dff5f5510ebd06f40f5b688ae4661b451c44"
+  },
+  "TO-277A": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/TO-277A.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/TO-277A.kicad_mod",
+   "sha256": "69a9aa5a47db4a2792452bac34f2cad6cb0c5d3a4713f4b3c03b779f23d194ed",
+   "glb_sha256": "d168c013bd0ee8808c3fb102b0b480284f1f203d6c6c1e5ade92f0afd4b271bd"
+  },
+  "TO-92": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_THT.3dshapes/TO-92.step",
+   "footprint": "Package_TO_SOT_THT.pretty/TO-92.kicad_mod",
+   "sha256": "caa5e8f0ad579316cca17b28377ebb217165ded58b24357f770b5b59fe0e7a5f",
+   "glb_sha256": "723714bbe68d2b18869ef63dbb3b4961df23cc5ae07b49835fa2c41aaac2b941"
+  },
+  "TO-92_Inline": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_THT.3dshapes/TO-92_Inline.step",
+   "footprint": "Package_TO_SOT_THT.pretty/TO-92_Inline.kicad_mod",
+   "sha256": "f0b61c32ecbf0067157adc5a3d4966ceadf5d6dafe93c51af35f76c41c71a54a",
+   "glb_sha256": "c2c163f25c60aba0fac550e852c058fe8839232bd9616aa27607103d57117746"
+  },
+  "TO-92_Inline_Wide": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_THT.3dshapes/TO-92_Inline_Wide.step",
+   "footprint": "Package_TO_SOT_THT.pretty/TO-92_Inline_Wide.kicad_mod",
+   "sha256": "85b7de23bf92112c1cc60ca5fdb644f1a44e150a99f8c6f4f5f29010f50282b9",
+   "glb_sha256": "028d6a04d50f8c369997643b80b2996d19e731f4d788bdf25d928a3db1a9ccf5"
+  },
+  "TSOT-23-5": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/TSOT-23-5.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/TSOT-23-5.kicad_mod",
+   "sha256": "5120f0cee43ef7743cc08408d2c12f234fcac7355386e330a3a16f336e23da8d",
+   "glb_sha256": "fa2de49c5549f91101a788d68cfbd0a8ca34935afa574f41065901014ff0bef0"
+  },
+  "TSOT-23-6": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_TO_SOT_SMD.3dshapes/TSOT-23-6.step",
+   "footprint": "Package_TO_SOT_SMD.pretty/TSOT-23-6.kicad_mod",
+   "sha256": "1007b8f67a3e81e2c5182bfd1fd27afe4d8d3710e0bfa1a14b8a91db8b595eb5",
+   "glb_sha256": "f148e3b9936a90bb6228746fc231d235aeb7208c6783ee3ad1228569e7a36ba4"
+  },
+  "TSSOP-14_4.4x5mm_P0.65mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/TSSOP-14_4.4x5mm_P0.65mm.step",
+   "footprint": "Package_SO.pretty/TSSOP-14_4.4x5mm_P0.65mm.kicad_mod",
+   "sha256": "19b9b2166b135541d1becff84430790f016da306c8a8b90f925b2e66d0bbaee5",
+   "glb_sha256": "ba647a1c932ea4b2e38a5b266a92d3113356ce09efd5d1a118822a7eee0a0783"
+  },
+  "TSSOP-16_4.4x5mm_P0.65mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/TSSOP-16_4.4x5mm_P0.65mm.step",
+   "footprint": "Package_SO.pretty/TSSOP-16_4.4x5mm_P0.65mm.kicad_mod",
+   "sha256": "6ad5e98224d02a427d9a6b929a28dbc158b9925fba5adec12db05079f1016948",
+   "glb_sha256": "0415eb3ea28755322bdb6179b517ab80ddc51120ab462708c76ba7d183d04b2a"
+  },
+  "TSSOP-20_4.4x6.5mm_P0.65mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/TSSOP-20_4.4x6.5mm_P0.65mm.step",
+   "footprint": "Package_SO.pretty/TSSOP-20_4.4x6.5mm_P0.65mm.kicad_mod",
+   "sha256": "97339947f3a7196470ec2f1d9f9b92bb2fc2ab66ad53be0cf105192585ef3c9a",
+   "glb_sha256": "a29a8b423ba6316b19ee0a77d8d90b1a5b05e307f340d45f8441d37912898f80"
+  },
+  "TSSOP-24_4.4x7.8mm_P0.65mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/TSSOP-24_4.4x7.8mm_P0.65mm.step",
+   "footprint": "Package_SO.pretty/TSSOP-24_4.4x7.8mm_P0.65mm.kicad_mod",
+   "sha256": "706322f42d9793ebf28d5b80100a68bfa8769998a00b78acadf7af937fc1454f",
+   "glb_sha256": "2afaaa2861a9a892066315e23b37d1b9b8b1308b862de87dbbbd6cce8cdf74f3"
+  },
+  "TSSOP-28_4.4x9.7mm_P0.65mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/TSSOP-28_4.4x9.7mm_P0.65mm.step",
+   "footprint": "Package_SO.pretty/TSSOP-28_4.4x9.7mm_P0.65mm.kicad_mod",
+   "sha256": "0da3bcc5863b5b295ec337129525942b8ff4242bfc7462229dc96d0b183b0508",
+   "glb_sha256": "0d809738576828b0ff5c61e64aad94bc4df13664fb304bc277fc9279a6de952d"
+  },
+  "TSSOP-8_3x3mm_P0.65mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/TSSOP-8_3x3mm_P0.65mm.step",
+   "footprint": "Package_SO.pretty/TSSOP-8_3x3mm_P0.65mm.kicad_mod",
+   "sha256": "cf28a51742b2e31065e201d1b313207140cbfb49062efd938788f7a310d02738",
+   "glb_sha256": "b9dc6523f20ddeebdc5c1bdde179ce77f8e4e1c6d94d30458837e0508903cf47"
+  },
+  "TSSOP-8_4.4x3mm_P0.65mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/TSSOP-8_4.4x3mm_P0.65mm.step",
+   "footprint": "Package_SO.pretty/TSSOP-8_4.4x3mm_P0.65mm.kicad_mod",
+   "sha256": "2299fb3b85d686800712b24f5411cd4896ad7de29f3aab656d6dc1006211629b",
+   "glb_sha256": "16dcc84878009689d4f88c50bca2287c7160ce98ce4559c3e9fd7ebd1497349b"
+  },
+  "TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_MKDS-1%2C5-2-5.08_1x02_P5.08mm_Horizontal.step",
+   "footprint": "TerminalBlock_Phoenix.pretty/TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal.kicad_mod",
+   "sha256": "2684469b03d2dd46f26862eb86eb283215344c311dd485db877e7139b5381497",
+   "glb_sha256": "91580082ebd16dcd2bb8c972bf22b2361ff0f3779222308663f38c267d20a814"
+  },
+  "TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_MKDS-1%2C5-2_1x02_P5.00mm_Horizontal.step",
+   "footprint": "TerminalBlock_Phoenix.pretty/TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal.kicad_mod",
+   "sha256": "82c2e0137d70c0af5b3162d03de0fd4aceddc144901304573cf93a5eefef264d",
+   "glb_sha256": "1509f2847184ce5ecc4cb2c76304f1f24ed4ffcada21f66bba8e1ef36d117d80"
+  },
+  "TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_MKDS-1%2C5-3-5.08_1x03_P5.08mm_Horizontal.step",
+   "footprint": "TerminalBlock_Phoenix.pretty/TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal.kicad_mod",
+   "sha256": "3c5e634cf57b5fec27d1c2fb6a82dc0f47d846de92881b4a8a4277db2c9afa9a",
+   "glb_sha256": "baa66c82349f4f74844362daa7db7462d2238fe8b9234deade2024f887e41df8"
+  },
+  "TerminalBlock_Phoenix_MKDS-1,5-3_1x03_P5.00mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_MKDS-1%2C5-3_1x03_P5.00mm_Horizontal.step",
+   "footprint": "TerminalBlock_Phoenix.pretty/TerminalBlock_Phoenix_MKDS-1,5-3_1x03_P5.00mm_Horizontal.kicad_mod",
+   "sha256": "6b27bd7745772d1b24ea26b50774c477cd341f7edca9edc251aa0f289071b784",
+   "glb_sha256": "8d885d59ec7ae277d36fae1fad1f97482d23af4873b869c8d351f67f5aab504d"
+  },
+  "TerminalBlock_Phoenix_MKDS-1,5-4-5.08_1x04_P5.08mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_MKDS-1%2C5-4-5.08_1x04_P5.08mm_Horizontal.step",
+   "footprint": "TerminalBlock_Phoenix.pretty/TerminalBlock_Phoenix_MKDS-1,5-4-5.08_1x04_P5.08mm_Horizontal.kicad_mod",
+   "sha256": "6a348d5550365b8a3d70c2c623c129f5cf411055b0f3297c335e4bd55f43d624",
+   "glb_sha256": "cd073e6dbfec8e483562890a5a9859471631c7f374b1ee5f5bda02be7647683f"
+  },
+  "TerminalBlock_Phoenix_MKDS-1,5-4_1x04_P5.00mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_MKDS-1%2C5-4_1x04_P5.00mm_Horizontal.step",
+   "footprint": "TerminalBlock_Phoenix.pretty/TerminalBlock_Phoenix_MKDS-1,5-4_1x04_P5.00mm_Horizontal.kicad_mod",
+   "sha256": "c825442cb51362ed5868b22ed92e441cf5980e14b699946fb69a01f89d8bf649",
+   "glb_sha256": "d05b23f947877ce6639f942736748a34d356967ef34f1d545968f48071b3cc78"
+  },
+  "TerminalBlock_Phoenix_MKDS-1,5-5-5.08_1x05_P5.08mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_MKDS-1%2C5-5-5.08_1x05_P5.08mm_Horizontal.step",
+   "footprint": "TerminalBlock_Phoenix.pretty/TerminalBlock_Phoenix_MKDS-1,5-5-5.08_1x05_P5.08mm_Horizontal.kicad_mod",
+   "sha256": "27d4d46afdd2e9fd6b33ed30452cd5a977617efe4132286005ad9c7581d35407",
+   "glb_sha256": "3e2bc6b6d19b53bef8495f03c8d85b0d88d7599b9822dff03eca5ad6d8d00b11"
+  },
+  "TerminalBlock_Phoenix_MKDS-1,5-5_1x05_P5.00mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_MKDS-1%2C5-5_1x05_P5.00mm_Horizontal.step",
+   "footprint": "TerminalBlock_Phoenix.pretty/TerminalBlock_Phoenix_MKDS-1,5-5_1x05_P5.00mm_Horizontal.kicad_mod",
+   "sha256": "c72d739bdbb0ea711d3f1262de4529b726be8f22995f8bb2454a541edd7ec506",
+   "glb_sha256": "5feffce01f483427230f20b9d13c99e7b94ab252e39800066d6c6ed37faae00d"
+  },
+  "TerminalBlock_Phoenix_MKDS-1,5-6-5.08_1x06_P5.08mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_MKDS-1%2C5-6-5.08_1x06_P5.08mm_Horizontal.step",
+   "footprint": "TerminalBlock_Phoenix.pretty/TerminalBlock_Phoenix_MKDS-1,5-6-5.08_1x06_P5.08mm_Horizontal.kicad_mod",
+   "sha256": "2a64e57d8d5ac26a2fb50625a23f6a327e34e400e8cdf366c700ac6c2fdd6d31",
+   "glb_sha256": "5492559bb1aeddeaeaf7c13361f215e59f61ce352c6b0fc39aa791d9bc1b42ba"
+  },
+  "TerminalBlock_Phoenix_MKDS-1,5-6_1x06_P5.00mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_MKDS-1%2C5-6_1x06_P5.00mm_Horizontal.step",
+   "footprint": "TerminalBlock_Phoenix.pretty/TerminalBlock_Phoenix_MKDS-1,5-6_1x06_P5.00mm_Horizontal.kicad_mod",
+   "sha256": "b97fb38187b42481ecf01f00bb860b8913a4d9a5fdf1f63ff624383dd4d8aa07",
+   "glb_sha256": "f522b5643f5615238bcc8ef09b9b9c55b2fef63b9ed931c765283a24371320ac"
+  },
+  "TerminalBlock_Phoenix_MPT-0,5-2-2.54_1x02_P2.54mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_MPT-0%2C5-2-2.54_1x02_P2.54mm_Horizontal.step",
+   "footprint": "TerminalBlock_Phoenix.pretty/TerminalBlock_Phoenix_MPT-0,5-2-2.54_1x02_P2.54mm_Horizontal.kicad_mod",
+   "sha256": "bc6f1df54b8e66322d910d8e0448219571e6058d5daad09cebdd85c9028764f3",
+   "glb_sha256": "87c9cafdf49c740f6318295d923e3e5b1ba15c09a743114003220d9aab0490d0"
+  },
+  "TerminalBlock_Phoenix_MPT-0,5-3-2.54_1x03_P2.54mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_MPT-0%2C5-3-2.54_1x03_P2.54mm_Horizontal.step",
+   "footprint": "TerminalBlock_Phoenix.pretty/TerminalBlock_Phoenix_MPT-0,5-3-2.54_1x03_P2.54mm_Horizontal.kicad_mod",
+   "sha256": "47f576a51facec3b402fd4df6abf908a986790cd5ffd52d6223774fe8bb49742",
+   "glb_sha256": "fb5ad7295cb0cf473b57577837fba339fab2b58938605e36379d9109f8cf4128"
+  },
+  "TerminalBlock_Phoenix_MPT-0,5-4-2.54_1x04_P2.54mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_MPT-0%2C5-4-2.54_1x04_P2.54mm_Horizontal.step",
+   "footprint": "TerminalBlock_Phoenix.pretty/TerminalBlock_Phoenix_MPT-0,5-4-2.54_1x04_P2.54mm_Horizontal.kicad_mod",
+   "sha256": "13c271a4f7eb6323ad947840a915ae2b58663195d8589d7b08b132e2261c5c0a",
+   "glb_sha256": "0cf2e41bbcd92186a435542f163a759643e450871e517f96fca200e2e233a067"
+  },
+  "TerminalBlock_Phoenix_PT-1,5-2-3.5-H_1x02_P3.50mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_PT-1%2C5-2-3.5-H_1x02_P3.50mm_Horizontal.step",
+   "footprint": "TerminalBlock_Phoenix.pretty/TerminalBlock_Phoenix_PT-1,5-2-3.5-H_1x02_P3.50mm_Horizontal.kicad_mod",
+   "sha256": "455fc6cf9c1fcfb357c0c6faa758c057aef0b587b104b50ce01692af8b5ea432",
+   "glb_sha256": "895ccba996b6a779592850c433ca97afd7162f9cdae9bd978045f2414784425d"
+  },
+  "TerminalBlock_Phoenix_PT-1,5-3-3.5-H_1x03_P3.50mm_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_PT-1%2C5-3-3.5-H_1x03_P3.50mm_Horizontal.step",
+   "footprint": "TerminalBlock_Phoenix.pretty/TerminalBlock_Phoenix_PT-1,5-3-3.5-H_1x03_P3.50mm_Horizontal.kicad_mod",
+   "sha256": "e6456b246d000ac2dee3cc9f0aa25044b66593d7cbbd2dc24f940d4cbd42377f",
+   "glb_sha256": "57f381487d2bcde14192bed1072386c73cf6ac39ea5c8703b4d8278505a1ed9c"
+  },
+  "Texas_S-PWSON-N6-HDC2080": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Sensor_Humidity.3dshapes/Texas_S-PWSON-N6-HDC2080.step",
+   "footprint": "Sensor_Humidity.pretty/Texas_S-PWSON-N6-HDC2080.kicad_mod",
+   "sha256": "d61fd2e335f4d3cc382ea381ce592153459cf248042a3ec4ae2256999bace553",
+   "glb_sha256": "aee33e30d04fe71178dabe071af56cc66848d96a291e0cd8cd02ba75a218fddd"
+  },
+  "U.FL_Hirose_U.FL-R-SMT-1_Vertical": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_Coaxial.3dshapes/U.FL_Hirose_U.FL-R-SMT-1_Vertical.step",
+   "footprint": "Connector_Coaxial.pretty/U.FL_Hirose_U.FL-R-SMT-1_Vertical.kicad_mod",
+   "sha256": "bb861ac13b1fa3709690e81d82a64544b02d4420ea410f7334fc7a4b57f8e71a",
+   "glb_sha256": "2b2845647ebf28815ee3376daa34450258bc285418f26829fa48d4dabb55250b"
+  },
+  "UQFN-48-1EP_6x6mm_P0.4mm_EP4.45x4.45mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_DFN_QFN.3dshapes/UQFN-48-1EP_6x6mm_P0.4mm_EP4.45x4.45mm.step",
+   "footprint": "Package_DFN_QFN.pretty/UQFN-48-1EP_6x6mm_P0.4mm_EP4.45x4.45mm.kicad_mod",
+   "sha256": "2db40d7b7a18fc4c5e8b521b15d55d69c5511d95975423322625de23e0e66664",
+   "glb_sha256": "0a0f37f112fbbb1d8e0d260d5dd73160a4526840e53392d700a20a489ef8641d"
+  },
+  "USB_A_CNCTech_1001-011-01101_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_USB.3dshapes/USB_A_CNCTech_1001-011-01101_Horizontal.step",
+   "footprint": "Connector_USB.pretty/USB_A_CNCTech_1001-011-01101_Horizontal.kicad_mod",
+   "sha256": "fd90676d600626ba0b2c3fc1cc07c9aaabd1fa82c893a56aa393405310dbcea2",
+   "glb_sha256": "8c4f37264de098bc2dbbe39179987f81d3eceeebe58706bb0a3db3016202abb3"
+  },
+  "USB_C_Receptacle_GCT_USB4085": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_USB.3dshapes/USB_C_Receptacle_GCT_USB4085.step",
+   "footprint": "Connector_USB.pretty/USB_C_Receptacle_GCT_USB4085.kicad_mod",
+   "sha256": "82235f7275d07f720e3c050f781397f4bef47fdc7e15dd507d68ccba861f1a35",
+   "glb_sha256": "3056b4b8d3697788185001efe6908febdc0cb21902d05d7ac21783711b8c9412"
+  },
+  "USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_USB.3dshapes/USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal.step",
+   "footprint": "Connector_USB.pretty/USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal.kicad_mod",
+   "sha256": "6338ce740fa231c2d3dcc6384e0576994a47240a312a21413cb85d76990a69a0",
+   "glb_sha256": "6982510a8ea169bf130a5392862ebcba142bad68aeb96b7ce8265c571936011a"
+  },
+  "USB_C_Receptacle_GCT_USB4125-xx-x_6P_TopMnt_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_USB.3dshapes/USB_C_Receptacle_GCT_USB4125-xx-x_6P_TopMnt_Horizontal.step",
+   "footprint": "Connector_USB.pretty/USB_C_Receptacle_GCT_USB4125-xx-x_6P_TopMnt_Horizontal.kicad_mod",
+   "sha256": "090b9119a6ff678f028cbd5aa52c28373fae6a76823c5b8bf7fcd1a8db2f99d5",
+   "glb_sha256": "61c20d6e3c20543097506364d4d813a8dac5028d88d49c3aee6698680ad8a030"
+  },
+  "USB_C_Receptacle_GCT_USB4135-GF-A_6P_TopMnt_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_USB.3dshapes/USB_C_Receptacle_GCT_USB4135-GF-A_6P_TopMnt_Horizontal.step",
+   "footprint": "Connector_USB.pretty/USB_C_Receptacle_GCT_USB4135-GF-A_6P_TopMnt_Horizontal.kicad_mod",
+   "sha256": "e10e9dcf2da5032304a8e6bbd9e0268377c977788cd70e4770aabd21e2cd9cd5",
+   "glb_sha256": "797a88cfede400feb8f61fb0e2864522adf8f0c510383b16c48e4035290973fa"
+  },
+  "USB_Micro-B_Molex_47346-0001": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_USB.3dshapes/USB_Micro-B_Molex_47346-0001.step",
+   "footprint": "Connector_USB.pretty/USB_Micro-B_Molex_47346-0001.kicad_mod",
+   "sha256": "34a2947897a95d7d5cd3bb1565629b0a916d49cf19a0b7f5ea652fc235f4250c",
+   "glb_sha256": "d8ba2c46611740e6e515b9f22359fae9c50005547741f2c19fc88b80e8985419"
+  },
+  "USB_Mini-B_Lumberg_2486_01_Horizontal": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_USB.3dshapes/USB_Mini-B_Lumberg_2486_01_Horizontal.step",
+   "footprint": "Connector_USB.pretty/USB_Mini-B_Lumberg_2486_01_Horizontal.kicad_mod",
+   "sha256": "9cfd9e8e3e948bf190a5da0c444ebee7f1fc3a7b26bb48717e836634edc30151",
+   "glb_sha256": "4a64c2260f3d228b54a973d85d54b91c1e71dc6d080d5be69c6184f573a050f9"
+  },
+  "USON-10_2.5x1.0mm_P0.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SON.3dshapes/USON-10_2.5x1.0mm_P0.5mm.step",
+   "footprint": "Package_SON.pretty/USON-10_2.5x1.0mm_P0.5mm.kicad_mod",
+   "sha256": "d9d0628ead2ac2bab888344afbd0ef8b0f5a4ba37641ccc66dcbe300e3a74ac0",
+   "glb_sha256": "41778cd13f359ae4984d37d2a5da4db8d5fbf277b6b5f6ff731924ebe67cd0c2"
+  },
+  "VSSOP-8_2.3x2mm_P0.5mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/VSSOP-8_2.3x2mm_P0.5mm.step",
+   "footprint": "Package_SO.pretty/VSSOP-8_2.3x2mm_P0.5mm.kicad_mod",
+   "sha256": "353552981eef35cb93635057d4aeb89aef22648c77af6fd095e328bfe6b834bd",
+   "glb_sha256": "db04d39667df1d08b298683132396f7ab07ff69fbe95015914204ab6cef83214"
+  },
+  "VSSOP-8_3x3mm_P0.65mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SO.3dshapes/VSSOP-8_3x3mm_P0.65mm.step",
+   "footprint": "Package_SO.pretty/VSSOP-8_3x3mm_P0.65mm.kicad_mod",
+   "sha256": "0af17c38f7022ea10ff245f82773c9b00d4163a407490c6b2d91869a0861df56",
+   "glb_sha256": "5b9110ab2c329e50f073febffd7d47605503ccea345d6e6cc9d7df645ce14528"
+  },
+  "WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SON.3dshapes/WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm.step",
+   "footprint": "Package_SON.pretty/WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm.kicad_mod",
+   "sha256": "a159a524ab16d3406353a16f8c20b59f5679eea26e2d41174628288b5b9da702",
+   "glb_sha256": "4e2542f6d9069608379beac69b43360d51a964f3f91ee086473acc628be3ec26"
+  },
+  "WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SON.3dshapes/WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm.step",
+   "footprint": "Package_SON.pretty/Texas_DSG0008A_WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm.kicad_mod",
+   "sha256": "7672cac8d88d8679800ef3bf90954e7996ea74e8ddb1f157f2d82bca6b2015e4",
+   "glb_sha256": "eef9a67f5bc4d39fc99e8f19d5992be0b2b2795d175dbf80eed30acfa2caaa51"
+  },
+  "WSON-8-1EP_6x5mm_P1.27mm_EP3.4x4.3mm": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Package_SON.3dshapes/WSON-8-1EP_6x5mm_P1.27mm_EP3.4x4.3mm.step",
+   "footprint": "Package_SON.pretty/WSON-8-1EP_6x5mm_P1.27mm_EP3.4x4.3mm.kicad_mod",
+   "sha256": "9e3cdbeba31188d6f31ec43bee1d94aff5a79d880edd12d016eef9c7c70f4d13",
+   "glb_sha256": "ac706e7c01094e0ab905ae56bb77ebe5771c605635943519a2b0172326974bbb"
+  },
+  "microSD_HC_Hirose_DM3AT-SF-PEJM5": {
+   "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/4a6e8abdfbf6755da658a166776997053f93cb63/Connector_Card.3dshapes/microSD_HC_Hirose_DM3AT-SF-PEJM5.step",
+   "footprint": "Connector_Card.pretty/microSD_HC_Hirose_DM3AT-SF-PEJM5.kicad_mod",
+   "sha256": "6c229e3b4cb331b0abc4a2b3ca4c02a5bb295332577994dd11211ad7895a74e6",
+   "glb_sha256": "8c6cc04607810f6e5f7940ec4dcbe54bc0dfe521d2af361841dffd517667f9c7"
+  }
+ }
+}
