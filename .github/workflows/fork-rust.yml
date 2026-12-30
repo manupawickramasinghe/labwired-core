@@ -28,7 +28,7 @@ jobs:
             test: rustup component add clippy && cargo clippy --locked -- -D warnings
           # and programs for the chips of the viewer, with the event scheduler as in the browser
           - name: Rust browser engine tests
-            test: cargo test --locked -p labwired-wasm --lib && scripts/ci/cargo-test-nonvacuous.sh --locked -p labwired-core --features event-scheduler --test esp -- esp32c3 esp32c6
+            test: cargo test --locked -p labwired-wasm --lib && scripts/ci/cargo-test-nonvacuous.sh --locked -p labwired-core --features event-scheduler --test esp -- esp32c3 esp32c6 && cargo test --locked -p labwired-core --features event-scheduler --test esp32c3_ws2812_rmt
           # real firmware on about 50 chips, and rules that every chip and board must keep
           - name: Rust firmware and chip tests
             test: scripts/ci/cargo-test-nonvacuous.sh --locked -p labwired-core --test gates

@@ -1,5 +1,4 @@
 // The parts of an own KiCad board in 3D: CAD models, packages from the pads, and what the view can do with them.
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { board, openBoard, part } from './helpers.js';
@@ -66,9 +65,7 @@ test('views, fit, selection, axes and scale', async ({ page }) => {
 
 test('the cross of axes and the scale follow the view', async ({ page }) => {
   await openBoard(page, strip);
-  // the page may not have them yet, so they are put there as it would do it
-  const source = readFileSync(new URL('../src/view-aids.js', import.meta.url), 'utf8').replace(/^export /gm, '');
-  await page.evaluate(`{ ${source}; window.takeAway = mountViewAids(document.getElementById('view').parentElement, window.labwiredViewer.scene); }`);
+  await expect(page.locator('.view-axes, .view-scale')).toHaveCount(2); // one of each
   const letters = () => page.locator('.view-axes text').evaluateAll((all) => Object.fromEntries(all.map((t) => [t.textContent, [Number(t.getAttribute('x')), Number(t.getAttribute('y'))].map((v) => Math.round(v) + 0)])));
   const look = async (view) => { await page.evaluate((v) => new Promise((done) => { const { scene: s } = window.labwiredViewer; const stop = s.watch(() => { stop(); done(); }); s.view(v); }), view); return letters(); };
   expect((await look('top')).X).toEqual([30, 0]);
@@ -79,8 +76,7 @@ test('the cross of axes and the scale follow the view', async ({ page }) => {
   expect(wide).toBeGreaterThan(40);
   await page.evaluate(() => { const { scene: s } = window.labwiredViewer; s.camera.position.sub(s.controls.target).multiplyScalar(0.2).add(s.controls.target); s.controls.update(); });
   await expect.poll(async () => parseFloat(await scale.textContent())).toBeLessThan(far);
-  await page.evaluate(() => window.takeAway());
-  await expect(page.locator('.view-axes, .view-scale')).toHaveCount(0);
+  await expect(page.locator('.view-axes, .view-scale')).toHaveCount(2); // still, with another view
 });
 
 test('opening own boards again and again does not pile up memory on the graphics card', async ({ page }) => {

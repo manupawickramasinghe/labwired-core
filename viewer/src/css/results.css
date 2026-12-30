@@ -17,7 +17,7 @@
 .legend-unit { font-weight: 600; }
 .legend-scale { position: relative; flex: 1; min-height: 60px; margin: var(--gap-3) 0; }
 .legend-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 14px; }
-.legend-ticks { margin-left: 14px; height: 100%; position: relative; font: var(--size-xs)/1 var(--mono); font-variant-numeric: tabular-nums; min-width: 6ch; }
+.legend-ticks { margin-left: 14px; height: 100%; position: relative; font: var(--size-xs)/1 var(--mono); font-variant-numeric: tabular-nums; min-width: calc(5ch + 14px); }
 .legend-ticks span { position: absolute; left: 0; transform: translateY(50%); padding-left: 10px; white-space: nowrap; }
 .legend-ticks span::before { content: ''; position: absolute; left: 0; top: 50%; width: 6px; border-top: 1px solid var(--text-2); }
 .legend-mark {
