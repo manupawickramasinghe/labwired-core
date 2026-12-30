@@ -1,14 +1,17 @@
 // Draws one board. Knows nothing about firmware: it is told which LEDs are lit.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { partName, pinPosition } from './board.js';
 import { FlowArrows } from './flow-arrows.js';
+import { studio, truer } from './materials.js';
 
 const LIGHT = 0.00006; // of a bright LED on the parts around it
 const FRAME_MS = 32; // between two pictures of moving arrows
 const NEEDLE = 0.011; // m, the length of a probe
+const HOME = [0.42, 1.15, 0.95]; // where the camera stands at first, seen from the board
+const VIEWS = { top: [0, 1, 1e-4], bottom: [0, -1, -1e-4], 'three-quarter': HOME }; // from below as if the board was turned over like a page
+const ROOM = 1.06; // of the picture around the board
 
 export class BoardScene {
   #leds = new Map();
@@ -27,28 +30,39 @@ export class BoardScene {
   #running = false;
   #moving = false;
   #moved = 0;
+  #size = new THREE.Box3();
+  #corners = []; // of the boxes around all meshes, for fit()
+  #fitted = true; // nobody has moved the camera since fit()
+  #marked = null; // the part that select() shows
+  #watchers = new Set();
+  #shade = new THREE.Color();
 
   constructor(canvas) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.toneMapping = THREE.NeutralToneMapping; // keeps the CAD colours true
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false; // only when something moved
+    canvas.style.background = 'linear-gradient(var(--view-top, #23282f), var(--view-bottom, #14171b))'; // follows the theme by itself
     this.scene = new THREE.Scene();
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
-    this.scene.environmentIntensity = 0.75;
-    pmrem.dispose();
-    const key = new THREE.DirectionalLight(0xffffff, 1.6);
-    key.position.set(0.04, 0.09, 0.03);
-    this.scene.add(key);
-    const under = new THREE.DirectionalLight(0xffffff, 1.2); // for the other side
-    under.position.set(0.04, -0.09, 0.03);
+    this.scene.environment = studio(this.renderer);
+    this.scene.environmentIntensity = 0.8;
+    this.sun = new THREE.DirectionalLight(0xffffff, 1.5); // one soft lamp that throws shadows
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.radius = 5;
+    this.scene.add(this.sun, this.sun.target);
+    const under = new THREE.DirectionalLight(0xffffff, 1.1); // for the other side
+    under.position.set(0.04, -0.09, -0.03);
     this.scene.add(under);
 
     this.camera = new THREE.PerspectiveCamera(32, 1, 0.001, 2);
     this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.enablePan = false;
-    this.controls.minDistance = 0.012;
+    this.controls.zoomToCursor = true;
+    this.controls.minDistance = 0.008;
     this.controls.maxDistance = 0.2;
+    this.controls.addEventListener('start', () => { this.#fitted = false; });
     this.controls.addEventListener('change', () => this.draw());
     new ResizeObserver(() => this.#resize()).observe(canvas);
   }
@@ -59,7 +73,7 @@ export class BoardScene {
    */
   async load(board, from) {
     const turn = (this.#turn += 1);
-    const model = typeof from === 'function' ? await from() : (await new GLTFLoader().loadAsync(from)).scene;
+    const model = typeof from === 'function' ? await from({ detail: this.detail }) : (await new GLTFLoader().loadAsync(from)).scene;
     if (turn !== this.#turn) return false; // another board was chosen meanwhile
     this.#clear();
     this.board = board;
@@ -67,6 +81,7 @@ export class BoardScene {
     this.scene.add(model);
     model.updateMatrixWorld(true);
     const meshes = this.#meshes();
+    if (typeof from !== 'function') for (const mesh of meshes) { mesh.castShadow = mesh.receiveShadow = true; truer(mesh.material); }
 
     for (const led of board.leds) {
       const lens = meshes.find((m) => m.userData.name.startsWith(`${led.name}, led`));
@@ -104,28 +119,52 @@ export class BoardScene {
       if (part) this.#screens.set(id, { box: new THREE.Box3().setFromObject(part), side: part.userData.side, turn });
     }
 
-    const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
-    this.controls.target.set(0, 0.001, 0);
+    this.#size.setFromObject(model);
+    this.#corners = meshes.map((mesh) => new THREE.Box3().setFromObject(mesh)).flatMap(({ min, max }) => Array.from({ length: 8 }, (_, i) => new THREE.Vector3(i & 1 ? min.x : max.x, i & 2 ? min.y : max.y, i & 4 ? min.z : max.z)));
+    const size = this.#size.getSize(new THREE.Vector3());
+    const middle = this.#size.getCenter(new THREE.Vector3());
     this.controls.maxDistance = Math.max(0.2, size.length() * 5);
     this.camera.far = this.controls.maxDistance * 2;
-    this.camera.position.set(0.55, 1.25, 0.85).normalize().multiplyScalar(size.length() * 2.15);
-    this.#lookAgain();
-    this.home = this.camera.position.clone();
+
+    const reach = size.length() / 2;
+    this.sun.position.set(-0.45, 1, 0.35).normalize().multiplyScalar(reach * 3).add(middle);
+    this.sun.target.position.copy(middle);
+    Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: reach, far: reach * 5 });
+    this.sun.shadow.camera.updateProjectionMatrix();
+    this.sun.shadow.normalBias = reach / 1200;
+    this.#shadowsMoved();
+    const [w, h] = board.model.board_mm.map((v) => v / 1000);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.7, h * 1.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: floorTexture(), color: '#000000', transparent: true, depthWrite: false, toneMapped: false }));
+    floor.position.set(size.x * 0.015, Math.min(this.#size.min.y, 0) - 0.002, size.z * 0.025);
+    floor.renderOrder = -1;
+    this.#own.push(floor);
+    this.scene.add(floor);
+
     this.#resize();
+    this.view('three-quarter');
+    this.home = this.camera.position.clone();
     return true;
+  }
+
+  /** Parts moved, came or went: work their shadows out again */
+  #shadowsMoved() {
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   /** Take the board away, and give its memory on the graphics card back */
   #clear() {
     if (!this.model) return;
+    this.select(null);
     this.setHeat(null);
     this.#flow?.show(null);
+    this.model.userData.dispose?.();
     for (const mesh of this.#meshes()) {
       mesh.geometry.dispose();
       for (const material of [mesh.material].flat()) {
         material.map?.dispose();
         material.dispose();
       }
+      mesh.dispose?.();
     }
     for (const thing of this.#own) {
       thing.geometry?.dispose();
@@ -190,9 +229,9 @@ export class BoardScene {
     }
     const { material, glow, light, base, color } = led;
     led.level = level;
-    material.color.copy(base).lerp(color, level);
+    material.color.copy(base).lerp(this.#shade.copy(color).multiplyScalar(0.45), level); // most of a lit lens is its own light, or it looks pale
     material.emissive.copy(level ? color : new THREE.Color(0));
-    material.emissiveIntensity = 2.2 * level;
+    material.emissiveIntensity = 1.25 * level;
     glow.material.opacity = level;
     light.intensity = LIGHT * level;
     glow.visible = light.visible = level > 0 && !this.#heat; // the heat view shows heat only
@@ -233,6 +272,7 @@ export class BoardScene {
     button.pressed = pressed;
     button.plunger.position.copy(pressed ? button.down : button.up);
     button.material.emissive.set(pressed ? '#4da3ff' : '#000000');
+    this.#shadowsMoved();
     this.draw();
   }
 
@@ -242,7 +282,10 @@ export class BoardScene {
    */
   setHeat(colours) {
     if (!this.model || JSON.stringify(colours) === JSON.stringify(this.#heat)) return;
-    for (const [mesh, material] of this.#plain) mesh.material = material;
+    for (const [mesh, material] of this.#plain) {
+      mesh.material = material;
+      if (mesh.userData.sheet) mesh.visible = true;
+    }
     this.#plain.clear();
     for (const material of this.#painted) material.dispose();
     this.#painted = [];
@@ -258,6 +301,7 @@ export class BoardScene {
       const own = Object.entries(colours).map(([ref, colour]) => [`${ref} `, paint(colour, colour)]);
       for (const mesh of this.#meshes()) {
         this.#plain.set(mesh, mesh.material);
+        if (mesh.userData.sheet) { mesh.visible = false; continue; } // letters are a sheet with holes: paint would fill it
         mesh.material = own.find(([start]) => mesh.userData.name.startsWith(start))?.[1] ?? grey;
       }
     }
@@ -269,6 +313,7 @@ export class BoardScene {
   /** Show the copper of a board from a KiCad file coloured by its current, see kicad-model.js; without lines as it looks */
   showCopper(lines, full) {
     this.model?.userData.showCopper?.(lines, full);
+    this.#shadowsMoved();
     this.draw();
   }
 
@@ -355,22 +400,121 @@ export class BoardScene {
   setDetail(detail) {
     if (this.detail === detail) return;
     this.detail = detail;
+    this.sun.castShadow = detail !== 'light';
+    this.#shadowsMoved();
     this.#resize();
   }
 
-  /** Look at the other side, from the same distance */
+  /** Look at the other side, from the same distance, as if the board was turned over like a page */
   turnOver() {
     const from = this.camera.position.clone().sub(this.controls.target);
-    from.y = -from.y;
-    this.camera.position.copy(this.controls.target).add(from);
+    this.camera.position.copy(this.controls.target).add(from.set(from.x, -from.y, -from.z));
     this.#lookAgain();
     this.draw();
   }
 
   resetView() {
-    this.camera.position.copy(this.home);
+    this.view('three-quarter');
+  }
+
+  /** which: 'top', 'bottom' or 'three-quarter', with the whole board in the picture */
+  view(which) {
+    if (!VIEWS[which]) throw new Error(`There is no view "${which}". Known are ${Object.keys(VIEWS).join(', ')}.`);
+    this.#fitFrom(new THREE.Vector3(...VIEWS[which]).normalize());
+  }
+
+  /** Move closer or further away until the whole board fills the picture, from the same direction */
+  fit() {
+    this.#fitFrom(this.camera.position.clone().sub(this.controls.target).normalize());
+  }
+
+  #fitFrom(way) {
+    const middle = this.#size.getCenter(new THREE.Vector3());
+    const side = new THREE.Vector3().crossVectors(this.camera.up, way).normalize();
+    const up = new THREE.Vector3().crossVectors(way, side);
+    const high = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / ROOM;
+    // seen from there, how far each corner is to the side and up, for each metre that it is away; then move the middle to match
+    const wide = high * this.camera.aspect;
+    const reach = (list, k, sign) => Math.max(...list.map((p) => sign * p[k] / [wide, high][k] + p[2]));
+    const corners = this.#corners.map((corner) => { const p = corner.clone().sub(middle); return [p.dot(side), p.dot(up), p.dot(way)]; });
+    const [right, left, above, below] = [reach(corners, 0, 1), reach(corners, 0, -1), reach(corners, 1, 1), reach(corners, 1, -1)];
+    const far = Math.max((right + left) / 2, (above + below) / 2);
+    const target = middle.addScaledVector(side, ((right - left) / 2) * wide).addScaledVector(up, ((above - below) / 2) * high);
+    this.controls.target.copy(target);
+    this.camera.position.copy(target).addScaledVector(way, far);
     this.#lookAgain();
+    this.#fitted = true;
     this.draw();
+  }
+
+  /**
+   * How the board lies in the picture, for a small cross of axes: [{ name: 'x', to: [right, down], near }], where `to` is up to 1 long
+   * and near is above 0 for an axis that points to the viewer. x is to the right on the board, y away from its lower edge, z up from it
+   */
+  axes() {
+    const turn = new THREE.Matrix3().setFromMatrix4(this.camera.matrixWorldInverse);
+    return [['x', 1, 0, 0], ['y', 0, 0, -1], ['z', 0, 1, 0]].map(([name, ...way]) => {
+      const { x, y, z } = new THREE.Vector3(...way).applyMatrix3(turn);
+      return { name, to: [x, -y], near: z };
+    });
+  }
+
+  /** A length for a scale: the largest of 1, 2, 5, 10, 20 ... mm that is at most `most` pixels long at the middle of the view -> { mm, pixels } */
+  scale(most = 120) {
+    const metres = 2 * this.camera.position.distanceTo(this.controls.target) * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const perPixel = (metres * 1000) / (this.canvas.clientHeight || 1);
+    const ten = 10 ** Math.floor(Math.log10(perPixel * most));
+    const mm = Number((ten * ([5, 2].find((k) => k * ten <= perPixel * most) ?? 1)).toPrecision(1));
+    return { mm, pixels: mm / perPixel };
+  }
+
+  /** Calls back after every picture, for things that lie over the board. -> a function that ends it */
+  watch(listener) {
+    this.#watchers.add(listener);
+    return () => this.#watchers.delete(listener);
+  }
+
+  /** Show which part is selected, by its reference, or none with null. -> is there such a part? */
+  select(ref) {
+    for (const mesh of this.#marked?.meshes ?? []) {
+      this.scene.remove(mesh);
+      if (mesh.userData.frame) mesh.geometry.dispose();
+    }
+    for (const material of this.#marked?.materials ?? []) material.dispose();
+    this.#marked = null;
+    this.draw();
+    if (!ref || !this.model) return !ref;
+    const own = this.#meshes().filter((m) => !m.isInstancedMesh && !m.userData.sheet && (m.userData.ref ?? partName(m.userData.name).split(' ')[0]) === ref);
+    if (!own.length) return false;
+    const colour = getComputedStyle(this.canvas).getPropertyValue('--accent-text').trim();
+    const known = CSS.supports('color', colour) && !colour.startsWith('light-dark') ? colour : '#4d94f5';
+    const tint = new THREE.MeshBasicMaterial({ color: known, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, toneMapped: false });
+    const line = new THREE.MeshBasicMaterial({ color: known, side: THREE.DoubleSide, toneMapped: false });
+    const meshes = own.map((mesh) => {
+      const copy = new THREE.Mesh(mesh.geometry, tint);
+      copy.matrixAutoUpdate = false;
+      copy.matrix.copy(mesh.matrixWorld);
+      return copy;
+    });
+    // and a frame around it on the board, which also shows while the parts are hidden
+    const box = own.reduce((all, mesh) => all.union(new THREE.Box3().setFromObject(mesh)), new THREE.Box3());
+    const [thick, back] = [this.board.model.board_mm[2] / 1000, box.max.y + box.min.y < this.board.model.board_mm[2] / 1000];
+    const wide = Math.max(this.#size.getSize(new THREE.Vector3()).length() / 400, 0.00012);
+    const outer = (by) => [[box.min.x - by, box.min.z - by], [box.max.x + by, box.min.z - by], [box.max.x + by, box.max.z + by], [box.min.x - by, box.max.z + by]].map(([x, z]) => new THREE.Vector2(x, -z));
+    const ring = new THREE.Shape(outer(wide * 2.2));
+    ring.holes.push(new THREE.Path(outer(wide * 1.2)));
+    const frame = new THREE.Mesh(new THREE.ShapeGeometry(ring).rotateX(-Math.PI / 2), line);
+    frame.position.y = back ? -0.00006 : thick + 0.00006;
+    frame.userData.frame = true;
+    meshes.push(frame);
+    this.#marked = { ref, meshes, materials: [tint, line] };
+    this.scene.add(...meshes);
+    return true;
+  }
+
+  /** The reference of the part that select() shows, or null */
+  get selected() {
+    return this.#marked?.ref ?? null;
   }
 
   /** Draw once, soon. Nothing runs while nothing changes. */
@@ -381,6 +525,7 @@ export class BoardScene {
       this.#queued = false;
       this.renderer.render(this.scene, this.camera);
       this.onDraw?.();
+      for (const watcher of this.#watchers) watcher();
     });
   }
 
@@ -409,6 +554,7 @@ export class BoardScene {
     this.camera.aspect = w / h;
     this.camera.fov = w < h ? 44 : 32; // a tall phone screen needs a wider view
     this.camera.updateProjectionMatrix();
+    if (this.#fitted && this.model) this.fit(); // the board keeps its place in a window of another size
     this.draw();
   }
 }
@@ -426,4 +572,20 @@ function glowTexture() {
   g.fillRect(0, 0, 64, 64);
   shared = new THREE.CanvasTexture(c);
   return shared;
+}
+
+let floor;
+/** Soft darkness under the board, the same for each: a square whose edges fade out */
+function floorTexture() {
+  if (floor) return floor;
+  const size = 256;
+  const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
+  const g = canvas.getContext('2d');
+  const image = g.createImageData(size, size);
+  const inside = 0.5 / 0.85; // of the way from the middle to the edge, there ends the board
+  const fade = (v) => { const t = Math.min(Math.max((v - inside * 0.8) / (1 - inside * 0.8), 0), 1); return 1 - t * t * (3 - 2 * t); };
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) image.data[(y * size + x) * 4 + 3] = 72 * fade(Math.abs(x / size - 0.5) * 2) * fade(Math.abs(y / size - 0.5) * 2);
+  g.putImageData(image, 0, 0);
+  floor = new THREE.CanvasTexture(canvas);
+  return floor;
 }

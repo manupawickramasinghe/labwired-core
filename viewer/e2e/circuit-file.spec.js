@@ -164,7 +164,7 @@ test('the opened board itself is on show in 3D, with the names of its parts', as
   await ready(page);
   await expect(page.locator('#title')).toHaveText('Small board');
   await expect(page.locator('#size')).toHaveText('40 × 30 mm');
-  await expect(page.locator('#credit')).toHaveText('Drawn from small.kicad_pcb. Parts are simple blocks');
+  await expect(page.locator('#credit')).toHaveText('Drawn from small.kicad_pcb. Part models: KiCad libraries, CC BY-SA 4.0');
   const box = await page.locator('#view').boundingBox();
   const middle = () => page.mouse.move(box.x + box.width / 2 + Math.random(), box.y + box.height / 2);
   await middle();

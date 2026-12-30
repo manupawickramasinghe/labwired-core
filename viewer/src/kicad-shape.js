@@ -137,7 +137,7 @@ function viasCovered(board) {
  * front and back: { copper: [{ points, width }], pads: [polygon], zones: [polygon], silk: [{ points, width, closed, fill } or { text, at, size, ... }] }
  * vias: those of the drills that solder mask covers, { x, y, w, front, back }
  * parts: [{ ref, value, footprint, side, box: [x1, y1, x2, y2], at: [x, y, degrees], models: [{ name, offset, rotate, scale }],
- *   own: { box, drawn: is the box from the drawing of the body?, pads: [{ number, name, kind, shape, at: [x, y], size: [w, h], turn, drill: [w, h] or null }] } in the footprint's own place }]
+ *   own: { box, drawn: is the box from the drawing of the body?, all: the box around everything that is drawn, pads: [{ number, name, kind, shape, at: [x, y], size: [w, h], turn, drill: [w, h] or null }] } in the footprint's own place }]
  */
 export function readShape(text) {
   const board = parse(text);
@@ -221,10 +221,11 @@ export function readShape(text) {
     const outer = (name) => lists(footprint).filter((i) => name.test(layerOf(i))).map(drawing).filter(Boolean).flatMap((d) => d.points);
     const [body, yard] = [outer(/^[FB]\.Fab$/), outer(/^[FB]\.CrtYd$/)];
     const drawn = body.length ? body : yard;
+    const every = outer(/^[FB]\.(Fab|CrtYd|Silk\w*)$/);
     const padCorners = own.flatMap(({ at: [x, y], size: [w, h], turn }) => box([-w / 2, -h / 2], [w / 2, h / 2]).map(placed([x, y, turn])));
     parts.push({
       ref, value, footprint: footprint[1], side: sideOf(layerOf(footprint)), box: bounds(drawn.length ? drawn.map(place) : corners), at: [at[0], at[1], at[2] ?? 0], models: modelsOf(footprint),
-      own: { box: bounds(drawn.length ? drawn : padCorners), drawn: body.length > 0, pads: own },
+      own: { box: bounds(drawn.length ? drawn : padCorners), drawn: body.length > 0, all: bounds([...every, ...padCorners]), pads: own },
     });
   }
 
