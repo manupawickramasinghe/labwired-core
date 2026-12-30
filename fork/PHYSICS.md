@@ -22,6 +22,7 @@ Two rules follow:
 | LEDs, buttons and reset | LEDs of your own board light from their current. Its buttons can be pressed in 3D, also a reset button on the chip's EN pin |
 | Copper, step 5 | Resistance of tracks, vias and filled areas, their losses, and the same in the circuit. The ESPurna's load path at 16 A loses 0.74 W, as by hand; its four parts agree within 8 %. Direct current only |
 | Sensors and displays of your own board | Work over I2C, with values that you set. The bus itself is not a circuit: missing pull-ups are only reported by the page |
+| Checks for AI agents, step 8 | Works, as a local MCP server in `viewer/mcp`. A part without a model on the measured net gives "not checked" |
 | Everything else below | Not started |
 
 ## Steps, in order
@@ -37,7 +38,7 @@ Each step is one or more small pull requests. Its test decides whether it is don
 | 5 | **Copper.** Resistance of tracks and planes, and the voltage lost in them | The viewer's own grid, because direct current needs no field solver. FastHenry2 for inductance later | The loss in the ESPurna's 16 A track matches a hand calculation within 10 % |
 | 6 | **Heat.** Part temperatures from their power, shown as colours on the 3D board, and fed back into the circuit | KiTherm, reduced to a small resistor and capacitor network | A published measurement is matched within 10 % |
 | 7 | **Radio.** Antenna match and efficiency from the board's copper | gerber2ems with openEMS, or Palace, then scikit-rf | A simple antenna with a known answer is matched |
-| 8 | **Checks for AI agents.** One command that runs a board's tests and says pass, fail or not checked | LabWired's MCP server | A missing part model gives "not checked", never "pass" |
+| 8 | **Checks for AI agents.** One command that runs a board's tests and says pass, fail or not checked | A local MCP server with the viewer's own modules | A missing part model gives "not checked", never "pass" |
 
 ## What cannot be simulated
 
