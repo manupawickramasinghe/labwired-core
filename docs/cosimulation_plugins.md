@@ -509,6 +509,7 @@ cosim_models:
       sources: { gpio: Vgpio }       # input name -> V, I, S, or R (ohms / Celsius)
       trace: ["v(in)", "i(Vgpio)"]   # extra oscilloscope channels
       trace_samples: 20000           # ring depth (default 20000)
+      noise_seed: 0                  # which random numbers TRNOISE sources get (default 0)
 ```
 
 Worked example: [`examples/cosim-spice-rc/system-analog.yaml`](../examples/cosim-spice-rc/system-analog.yaml),
@@ -604,6 +605,7 @@ element line.
 | `PWL(t1 v1 [t2 v2 ...]) [r=<time>] [td=<shift>]` | Straight lines between points. Times must not decrease. A time given twice is a step: the source has the earlier value at that time and the later value after it. The source holds the first value before the first point and the last value after the last point. For voltage sources, `td=` shifts the table in seconds and `r=` repeats the span from the named point to the last point. When the span ends on another value than it starts from, each repeat is a step, and the source has the value of the end of the span at the repeat time. Use a point before the last one or `r=-1` to disable repetition. Options can appear inside the parentheses. |
 | `SFFM(vo va fc mdi fm [td [phasem [phasec]]])` | With `τ = t - td`: 0 at `τ <= 0`, then `vo + va·sin(2π·fc·τ + phasec + mdi·sin(2π·fm·τ + phasem))`, phases in degrees. This is the ngspice-46 and later order, which the browser (ngspice-47) runs; ngspice-43 to 45 swap `fc` and `fm` (native CI runs ngspice-45, so the differential gives it the swapped deck). The first five values are required, and `0 <= mdi <= fc/fm`. The source starts at 0 V, so the operating point does not see `vo`; a `td > 0` is a corner, as for a delayed `SIN` |
 | `AM(vo vmo vma fm fc [td [phasem [phasec]]])` | With `τ = t - td`: 0 at `τ <= 0`, then `vo + (vmo + vma·sin(2π·fm·τ + phasem))·sin(2π·fc·τ + phasec)`, phases in degrees. This is the ngspice-43 and later order and formula; ngspice-42 and earlier read `AM(va vo mf fc td)` with a different formula. The first five values are required, and both frequencies must be positive. The source starts at 0 V and treats `td` as for `SFFM` |
+| `[[dc] <value>] TRNOISE(na nt [0 0 [0 0 0]])` | `value` (0 if omitted) plus white Gaussian noise of RMS amplitude `na`, with a new sample every `nt` seconds and straight lines between samples; see [Noise](#noise) |
 
 Sources are evaluated at the END of each internal step, which is the point the
 companion models are written about, and is what SPICE does. The operating point
@@ -613,6 +615,33 @@ A source that carries a function is driven by the clock, so it cannot also be a
 routed input: a `sources:` entry pointing at one is a config error rather than
 a race between two owners. Give that element a plain `dc` value, or route the
 input at a different element.
+
+### Noise
+
+`V1 a b DC 0 TRNOISE(5m 20u 0 0)` is ngspice's transient noise source: Gaussian,
+5 mV RMS, a new sample every 20 µs. The sample at `t = 0` is 0, so the operating
+point sees no noise. `na` or `nt` at 0 switches the noise off. The other five
+parameters of ngspice, `NALPHA NAMP` (1/f noise) and `RTSAM RTSCAPT RTSEMT`
+(random telegraph noise), are not modeled: anything but 0 there is an error.
+
+**It repeats.** Each value is computed from `config.noise_seed`, the source's name
+(in any case) and the number of the sample, and from nothing else. A run gives the
+same noise every time, stepping back and restoring a snapshot do not change it, and
+adding a source leaves the others alone. Another seed is another run of luck.
+
+**How strong it is after a filter.** Up to about `1/(10·nt)` the noise has a flat
+density of `na·sqrt(2·nt)` volts per root hertz. A low-pass filter of time constant
+`RC`, long against `nt`, passes about `na·sqrt(nt/(2·RC))` RMS. With `RC` at only
+4 times `nt`, that is 6 % too high, because the straight lines take some of the high
+frequencies away. For 5 mV, 20 µs, 1.7 kΩ and 47 nF the exact value is 1.664 mV;
+over one second this engine gives 1.670 mV, and ngspice 44.2 gave 1.659 to 1.679 mV
+in three runs. Chance alone moves such a result by about 0.6 %.
+
+The solver's internal step must not be longer than `nt`, or samples would be
+skipped: such a manifest is refused. Each sample is a corner of the waveform, so
+with `integration: trap` the step into it is taken with backward Euler, as at a
+pulse edge. `solver: ngspice` refuses `TRNOISE`, because ngspice draws its own
+random numbers.
 
 ### Semiconductor models
 

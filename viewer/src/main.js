@@ -295,9 +295,10 @@ function buildCircuit() {
   if (!circuit) return;
   $('controls').hidden = !circuit.buttons.length && !circuit.lamps.length;
   switched = {};
-  $('circuit-buttons').replaceChildren(...circuit.buttons.map(({ label, signal, seconds, stays }) => element('button', {
+  $('circuit-buttons').replaceChildren(...circuit.buttons.map(({ label, signal, seconds, stays, inverse = false }) => element('button', {
     type: 'button',
     textContent: label,
+    ariaPressed: inverse,
     onclick: () => {
       // held for a time on the chip's clock: a click is over too soon for a chip that runs slower than life
       if (!stays) return worker.postMessage({ type: 'press', signal, cycles: seconds * program.clockHz });
@@ -467,7 +468,7 @@ function drawCircuit(circuit, held) {
   copper.update(instruments.waves, circuit.hz);
   if (performance.now() - heatDrawn > HEAT_MS) drawHeat(circuit);
   drawLamps(circuit.lamps);
-  circuit.buttons.forEach(({ signal }, i) => $('circuit-buttons').children[i].setAttribute('aria-pressed', held.includes(signal) || pressed?.signal === signal || Boolean(switched[signal])));
+  circuit.buttons.forEach(({ signal, inverse = false }, i) => $('circuit-buttons').children[i].setAttribute('aria-pressed', inverse !== (held.includes(signal) || pressed?.signal === signal || Boolean(switched[signal]))));
 }
 
 function choose(next) {

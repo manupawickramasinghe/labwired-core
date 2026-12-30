@@ -32,6 +32,7 @@ mod analog_mux_e2e;
 mod analog_netlist;
 mod analog_newton_conditioning;
 mod analog_ngspice_macros;
+mod analog_noise;
 mod analog_photoresistor;
 mod analog_pin_channel_counts;
 mod analog_pin_load;

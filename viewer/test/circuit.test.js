@@ -27,7 +27,7 @@ test('the example: pins and supply by name, the button, and what can be measured
 test('a title in the first line is left out, a part there is kept, and line numbers stay the same', () => {
   const kept = (first) => !readCircuit(`${first}\nR9 a b 1k\n`).lines[0].startsWith('*');
   for (const title of ['RC filter test circuit', 'C3 board test rig', 'My ESP32 board', 'Voltage divider for GPIO3', 'Driver stage']) assert.equal(kept(title), false, title);
-  for (const part of ['R1 a b 10k', 'V1 a 0 3.3', 'V1 a 0 SIN(0 325 50)', 'V1 a 0 dc 5', 'D1 a b LED', 'S1 a 0 press ron=1 roff=1g', '.model LED D(N=2)']) assert.equal(kept(part), true, part);
+  for (const part of ['R1 a b 10k', 'V1 a 0 3.3', 'V1 a 0 SIN(0 325 50)', 'V1 a 0 dc 5', 'V1 a 0 TRNOISE(1m 10u)', 'D1 a b LED', 'S1 a 0 press ron=1 roff=1g', '.model LED D(N=2)']) assert.equal(kept(part), true, part);
   const { lines } = readCircuit('title here\nR1 a b\n+ 10k\n* note\n+ tc1=0.001\nR2 b 0 1k\n.end\n');
   assert.deepEqual(lines, ['* title here', 'R1 a b 10k tc1=0.001', '*', '* note', '*', 'R2 b 0 1k', '* .end', '']);
 });
@@ -126,4 +126,15 @@ test('what the simulator says about the circuit is put in plain words', () => {
   assert.equal(says('netlist line 4: resistance must be finite and non-zero (in `R2 a 0 0`)'), 'Line 4: resistance must be finite and non-zero (in `R2 a 0 0`)');
   assert.equal(says('circuit needs 900 unknowns, over the limit of 800; use `adapter: external_process`'), 'The circuit cannot be calculated: circuit needs 900 unknowns, over the limit of 800');
   assert.equal(circuitError('Step Error: something else', text), null);
+});
+
+test('a noise source reaches the simulator as it was written, and a switch called "quiet" becomes a button', () => {
+  const noise = 'VN n quiet_n DC 0 TRNOISE(5m 20u 0 0)';
+  const text = `V1 3V3 0 3.3\n${noise}\nS1 quiet_n GPIO3 quiet ron=1e12 roff=1\nR1 GPIO3 0 1k\nR2 n 0 1k\n`;
+  const m = parts(text);
+  assert.ok(m.config.netlist_text.split('\n').includes(noise));
+  assert.equal(m.inputs.quiet, 'ui.quiet.on');
+  const { circuit } = connectCircuit(text);
+  assert.deepEqual(circuit.buttons[0], { label: 'Sensor noise', signal: 'ui.quiet.on', stays: true, inverse: true });
+  assert.equal(circuit.hz, 500, 'noise has no frequency');
 });

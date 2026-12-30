@@ -68,6 +68,7 @@ It is a SPICE circuit, one part a line. The page connects it to the chip:
 | `S1 GPIO9 0 press_BOOT ron=0.05 roff=1e9` | A button *Press BOOT* on the page |
 | `S2 a b heavy_load ron=10 roff=1e9` | A switch *heavy_load* that stays on until the next click |
 | `V2 a b 0` | A wire whose current you can measure |
+| `V3 a b DC 0 TRNOISE(5m 20u 0 0)` | Noise of 5 mV RMS, with a new value every 20 µs |
 | `.tran 20u` | The time between two calculations: 1 to 100 µs, else 10 µs |
 
 A pin drives through a resistance and takes its current from the supply node, so a weak supply sags. The resistance is worked out from the ESP32-C3 datasheet for the strength each pin starts with: 68 ohm for GPIO2 to 5, 17 ohm for GPIO18 and 19, and 34 ohm for the others. A program that sets another strength is not followed. The internal pull resistors are 45 kohm, the datasheet's typical value.
@@ -106,6 +107,26 @@ The page follows SDA and SCL of a known part through the nets of the board to th
 *Serial* shows UART0, and also what a program says only on the chip's own USB port, as most Arduino sketches for small ESP32-C3 boards do.
 
 The ESPurna-H v2 board opened this way gives the same readings as the circuit drawn by hand, within 1 %. A test checks this with the board's real file and firmware.
+
+**Noise.** A sensor or a supply is never perfectly still. Put a noise source in its wire:
+
+```
+V1 sensor 0 1.65
+V2 GPIO3 sensor DC 0 TRNOISE(5m 20u 0 0)
+```
+
+The two numbers are how strong the noise is, as an RMS value in volts, and the time between two random values. Datasheets often give noise *peak to peak*: divide that by 6.6. The time has to be at least that of `.tran`. Only even (white) noise is simulated, so the last two numbers must be 0. The noise is the same in every run, so a result can be repeated.
+
+To switch it off and on from the page, let a switch called `quiet` cut it: the page then has a button *Sensor noise*.
+
+```
+V1 sensor 0 1.65
+V2 noisy sensor DC 0 TRNOISE(5m 20u 0 0)
+S1 noisy GPIO3 quiet ron=1e12 roff=1
+S2 sensor GPIO3 quiet ron=1 roff=1e12
+```
+
+An ACS712 from a KiCad board comes with the typical noise from its datasheet. The other parts have none.
 
 ### The copper
 
@@ -177,6 +198,8 @@ Limits:
 **Supply.** Set the 3.3 V rail yourself, or let it dip to 2.2 V for 5 ms. Below about 2.51 V, the level that ESP-IDF sets by default, the chip is held in reset and its pins let go, so the relay drops out. When the voltage is back, the chip starts again from its boot ROM.
 
 ![The chip held in reset](docs/supply.jpg)
+
+**Sensor noise.** The current sensor has the typical noise of its datasheet. With the heater off, the firmware therefore prints about 0.02 A instead of 0.000 A, much as a real board would. The button *Sensor noise* takes it away.
 
 **Temperature.** For four parts of the ESPurna board, the page works out the power from the running circuit and the datasheets, and from that the temperature the part settles at. Set the air temperature yourself. The figures and their sources are in [heat.js](projects/espurna-v2/heat.js). They are estimates: "or more" means that a cause of heat has no figure, or that the figure is for a board that cools better. The parts don't warm each other. Tick *Heat* above the board to see the temperatures as colours; parts without a figure stay grey. Your own KiCad board has the same view.
 

@@ -17,6 +17,7 @@ Two rules follow:
 | Your own circuit, step 4 | Works in the viewer, as text and from a KiCad board file, also straight from a public GitHub repository together with its program. Of 670 real designs with a wired ESP32-C3, 74 % get at least one connected pin (45 % before). The ESPurna board agrees with the hand-made circuit within 0.2 % |
 | The chip's current and its reset, step 1 | Works. The current follows the processor: running, waiting or in reset. Sending is a button. Light sleep, deep sleep and other clock speeds are not simulated |
 | Real pins, step 2 | Drive strength and pull resistors work for the ESP32-C3. A warning above 3.6 V and below -0.3 V works in the viewer |
+| Sensor noise, step 3 | Works, for white noise. The ACS712 of the ESPurna board has the noise of its datasheet, and the reading changes by the amount calculated by hand. Other parts, the supply and the ADC itself have none yet |
 | Heat, step 6 | A first estimate: power from the simulated voltage and current, times a datasheet figure for each part. No heat spreading, and not fed back into the circuit |
 | LEDs, buttons and reset | LEDs of your own board light from their current. Its buttons can be pressed in 3D, also a reset button on the chip's EN pin |
 | Copper, step 5 | Resistance of tracks, vias and filled areas, their losses, and the same in the circuit. The ESPurna's load path at 16 A loses 0.74 W, as by hand; its four parts agree within 8 %. Direct current only |
@@ -31,7 +32,7 @@ Each step is one or more small pull requests. Its test decides whether it is don
 |---|---|---|---|
 | 1 | **Power supply.** The chip draws current that depends on what it is doing, pins follow the 3.3 V rail, and a sagging rail resets the chip | LabWired's supply route, datasheet currents | A weak regulator makes real firmware brown out, and a larger capacitor cures it |
 | 2 | **Real pins.** Drive strength, the 45 kohm internal pull-ups, input thresholds, and a warning above 3.6 V | Datasheet values in the chip files | An I2C bus with too large a pull-up fails, and 5 V on a pin is reported |
-| 3 | **Noise.** On sensors, supply and ADC, repeatable from a seed | Noise sources in the circuit | The ACS712's 0.1 A of noise shows up in the ESPurna reading by the amount calculated by hand |
+| 3 | **Noise.** On sensors, supply and ADC, repeatable from a seed | Noise sources in the circuit | The ACS712's noise (0.11 A peak to peak, 0.017 A RMS) shows up in the ESPurna reading by the amount calculated by hand |
 | 4 | **Your own circuit in the viewer.** Open a netlist, then a KiCad schematic | `kicad-cli` netlist export | The ESPurna schematic gives the same readings as the hand-made circuit |
 | 5 | **Copper.** Resistance of tracks and planes, and the voltage lost in them | The viewer's own grid, because direct current needs no field solver. FastHenry2 for inductance later | The loss in the ESPurna's 16 A track matches a hand calculation within 10 % |
 | 6 | **Heat.** Part temperatures from their power, shown as colours on the 3D board, and fed back into the circuit | KiTherm, reduced to a small resistor and capacitor network | A published measurement is matched within 10 % |
