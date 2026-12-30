@@ -1,12 +1,14 @@
 // The MCP server as an agent starts it: a program of its own, spoken to over standard input and output.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { sectionOf } from '../mcp/guide.js';
+import { mistakes } from '../src/schema.js';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const root = mkdtempSync(join(tmpdir(), 'labwired-mcp-'));
@@ -25,11 +27,15 @@ const ask = (method, params) => new Promise((done) => {
   waiting.set((count += 1), done);
   server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: count, method, params })}\n`);
 });
-/** -> the data of the answer, or the error as text */
+let described; // name of a tool -> what its answer looks like
+/** -> the data of the answer, which has to be as the tool describes it, or the error as text */
 const use = async (name, args = {}) => {
+  described ??= new Map((await ask('tools/list')).result.tools.map((t) => [t.name, t.outputSchema]));
   const { result, error } = await ask('tools/call', { name, arguments: args });
   assert.equal(error, undefined, JSON.stringify(error));
-  return result.isError ? result.content[0].text : result.structuredContent;
+  if (result.isError) return result.content[0].text;
+  if (described.has(name)) assert.deepEqual(mistakes(described.get(name), result.structuredContent), [], name);
+  return result.structuredContent;
 };
 const near = (a, b, by) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`);
 
@@ -129,4 +135,76 @@ test('buttons and switches, a restart, and a bad file that does not harm the ope
   await use('run', { ms: 5 });
   near((await use('measure', { red: 'lamp' })).value, 3.3, 0.01);
   assert.deepEqual(strange, [], 'nothing but messages on standard output');
+});
+
+test('the session in the guide for agents gives just these answers', async () => {
+  // words, code, words, code, ... where code is what the tools said, or the arguments of a call as JSON
+  const pieces = sectionOf(readFileSync(here('../AGENTS.md'), 'utf8'), 'A whole session').split('```');
+  const steps = [];
+  let calls = [];
+  for (let i = 0; i + 1 < pieces.length; i += 2) {
+    const code = pieces[i + 1];
+    calls.push(...[...pieces[i].matchAll(/`(\w+)` `(\{.*?\})`/g)].map(([, name, args]) => ({ name, arguments: JSON.parse(args) })));
+    if (code.startsWith('json')) calls.push({ name: /`(\w+)`\s*$/.exec(pieces[i])[1], arguments: JSON.parse(code.slice(4)) });
+    else {
+      steps.push({ calls, said: code });
+      calls = [];
+    }
+  }
+  assert.deepEqual(steps.flatMap((s) => s.calls.map((c) => c.name)), ['open_project', 'describe', 'find_problems', 'run', 'run', 'measure', 'measure', 'probe', 'result', 'check']);
+  for (const { calls, said } of steps) {
+    let all = '';
+    for (const call of calls) all += `${(await ask('tools/call', call)).result.content[0].text}\n`;
+    for (const line of said.split('\n').filter((l) => l && l !== '…')) assert.ok(all.split('\n').includes(line), `${calls[0].name} does not say "${line}", but:\n${all}`);
+  }
+});
+
+test('results on the board: the numbers follow from the current of the LED, 3.77 mA', async () => {
+  const { chip, parts } = await use('open_project', { example: 'blue-pill' }) && await use('describe');
+  assert.deepEqual([chip.ref, parts], ['U1', { all: 5, simulated: 4, data_only: [] }]);
+  assert.match(await use('result', { show: 'temperature' }), /Run at least 2 ms first/);
+  assert.equal((await use('run', { ms: 500, until_text: 'LED ON' })).found, true);
+  await use('run', { ms: 20 });
+  const amps = (await use('measure', { wire: 'D1' })).value;
+  near(amps, 0.00377, 0.00001);
+  const density = await use('result', { show: 'current-density' });
+  near(density.rows.find((r) => r.net === 'LED').a_per_mm2, amps / (0.3 * 0.035), 1e-4); // the track is 0.3 mm wide and 35 um thick
+  assert.deepEqual(density.rows.map((r) => [r.kind, r.layer, r.width_mm]), Array(4).fill(['track', 'F.Cu', 0.3]));
+  const led = (await use('result', { show: 'voltage-drop' })).rows.find((r) => r.net === 'LED');
+  near(led.volts, amps * led.highest_ohms.ohms, 1e-7);
+  const flow = (await use('result', { show: 'current-flow' })).rows.find((r) => r.net === 'LED');
+  assert.deepEqual([flow.from.map((p) => p.pad), flow.to.map((p) => p.pad)], [['U1.15'], ['R1.1']]);
+  const heat = await use('result', { show: 'parts-heat', air: 40 });
+  near(heat.rows.find((r) => r.ref === 'R1').watts[0], amps ** 2 * 330, 3e-5); // the average has the moment before the LED came on too
+  assert.equal(heat.range.min, 40);
+  // all heat leaves on both sides: watts / (2 x 26 mm x 26 mm x 10 W/m²K) is the mean of the map
+  const map = await use('result', { show: 'temperature' });
+  const mean = 25 + map.watts / (2 * 0.026 ** 2 * 10);
+  assert.ok(map.range.min < mean && mean < map.range.max && map.range.max - map.range.min < 1, `${mean} in ${JSON.stringify(map.range)}`);
+  assert.deepEqual([map.highest.place, map.missing], ['D1', ['U1']]);
+  const draught = await use('result', { show: 'temperature', draught: true });
+  assert.ok(draught.range.max < map.range.max);
+  assert.ok((await use('result', { show: 'heat-flow' })).highest.value > 0);
+  assert.deepEqual([(await use('copper')).nets.length, (await use('heat')).parts.length], [4, 2], 'the older names');
+});
+
+test('pictures come as PNG for the eyes of the agent, or as SVG text', async () => {
+  for (const show of ['none', 'temperature', 'parts-heat', 'heat-flow', 'current-density', 'current-flow', 'voltage-drop']) {
+    const { result: { content: [caption, image], structuredContent } } = await ask('tools/call', { name: 'picture', arguments: { show, width: 500 } });
+    assert.ok(caption.text.length > 10);
+    assert.deepEqual([image.type, image.mimeType, Buffer.from(image.data, 'base64').subarray(1, 4).toString()], ['image', 'image/png', 'PNG'], show);
+    assert.equal(structuredContent.width, 500);
+  }
+  const { result: { content } } = await ask('tools/call', { name: 'picture', arguments: { side: 'bottom', format: 'svg' } });
+  assert.match(content[1].text, /^<svg .*<\/svg>$/s);
+});
+
+test('eight LEDs with a chip inside show what the program sends', { skip: !existsSync(here('../projects/rgb-strip/firmware.bin')) && 'the program of this example is not here' }, async () => {
+  await use('open_project', { example: 'rgb-strip' });
+  assert.deepEqual((await use('find_problems')).findings.map((f) => f.problem), ['led-data-too-low']);
+  assert.equal((await use('run', { ms: 600, until_text: 'PICTURE SENT' })).found, true);
+  await use('run', { ms: 5 });
+  const { strips: [{ leds }] } = await use('strips');
+  assert.deepEqual(leds.slice(0, 3).map((l) => l.colour), [{ r: 255, g: 0, b: 0, w: 0 }, { r: 0, g: 255, b: 0, w: 0 }, { r: 0, g: 0, b: 255, w: 0 }]);
+  assert.match((await use('check', { tests: [{ type: 'volts', red: '+5V', min: 0 }] })).tests[0].why, /current of D1/);
 });
