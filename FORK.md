@@ -49,7 +49,7 @@ Tests run on GitHub's own runners, which are free for public repositories. Self-
 
 **Nothing runs by itself.** Pushes, pull requests and merges start no workflow, so that this project uses little of what GitHub gives away. Only a release tag does. The routine is:
 
-1. Test on your own computer: `npm test`, `npm run test:engine`, `npm run build` and `npm run e2e` in `viewer/`, and `python3 -m pytest models3d tools/cosim`.
+1. Test on your own computer: `npm run fetch-engine` once, then `npm test`, `npm run test:engine`, `npm run build` and `npm run e2e` in `viewer/`, and `python3 -m pytest models3d tools/cosim`.
 2. Changes to the Rust code need more memory than many computers have. Collect them, then start `fork-rust` and `fork-engine` **once** for the lot: `gh workflow run fork-rust.yml --ref <branch>`.
 3. Before a release, start `fork-docker` once on `main`.
 
