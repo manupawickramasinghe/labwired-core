@@ -174,7 +174,7 @@ test('results on the board: the numbers follow from the current of the LED, 3.77
   near(led.volts, amps * led.highest_ohms.ohms, 1e-7);
   const flow = (await use('result', { show: 'current-flow' })).rows.find((r) => r.net === 'LED');
   assert.deepEqual([flow.from.map((p) => p.pad), flow.to.map((p) => p.pad)], [['U1.15'], ['R1.1']]);
-  const heat = await use('result', { show: 'parts-heat', air: 40 });
+  const heat = await use('result', { show: 'parts-temperature', air: 40 });
   near(heat.rows.find((r) => r.ref === 'R1').watts[0], amps ** 2 * 330, 3e-5); // the average has the moment before the LED came on too
   assert.equal(heat.range.min, 40);
   // all heat leaves on both sides: watts / (2 x 26 mm x 26 mm x 10 W/m²K) is the mean of the map
@@ -184,12 +184,16 @@ test('results on the board: the numbers follow from the current of the LED, 3.77
   assert.deepEqual([map.highest.place, map.missing], ['D1', ['U1']]);
   const draught = await use('result', { show: 'temperature', draught: true });
   assert.ok(draught.range.max < map.range.max);
-  assert.ok((await use('result', { show: 'heat-flow' })).highest.value > 0);
+  const { highest, strongest_flow: strongest, unit } = await use('result', { show: 'heat-flow' });
+  assert.deepEqual([unit, highest.value], ['°C', map.highest.value], 'the same map, and where the heat goes');
+  assert.ok(strongest.w_per_mm > 0);
+  const power = await use('result', { show: 'parts-heat' });
+  assert.deepEqual([power.unit, power.range.min, power.highest.value], ['W', 0, Math.max(...power.rows.map((r) => r.watts?.[1] ?? 0))]);
   assert.deepEqual([(await use('copper')).nets.length, (await use('heat')).parts.length], [4, 2], 'the older names');
 });
 
 test('pictures come as PNG for the eyes of the agent, or as SVG text', async () => {
-  for (const show of ['none', 'temperature', 'parts-heat', 'heat-flow', 'current-density', 'current-flow', 'voltage-drop']) {
+  for (const show of ['none', 'temperature', 'heat-flow', 'parts-temperature', 'parts-heat', 'current-density', 'current-flow', 'voltage-drop']) {
     const { result: { content: [caption, image], structuredContent } } = await ask('tools/call', { name: 'picture', arguments: { show, width: 500 } });
     assert.ok(caption.text.length > 10);
     assert.deepEqual([image.type, image.mimeType, Buffer.from(image.data, 'base64').subarray(1, 4).toString()], ['image', 'image/png', 'PNG'], show);

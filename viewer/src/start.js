@@ -14,7 +14,7 @@ import { setUpImport } from './import.js';
 import { menuBar, menuButton } from './menu.js';
 import { pageState } from './page-state.js';
 import { circuitOfBoard, isBoard, isCircuit, newCircuit, openProject, programs } from './programs.js';
-import { RESULTS } from './result-choice.js';
+import { CHOICES } from './result-kinds.js';
 import { setUpSearch } from './search.js';
 import { defaults, readSettings, saveSettings, withRecent } from './settings.js';
 import './css/fonts.css';
@@ -214,7 +214,7 @@ $('set-reset').addEventListener('click', () => change({ ...defaults(), recent: s
 
 // ---- docks, commands, menus, keys ----
 const docks = new Docks({ changed: change, shown: () => {
-  bench()?.redrawScope(); // a hidden screen cannot be drawn on
+  bench()?.redraw();
   commands.changed();
 } });
 use(settings);
@@ -257,11 +257,11 @@ menuBar($('menus'), menus({ bench, theme: () => settings.theme }), commands, fai
 menuButton($('result-choice'), resultItems, commands, failed);
 bindControls(document, commands, failed);
 commands.watch(() => {
-  const now = RESULTS.find((r) => r.name === (bench()?.results.current ?? 'none'));
+  const now = CHOICES.find((r) => r.name === (bench()?.results.name ?? 'none'));
   const button = $('result-choice');
   if (button.dataset.result === now.name) return;
   button.dataset.result = now.name;
-  button.replaceChildren(icon(now.name === 'none' ? 'result' : now.icon), make('span', {}, make('span', { className: 'word', textContent: 'Results: ' }), now.title), icon('chevron-down'));
+  button.replaceChildren(icon(now.name === 'none' ? 'result' : now.name), make('span', {}, make('span', { className: 'word', textContent: 'Results: ' }), now.title), icon('chevron-down'));
 });
 $('search-open').append(make('kbd', { textContent: keyText('Mod+K') }));
 $('project-switch').append(icon('chevron-down'));

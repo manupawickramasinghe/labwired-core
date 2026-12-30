@@ -1,6 +1,6 @@
 // A flat picture of a KiCad board from above or below, with a result in colours, without a browser.
 import { along, strong } from '../src/flow.js';
-import { SCALE } from '../src/heat.js';
+import { rgbAt } from '../src/colour-scales.js';
 import { round } from '../src/kicad-shape.js';
 import { LETTER, Picture } from './png.js';
 
@@ -8,20 +8,13 @@ import { LETTER, Picture } from './png.js';
 const LOOK = { back: '#1b1f24', rule: '#343b45', text: '#e6e9ed', less: '#aab3be' };
 const PLAIN = { board: '#1f4a33', copper: '#2f6b4a', pad: '#c9b27c', silk: '#d8dfe6', part: '#14171b', edge: '#5b6672' };
 const UNDER = { board: '#262c34', copper: '#323a45', pad: '#48525f', silk: '#4d5865', part: null, edge: '#8892a0' }; // below a result
-const VIRIDIS = ['#440154', '#482878', '#3e4989', '#31688e', '#26828e', '#1f9e89', '#35b779', '#6ece58', '#b5de2b', '#fde725']; // from matplotlib, CC0
 const STEPS = 32; // colours of a map, so that equal neighbours become one shape
 const ARROWS = 260;
 const MOST_SVG = 400_000; // characters
 const [TOP, RIGHT, FOOT, EDGE] = [58, 128, 30, 18];
 
-/** 0 to 1 -> a colour between those of the list */
-function between(colours, part) {
-  const at = Math.min(1, Math.max(0, part)) * (colours.length - 1);
-  const i = Math.min(Math.floor(at), colours.length - 2);
-  const parts = (c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16));
-  const [a, b] = [parts(colours[i]), parts(colours[i + 1])];
-  return `#${a.map((v, k) => Math.round(v + (b[k] - v) * (at - i)).toString(16).padStart(2, '0')).join('')}`;
-}
+/** 0 to 1 -> a colour of the same scales as on the page */
+const colourAt = (name, part) => `#${rgbAt(name, part).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 
 /** 4 to 9 round values from low to high */
 export function ticks(low, high) {
@@ -76,9 +69,10 @@ export function drawBoard(shape, { result = null, side = 'top', width = 1000, ti
   const paint = result?.paint ?? {};
   const range = paint.scale ?? result?.range;
   const unit = paint.scale?.unit ?? result?.unit;
-  const colours = unit === '°C' ? SCALE.colours : paint.arrows && !paint.map ? VIRIDIS.slice(3) : VIRIDIS; // thin arrows in the darkest colours would not be seen
+  const thin = paint.arrows && !paint.map; // thin arrows in the darkest colours would not be seen
+  const shade = (part) => colourAt(unit === '°C' ? 'warm' : 'amount', thin ? 0.33 + 0.67 * part : part);
   const [low, high] = range ? [range.min, Math.max(range.max, range.min + 1e-12)] : [0, 1];
-  const colourOf = (value) => between(colours, (value - low) / (high - low));
+  const colourOf = (value) => shade((value - low) / (high - low));
   if (paint.map) {
     const { grid: { size, columns, rows, from, on }, values } = paint.map;
     const step = (i) => (on[i] ? Math.round(((values[i] - low) / (high - low)) * STEPS) : -1);
@@ -89,7 +83,7 @@ export function drawBoard(shape, { result = null, side = 'top', width = 1000, ti
         if (value < 0) continue;
         // on whole pixels, or a line would show between two cells
         const [[x1, y1], [x2, y2]] = [[c, r], [end, r + 1]].map(([i, k]) => at([from[0] + i * size, from[1] + k * size]).map(Math.round));
-        shapes.push({ polygons: [corners([x1, y1, x2, y2])], colour: between(colours, value / STEPS), alpha: 0.9 });
+        shapes.push({ polygons: [corners([x1, y1, x2, y2])], colour: shade(value / STEPS), alpha: 0.9 });
       }
     }
   }
@@ -158,7 +152,7 @@ export function drawBoard(shape, { result = null, side = 'top', width = 1000, ti
   if (scaled) {
     const [x, y1, y2] = [width - RIGHT + 14, TOP + 26, Math.max(TOP + 150, height - FOOT - EDGE - 10)];
     const yOf = (v) => y2 - ((v - low) / (high - low)) * (y2 - y1);
-    for (let i = 0; i < 64; i++) shapes.push({ polygons: [corners([x, y2 - ((i + 1) / 64) * (y2 - y1), x + 18, y2 - (i / 64) * (y2 - y1) + 0.5])], colour: between(colours, i / 63), alpha: 1 });
+    for (let i = 0; i < 64; i++) shapes.push({ polygons: [corners([x, y2 - ((i + 1) / 64) * (y2 - y1), x + 18, y2 - (i / 64) * (y2 - y1) + 0.5])], colour: shade(i / 63), alpha: 1 });
     write(scaled.unit, x, TOP + 4, 2, LOOK.text);
     for (const v of ticks(low * scaled.by, high * scaled.by)) {
       shapes.push({ polygons: [corners([x + 18, yOf(v / scaled.by) - 0.5, x + 24, yOf(v / scaled.by) + 0.5])], colour: LOOK.less, alpha: 1 });

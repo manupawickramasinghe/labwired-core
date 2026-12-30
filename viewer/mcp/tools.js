@@ -94,9 +94,11 @@ const conditionsOf = ({ air = 25, draught = false }) => ({ air, wind: draught ? 
 const small = (value, unit) => { const least = /^A$/.test(unit) ? 1e-5 : 1e-4; return value > 0 && value < least ? `under ${withUnit(least, unit)}` : withUnit(value, unit); };
 const unitText = (value, unit) => (unit === '°C' ? `${value.toFixed(1)} °C` : small(value, unit));
 const flowText = (pads) => shortList(pads.map((p) => `${p.pad} (${small(p.amps, 'A')})`), 4);
+const UNDER = (r) => `${r.ref}: board under it ${r.celsius.toFixed(1)} °C`;
+const EACH = (r) => `${r.ref}: ${powerText(r.watts)}, ${r.celsius ? degreesText({ atLeast: r.at_least, perWatt: true }, r.celsius) : 'temperature not known'}`;
 const ROW_TEXT = {
-  temperature: (r) => `${r.ref}: board under it ${r.celsius.toFixed(1)} °C`,
-  'parts-heat': (r) => `${r.ref}: ${powerText(r.watts)}, ${r.celsius ? degreesText({ atLeast: r.at_least, perWatt: true }, r.celsius) : 'temperature not known'}`,
+  temperature: UNDER, 'heat-flow': UNDER,
+  'parts-temperature': EACH, 'parts-heat': EACH,
   'current-density': (r) => `${r.net}: ${withUnit(r.a_per_mm2, 'A/mm²')}, ${small(r.amps, 'A')} through ${r.kind === 'track' ? 'a track' : 'an area'} ${r.width_mm.toFixed(2)} mm wide on ${r.layer}${r.near ? ` ${r.near.startsWith('near') ? r.near : `at ${r.near}`}` : ''}`,
   'current-flow': (r) => `${r.net}: ${withUnit(r.amps, 'A')}${r.alternating ? ' alternating' : ''}${r.from.length ? `, from ${flowText(r.from)} to ${flowText(r.to)}` : ''}`,
   'voltage-drop': (r) => `${r.net}: ${small(r.volts, 'V')} lost, ${small(r.watts, 'W')}`,
@@ -380,11 +382,11 @@ const listFor = (session) => [
   {
     name: 'result',
     title: 'Heat and current on the board',
-    description: `One of the six results that the page shows in colours, as numbers, the highest first. ${RESULT_WORDS}. All need a KiCad board and one period of running, except parts-heat, which also works for a circuit with known parts. Estimates: "missing" and "not_known" say what they leave out.`,
+    description: `One of the seven results that the page shows in colours, as numbers, the highest first. ${RESULT_WORDS}. All need a KiCad board and one period of running, except parts-temperature and parts-heat, which also work for a circuit with known parts. Estimates: "missing" and "not_known" say what they leave out.`,
     inputSchema: schema({ show: oneOf(RESULT_NAMES, 'Which result'), ...CONDITIONS, most: whole('How many parts or nets. 12 if not given', { minimum: 1, maximum: 200 }) }, ['show']),
     outputSchema: answer({
       id: oneOf(RESULT_NAMES, 'As asked'), title: text('Its name'), unit: text('Of range and highest'), when: text('What the values stand for'), range: { type: ['object', 'null'], description: 'null: nothing is known', properties: { min: number('Lowest'), max: number('Highest') } },
-      highest: { type: ['object', 'null'], properties: { value: number('In "unit"'), place: orNull('string', 'Part or net'), at_mm: listing({ type: 'number' }, { description: 'From the middle of the board, to the right and down' }) } }, watts: number('Heat that was counted, together'),
+      highest: { type: ['object', 'null'], properties: { value: number('In "unit"'), place: orNull('string', 'Part or net'), at_mm: listing({ type: 'number' }, { description: 'From the middle of the board, to the right and down' }) } }, watts: number('Heat that was counted, together'), strongest_flow: { type: 'object', description: 'Only heat-flow: where the most heat goes through the board', properties: { w_per_mm: number('W for each mm across it'), place: orNull('string', 'Part'), at_mm: listing({ type: 'number' }, { description: 'As in highest' }) } },
       rows: listing({ type: 'object' }, { description: 'Parts with "ref", or nets with "net", the highest first' }), all: whole('How many there are'), missing: { ...WORDS, description: 'Parts whose power is not known' }, not_known: things({ net: text('Net'), why: { ...WORDS, description: 'Parts whose current is not known' } }),
     }, ['id', 'title', 'unit', 'when', 'range', 'highest', 'rows', 'all', 'missing', 'not_known']),
     annotations: LOOKS, example: { show: 'temperature', air: 25 },
@@ -394,7 +396,8 @@ const listFor = (session) => [
       const shown = rows.slice(0, most);
       return say([
         topText(r), `${r.when}.`, ...shown.map((row) => `- ${ROW_TEXT[show](row)}`), rows.length > most && `${rows.length - most} more, see "most".`, ...gapsOf(r),
-        r.watts !== undefined && `Heat that was counted: ${withUnit(r.watts, 'W')}.`, session.project.assumed && show !== 'parts-heat' && 'The file does not say how thick the copper is, so it counts as 35 µm.',
+        r.strongest_flow && `The most heat goes through the board ${r.strongest_flow.place ? `${r.strongest_flow.place.startsWith('near') ? '' : 'at '}${r.strongest_flow.place}` : 'away from any part'}: ${withUnit(r.strongest_flow.w_per_mm, 'W')} for each mm across it.`,
+        r.watts !== undefined && `Heat that was counted: ${withUnit(r.watts, 'W')}.`, session.project.assumed && !show.startsWith('parts-') && 'The file does not say how thick the copper is, so it counts as 35 µm.',
       ], { ...rounded(r), rows: rounded(shown), all: rows.length });
     },
   },
@@ -467,7 +470,7 @@ const listFor = (session) => [
   },
   {
     name: 'heat', hidden: true,
-    description: 'Older name. Use result with parts-heat.',
+    description: 'Older name. Use result with parts-temperature or parts-heat.',
     inputSchema: schema({ air: CONDITIONS.air }), example: { air: 25 },
     handler: ({ air = 25 }) => {
       const parts = session.heat(air);

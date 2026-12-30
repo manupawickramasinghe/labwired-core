@@ -1,6 +1,4 @@
-// One result at a time on the board: the temperature or the heat of its parts, the temperature of the board with the way of its
-// heat, and the current density, the current flow or the voltage drop in its copper. It asks for the numbers, colours the
-// board, and shows the title, the legend, the highest and the lowest value, and the value under the pointer.
+// One result at a time on the board, see result-kinds.js. It asks for the numbers, colours the board, and shows the title, the legend, the highest and the lowest value, and the value under the pointer.
 //
 //   const results = new Results(viewport, {     // viewport: the element around the canvas, with a position of its own
 //     canvas, copper,                           // the canvas of the 3D view, and the CopperPanel
@@ -13,7 +11,6 @@
 //   results.update()  about 15 times a second while it runs; also keeps the Copper list up to date
 //   results.place()   in scene.onDraw: the flags follow the board
 //   results.show('heat-flow') -> state(), results.available('heat-flow') -> true or why not, results.state()
-//   commands.add(...results.commands())         // result.none, result.temperature, ...
 import './css/results.css';
 import * as THREE from 'three';
 import { BoardHeat } from './board-heat-panel.js';
@@ -23,46 +20,19 @@ import { Flags } from './flags.js';
 import { degreesText, heatOf, powerText } from './heat.js';
 import { Legend } from './legend.js';
 import { iconButton, make } from './make.js';
+import { RESULTS } from './result-kinds.js';
 import { rangeOf, rgbOf, steadyRange } from './result-range.js';
 import { currentOn, highestOf, mapExtremes } from './result-values.js';
 
 const M = 0.001;
 const PARTS_MS = 1000; // temperatures are averages, and do not hurry
-const WARMER = 10; // °C: the smallest range of a temperature. A board 1 °C warmer than the air must not look red-hot
 const LEAST = { 'A/mm²': 0.1, V: 1e-4, W: 1e-3 };
+const COPPER = { 'current-density': 'density', 'current-flow': 'flow', 'voltage-drop': 'lost' };
+const PARTS = ['parts-temperature', 'parts-heat'];
+const BOARD = ['temperature', 'heat-flow'];
+const EMPTY = { low: 0, high: 1, scale: 'amount' }; // until there are numbers
 const RUN = 'Run the program to see this result.';
 const NO_COPPER = 'Only for a board from a KiCad file: this 3D model has no copper data.';
-const DROPS = 'Where alternating current flows, this is the moment when it is strongest, the same for all nets.';
-
-const RESULTS = {
-  temperature: {
-    title: 'Temperature of the parts', unit: '°C', scale: 'warm', least: WARMER, hint: 'Colours each part by the temperature at which it settles',
-    about: 'Each part: its simulated power times the degrees per watt from its datasheet, after a long time at this power. The parts do not warm each other here. Grey: not worked out, because no datasheet figure or no simulated power is known. Nobody has measured this board, and in a closed box the air is warmer than the room.',
-  },
-  'parts-heat': {
-    title: 'Heat of the parts', unit: 'W', scale: 'amount', hint: 'Colours each part by the power that it turns into heat',
-    about: 'The power that each part turns into heat, averaged, from its simulated voltage and current. Grey: not worked out.',
-  },
-  'heat-flow': {
-    title: 'Temperature and heat flow', unit: '°C', scale: 'warm', least: WARMER, hint: 'Colours the board by its temperature, with arrows that show where the heat goes',
-    about: 'The board after a long time, as one layer of cells: heat spreads through its copper and glass fibre and leaves to the air from both sides. The power of each part goes into the board under it. Without a case, a heat sink, or parts that give their heat to the air themselves, which would make the board cooler: the temperature of a part from its datasheet is therefore often lower than that of the board here. Arrows: which way the heat goes, larger where it is more.',
-  },
-  'current-density': {
-    title: 'Current density', unit: 'A/mm²', scale: 'amount', hint: 'Colours the copper by how much current its cross-section carries',
-    about: 'The current through each mm² of the copper\'s cross-section, RMS over the last period, for steady current in copper at 20 °C. The highest value is the average over a whole track or a straight cut across an area. Next to a pad, which counts as a perfect conductor, single places show more than there is. Grey copper carries next to none, or a current that the simulator does not show. The inner layers cannot be seen here.',
-  },
-  'current-flow': {
-    title: 'Current flow', unit: 'A/mm²', scale: 'amount', hint: 'Arrows along the copper, from plus to minus',
-    about: `Colours: the current density, RMS over the last period. Arrows go from plus to minus, larger and faster where the current is denser. ${DROPS}`,
-  },
-  'voltage-drop': {
-    title: 'Voltage drop', unit: 'V', scale: 'amount', hint: 'Colours the copper by the voltage that is lost on the way',
-    about: `The voltage lost in the copper since the highest place of the same net, at 20 °C. ${DROPS} Solder is left out.`,
-  },
-};
-const COPPER = { 'current-density': 'density', 'current-flow': 'flow', 'voltage-drop': 'lost' };
-export const RESULT_NAMES = ['none', ...Object.keys(RESULTS)];
-
 export class Results {
   name = 'none';
   #shown = null; // what is on the board: { low, high, highest, lowest, range, read(place) }
@@ -110,8 +80,8 @@ export class Results {
     if (name === 'none') return true;
     if (!RESULTS[name]) return `There is no result "${name}".`;
     const { circuit, copper, ownBoard } = this.bench.program();
-    if (!circuit) return 'This project has no circuit, so there are no currents.';
-    if (name === 'temperature' || name === 'parts-heat') return circuit.heat?.length ? true : 'The power of no part of this project can be worked out.';
+    if (!circuit) return 'This project has no circuit, so there is nothing to work out.';
+    if (PARTS.includes(name)) return circuit.heat?.length ? true : 'The power of no part of this project can be worked out.';
     return copper && ownBoard ? true : NO_COPPER;
   }
 
@@ -128,12 +98,12 @@ export class Results {
     if (result) {
       this.about.textContent = result.about;
       this.#say();
-      this.legend.extra.replaceChildren(...(name === 'heat-flow' ? [this.airField, this.draughtField] : name === 'temperature' ? [this.airField] : []));
-      if (name === 'heat-flow') {
-        this.#paint('map', {}, 1);
+      this.legend.extra.replaceChildren(...(BOARD.includes(name) ? [this.airField, this.draughtField] : name === 'parts-temperature' ? [this.airField] : []));
+      if (BOARD.includes(name)) {
+        this.#paint('map', {}, EMPTY);
         this.heat.look((found) => this.#warm(found));
       } else if (COPPER[name]) {
-        this.#paint('copper', new Float32Array(), 1); // the bare copper, until there are currents
+        this.#paint('copper', new Float32Array(), EMPTY); // the bare copper, until there are currents
         this.bench.copper.look(COPPER[name], (found) => this.#copper(found));
       } else this.#parts();
     }
@@ -153,11 +123,11 @@ export class Results {
   }
 
   update() {
-    const { circuit, files } = this.bench.program();
+    const { circuit, left } = this.bench.program();
     const waves = this.bench.waves();
     if (!circuit || !waves) return;
     this.bench.copper.update(waves, circuit.hz);
-    this.heat.update(waves, circuit, this.bench.level, files?.circuit?.left);
+    this.heat.update(waves, circuit, this.bench.level, left);
     if (this.#painted === 'parts' && performance.now() > this.#due) this.#parts();
   }
 
@@ -173,7 +143,8 @@ export class Results {
     this.air.value = this.heat.air;
     this.draught.value = this.heat.wind;
     this.#before = null;
-    if (this.name === 'temperature') this.#parts();
+    if (this.name === 'parts-temperature') this.#parts();
+    this.bench.changed?.();
   }
 
   /** What a person sees, as plain JSON */
@@ -182,13 +153,6 @@ export class Results {
     if (!result) return { result: 'none' };
     const s = this.#shown;
     return { result: this.name, title: result.title, unit: result.unit, low: s?.range.low ?? null, high: s?.range.high ?? null, highest: s?.highest ? { value: s.highest.value, at: s.highest.at } : null, lowest: s?.lowest ? { value: s.lowest.value, at: s.lowest.at } : null, note: s ? s.note : RUN };
-  }
-
-  commands() {
-    return RESULT_NAMES.map((name) => ({
-      id: `result.${name}`, title: RESULTS[name]?.title ?? 'No result', group: 'Results', icon: name,
-      hint: RESULTS[name]?.hint ?? 'Shows the board as it looks', run: () => this.show(name), enabled: () => this.available(name), checked: () => this.name === name,
-    }));
   }
 
   /** The flags follow the board */
@@ -221,7 +185,7 @@ export class Results {
     const scene = this.bench.scene();
     const { circuit } = this.bench.program();
     if (!scene) return;
-    const [warm, air] = [this.name === 'temperature', this.heat.air];
+    const [warm, air] = [this.name === 'parts-temperature', this.heat.air];
     const parts = (circuit.heat ?? []).flatMap((part) => {
       const { watts, celsius } = heatOf(part, this.bench.waves(), this.bench.level, air);
       const span = warm ? celsius : watts;
@@ -256,14 +220,14 @@ export class Results {
     const text = (v) => `${v.toFixed(1)} °C`;
     const flag = ({ value, at: [x, y] }, part) => {
       const mm = [(x - 0.5) * width, (y - 0.5) * height];
-      return { value, text: () => text(value), at: { ...(part ? { part } : {}), mm: rounded(mm) }, where: part ?? '', spot: [mm[0] * M, thickness * M, mm[1] * M] };
+      return { value, text: () => text(value), at: { ...(part ? { part } : {}), mm: rounded(mm) }, where: part ? `under ${part}` : '', spot: [mm[0] * M, thickness * M, mm[1] * M] };
     };
     const { watts } = found;
     this.#set({
       draw: () => {
         const range = this.#range(air, highest.value);
         const colour = ({ at: [x, y] }) => { const v = valueAt(map, [x / width + 0.5, y / height + 0.5]); return inkOn(rgbOf(range, v ?? range.low)) === '#ffffff' ? [255, 255, 255] : [20, 23, 27]; };
-        this.#paint('map', map, range, found.arrows && { ...found.arrows, full: { full: found.arrows.full, colour } });
+        this.#paint('map', map, range, this.name === 'heat-flow' && found.arrows && { ...found.arrows, full: { full: found.arrows.full, colour } });
         return range;
       },
       highest: flag(highest, found.near),

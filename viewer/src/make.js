@@ -1,14 +1,18 @@
 import { icon } from './icons.js';
 
-/** An element with its properties and children. 'aria-...', role and other attributes, and data: { name: value }, work too */
+/**
+ * make('button', { type: 'button', 'aria-label': 'Close', data: { command: 'x' }, onclick }, 'text', element, ...): names with '-', role, style
+ * and list become attributes, the others properties. What is undefined, and children that are null, are left out
+ */
 export function make(tag, properties = {}, ...children) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(properties)) {
+    if (v === undefined) continue;
     if (k === 'data') Object.assign(e.dataset, v);
     else if (k.includes('-') || ['role', 'style', 'list'].includes(k)) e.setAttribute(k, v);
     else e[k] = v;
   }
-  e.append(...children);
+  e.append(...children.filter((c) => c !== undefined && c !== null));
   return e;
 }
 

@@ -2,7 +2,7 @@
 const KEY = 'labwired-viewer';
 const RECENT = 8;
 /** Pixels: [smallest, usual, largest] */
-export const SIZES = { explorer: [200, 264, 480], inspector: [260, 320, 560], bottom: [96, 220, 560] };
+export const SIZES = { explorer: [200, 264, 480], inspector: [260, 320, 560], bottom: [96, 288, 600] };
 const DEFAULTS = { theme: 'dark', detail: 'full', closed: [], sizes: {}, recent: [] };
 
 export const clampSize = (dock, size) => Math.round(Math.min(SIZES[dock][2], Math.max(SIZES[dock][0], size)));

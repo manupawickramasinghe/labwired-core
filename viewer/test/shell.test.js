@@ -10,7 +10,8 @@ import { ICONS } from '../src/icons.js';
 import { levelText, levelsOf } from '../src/levels.js';
 import { Messages } from '../src/messages.js';
 import { Pace, paceText } from '../src/pace.js';
-import { Results, canShow } from '../src/result-choice.js';
+import { CHOICES, RESULTS } from '../src/result-kinds.js';
+import { RESULTS as SERVED } from '../mcp/results.js';
 import { Selection } from '../src/selection.js';
 import { axesOf, distanceToSee, scaleFor } from '../src/views.js';
 
@@ -128,27 +129,12 @@ test('highlight: a frame of 24 short lines, and tracks and areas as triangles', 
   assert.ok(Math.abs(area(trianglesOf({ polygons: [[[0, 0], [2, 0], [2, 2], [1, 1], [0, 2]]] })) - 3) < 1e-9);
 });
 
-test('results: one at a time, and a reason for what a project cannot show', () => {
-  const calls = [];
-  const view = { checked: false };
-  const results = new Results({
-    copper: { where: { view }, show: (what) => calls.push(`copper ${view.checked ? what : 'off'}`) },
-    board: { on: false, turn(on) { this.on = on; calls.push(`board ${on}`); } },
-    parts: (what) => calls.push(`parts ${what}`),
-    changed: () => {},
-  });
-  const program = { circuit: { heat: [{}] }, copper: {}, ownBoard: {} };
-  results.open(program);
-  const showing = () => [view.checked, results.board.on, calls.filter((c) => c.startsWith('parts')).at(-1)];
-  for (const [name, wanted] of [['heat-flow', [false, true, 'parts null']], ['current-flow', [true, false, 'parts null']], ['parts-heat', [false, false, 'parts watts']], ['temperature', [false, false, 'parts degrees']], ['voltage-drop', [true, false, 'parts null']], ['none', [false, false, 'parts null']]]) {
-    results.choose(name);
-    assert.equal(results.current, name);
-    assert.deepEqual(showing(), wanted, name);
-  }
-  assert.throws(() => results.choose('rainbow'), /no result "rainbow"/);
-  assert.match(canShow('heat-flow', { circuit: {} }), /Only for a KiCad board/);
-  assert.match(canShow('parts-heat', {}), /no circuit/);
-  assert.equal(canShow('none', {}), true);
+test('results: the same names, titles and units on the page and in the MCP server', () => {
+  const said = (all) => Object.entries(all).map(([name, { title, unit }]) => [name, title, unit]);
+  assert.deepEqual(said(RESULTS).map(([name, title]) => [name, title]), said(SERVED).map(([name, title]) => [name, title]));
+  for (const [name, , unit] of said(SERVED)) if (name !== 'current-flow') assert.equal(unit, RESULTS[name].unit, name); // the server gives the current of each net
+  assert.deepEqual(CHOICES.map((c) => c.name), ['none', 'temperature', 'heat-flow', 'parts-temperature', 'parts-heat', 'current-density', 'current-flow', 'voltage-drop']);
+  for (const name of ['temperature', 'heat-flow', 'parts-temperature']) assert.match(RESULTS[name].about, /can differ by tens of degrees/, name);
 });
 
 const table = (bench) => {
@@ -162,7 +148,7 @@ test('the table has every command of DESIGN.md, with an icon that exists', () =>
   const { commands, app } = table();
   const names = commands.list().map((c) => c.id);
   const wanted = {
-    file: ['open', 'import', 'edit-circuit', 'start-page'], sim: ['run', 'restart', 'speed'], result: ['none', 'temperature', 'parts-heat', 'heat-flow', 'current-density', 'current-flow', 'voltage-drop'],
+    file: ['open', 'import', 'edit-circuit', 'start-page'], sim: ['run', 'restart', 'speed'], result: ['none', 'temperature', 'heat-flow', 'parts-temperature', 'parts-heat', 'current-density', 'current-flow', 'voltage-drop'],
     measure: ['probe', 'voltmeter', 'ammeter', 'scope-channel', 'clear'], view: ['fit', 'top', 'bottom', 'three-quarter', 'turn-over', 'pin-names', 'explorer', 'inspector', 'console', 'theme'], select: ['part', 'net', 'pin', 'nothing'], app: ['search', 'settings', 'keys', 'help'],
   };
   for (const [group, ids] of Object.entries(wanted)) for (const id of ids) assert.ok(names.includes(`${group}.${id}`), `${group}.${id}`);
@@ -174,7 +160,7 @@ test('the table has every command of DESIGN.md, with an icon that exists', () =>
 
 test('without a project the commands say so, and the run command is called what it does', async () => {
   await assert.rejects(table().commands.run('sim.run'), /Open a project first/);
-  const bench = { state: 'running', program: { parts() {} }, results: { current: 'none', whyNot: () => 'no circuit' }, pinNames: {}, probe: {}, controls: {} };
+  const bench = { state: 'running', program: { parts() {} }, results: { name: 'none', available: () => 'no circuit' }, pinNames: {}, probe: {}, controls: {} };
   const { commands } = table(bench);
   const run = () => commands.list().find((c) => c.id === 'sim.run');
   assert.deepEqual([run().title, run().icon], ['Pause', 'pause']);

@@ -27,12 +27,12 @@ export const STATE = {
     result: {
       type: 'object', required: ['id'], description: 'What the board shows in colours',
       properties: {
-        id: { type: 'string', enum: ['none', 'temperature', 'parts-heat', 'heat-flow', 'current-density', 'current-flow', 'voltage-drop'] }, title: text('Of the legend'), unit: text('Such as °C'),
+        id: { type: 'string', enum: ['none', 'temperature', 'heat-flow', 'parts-temperature', 'parts-heat', 'current-density', 'current-flow', 'voltage-drop'] }, title: text('Of the legend'), unit: text('Such as °C'),
         range: { type: ['object', 'null'], description: 'null as long as nothing is known', required: ['min', 'max'], properties: { min: { type: 'number' }, max: { type: 'number' } } },
         highest: place, lowest: place, note: text('Such as: Steady state, still air. Estimate'),
       },
     },
-    readings: list({ name: text('Such as Voltmeter 1, or Probe'), value: maybe('number', 'null if not known yet'), unit: text('V, A or °C'), mode: text('dc, ac or pp'), why: text('Why there is no value') }, ['name', 'value', 'unit'], 'The meters and the probe'),
+    readings: list({ name: text('Such as Voltmeter 1, or Probe'), value: maybe('number', 'null if not known yet'), unit: text('V, A or A/mm²'), at: maybe('string', 'Where it measures'), mode: text('dc, ac, rms or pp'), why: text('Why there is no value') }, ['name', 'value', 'unit'], 'The meters and the probe'),
     serial: { type: 'object', required: ['text'], properties: { text: text('What the console shows') } },
     messages: list({ level: { type: 'string', enum: ['error', 'warning', 'info'] }, text: text('The message') }, ['level', 'text'], 'The list Messages'),
   },

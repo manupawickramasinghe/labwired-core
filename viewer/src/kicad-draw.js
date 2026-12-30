@@ -1,7 +1,6 @@
 // Draws one side of a KiCad board flat, for the 3D board to wear.
 import { inkOn } from './colour-scales.js';
 import { contours, smooth, valueAt } from './contours.js';
-import { colourAt } from './heat.js';
 import { cssOf, rgbOf } from './result-range.js';
 
 const COLOURS = { mask: '#0c5c33', copper: '#157a45', pad: '#cfa84f', silk: '#f2f2ee', drill: '#1b1d1f' };
@@ -63,18 +62,14 @@ export function drawSide(g, shape, side, scale, colours = COLOURS) {
 const QUIET = { mask: '#262b32', copper: '#4b535d', pad: '#6d7681', silk: '#0000', drill: '#15181b' };
 const STEPS = 64; // colours
 
-/** full: the value at the bright end of the first page's legend, or a range from rangeOf() in result-range.js */
-const colouring = (full) => (typeof full === 'number' ? { low: 0, high: full, colour: (v) => rgbIn(colourAt(v / full)) } : { ...full, colour: (v) => rgbOf(full, v) });
-const rgbIn = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
-
 /**
  * The same with the copper coloured by its current, or by the voltage lost. lines: 7 numbers each, from copper.worker.js:
- * 0 for the front or 1 for the back, x1, y1, x2, y2 in the file's own place, width, and the value. full: see colouring()
+ * 0 for the front or 1 for the back, x1, y1, x2, y2 in the file's own place, width, and the value. full: a range from rangeOf() in result-range.js
  */
 export function drawCopper(g, shape, side, scale, lines, full) {
   drawSide(g, shape, side, scale, QUIET);
   const wanted = side === 'front' ? 0 : 1;
-  const { low, high, colour } = colouring(full);
+  const { low, high } = full;
   const byColour = Array.from({ length: STEPS }, () => []);
   for (let i = 0; i < lines.length; i += 7) {
     const step = Math.min(STEPS - 1, Math.floor(((lines[i + 6] - low) / (high - low)) * STEPS));
@@ -83,7 +78,7 @@ export function drawCopper(g, shape, side, scale, lines, full) {
   g.save();
   g.translate(-shape.middle[0], -shape.middle[1]);
   byColour.forEach((own, step) => {
-    g.strokeStyle = `rgb(${colour(low + ((step + 0.5) / STEPS) * (high - low)).join(' ')})`;
+    g.strokeStyle = `rgb(${rgbOf(full, low + ((step + 0.5) / STEPS) * (high - low)).join(' ')})`;
     for (const i of own) {
       const [, x1, y1, x2, y2, width] = lines.subarray(i, i + 6);
       const cell = Math.abs(Math.hypot(x2 - x1, y2 - y1) - width) < 1e-4; // of a filled area, and not a track
@@ -113,9 +108,9 @@ const pictures = new WeakMap(); // map -> its colours and lines, which are the s
 function pictureOf(map, full) {
   const known = pictures.get(map);
   if (known?.full === full) return known;
-  const { low, high, colour } = colouring(full);
+  const { low, high } = full;
   const SHADES = 1024;
-  const shades = Array.from({ length: SHADES }, (_, i) => colour(low + ((i + 0.5) / SHADES) * (high - low)));
+  const shades = Array.from({ length: SHADES }, (_, i) => rgbOf(full, low + ((i + 0.5) / SHADES) * (high - low)));
   const { width, height, values } = smooth(map, WIDE);
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
   const context = canvas.getContext('2d');
@@ -138,7 +133,7 @@ function pictureOf(map, full) {
 
 /**
  * One side of the board in the colours of its temperature, with thin lines of equal temperature at the marks of the
- * legend. map: { columns, rows, on: 1 where there is board, degrees }. full: see colouring()
+ * legend. map: { columns, rows, on: 1 where there is board, degrees }. full: a range too
  */
 export function drawHeat(g, shape, side, scale, map, full) {
   drawSide(g, shape, side, scale, QUIET);

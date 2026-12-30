@@ -132,8 +132,8 @@
 .trend polyline { fill: none; stroke: var(--text-2); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
 .meter-leads { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--gap-2); }
 .meter-leads .pick { position: relative; display: flex; align-items: center; gap: 6px; }
-.meter-leads .pick:not(:only-child)::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--text-3); background: #d62f2f; }
-.meter-leads .pick:last-child:not(:only-child)::before { background: #17181a; }
+.meter-leads .pick:not(:only-child)::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--text-3); background: var(--lead-red); }
+.meter-leads .pick:last-child:not(:only-child)::before { background: var(--lead-black); }
 .meter-leads select { flex: 1; }
 .meter-tools { display: flex; gap: var(--gap-2); padding: var(--gap-2) 0; }
 
@@ -142,8 +142,8 @@
 .probe-box .hint:empty { display: none; }
 .probe-leads { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--gap-1) var(--gap-3); }
 .probe-leads dt { color: var(--text-2); }
-.probe-leads dt::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; border: 1px solid var(--text-3); background: #17181a; }
-.probe-leads dt.red::before { background: #d62f2f; } /* the leads have the colours of the needles in scene.js */
+.probe-leads dt::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; border: 1px solid var(--text-3); background: var(--lead-black); }
+.probe-leads dt.red::before { background: var(--lead-red); } /* the leads have the colours of the needles in scene.js */
 .probe-leads dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .probe-values { margin: 0; border-top: 1px solid var(--rule); }
 .probe-values > div { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--rule); min-height: 26px; }
@@ -163,7 +163,7 @@
 .copper-list td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .copper-list tr.small td:first-child { font: var(--size-xs)/1.4 var(--font); color: var(--text-2); text-align: left; padding: 0 0 var(--gap-2); border-bottom: 1px solid var(--rule); white-space: normal; }
 .copper-list .link { background: none; border: 0; padding: var(--gap-1) 0; color: var(--accent-text); font: inherit; cursor: pointer; }
-.copper-list :is(.hint, .about) { color: var(--text-2); margin: var(--gap-2) 0; }
+.copper-list .hint { color: var(--text-2); margin: var(--gap-2) 0; }
 .copper-list .hint:empty { display: none; }
 
 /* ---- a phone: the legend must leave room for the board ---- */
