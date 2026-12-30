@@ -97,12 +97,18 @@ const flowText = (pads) => shortList(pads.map((p) => `${p.pad} (${small(p.amps, 
 const ROW_TEXT = {
   temperature: (r) => `${r.ref}: board under it ${r.celsius.toFixed(1)} °C`,
   'parts-heat': (r) => `${r.ref}: ${powerText(r.watts)}, ${r.celsius ? degreesText({ atLeast: r.at_least, perWatt: true }, r.celsius) : 'temperature not known'}`,
-  'current-density': (r) => `${r.net}: ${withUnit(r.a_per_mm2, 'A/mm²')}${r.near ? ` ${r.near.startsWith('near') ? r.near : `at ${r.near}`}` : ''}, where the copper is ${r.width_mm.toFixed(2)} mm wide`,
+  'current-density': (r) => `${r.net}: ${withUnit(r.a_per_mm2, 'A/mm²')}, ${small(r.amps, 'A')} through ${r.kind === 'track' ? 'a track' : 'an area'} ${r.width_mm.toFixed(2)} mm wide on ${r.layer}${r.near ? ` ${r.near.startsWith('near') ? r.near : `at ${r.near}`}` : ''}`,
   'current-flow': (r) => `${r.net}: ${withUnit(r.amps, 'A')}${r.alternating ? ' alternating' : ''}${r.from.length ? `, from ${flowText(r.from)} to ${flowText(r.to)}` : ''}`,
   'voltage-drop': (r) => `${r.net}: ${small(r.volts, 'V')} lost, ${small(r.watts, 'W')}`,
 };
+/** The highest single cell of the calculation is no figure for a designer, and says so */
+const peakOf = (r) => {
+  const [top] = r.rows.filter((row) => row.local_peak).sort((a, b) => b.local_peak - a.local_peak);
+  return top && `Next to a pad the calculation shows a local peak, up to ${withUnit(top.local_peak, 'A/mm²')} on ${top.net}. That comes from counting pads as perfect conductors and is not the load of the copper.`;
+};
 /** What a result does not know, in sentences */
 const gapsOf = (r) => [
+  peakOf(r),
   r.missing.length && `Power not known, so not counted: ${shortList(r.missing)}. The real board may be warmer.`,
   r.rows.some((row) => row.without?.length) && `The current of ${shortList([...new Set(r.rows.flatMap((row) => row.without ?? []))])} is missing, because it is not simulated. On the real board more flows in ${shortList(r.rows.filter((row) => row.without?.length).map((row) => row.net), 6)}.`,
   r.not_known.length && `Not known: ${shortList(r.not_known.map((n) => `${n.net} (no current for ${n.why.join(', ')})`), 6)}.`,
