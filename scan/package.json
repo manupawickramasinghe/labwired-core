@@ -1,0 +1,10 @@
+{
+  "name": "boardscan",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "bin": { "boardscan": "boardscan.js" },
+  "scripts": { "test": "node --test test/*.test.js" }
+}
