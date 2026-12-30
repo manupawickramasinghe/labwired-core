@@ -33,6 +33,7 @@ Each row is one or more small pull requests, tested before they are opened.
 | 15 | A local MCP server for AI agents | Done: [#43](https://github.com/manupawickramasinghe/labwired-core/pull/43) |
 | 16 | STM32 and WCH chips in the viewer | First five chips done: [#40](https://github.com/manupawickramasinghe/labwired-core/pull/40), [#47](https://github.com/manupawickramasinghe/labwired-core/pull/47). More in the [backlog](fork/BACKLOG.md) |
 | 17 | Second release: [notes](fork/releases/0.2.0.md) | Done: [0.2.0](https://github.com/manupawickramasinghe/labwired-core/releases/tag/fork-v0.2.0) |
+| 18 | Every Zektopic board opens, runs and is checked: [test results](fork/BOARD-TESTS.md), [checklist](fork/CHECKLIST.md), [features](fork/FEATURES.md) and a [comparison](fork/COMPARISON.md) with Altium, Ansys, Cadence and open tools | Planned, starting with F01 |
 
 ## 3D models
 
