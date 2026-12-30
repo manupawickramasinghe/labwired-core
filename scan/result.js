@@ -5,9 +5,7 @@ import { createHash } from 'node:crypto';
 export const CODES = { 'no fault found': 0, 'faults found': 1, 'not checked': 2 };
 /** Checks of the plan that do not exist yet. As long as an important one is here, no board can get a 0 */
 export const LATER = [
-  ['current', 'the current in tracks, areas and vias is not compared with a limit yet', true],
   ['part-limits', 'voltage, current and power of the parts are not compared with their limits yet', true],
-  ['heat', 'the temperature of the board is not compared with a limit yet', true],
   ['firmware', 'the program is not run yet', true],
   ['mains-spacing', 'distances to mains are not looked at by this program. Only the rules of the KiCad project count', false],
   ['matching', 'lengths and impedance of fast tracks are not looked at yet', false],
@@ -39,7 +37,7 @@ export function resultOf({ version, board, files, kicad, settings, runs }) {
     tool: 'boardscan', version, verdict, exit_code: CODES[verdict], board, files, kicad,
     ignored,
     assumptions: [...runs.flatMap((r) => r.assumptions), ...settings.ignore.filter((e) => !used.has(e)).map((e) => `The settings ignore ${nameOfEntry(e)} ("${e.reason}"), but there is nothing like that.`)],
-    not_checked: notChecked, findings, note: NOTE,
+    not_checked: notChecked, findings, loads: runs.flatMap((r) => r.loads ?? []), note: NOTE,
   };
 }
 

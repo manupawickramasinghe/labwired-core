@@ -14,7 +14,7 @@ It needs Node 22, `kicad-cli` from KiCad, and the simulator engine (`npm run fet
 | 1 | Faults were found |
 | 2 | Something important was **not checked**, or the command could not run |
 
-**No board can get a 0 yet.** Current, part limits, heat and the program come with the next steps. Until then the best answer is 2, and the report says why. That is on purpose: a gate that opens before it has looked is worse than none.
+**No board can get a 0 yet.** The limits of the parts and the program come with the next steps. Until then the best answer is 2, and the report says why. That is on purpose: a gate that opens before it has looked is worse than none.
 
 ## What it looks at today
 
@@ -32,6 +32,17 @@ It needs Node 22, `kicad-cli` from KiCad, and the simulator engine (`npm run fet
   | `supply/output-capacitor` | A regulator with less capacitance at its output than its datasheet asks for. A warning |
 
   Nets called `LINE`, `NEUTRAL` and the like count as mains, and so do the inputs of a mains supply module. Name others under `mains` in the settings.
+- **Current and heat of the loads** that `boardscan.yaml` names. Each load current is followed from its connector through relays, fuses and sensors to where it comes from, and back. No program is needed: a relay on the way counts as on, for a long time.
+
+  | Rule | Finds |
+  |---|---|
+  | `heat/hot-spot` | A place more than 60 °C warmer than the air, or over 105 °C, with the load that would be right |
+  | `current/track` | Copper too narrow by IPC-2221. A fault over 10 mm and more, else a warning |
+  | `current/via` | A large current through one via. A warning |
+  | `current/voltage-lost` | More than 5 % of the voltage lost in the copper. A warning |
+  | `current/part-rating`, `current/measuring-range` | A relay contact or current sensor with more than its datasheet allows |
+
+  Without `loads`, current and heat are *not checked*. The report says which way it took each current. Look at that line: if it is wrong, so is the answer.
 - **The rules of this project for the circuit** (`viewer/mcp/problems.js`): parts without a supply, too much voltage on a pin, LEDs without a resistor, pull-ups of the I2C bus, enable and boot pins, values against part numbers. They need a chip that the simulator knows. For any other board they are *not checked*.
 
 ## What it writes
@@ -43,11 +54,18 @@ The answer comes as text. With `--report FOLDER` there are two files as well:
 
 A report starts with **what was ignored, what was assumed and what was not checked**, before the faults.
 
+With loads there are also pictures in `images/`: `heat.png`, `current.png` and `current-bottom.png`.
+
 ## Settings: boardscan.yaml
 
 The file lies beside the board, or is named with `--settings`.
 
 ```yaml
+loads:                       # what is plugged in, at its highest
+  - {from: NO, to: NEUTRAL, volts_ac: 230, amps: 5}
+  - {from: "+5V", to: GND, volts_dc: 5, amps: 1, feed: U1}   # feed: the part that the current comes from, if that is not clear
+air_celsius: 40              # 25 if not given
+mains: [LINE, NEUTRAL]
 ignore:
   - rule: kicad/drc/clearance
     parts: [U2]
@@ -55,7 +73,7 @@ ignore:
     reason: Two ends of the current sensor, only millivolts between them
 ```
 
-Each entry needs a reason, and every fault that it hides is shown at the start of the report. `mains: [L1, N]` names nets that carry mains. `loads`, `air_celsius`, `expect` and `matched` are read, but nothing uses them yet, and the report says so. Anything else is refused.
+Each entry needs a reason, and every fault that it hides is shown at the start of the report. `mains` names nets that carry mains. `expect` and `matched` are read, but nothing uses them yet, and the report says so. Anything else is refused.
 
 ## A board cannot hide its faults
 
