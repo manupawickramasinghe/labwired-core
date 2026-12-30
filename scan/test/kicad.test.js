@@ -44,7 +44,9 @@ const skip = !(KICAD_CLI && PLANTED) && 'KICAD_CLI and PLANTED are not set';
 test('the correct ESPurna v2 has no fault, and is still not let through', { skip }, async () => {
   const { code, findings, not_checked: gaps } = await scan(board('00'));
   assert.deepEqual([code, findings], [2, []]);
-  assert.ok(!gaps.some((g) => g.important && /^(kicad|circuit|protection|supply|part-limits)/.test(g.check)));
+  assert.ok(!gaps.some((g) => g.important && /^(kicad|circuit|protection|supply)/.test(g.check)));
+  // nothing is plugged in without settings, and that is said
+  assert.match(gaps.find((g) => g.check === 'part-limits').why, /no voltage on LINE/);
 });
 test('the ESPurna v2 with a supply called +3.3V instead of +3V3 fails, and names U7', { skip }, async () => {
   const { code, findings } = await scan(board('07'));

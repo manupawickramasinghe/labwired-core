@@ -14,7 +14,7 @@ It needs Node 22, `kicad-cli` from KiCad, and the simulator engine (`npm run fet
 | 1 | Faults were found |
 | 2 | Something important was **not checked**, or the command could not run |
 
-**No board can get a 0 yet.** The limits of the parts and the program come with the next steps. Until then the best answer is 2, and the report says why. That is on purpose: a gate that opens before it has looked is worse than none.
+**No board can get a 0 yet.** The program of the board comes with a later step. Until then the best answer is 2, and the report says why. That is on purpose: a gate that opens before it has looked is worse than none.
 
 ## What it looks at today
 
@@ -29,6 +29,7 @@ It needs Node 22, `kicad-cli` from KiCad, and the simulator engine (`npm run fet
   | `protection/mains-input-without-clamp` | A chip that measures mains through a capacitor, or a resistor without a divider, with nothing that limits a surge |
   | `protection/mains-without-fuse` | A mains supply module without a fuse before it |
   | `protection/usb-without-esd` | USB data lines without a protection part. A warning |
+  | `protection/pin-on-load` | A pin of the chip directly on the output for a load with more volts |
   | `supply/output-capacitor` | A regulator with less capacitance at its output than its datasheet asks for. A warning |
 
   Nets called `LINE`, `NEUTRAL` and the like count as mains, and so do the inputs of a mains supply module. Name others under `mains` in the settings.
@@ -43,6 +44,15 @@ It needs Node 22, `kicad-cli` from KiCad, and the simulator engine (`npm run fet
   | `current/part-rating`, `current/measuring-range` | A relay contact or current sensor with more than its datasheet allows |
 
   Without `loads`, current and heat are *not checked*. The report says which way it took each current. Look at that line: if it is wrong, so is the answer.
+- **Each part against its datasheet**, over a whole run. No program is needed: the circuit runs alone for a moment, with its supplies on and the loads plugged in, and every output of the chip that switches a transistor or an LED goes on and off once. Every step of 20 µs counts, so a spike is seen however short it is.
+
+  | Rule | Finds |
+  |---|---|
+  | `limits/voltage`, `limits/current`, `limits/power` | A part beyond a limit, with the moment and the datasheet |
+  | `limits/margin` | More than 80 % of a voltage or 50 % of a power. A warning |
+  | `limits/never-switches` | A transistor whose gate does not move when its pin does |
+
+  `report.json` lists every part with its load in per cent under `part_loads`. A part without figures here is named as *not checked*. If a missing protection explains what happens to a part, it is said there, as one fault.
 - **The rules of this project for the circuit** (`viewer/mcp/problems.js`): parts without a supply, too much voltage on a pin, LEDs without a resistor, pull-ups of the I2C bus, enable and boot pins, values against part numbers. They need a chip that the simulator knows. For any other board they are *not checked*.
 
 ## What it writes

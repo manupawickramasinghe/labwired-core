@@ -87,6 +87,9 @@ function read(part, id, marked) {
     return coil.length === 2 ? { kind: 'relay', coil, contacts: nets.filter((net) => !coil.includes(net)), named } : { kind: 'relay', unread: true };
   }
   if (/^(Q|T|M)$/.test(letters) && !/TEMT|PHOTO/i.test(id)) {
+    // two transistors in one case: each gate counts. Which drain belongs to which is not certain by the names alone
+    const [gates, lows] = [/^G\d?$/i, /^S\d?$/i].map((names) => [...new Set(byName(part, names))]);
+    if (part.pads.filter((p) => /^G\d?$/i.test(p.name ?? '')).length === 2) return lows.length === 1 ? { kind: 'mosfet', halves: gates.map((gate) => ({ gate, low: lows[0], high: null })) } : { kind: 'transistor', unread: true };
     const known = /AO340|SI230|2N7002|BSS138|IRLML/i.test(id) ? 'mosfet' : /MMBT|S8050|S8550|BC8[0145]7/i.test(id) ? 'bipolar' : null;
     const m = roles(part, { gate: /^G\d?$/i, low: /^S\d?$/i, high: /^D\d?$/i }) ?? (known === 'mosfet' ? roleNames(pinsOf(part, 'mosfet'), { gate: 'g', low: 's', high: 'd' }) : null);
     if (m) return { kind: 'mosfet', ...m };
@@ -112,12 +115,13 @@ export class Parts {
       absent.delete(made.chip);
     } catch { /* a chip that cannot be simulated: then "do not fit" is all there is to know */ }
     this.absent = absent;
-    this.all = board.parts.filter((p) => !absent.has(p.ref) && p.pads.some((pad) => pad.net)).map((p) => {
+    this.all = board.parts.filter((p) => !absent.has(p.ref) && p.pads.some((pad) => pad.net)).flatMap((p) => {
       const id = `${p.value} ${p.fields?.MPN ?? ''}`;
       // some libraries write D_2 for pin 2 called D
       const twice = p.pads.length > 1 && p.pads.every((pad) => pad.name?.endsWith(`_${pad.number}`));
       const pads = p.pads.map((pad) => ({ ...pad, node: pad.net, ...(twice ? { name: pad.name.slice(0, -pad.number.length - 1) } : {}) }));
-      return { ref: p.ref, value: p.value, id, pads, ...read({ ...p, pads, id }, id, marks.get(p.ref)) };
+      const { halves = [{}], ...found } = read({ ...p, pads, id }, id, marks.get(p.ref));
+      return halves.map((half) => ({ ref: p.ref, value: p.value, id, pads, ...found, ...half }));
     });
     // a relay without names: its coil is between a supply and the transistor that switches it
     for (const k of this.of('relay').filter((r) => r.unread)) {
@@ -127,7 +131,7 @@ export class Parts {
       if (switched.length === 1 && supplies.length === 1) Object.assign(k, { unread: false, named: null, coil: [supplies[0], switched[0]], contacts: nets.filter((net) => net !== supplies[0] && net !== switched[0]) });
     }
     this.onNet = new Map();
-    for (const part of this.all) for (const net of new Set(part.pads.map((p) => p.net).filter(Boolean))) this.onNet.set(net, [...(this.onNet.get(net) ?? []), part]);
+    for (const part of new Set(this.all)) for (const net of new Set(part.pads.map((p) => p.net).filter(Boolean))) this.onNet.set(net, [...(this.onNet.get(net) ?? []), part]);
   }
 
   of(...kinds) { return this.all.filter((p) => kinds.includes(p.kind)); }

@@ -73,12 +73,12 @@ function gates(b, answer) {
     if (isRail(q.gate)) continue;
     const near = b.reach(q.gate, (p) => p.kind === 'resistor' && !(p.value > HOLDS));
     if (near.has(q.low) || [...near].some(isRail)) continue;
-    const others = sorted([...near].flatMap((net) => b.at(net).filter((p) => p !== q && !(p.kind === 'mosfet' && p.gate === net) && !['resistor', 'capacitor', 'clamp', 'diode', 'led'].includes(p.kind))));
+    const others = sorted([...near].flatMap((net) => b.at(net).filter((p) => p.ref !== q.ref && !(p.kind === 'mosfet' && p.gate === net) && !['resistor', 'capacitor', 'clamp', 'diode', 'led'].includes(p.kind))));
     const chip = others.find((p) => p.kind === 'chip');
     const unsure = others.filter((p) => p.kind !== 'chip');
     if (unsure.length) { answer.gap('protection/gate', `${q.ref} ${q.value}: it is not known whether ${and(unsure.map((p) => p.ref))} ${unsure.length > 1 ? 'hold' : 'holds'} its gate at all times`, false); continue; }
     // with nothing but a pull-up at its drain it only switches a signal
-    const signal = !isRail(q.high) && b.at(q.high).every((p) => p === q || ['other', 'chip', 'capacitor'].includes(p.kind) || (p.kind === 'resistor' && p.value >= 1000));
+    const signal = q.high && !isRail(q.high) && b.at(q.high).every((p) => p === q || ['other', 'chip', 'capacitor'].includes(p.kind) || (p.kind === 'resistor' && p.value >= 1000));
     answer[signal ? 'warn' : 'fail']('protection/gate-floats', [q.ref], [q.gate], `Nothing holds the gate of ${q.ref} ${chip ? `while ${chip.ref} starts or is in reset` : 'at all'}.`,
       signal ? `${q.high} can then have any level.` : `${q.ref} can then switch on by itself or halfway, where it gets hot.`, `Add a resistor of about 10 kohm from the gate of ${q.ref} to its source, ${q.low}.`);
   }

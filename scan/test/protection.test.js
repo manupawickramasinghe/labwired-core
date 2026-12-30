@@ -89,6 +89,13 @@ test('a gate that nobody holds while the chip starts', () => {
   assert.match(odd.notChecked.find((n) => n.check === 'protection/gate').why, /U9/);
 });
 
+test('two transistors in one case: each gate counts', () => {
+  const pair = (more) => look(`U1 ESP32-C3-WROOM-02 x: 1/3V3=+3V3 9/GND=GND 5/IO6=ONE 6/IO7=TWO\nQ2 2N7002DW SOT-363: 1/S=GND 2/G=ONE 3/D=A 4/S=GND 5/G=TWO 6/D=B\nR1 10k x: 1=ONE 2=GND${more}`);
+  const r = pair('');
+  assert.deepEqual([said(r), r.findings[0].nets], [['fail protection/gate-floats Q2'], ['TWO']]);
+  assert.deepEqual(said(pair('\nR2 10k x: 1=TWO 2=GND')), []);
+});
+
 const BUTTON = `U1 ESP32-C3-WROOM-02 x: 1/3V3=+3V3 9/GND=GND 5/IO5=BTN
 R1 1k R_0603: 1=BTN 2=WIRE
 R2 10k R_0603: 1=BTN 2=+3V3
