@@ -33,6 +33,7 @@ Each row is one or more small pull requests, tested before they are opened.
 | 15 | A local MCP server for AI agents | Done: [#43](https://github.com/manupawickramasinghe/labwired-core/pull/43) |
 | 16 | STM32 and WCH chips in the viewer | First five chips done: [#40](https://github.com/manupawickramasinghe/labwired-core/pull/40), [#47](https://github.com/manupawickramasinghe/labwired-core/pull/47). More in the [backlog](fork/BACKLOG.md) |
 | 17 | Second release: [notes](fork/releases/0.2.0.md) | Done: [0.2.0](https://github.com/manupawickramasinghe/labwired-core/releases/tag/fork-v0.2.0) |
+| 18 | Every Zektopic board opens, runs and is checked: [test results](fork/BOARD-TESTS.md), [checklist](fork/CHECKLIST.md), [features](fork/FEATURES.md) and a [comparison](fork/COMPARISON.md) with Altium, Ansys, Cadence and open tools | Planned, starting with F01 |
 
 ## 3D models
 
@@ -48,7 +49,7 @@ Tests run on GitHub's own runners, which are free for public repositories. Self-
 
 **Nothing runs by itself.** Pushes, pull requests and merges start no workflow, so that this project uses little of what GitHub gives away. Only a release tag does. The routine is:
 
-1. Test on your own computer: `npm test`, `npm run test:engine`, `npm run build` and `npm run e2e` in `viewer/`, and `python3 -m pytest models3d tools/cosim`.
+1. Test on your own computer: `npm run fetch-engine` once, then `npm test`, `npm run test:engine`, `npm run build` and `npm run e2e` in `viewer/`, and `python3 -m pytest models3d tools/cosim`.
 2. Changes to the Rust code need more memory than many computers have. Collect them, then start `fork-rust` and `fork-engine` **once** for the lot: `gh workflow run fork-rust.yml --ref <branch>`.
 3. Before a release, start `fork-docker` once on `main`.
 

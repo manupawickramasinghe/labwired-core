@@ -1,7 +1,7 @@
 {
   "name": "labwired-viewer",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "license": "MIT",
   "engines": { "node": ">=22" },
@@ -9,6 +9,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "fetch-engine": "node fetch-engine.js",
     "test": "node --test test/*.test.js",
     "test:engine": "node --test test-engine/*.test.js",
     "e2e": "playwright test"

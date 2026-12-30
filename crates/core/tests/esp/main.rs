@@ -40,6 +40,7 @@ mod esp32c3_rmt_irq_delivery;
 mod esp32c3_rtc_slow_calibration;
 mod esp32c3_trigger_systimer;
 mod esp32c3_workshop_source;
+mod esp32c3_ws2812_rmt;
 mod esp32c6_stock_arduino_fast_boot;
 mod esp32s2_arduino_adc;
 mod esp32s2_arduino_boot;

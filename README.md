@@ -1,3 +1,6 @@
+> **This is an open fork with its own 3D viewer.** Open your KiCad board and its program in the browser: run it in 3D, probe the copper, see current and heat, or let an AI agent test it with the local MCP server. No account, nothing is uploaded: `docker run --rm -p 8080:8080 ghcr.io/manupawickramasinghe/labwired`, then open http://localhost:8080.
+> [What it does](viewer/README.md) · [Plan and releases](FORK.md) · [MCP server](viewer/mcp/README.md). Everything below is the README of [LabWired](https://github.com/w1ne/labwired-core), which this is built on.
+
 <a href="https://labwired.com">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/w1ne/labwired-core/main/docs/assets/brand/labwired-logo-dark.png">
