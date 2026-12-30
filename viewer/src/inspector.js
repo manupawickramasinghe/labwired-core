@@ -91,7 +91,7 @@ export class Inspector {
       ...(wave ? [make('div', { className: 'row' },
         make('button', { type: 'button', 'data-command': 'measure.voltmeter', 'data-args': JSON.stringify({ net: id }), onclick: () => this.bench.measure(wave) }, icon('voltmeter'), 'Add a voltmeter'),
         make('button', { type: 'button', 'data-command': 'measure.scope-channel', 'data-args': JSON.stringify({ net: id }), onclick: () => this.bench.trace(wave) }, icon('scope'), 'Show on the oscilloscope'))] : []),
-      ...(pads.some(isUsed) ? [this.#table(['Part', 'Pin'], pads.map(({ part, number }) => [this.#link('part', part), number]))] : []),
+      ...(pads.length ? [this.#table(['Part', 'Pin'], pads.map(({ part, number }) => [this.#link('part', part), number]))] : []),
     ];
   }
 

@@ -90,16 +90,16 @@ document.addEventListener('pointerdown', (e) => {
 addEventListener('resize', () => closeMenu());
 addEventListener('blur', () => closeMenu());
 
-/** A button that opens a menu. items: a function, asked each time */
-export function menuButton(button, items, commands, failed) {
+/** A button that opens a menu. items: a function, asked each time. focus: where it begins, 'first' or 'checked' */
+export function menuButton(button, items, commands, failed, focus = 'checked') {
   button.setAttribute('aria-haspopup', 'menu');
   button.setAttribute('aria-expanded', false);
-  const show = (focus) => openMenu(button, items(), commands, { failed, focus });
-  button.addEventListener('click', () => (open?.button === button ? closeMenu(true) : show('checked')));
+  const show = (at) => openMenu(button, items(), commands, { failed, focus: at });
+  button.addEventListener('click', () => (open?.button === button ? closeMenu(true) : show(focus)));
   button.addEventListener('keydown', (e) => {
     if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
     e.preventDefault();
-    show(e.key === 'ArrowUp' ? 'last' : 'checked');
+    show(e.key === 'ArrowUp' ? 'last' : focus);
   });
 }
 
@@ -130,5 +130,5 @@ export function menuBar(bar, menus, commands, failed) {
   // a narrow screen has one button for all of them
   const all = $('menu-all');
   all.replaceChildren(icon('menu'));
-  menuButton(all, () => Object.entries(menus).flatMap(([title, items], i) => [...(i ? ['-'] : []), { heading: title }, ...items().filter((item) => item !== '-')]), commands, failed);
+  menuButton(all, () => Object.entries(menus).flatMap(([title, items], i) => [...(i ? ['-'] : []), { heading: title }, ...items().filter((item) => item !== '-')]), commands, failed, 'first');
 }
