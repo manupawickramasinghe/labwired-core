@@ -14,6 +14,10 @@ Each entry is a small piece of work with a test that decides whether it is done.
 
 **Size:** S is one small pull request. M is two or three. L needs a short design note first and several pull requests.
 
+## What comes first
+
+**[REVIEW.md](REVIEW.md) sets the goal:** a review of boards that AI agents design, with a report. So F34, F50, F52, F02, F04, F40, F41 and F42 come before the new chips of step 2, and F44 to F46 follow in their simplest form. The table below keeps the older order for everything else.
+
 ## Order
 
 The entries below stand in this order, so their numbers jump.
