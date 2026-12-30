@@ -120,14 +120,19 @@ test('a probe on mains says that it is mains, and run tells only what is new', a
 test('buttons and switches, a restart, and a bad file that does not harm the open project', async () => {
   const { controls } = await use('open_project', { circuit: 'button.cir' });
   assert.deepEqual(controls.sort(), ['lamp_on', 'press_BOOT', 'wifi_burst']);
-  await use('run', { ms: 5 });
+  const { chip_ms: start } = await use('run', { ms: 5 });
   near((await use('measure', { red: 'lamp' })).value, 0, 0.001);
   await use('set_control', { control: 'lamp_on', on: true });
-  await use('press', { control: 'press_BOOT', ms: 5 });
+  const { chip_ms: pressed } = await use('press', { control: 'press_BOOT', ms: 5 });
   near((await use('measure', { red: 'lamp' })).value, 3.3, 0.01);
-  near((await use('measure', { red: 'GPIO9', mode: 'max' })).value, 0, 0.01);
+  near((await use('measure', { red: 'GPIO9', mode: 'max', since: start })).value, 0, 0.01);
+  const whole = await use('measure', { red: 'GPIO9', mode: 'max' });
+  near(whole.value, 3.3, 0.01); // of the whole run, so from before the press
+  assert.ok(whole.at_ms <= start && whole.since_ms === 0, JSON.stringify(whole));
+  assert.match(await use('measure', { red: 'GPIO9', mode: 'max', since: 5000 }), /has only run/);
+  assert.match(await use('measure', { red: 'GPIO9', since: 1 }), /min and max only/);
   await use('run', { ms: 5 });
-  near((await use('measure', { red: 'GPIO9', mode: 'min' })).value, 3.3, 0.01);
+  near((await use('measure', { red: 'GPIO9', mode: 'min', since: pressed })).value, 3.3, 0.01);
   assert.equal((await use('restart')).chip_ms, 0);
   writeFileSync(join(root, 'bad.cir'), 'V1 3V3 0 3.3\nR1 3V3 0 zero\n');
   assert.match(await use('open_project', { circuit: 'bad.cir' }), /[Ll]ine 2/);
