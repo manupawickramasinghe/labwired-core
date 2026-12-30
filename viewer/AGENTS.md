@@ -21,6 +21,8 @@ This page is for agents that *use* the simulator. To change its code, read [fork
 | 6. Analyse | `result` for numbers, `picture` to see where | Heat and current in the copper |
 | 7. Check | `check` with limits that you chose before | *pass*, *fail* or *not checked* |
 
+**A KiCad board is not finished before `scan_board` has looked at it.** It needs no open project. Repair every fault and scan again. Tell the person everything that is *not checked*, and never hide a fault with `ignore`.
+
 - Everything stands still between two calls. After `press`, `set_control` or `set_sensor`, call `run`, or the program has no time to react.
 - The chip runs slower than real time: 100 ms can take some seconds. A call stops after 50 seconds, and `finished` is then `false`. Call `run` again, it goes on from there.
 - An ESP-IDF or Arduino program needs about 300 ms to start. A program without an operating system starts at once.

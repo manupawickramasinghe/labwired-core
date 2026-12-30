@@ -172,6 +172,12 @@ test('a load that is not complete is refused', async () => {
   }
 });
 
+test('in a container the folder of the board in its repository is said from outside', async () => {
+  const short = found('shorting_items', 'error', [item('Pad 5 [A] of U7 on F.Cu')]);
+  const { sarif } = await scan({ kicad: { erc: erc(), drc: drc(short) }, env: { BOARDSCAN_FOLDER: 'hardware/my board' } });
+  assert.equal(sarif.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri, 'hardware/my%20board/lamp.kicad_pcb');
+});
+
 test('mains in the settings has to name nets of this board', async () => {
   const good = await scan({ files: { 'boardscan.yaml': 'mains: [LAMP]\n' } });
   assert.equal(gap(good.json, 'settings/mains'), undefined);
