@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto';
 export const CODES = { 'no fault found': 0, 'faults found': 1, 'not checked': 2 };
 /** Checks of the plan that do not exist yet. As long as an important one is here, no board can get a 0 */
 export const LATER = [
-  ['protection', 'missing protection parts, such as a diode at a relay or a pull-down at a gate, are not looked for yet', true],
   ['current', 'the current in tracks, areas and vias is not compared with a limit yet', true],
   ['part-limits', 'voltage, current and power of the parts are not compared with their limits yet', true],
   ['heat', 'the temperature of the board is not compared with a limit yet', true],

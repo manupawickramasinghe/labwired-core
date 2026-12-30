@@ -44,7 +44,7 @@ const skip = !(KICAD_CLI && PLANTED) && 'KICAD_CLI and PLANTED are not set';
 test('the correct ESPurna v2 has no fault, and is still not let through', { skip }, async () => {
   const { code, findings, not_checked: gaps } = await scan(board('00'));
   assert.deepEqual([code, findings], [2, []]);
-  assert.ok(!gaps.some((g) => g.important && /^(kicad|circuit)/.test(g.check)));
+  assert.ok(!gaps.some((g) => g.important && /^(kicad|circuit|protection|supply)/.test(g.check)));
 });
 test('the ESPurna v2 with a supply called +3.3V instead of +3V3 fails, and names U7', { skip }, async () => {
   const { code, findings } = await scan(board('07'));
@@ -52,3 +52,11 @@ test('the ESPurna v2 with a supply called +3.3V instead of +3V3 fails, and names
   assert.ok(findings.some((f) => f.rule === 'kicad/erc/power_pin_not_driven' && f.nets.includes('+3.3V')));
   assert.ok(findings.some((f) => f.rule === 'circuit/part-without-supply' && f.parts.includes('U7')));
 });
+for (const [start, rule, parts] of [
+  ['04', 'coil-without-diode', ['K1', 'Q1']], ['06', 'input-floats', ['U5']], ['08', 'gate-floats', ['Q1']], ['10', 'mains-input-without-clamp', ['C1', 'C2', 'U7']],
+]) {
+  test(`the planted board ${start} gives exactly one fault: ${rule}`, { skip }, async () => {
+    const { code, findings } = await scan(board(start));
+    assert.deepEqual([code, findings.map((f) => [f.rule, f.result, f.parts])], [1, [[`protection/${rule}`, 'fail', parts]]]);
+  });
+}
