@@ -1,6 +1,7 @@
 // Turns the parts of a KiCad board into a SPICE circuit. A part that is not known for certain is left out and listed.
 
-import { C3 } from './chips.js';
+import { C3, NO_CHIP } from './chips.js';
+import { voltsOfNet } from './net-names.js';
 import { chipIn, isNamedTwice, namesOf, pinByName, pinByNumber, pinOfOther } from './kicad-chip.js';
 
 const SCALES = { f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, µ: 1e-6, μ: 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9 };
@@ -175,6 +176,15 @@ export const joinsOf = (parts, left) => ({
   ...Object.fromEntries(parts.map(({ ref }) => [ref, isPlug(ref) ? 'pin' : 'net'])),
   ...Object.fromEntries(left.map(({ ref, fitted }) => [ref, fitted ? 'pin' : 'none'])),
 });
+/** A net that is ground by its name. The plain names come first, and of the others the one with the most pads */
+const GROUNDS = [/^\/?GND$/, /^(.*\/)?(GND|GROUND|VSS)$/i, /^(.*\/)?([ADP]GND|GND[ADP]?|GND_?\w+|0V?)$/i];
+function groundOf(nets) {
+  for (const name of GROUNDS) {
+    const count = Map.groupBy(nets.filter((net) => name.test(net ?? '')), (net) => net);
+    if (count.size) return [...count].sort(([, a], [, b]) => b.length - a.length)[0][0];
+  }
+  return undefined;
+}
 const NOT_A_PART = /^(TP|H|MH|FID|G|LOGO)\d*$/i;
 
 // ---- the chip ----
@@ -195,22 +205,22 @@ function chipPin(chip, pad) {
 }
 
 /**
- * board: from readBoard(). chip: the reference of the chip to use, if there are more.
- * -> { kind: see chips.js, text, left: [{ ref, value, why, fitted: is it on the board? }], chip: its reference or null, chips: [reference],
+ * board: from readBoard(). chip: the reference of the chip to use, if there are more, or false for none; refused: then why not
+ * -> { kind: see chips.js, NO_CHIP if there is none, text, left: [{ ref, value, why, fitted: is it on the board? }], chip: its reference or null, chips: [reference],
  *      made: Map(reference -> [names of its parts in the circuit]), wired: Map(net -> the chip's pin on it),
  *      nodes: { net: node }, owners: { name of a line in lower case: reference of its part } }
  */
-export function circuitFromBoard(board, { chip: wanted } = {}) {
+export function circuitFromBoard(board, { chip: wanted, refused } = {}) {
   const parts = board.parts
     .map((p) => ({ ...p, id: `${p.value} ${p.fields.MPN ?? ''} ${p.footprint}`, pads: p.pads.map((pad) => ({ ...pad })) }))
     .filter((p) => !NOT_A_PART.test(p.ref) && p.pads.some((pad) => pad.net));
   const isChip = (p) => /^[UMA]/i.test(p.ref);
   const chips = parts.filter(chipIn).sort((a, b) => isChip(b) - isChip(a)); // U1 before a socket
-  const chip = chips.find((p) => p.ref === wanted) ?? chips[0];
+  const chip = wanted === false ? undefined : chips.find((p) => p.ref === wanted) ?? chips[0];
 
   // nets become nodes: without the characters that SPICE uses itself, and no two alike
   const nets = parts.flatMap((p) => p.pads.map((pad) => pad.net));
-  const ground = nets.find((net) => /^\/?GND$/.test(net)) ?? chip?.pads.find((pad) => chipPin(chip, pad) === 'GND')?.net;
+  const ground = nets.find((net) => /^\/?GND$/.test(net)) ?? chip?.pads.find((pad) => chipPin(chip, pad) === 'GND')?.net ?? groundOf(nets);
   const nodes = new Map([[null, null], [ground, '0']]);
   const taken = new Set(['0', 'gnd', 'ground']);
   const newNode = (name) => {
@@ -230,6 +240,7 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
   const owners = {}; // the names that are taken, and by which part
   /** Why a part is not on this board at all */
   const absent = (p) => {
+    if (!chip && !p.dnp && (chipIn(p) || (isChip(p) && OTHER_CHIP.test(p.id)))) return undefined;
     if (chipIn(p) || (isChip(p) && OTHER_CHIP.test(p.id))) return 'another chip, not used here';
     if (p.dnp) return 'not fitted (DNP)';
     const fits = p.fields['Fit with'];
@@ -237,6 +248,7 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
   };
   /** Adds the part to the circuit, or says why not */
   const simulate = (p) => {
+    if (!chip && (chipIn(p) || (isChip(p) && OTHER_CHIP.test(p.id)))) return refused ?? 'a chip that cannot run programs here yet';
     const letters = reference(p);
     const build = KNOWN.find(([name]) => name.test(`${p.value} ${p.fields.MPN ?? ''}`))?.[1] ?? LETTERS[letters];
     if (!build) return 'type of part not known';
@@ -272,9 +284,9 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
     if (/^(GPIO|3V3|EN|P[A-I]\d)/.test(pin) && used.has(pad.node) && pulled) pins.set(pin, pad.node);
   }
   const rail = pins.get('3V3');
-  const kind = chip && chipIn(chip);
+  const kind = chip ? chipIn(chip) : NO_CHIP;
   const railNet = [...nodes].find(([, node]) => node === rail)?.[0];
-  if (rail && kind !== C3 && /(^|[^\d])5V|VUSB|VBUS/i.test(railNet)) throw new Error(`The ${kind.name} of this board, ${chip.ref}, is supplied by ${railNet}. For now it can be simulated at 3.3 V only.`);
+  if (rail && kind !== C3 && /(^|[^\d])5V|VUSB|VBUS/i.test(railNet)) throw Object.assign(new Error(`The ${kind.name} of this board, ${chip.ref}, is supplied by ${railNet}. For now it can be simulated at 3.3 V only.`), { refused: true });
   // a regulator (in out gnd), or a source
   const supplied = lines.some((l) => (/^X/.test(l) && l.split(' ')[2] === rail) || (/^V/.test(l) && l.split(' ').slice(1, 3).includes(rail)));
   if (rail && !supplied) lines.push('* no part known here makes the 3.3 V, so it is simply there', `V3V3 ${rail} 0 3.3`);
@@ -282,11 +294,11 @@ export function circuitFromBoard(board, { chip: wanted } = {}) {
   const [live, neutral, out] = [/^(LINE|L|LIVE)$/i, /^(NEUTRAL|N)$/i, /^(NO|OUT|LOAD)$/i].map((name) => [...plugs].find((node) => name.test(node)));
   const example = live && neutral
     ? [`* VMAINS ${live} ${neutral} SIN(0 325 50)`, `* RLOAD ${out ?? live} ${neutral} 57.5`]
-    : [...plugs].filter((node) => node && node !== '0').slice(0, 1).map((node) => `* VPLUG ${node} 0 5`);
+    : [...plugs].filter((node) => node && node !== '0').slice(0, 1).map((node) => `* VPLUG ${node} 0 ${voltsOfNet(node) ?? '?'}`);
   return {
     text: [
       `* ${board.title || 'KiCad board'}`,
-      ...(kind && kind !== C3 ? [`* chip ${kind.name}`] : []),
+      ...(kind !== C3 ? [`* chip ${kind.name}`] : []),
       ...[...pins].map(([pin, node]) => `* pin ${pin} = ${node}`),
       ...lines,
       ...[...models].map((name) => `.model ${name} ${MODELS[name]}`),
