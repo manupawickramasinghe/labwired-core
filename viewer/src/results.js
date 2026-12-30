@@ -14,6 +14,7 @@
 //   results.place()   in scene.onDraw: the flags follow the board
 //   results.show('heat-flow') -> state(), results.available('heat-flow') -> true or why not, results.state()
 //   commands.add(...results.commands())         // result.none, result.temperature, ...
+import './css/results.css';
 import * as THREE from 'three';
 import { BoardHeat } from './board-heat-panel.js';
 import { inkOn } from './colour-scales.js';

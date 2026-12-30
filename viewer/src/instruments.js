@@ -4,6 +4,7 @@
 //   instruments.open(circuit); instruments.start(waveforms); instruments.add(samples); instruments.draw();
 //   instruments.addMeter('V' or 'A', { red, black, mode }); instruments.addTrace({ red, black });
 //   instruments.state();   // the readings, as plain JSON
+import './css/results.css';
 import { icon } from './icons.js';
 import { iconButton, make } from './make.js';
 import { Oscilloscope } from './oscilloscope.js';
