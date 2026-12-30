@@ -102,10 +102,42 @@ function lettering(item, text, at) {
   return { text, at, size: [w, h], width: list(font, 'thickness')[0] ?? h * 0.15, mirror: said.includes('mirror'), justify: said.find((x) => x === 'left' || x === 'right') ?? 'center' };
 }
 
+/** The 3D models that a footprint names, with their place: mm and degrees as KiCad writes them. Before KiCad 5 the place was in inches */
+const modelsOf = (footprint) => all(footprint, 'model').filter((m) => !m.includes('hide') && one(m, 'hide')[1] !== 'yes').map((m) => {
+  const three = (name, usual) => { const [x, y, z] = numbers(one(one(m, name), 'xyz')); return z === undefined ? usual : [x, y, z]; };
+  return {
+    name: `${m[1]}`.replace(/^.*[/\\]/, '').replace(/\.[a-z]+$/i, ''),
+    offset: three('offset', three('at', [0, 0, 0]).map((v) => v * 25.4)), rotate: three('rotate', [0, 0, 0]), scale: three('scale', [1, 1, 1]),
+  };
+});
+
+/** What the board house was asked for: { mask, silk: colour words or #rrggbb, finish: 'ENIG' }, each only if the file says so */
+function looks(board) {
+  const setup = one(board, 'setup');
+  const layers = all(one(setup, 'stackup'), 'layer');
+  const colour = (name) => one(layers.find((l) => name.test(l[1])) ?? [], 'color')[1];
+  const said = { mask: colour(/^F\.Mask/), silk: colour(/^F\.Silk/), finish: one(one(setup, 'stackup'), 'copper_finish')[1] };
+  return Object.fromEntries(Object.entries(said).filter(([, v]) => v && !/^(none|not specified|user)$/i.test(v)));
+}
+
+/** Are vias under the solder mask? They are, unless the board says otherwise */
+function viasCovered(board) {
+  const setup = one(board, 'setup');
+  if (one(one(setup, 'pcbplotparams'), 'viasonmask')[1] === 'true') return () => false;
+  const usual = one(setup, 'tenting');
+  return (via, side) => {
+    const own = one(via, 'tenting');
+    const said = [one(own, side)[1], own.length > 1 && !own.some(Array.isArray) ? (own.includes(side) ? 'yes' : 'no') : undefined].find((v) => v);
+    return said ? said === 'yes' : usual.length <= 1 || usual.includes(side) || one(usual, side)[1] === 'yes';
+  };
+}
+
 /**
- * -> { width, height, thickness, middle: where 0, 0 is in the file, outline, holes, drills: [{ x, y, w, h, angle }], front, back, parts }
+ * -> { width, height, thickness, middle: where 0, 0 is in the file, looks, outline, holes, drills: [{ x, y, w, h, angle }], vias, front, back, parts }
  * front and back: { copper: [{ points, width }], pads: [polygon], zones: [polygon], silk: [{ points, width, closed, fill } or { text, at, size, ... }] }
- * parts: [{ ref, value, footprint, side, box: [x1, y1, x2, y2] }]
+ * vias: those of the drills that solder mask covers, { x, y, w, front, back }
+ * parts: [{ ref, value, footprint, side, box: [x1, y1, x2, y2], at: [x, y, degrees], models: [{ name, offset, rotate, scale }],
+ *   own: { box, drawn: is the box from the drawing of the body?, all: the box around everything that is drawn, pads: [{ number, name, kind, shape, at: [x, y], size: [w, h], turn, drill: [w, h] or null }] } in the footprint's own place }]
  */
 export function readShape(text) {
   const board = parse(text);
@@ -135,10 +167,16 @@ export function readShape(text) {
     const points = item[0] === 'arc' ? arc(list(item, 'start'), list(item, 'mid'), list(item, 'end')) : [list(item, 'start'), list(item, 'end')];
     sides[sideOf(layerOf(item))].copper.push({ points, width: list(item, 'width')[0] });
   }
+  const covered = viasCovered(board);
+  const vias = [];
   for (const via of all(board, 'via')) {
     const [[x, y], [size], [drill]] = [list(via, 'at'), list(via, 'size'), list(via, 'drill')];
-    for (const side of Object.values(sides)) side.pads.push(round(x, y, size / 2).slice(0, -1));
+    for (const [name, side] of Object.entries(sides)) {
+      if (covered(via, name)) side.zones.push(round(x, y, size / 2).slice(0, -1)); // copper under the mask
+      else side.pads.push(round(x, y, size / 2).slice(0, -1));
+    }
     if (drill) drills.push({ x, y, w: drill, h: drill, angle: 0 });
+    if (drill) vias.push({ x, y, w: drill, front: covered(via, 'front'), back: covered(via, 'back') });
   }
   for (const zone of all(board, 'zone')) {
     for (const filled of all(zone, 'filled_polygon')) {
@@ -162,6 +200,7 @@ export function readShape(text) {
       sides[sideOf(layerOf(item))].silk.push(lettering(item, words, [...place([x, y]), angle]));
     }
     const corners = [];
+    const own = [];
     for (const pad of all(footprint, 'pad')) {
       const [px, py, angle = 0] = list(pad, 'at'); // as for texts
       const [x, y] = place([px, py]);
@@ -172,15 +211,22 @@ export function readShape(text) {
       const layers = one(pad, 'layers').slice(1);
       const [w, h = w] = list(pad, 'size');
       if (pad[2] === 'np_thru_hole' && drill.length && Math.min(w, h) <= drill[0]) continue;
+      if (layers.some((l) => /\.Cu$/.test(l))) own.push({ number: pad[1], name: one(pad, 'pinfunction')[1] ?? '', kind: pad[2], shape: pad[3], at: placed([px, py, angle - (at[2] ?? 0)])([ox, oy]), size: [w, h], turn: angle - (at[2] ?? 0), drill: drill.length ? [drill[0], drill[1] ?? drill[0]] : null });
       const turn = placed([x, y, angle]);
       const shapes = padShapes(pad).map((points) => points.map(([a, b]) => turn([a + ox, b + oy])));
       corners.push(...shapes.flat());
       for (const [side, copper] of [['front', /^(F|\*|F&B)\.Cu$/], ['back', /^(B|\*|F&B)\.Cu$/]]) if (layers.some((l) => copper.test(l))) sides[side].pads.push(...shapes);
     }
     if (!corners.length) continue;
-    const outer = (name) => lists(footprint).filter((i) => name.test(layerOf(i))).map(drawing).filter(Boolean).flatMap((d) => d.points.map(place));
+    const outer = (name) => lists(footprint).filter((i) => name.test(layerOf(i))).map(drawing).filter(Boolean).flatMap((d) => d.points);
     const [body, yard] = [outer(/^[FB]\.Fab$/), outer(/^[FB]\.CrtYd$/)];
-    parts.push({ ref, value, footprint: footprint[1], side: sideOf(layerOf(footprint)), box: bounds(body.length ? body : yard.length ? yard : corners) });
+    const drawn = body.length ? body : yard;
+    const every = outer(/^[FB]\.(Fab|CrtYd|Silk\w*)$/);
+    const padCorners = own.flatMap(({ at: [x, y], size: [w, h], turn }) => box([-w / 2, -h / 2], [w / 2, h / 2]).map(placed([x, y, turn])));
+    parts.push({
+      ref, value, footprint: footprint[1], side: sideOf(layerOf(footprint)), box: bounds(drawn.length ? drawn.map(place) : corners), at: [at[0], at[1], at[2] ?? 0], models: modelsOf(footprint),
+      own: { box: bounds(drawn.length ? drawn : padCorners), drawn: body.length > 0, all: bounds([...every, ...padCorners]), pads: own },
+    });
   }
 
   if (!edges.length) throw new Error('This board has no outline. Draw one on the layer Edge.Cuts in KiCad.');
@@ -199,11 +245,13 @@ export function readShape(text) {
     height: y2 - y1,
     thickness: list(one(board, 'general'), 'thickness')[0] ?? 1.6,
     middle,
+    looks: looks(board),
+    vias: vias.map((v) => ({ ...v, x: v.x - middle[0], y: v.y - middle[1] })),
     outline: outline.map(move),
     holes: holes.map((h) => h.map(move)),
     drills: drills.map((d) => ({ ...d, x: d.x - middle[0], y: d.y - middle[1] })),
     front: side(sides.front),
     back: side(sides.back),
-    parts: parts.map((p) => ({ ...p, box: [p.box[0] - middle[0], p.box[1] - middle[1], p.box[2] - middle[0], p.box[3] - middle[1]] })),
+    parts: parts.map((p) => ({ ...p, at: move(p.at), box: [p.box[0] - middle[0], p.box[1] - middle[1], p.box[2] - middle[0], p.box[3] - middle[1]] })),
   };
 }

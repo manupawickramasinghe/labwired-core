@@ -1,7 +1,6 @@
 // The usual ways to look at a board: from above, from below and three-quarter, always so that all of it can be seen.
 import { MathUtils, Vector3 } from 'three';
 
-const FROM = { 'three-quarter': [0.55, 1.25, 0.85], top: [0, 1, 1e-4], bottom: [0, -1, 1e-4] };
 const ROOM = 1.12; // a little air around the board
 
 /**
@@ -21,16 +20,11 @@ export function distanceToSee(size, from, fov, aspect) {
   return far;
 }
 
-/** scene: a BoardScene. name: 'three-quarter', 'top', 'bottom', or 'fit' to keep the direction */
+/** scene: a BoardScene, which knows its views itself. name: 'three-quarter', 'top', 'bottom', or 'fit' to keep the direction */
 export function look(scene, name) {
   if (!scene.board) return;
-  const { camera, controls, board: { model: { board_mm: [width, length] } } } = scene;
-  const from = FROM[name] ?? camera.position.clone().sub(controls.target).toArray();
-  const height = 6; // mm: most parts are not taller
-  camera.position.copy(controls.target).add(new Vector3(...from).normalize().multiplyScalar(distanceToSee([width / 1000, height / 1000, length / 1000], from, camera.fov, camera.aspect)));
-  controls.update();
-  camera.updateMatrixWorld();
-  scene.draw();
+  if (name === 'fit') scene.fit();
+  else scene.view(name);
 }
 
 /**
