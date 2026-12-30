@@ -10,6 +10,8 @@ import sys
 import pytest
 
 HERE = Path(__file__).resolve().parent
+CLI = HERE.parents[1] / 'target/debug/labwired'
+needs_cli = pytest.mark.skipif(not CLI.is_file(), reason='needs the labwired command: cargo build -p labwired-cli')
 MODEL = HERE / 'smart_basket_power.py'
 
 
@@ -195,14 +197,12 @@ def test_bad_jsonl_exits_nonzero_without_fake_outputs():
     assert 'power model error' in result.stderr
 
 
+@needs_cli
 def test_native_runner_routes_usb_and_battery_scenarios():
     root = HERE.parents[1]
-    cli = root / 'target/debug/labwired'
-    if not cli.is_file():
-        pytest.skip('build native labwired CLI to enable runner test')
     manifest = root / 'examples/smart-basket-power/system.yaml'
     for usb in (True, False):
-        command = [str(cli), 'cosim-step', str(manifest), '--steps', '10', '--json',
+        command = [str(CLI), 'cosim-step', str(manifest), '--steps', '10', '--json',
                    '--set', f'basket.usb_present={str(usb).lower()}',
                    '--set', 'basket.host_load_w=2.0',
                    '--set', 'basket.config.initial_soc=0.7',
@@ -218,6 +218,7 @@ def test_native_runner_routes_usb_and_battery_scenarios():
         assert outputs['basket.power.charge_current_a'] > 0 if usb else outputs['basket.power.charge_current_a'] == 0
 
 
+@needs_cli
 def test_shared_scenario_driver_emits_assertions_csv_and_ngspice(tmp_path):
     root = HERE.parents[1]
     driver = root / 'examples/smart-basket-power/run_scenarios.py'
@@ -235,6 +236,7 @@ def test_shared_scenario_driver_emits_assertions_csv_and_ngspice(tmp_path):
         assert jsonl.read_text().strip()
 
 
+@needs_cli
 def test_driver_returns_nonzero_and_records_failed_assertions(tmp_path):
     root = HERE.parents[1]
     parameters = tmp_path / 'no-usb-budget.json'

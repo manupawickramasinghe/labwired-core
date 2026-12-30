@@ -1,7 +1,8 @@
 """Tests for the ngspice co-simulation wrapper.
 
 Run: python3 -m pytest tools/cosim/test_labwired_ngspice.py -v
-Requires libngspice (Debian/Ubuntu: apt install libngspice0).
+Requires libngspice (Debian/Ubuntu: apt install libngspice0). Without it they are
+skipped, except in CI, where a missing library must not look like a pass.
 """
 import io
 import json
@@ -11,9 +12,25 @@ import subprocess
 import sys
 import textwrap
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(__file__))
 
 import labwired_ngspice as lw  # noqa: E402
+
+
+def _has_ngspice() -> bool:
+    try:
+        lw._load_lib()
+    except lw.NgSpiceError:
+        return False
+    return True
+
+
+pytestmark = pytest.mark.skipif(
+    not os.environ.get("CI") and not _has_ngspice(),
+    reason="needs libngspice (apt install libngspice0)",
+)
 
 RC_NETLIST = textwrap.dedent(
     """
