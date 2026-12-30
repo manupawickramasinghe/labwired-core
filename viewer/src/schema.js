@@ -31,7 +31,7 @@ export function mistakes(schema, value, name = '') {
   ];
 }
 
-/** Puts right what agents often send: "300" for 300, "true" for true, one thing for a list of one, a list as JSON text, null for nothing */
+/** Puts right what agents often send: "300" for 300 and the other way round, "true" for true, one thing for a list of one, a list as JSON text, null for nothing */
 export function lenient(schema, value) {
   const types = [schema.type ?? []].flat();
   let v = value;
@@ -40,6 +40,7 @@ export function lenient(schema, value) {
     else if (types.includes('boolean')) v = { true: true, false: false }[v.toLowerCase()] ?? v;
     else if (/^\s*[[{]/.test(v)) try { v = JSON.parse(v); } catch { /* it stays a text, and is refused as one */ }
   }
+  if (typeof v === 'number' && types.includes('string')) v = String(v); // pad 3
   if (types.includes('array') && v !== undefined && v !== null && !Array.isArray(v)) v = [v];
   if (Array.isArray(v)) return schema.items ? v.map((item) => lenient(schema.items, item)) : v;
   if (kindOf(v) !== 'object' || !schema.properties) return v;

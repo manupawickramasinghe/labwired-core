@@ -25,6 +25,7 @@ test('each mistake is one sentence that names the place', () => {
 test('what an agent nearly got right is put right, and nothing else', () => {
   assert.deepEqual(lenient(schema, { ms: '5', on: 'true', nodes: 'A', mode: null, tests: '[{"type":"x","max":"3"}]' }), { ms: 5, on: true, nodes: ['A'], tests: [{ type: 'x', max: 3 }] });
   assert.deepEqual(lenient(schema, { ms: 'fast', on: 'maybe', tests: '[oops' }), { ms: 'fast', on: 'maybe', tests: ['[oops'] });
+  assert.deepEqual(lenient(schema, { nodes: [3] }), { nodes: ['3'] });
   assert.deepEqual(lenient(schema, { ms: '' }), { ms: '' }, 'nothing is not 0');
   assert.deepEqual(lenient(schema, { strange: 1 }), { strange: 1 });
 });

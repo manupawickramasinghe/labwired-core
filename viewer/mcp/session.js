@@ -2,8 +2,8 @@
 // and the same modules as the page. Knows nothing about MCP.
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
-import { devicesOf, inputsOf, isDisplay } from '../src/board-devices.js';
-import { C3, labelOf, oneOf, pinCalled } from '../src/chips.js';
+import { devicesOf, idOf, inputsOf, isDisplay } from '../src/board-devices.js';
+import { C3, labelOf, listOf, oneOf, pinCalled } from '../src/chips.js';
 import { chipOf, circuitError, connectCircuit, readCircuit } from '../src/circuit.js';
 import { CopperCircuit } from '../src/copper-circuit.js';
 import { NetCopper } from '../src/copper-loss.js';
@@ -16,17 +16,20 @@ import { readBoard } from '../src/kicad.js';
 import { Limits, limitText } from '../src/limits.js';
 import { Machine } from '../src/machine.js';
 import { partsOf } from '../src/own-board.js';
+import { coloursOf, isStripLed, stripsOf } from '../src/strips.js';
+import { readShape } from '../src/kicad-shape.js';
 import { SerialText } from '../src/serial.js';
 import { MODES, Waves, reading, thin } from '../src/waves.js';
+import { EXAMPLES, ours } from './examples.js';
+import { unfedRails } from './problems.js';
 
 const PART_MS = 5; // the chip runs in such pieces, and in between this program can hear its input
 export const KEPT_SECONDS = 0.2; // of the waveforms
-const MOST_REAL_MS = 100_000;
+export const MOST_REAL_MS = 50_000; // many MCP clients give up after a minute
 const MOST_BYTES = 32 * 1024 * 1024;
 const MOST_SERIAL = 1_000_000;
 const BURST = 'wifi_burst';
 
-const ours = (path) => new URL(`../../${path}`, import.meta.url);
 const isGround = (name) => /^(0|gnd|ground)$/i.test(name);
 const known = (what, name, names) => new Error(`There is no ${what} "${name}". ${names.length ? `There are: ${names.slice(0, 60).join(', ')}.` : 'This project has none.'}`);
 
@@ -58,23 +61,35 @@ export class Session {
     Object.assign(this, { WasmSimulator, root: realpathSync(root) });
   }
 
-  /** board, circuit, firmware: paths. add: lines of a circuit for what is plugged into the board from outside */
-  open({ board, circuit, firmware, add = '' }) {
+  /** board, circuit, firmware: paths. example: a name in EXAMPLES instead. add: lines of a circuit for what is plugged into the board from outside */
+  open({ example, add: more = '', ...paths }) {
+    const own = EXAMPLES[example];
+    if (example && !own) throw new Error(`There is no example "${example}". There are: ${Object.keys(EXAMPLES).join(', ')}.`);
+    if (example && (paths.board || paths.circuit)) throw new Error('Give an example, or a board or circuit of your own, not both.');
+    const { board, circuit } = own ?? paths;
+    const firmware = paths.firmware ?? own?.firmware;
+    const add = [own?.add, more].filter(Boolean).join('\n');
     if (board && circuit) throw new Error('Give a board or a circuit, not both. What is plugged into a board goes into "add".');
-    if (!board && !circuit) throw new Error('Give the path of a .kicad_pcb file as "board", or of a SPICE circuit as "circuit".');
-    const next = { left: [], notes: [] };
+    if (!board && !circuit) throw new Error('Give the path of a .kicad_pcb file as "board", of a SPICE circuit as "circuit", or an "example". Paths start at the folder that this server may read.');
+    const fileOf = (path, isOurs) => (isOurs ? readFileSync(ours(path)) : readInside(this.root, path));
+    const next = { left: [], notes: [], name: example ?? board ?? circuit, kind: own ? 'example' : board ? 'board' : 'circuit', files: [board ?? circuit, firmware].filter(Boolean), title: '' };
     let text;
     if (board) {
-      const file = readInside(this.root, board).toString();
+      const file = fileOf(board, own).toString();
       const read = readBoard(file);
       const made = circuitFromBoard(read);
       if (!made.chip) throw new Error(whyNoChip(read.parts));
-      const { lines, left } = devicesOf(read, made);
-      text = made.text.replace(/\.end$/, () => [...lines, add, '.end'].join('\n'));
+      const devices = devicesOf(read, made);
+      const { lines, left } = made.kind === C3 ? stripsOf(read, { ...made, left: devices.left }) : { lines: [], left: devices.left };
+      const known = [...devices.lines, ...lines];
+      // a board with nothing but LEDs with a chip inside is a circuit too
+      if (known.length && !/^[a-z]/im.test([made.text, ...known].join('\n'))) known.push('V3V3 3V3 0 3.3');
+      text = made.text.replace(/\.end$/, () => [...known, add, '.end'].join('\n'));
+      if (!/^[a-z]/im.test(text)) throw new Error(`No part next to the chip ${made.chip} can be simulated${left.length ? `: ${left.slice(0, 20).map((l) => `${l.ref} ${l.value} (${l.why})`).join('; ')}` : ''}. Give at least one line of a circuit in "add", such as "V3V3 3V3 0 3.3".`);
       const { leds, warm } = partsOf(read, made.made, read.parts);
-      Object.assign(next, { file, made, left, leds, warm, parts: read.parts });
-    } else text = `${readInside(this.root, circuit)}\n${add}`;
-    const program = firmware && new Uint8Array(readInside(this.root, firmware));
+      Object.assign(next, { file, made, left, leds, warm, parts: read.parts, title: read.title });
+    } else text = [fileOf(circuit, own), add].map(String).map(own?.change ?? String).join('\n');
+    const program = firmware && new Uint8Array(fileOf(firmware, own && !paths.firmware));
     const said = chipOf(text);
     const found = program && programFor(program, said);
     const chip = said ?? found?.chip ?? C3;
@@ -92,6 +107,9 @@ export class Session {
     next.sensors = around.devices.map(({ id, type }) => ({ id, type, inputs: isDisplay(type) ? [] : inputsOf(readFileSync(ours(`configs/devices/${type}.yaml`), 'utf8')) }));
     next.controls = new Map([...read.controls.map((name) => [name, `ui.${name}.on`]), ...(around.supply ? [[BURST, 'ui.lw_send.on']] : [])]);
     if (around.bare.length) next.notes.push(`No pull-up resistor was found on ${around.bare.join(' and ')}. This simulation cannot notice that, but on the real board the bus may not work.`);
+    next.dataOnly = (next.parts ?? []).filter((p) => around.strips.some((s) => s.leds.includes(p.ref)) || around.devices.some((d) => d.id === idOf(p))).map((p) => p.ref);
+    const unfed = unfedRails({ ...next, read, around });
+    if (unfed.length) next.notes.push(`Nothing in this circuit feeds ${listOf(unfed.map((u) => u.net))}, so ${unfed.length > 1 ? 'they are' : 'it is'} at 0 V. If ${unfed.length > 1 ? 'one of them' : 'it'} is fed from outside, open the project again with "add", such as "VPLUG ${unfed[0].node} 0 ${unfed[0].volts}".`);
     const last = this.project;
     const [on, sensors] = [this.#on, this.#sensors];
     Object.assign(this, { project: { ...next, text, around, read, period: 1 / around.hz } });
@@ -123,7 +141,7 @@ export class Session {
   }
 
   #needsProject() {
-    if (!this.project) throw new Error('No project is open. Use open_project first.');
+    if (!this.project) throw new Error('No project is open. Use open_project first, such as {"example":"blue-pill"}.');
   }
 
   /** Clock cycles of the chip in a second */
@@ -164,13 +182,18 @@ export class Session {
   }
 
   // ---- names ----
-  /** 'GPIO4', a net of the board or a node of the circuit -> its node. '0' is ground */
+  /** 'GPIO4', a net of the board, a node of the circuit or a pad such as 'R1.1' -> its node. '0' is ground */
   nodeOf(name) {
     this.#needsProject();
-    const { read, made } = this.project;
+    const { read, made, parts } = this.project;
     if (isGround(name)) return '0';
-    const own = read.nodes.find((n) => n.toLowerCase() === name.toLowerCase());
-    const node = own ?? made?.nodes[name] ?? made?.nodes[`/${name}`] ?? read.pins.get(pinCalled(read.chip, name));
+    const same = (other) => other.toLowerCase() === name.toLowerCase();
+    const pin = pinCalled(read.chip, name);
+    const net = Object.keys(made?.nodes ?? {}).find((n) => same(n) || same(n.replace(/^\//, '')));
+    const [, ref, pad] = /^(.+)\.([^.]+)$/.exec(name) ?? [];
+    const touched = parts?.find((p) => p.ref.toLowerCase() === ref?.toLowerCase())?.pads.find((p) => p.number === pad)?.net;
+    const node = read.nodes.find(same) ?? made?.nodes[net] ?? read.pins.get(pin) ?? made?.nodes[touched];
+    if (!node && pin !== undefined) throw new Error(`${labelOf(pin)} is a pin of the chip, but no simulated part is on it, so it has no voltage here. The tool pins shows its level once the program moved it.`);
     if (!node) throw known('node', name, read.nodes);
     return node;
   }
@@ -191,11 +214,28 @@ export class Session {
     return `board.i(${own})`;
   }
 
-  /** Parts on this node that are on the real board but have no model, so they are missing in every measurement here. A connector takes no current itself */
+  /** Parts on this net whose current is missing here: those without a model, and sensors and LEDs of which only the data is simulated. A connector takes no current itself */
+  withoutCurrent(net) {
+    const { left, parts, dataOnly } = this.project;
+    const isGone = (p) => left.some((l) => l.ref === p.ref && l.fitted) && !isPlug(p.ref);
+    const isData = (pad) => (pad.name ? /^[~{]*(D|DI|DO|DIN|DOUT|DATA_?IN|DATA_?OUT|D_IN|D_OUT|IN|OUT)\}?$/i.test(pad.name.trim()) : ['2', '4'].includes(pad.number)); // of an LED with a chip inside
+    return (parts ?? []).filter((p) => p.pads.some((pad) => pad.net === net && (isGone(p) || (dataOnly.includes(p.ref) && !(isStripLed(p) && isData(pad)))))).map((p) => p.ref);
+  }
+
+  /** The same for a node, so they are missing in every measurement there */
   missingAt(node) {
-    const { left, parts, made } = this.project;
-    if (!parts || node === '0') return [];
-    return left.filter((l) => l.fitted && !isPlug(l.ref) && parts.some((p) => p.ref === l.ref && p.pads.some((pad) => made.nodes[pad.net] === node))).map((l) => l.ref);
+    const { made } = this.project;
+    return !made || node === '0' ? [] : [...new Set(Object.keys(made.nodes).filter((net) => made.nodes[net] === node).flatMap((net) => this.withoutCurrent(net)))];
+  }
+
+  /** The nodes at both ends of a wire. None for the chip, whose own current does not depend on others */
+  endsOf(wire) {
+    const own = this.project.read.elements.get(this.#wireOf(wire).slice('board.i('.length, -1).toLowerCase());
+    return own && own[0] !== 'Vlw_chip' ? own.slice(1, 3) : [];
+  }
+
+  #tooEarly() {
+    return new Error(`Run at least ${Math.ceil(this.project.period * 1000)} ms first: that is one period of this circuit. Use run.`);
   }
 
   // ---- measuring ----
@@ -209,7 +249,7 @@ export class Session {
     const pair = lead.red === null ? { red: lead.black, black: null } : lead;
     if (pair.red === null) return 0;
     const read = (m) => reading(this.waves, { ...pair, mode: m }, 1 / period);
-    if (read('dc') === null) throw new Error(`Run at least ${Math.ceil(period * 1000)} ms first: that is one period of this circuit.`);
+    if (read('dc') === null) throw this.#tooEarly();
     if (mode in MODES) return mode === 'dc' ? sign * read('dc') : read(mode);
     const { v } = this.waves.between(pair.red, pair.black, period);
     const ends = [Math.min(...v), Math.max(...v)].map((x) => x * sign).sort((a, b) => a - b);
@@ -284,6 +324,7 @@ export class Session {
     if (!project.nets) {
       const board = readCopper(project.file);
       const joins = joinsOf(project.parts, project.left);
+      project.copper = board;
       project.nets = new Map(board.nets.filter((net) => net.pads.length > 1).map((net) => [net.name, new NetCopper(net, board, (ref) => joins[ref])]));
       project.assumed = board.assumed;
       project.currents = new CopperCircuit(project.text, project.made, [...project.nets.values()].map((net) => net.summary));
@@ -299,6 +340,36 @@ export class Session {
     return samples && this.project.currents.squares(samples);
   }
 
+  /** What the pictures and results are made of: the last period of the board's currents. -> { nets: Map(name -> NetCopper), currents: CopperCircuit, samples, squares, copper: from readCopper() } */
+  currents() {
+    const nets = this.#copperNets();
+    const samples = this.waves.last(this.project.period);
+    if (!samples) throw this.#tooEarly();
+    const { currents, copper } = this.project;
+    return { nets, currents, samples, squares: currents.squares(samples), copper };
+  }
+
+  /** The outline and the places of the parts, see kicad-shape.js. Without the parts that are not fitted */
+  get shape() {
+    this.#needsProject();
+    const { project } = this;
+    if (!project.file) throw new Error('This project is a circuit without a board. Open a .kicad_pcb file for this.');
+    if (!project.shape) {
+      const shape = readShape(project.file);
+      project.shape = { ...shape, parts: shape.parts.filter((p) => !project.left.some((l) => l.ref === p.ref && !l.fitted)) };
+    }
+    return project.shape;
+  }
+
+  /** The LEDs with a chip inside -> [{ id, type, data, leds: [{ ref, colour: { r, g, b, w } or null }] }] */
+  strips() {
+    this.#needsProject();
+    return this.project.around.strips.map((strip) => {
+      const colours = coloursOf(strip, this.machine.display(strip.id)?.bytes);
+      return { id: strip.id, type: strip.type, data: strip.data, leds: strip.leds.map((ref, i) => ({ ref, colour: colours[i] })) };
+    });
+  }
+
   /** -> [{ net, ohms, from, to, watts, volts, degrees, unknown }], the greatest loss first */
   copper() {
     const nets = this.#copperNets();
@@ -307,8 +378,9 @@ export class Session {
       const { name, ohms, most: [a, b], terminals, unfilled, apart } = copper.summary;
       const pin = ({ ref, pads }) => `${ref}.${pads.join('/')}`;
       const own = squares?.get(name);
+      const without = this.withoutCurrent(name);
       const unknown = [...this.project.currents.nets.values()].find((net) => net.name === name)?.unknown ?? [];
-      return { net: name, ohms: ohms[a][b], from: pin(terminals[a]), to: pin(terminals[b]), unfilled, apart, ...(own ? copper.under(own) : { watts: null, volts: null, degrees: null }), unknown };
+      return { net: name, ohms: ohms[a][b], from: pin(terminals[a]), to: pin(terminals[b]), unfilled, apart, ...(own ? copper.under(own) : { watts: null, volts: null, degrees: null }), unknown, without };
     });
     return lost.sort((x, y) => (y.watts ?? -1) - (x.watts ?? -1) || y.ohms - x.ohms);
   }
@@ -325,7 +397,7 @@ export class Session {
     const node = made.nodes[own.net] ?? null;
     const found = { ref: part.ref, pad: own.number, name: own.name, net: own.net || null, node, missing: node ? this.missingAt(node) : [], volts: null, volts_ac: null, amps: null, why: null };
     if (!own.net) return { ...found, why: 'This pad is not connected.' };
-    const gone = left.find((l) => l.ref === part.ref);
+    const gone = left.find((l) => l.ref === part.ref) ?? (this.project.dataOnly.includes(part.ref) ? { why: 'only its data is' } : undefined);
     if (node === '0') found.volts = found.volts_ac = 0;
     else {
       try {
@@ -338,7 +410,7 @@ export class Session {
     const terminals = this.#copperNets().get(own.net)?.terminals ?? [];
     const place = terminals.findIndex((t) => t.ref === part.ref && t.pads.includes(own.number));
     const square = place === -1 ? undefined : this.#squares()?.get(own.net)?.[place][place];
-    if (square !== undefined) found.amps = Math.sqrt(Math.max(0, square));
+    if (square !== undefined && !gone) found.amps = Math.sqrt(Math.max(0, square));
     else found.why = gone ? `The current is not known: ${part.ref} is not simulated (${gone.why}).` : 'The current into this pad is not known: the simulator does not show it for every part on this net.';
     return found;
   }
