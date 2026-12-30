@@ -1,6 +1,12 @@
-// The Copper part of the instruments panel: what the tracks of the board resist and lose.
+// The Copper list: what the tracks of the board resist and lose. It also has the worker that answers all questions about
+// the copper: for the results on the board (look), the probe (find, through) and the heat of the board (boardHeat).
+//
+//   const copper = new CopperPanel(copperElements(container));
+//   copper.open(program.copper); copper.start(waveforms); copper.update(waves, hz);
+//   copper.look('density', ({ lines, arrows, most }) => ...); copper.look(null);
 import { CopperCircuit, LEAST_VOLTS } from './copper-circuit.js';
 import { connectCircuit } from './circuit.js';
+import { make } from './make.js';
 import { withUnit } from './waves.js';
 
 const FEW = 6; // nets shown at first
@@ -15,6 +21,28 @@ const cell = (tag, text, className = '') => Object.assign(document.createElement
 const pinsOf = ({ ref, pads }) => (pads.length === 1 && pads[0] ? `${ref}.${pads[0]}` : ref);
 const degrees = (d) => (d > 100 ? 'over 100 °C' : d < 1 ? 'under 1 °C' : `about ${d.toFixed(0)} °C`);
 const size = (v) => `${v < 1 ? v.toFixed(2) : v.toFixed(1)} mm`;
+
+/** The list for a container of any width: the elements that the panel needs */
+export function copperElements(container) {
+  const where = {
+    section: container,
+    rows: make('tbody'),
+    more: make('button', { type: 'button', className: 'link', hidden: true }),
+    note: make('p', { className: 'hint', role: 'status' }),
+    put: make('input', { type: 'checkbox', autocomplete: 'off' }),
+    said: make('p', { className: 'hint', role: 'status' }),
+  };
+  container.classList.add('copper-list');
+  container.dataset.region = 'copper';
+  container.append(
+    make('table', {}, make('thead', {}, make('tr', {}, ...['Net', 'Resists', 'Loses', 'Heat'].map((textContent) => make('th', { textContent, scope: 'col' })))), where.rows),
+    where.more, where.note,
+    make('label', { className: 'tick' }, where.put, ' Put this copper into the circuit'), where.said,
+    make('details', { className: 'about' }, make('summary', { textContent: 'About these numbers' }), make('p', { textContent: ESTIMATE })),
+  );
+  return where;
+}
+const ESTIMATE = 'The highest resistance between two pads of a net, and what the net loses now: an estimate from the board file, for steady current in copper at 20 °C, averaged over the last period. Solder is left out, and so is copper that is warm or thinner than it should be. What you connected counts as on the net\'s connector: the first line on its first pin, the next on its next. The warming is a rule of thumb (IPC-2221) for one long track in still air. This cannot show that a board is safe.';
 
 /** What to say about a net in small letters */
 function about(net, loss) {
@@ -43,53 +71,42 @@ export class CopperPanel {
   #busy = false;
   #next = 0;
   #all = false;
-  #shows = 'density'; // or 'flow', 'lost'
+  #looking = null; // { what: 'density', 'flow' or 'lost', hear } of a result that is on the board
   #asked = new Map(); // question of the probe -> what to do with the answer
   #turn = 0;
 
   /**
-   * where: elements { section, rows, more, put, said, note, toggle, view, key, full, what, flow, about }
-   * paint(lines or null, full) colours the board, and arrows(list or null, full) lets arrows run over it
+   * where: from copperElements(), or elements { section, rows, more, put, said, note }. With { toggle, view, key, full, what,
+   * flow, about } too, and paint(lines or null, full) and arrows(list or null, full), it has its own switches: see OwnView
    */
   constructor(where, paint, arrows) {
-    Object.assign(this, { where, paint, arrows });
-    where.what.onchange = () => this.show(where.what.value);
-    where.flow.onclick = () => {
-      const off = where.view.checked && this.#shows === 'flow';
-      where.view.checked = !off;
-      this.show('flow');
-    };
+    this.where = where;
+    this.view = where.view && new OwnView(this, where, paint, arrows);
     where.more.onclick = () => { this.#all = !this.#all; this.#draw(); };
     where.put.onchange = () => this.#say('');
-    where.view.onchange = () => this.show(this.#shows);
   }
 
-  /** what: 'density', 'flow' or 'lost', if the view of the copper is on */
-  show(what) {
-    const { view, key, flow, full, about } = this.where;
-    this.#shows = this.where.what.value = what;
+  /**
+   * Hear again and again what the copper does, also while the program is paused. what: 'density' (RMS over the last period),
+   * 'flow' or 'lost' (at the moment when alternating current is strongest), or null for no more
+   * hear: gets { lines: 7 numbers each, see drawCopper() in kicad-draw.js, arrows: see flow.js, or null, most: the highest value in lines }
+   */
+  look(what, hear) {
+    this.#looking = what && { what, hear };
     this.#next = 0;
-    key.hidden = !view.checked;
-    flow.setAttribute('aria-pressed', view.checked && what === 'flow');
-    full.textContent = '–';
-    about.textContent = ABOUT[what];
-    this.arrows(null);
-    if (!view.checked) this.paint(null);
-    else {
-      this.paint(new Float32Array(), 1); // the bare copper, until there are currents
-      if (this.last) this.update(...this.last); // also while the program is paused
-    }
+    if (what && this.last) this.update(...this.last);
   }
+
+  /** The nets of the board, and what each loses now: Map(name -> { watts, volts, degrees, width } or { unknown }) */
+  get nets() { return this.#nets; }
+  get losses() { return this.#losses; }
 
   /** source: { file, nodes, owners, chip, joins, text } of a project from a KiCad board, or undefined */
   open(source) {
-    const { section, put, view, key, toggle, flow } = this.where;
-    section.hidden = toggle.hidden = !source;
-    put.checked = view.checked = false;
-    key.hidden = true;
-    flow.hidden = !source;
-    flow.setAttribute('aria-pressed', false);
-    this.arrows(null);
+    this.where.section.hidden = !source;
+    this.where.put.checked = false;
+    this.#looking = null;
+    this.view?.open(source);
     const same = source && source.file === this.source?.file && this.#nets.length;
     this.source = source;
     this.last = null;
@@ -128,14 +145,13 @@ export class CopperPanel {
         this.#losses.set(name, loss);
         this.#worst.set(name, Math.max(loss.volts, this.#worst.get(name) ?? 0));
       }
-      if (data.lines && this.where.view.checked && data.shows === this.#shows) {
+      if (data.lines && data.shows === this.#looking?.what) {
         let most = 0;
         for (let i = 6; i < data.lines.length; i += 7) most = Math.max(most, data.lines[i]);
-        const lost = data.shows === 'lost';
-        const full = roundUp(Math.max(most, lost ? 1e-4 : 0.1));
-        this.where.full.textContent = lost ? withUnit(full, 'V') : `${full} A/mm²`;
-        this.paint(data.lines, full);
-        this.arrows(data.arrows, full);
+        this.#looking.hear({ lines: data.lines, arrows: data.arrows, most });
+      } else if (this.#looking && this.last) { // another view was chosen while the worker was busy, and the program may be paused
+        this.#next = 0;
+        this.update(...this.last);
       }
     }
     if (data.type !== 'error') this.#draw();
@@ -173,13 +189,19 @@ export class CopperPanel {
   /** Looks at the last period of the waves, now and then */
   update(waves, hz) {
     this.last = [waves, hz];
-    if (!this.#circuit || this.#busy || performance.now() < this.#next || !(this.where.section.open || this.where.view.checked)) return;
+    if (!this.#circuit || this.#busy || performance.now() < this.#next || !(this.#isSeen || this.#looking)) return;
     const samples = waves.last(1 / hz);
     if (!samples) return;
     this.#next = performance.now() + REFRESH_MS;
     this.#busy = true;
-    const lines = this.where.view.checked;
-    this.#worker.postMessage({ type: 'currents', id: this.#id, squares: this.#circuit.squares(samples), lines, shows: this.#shows, moments: lines && this.#shows !== 'density' ? this.#circuit.moment(samples) : null });
+    const what = this.#looking?.what;
+    this.#worker.postMessage({ type: 'currents', id: this.#id, squares: this.#circuit.squares(samples), lines: Boolean(what), shows: what, moments: what && what !== 'density' ? this.#circuit.moment(samples) : null });
+  }
+
+  /** Nobody looks into a list that is folded, or behind another tab */
+  get #isSeen() {
+    const { section } = this.where;
+    return section.open ?? section.offsetParent !== null;
   }
 
   // ---- for the probe ----
@@ -230,5 +252,50 @@ export class CopperPanel {
     }));
     more.hidden = this.#nets.length <= FEW;
     more.textContent = this.#all ? 'Show fewer nets' : `Show all ${this.#nets.length} nets`;
+  }
+}
+
+/** The switches of a page without results.js: a tick, a choice of three views and a button for the arrows */
+class OwnView {
+  #shows = 'density';
+
+  constructor(panel, where, paint, arrows) {
+    Object.assign(this, { panel, where, paint, arrows });
+    where.what.onchange = () => this.show(where.what.value);
+    where.flow.onclick = () => {
+      const off = where.view.checked && this.#shows === 'flow';
+      where.view.checked = !off;
+      this.show('flow');
+    };
+    where.view.onchange = () => this.show(this.#shows);
+  }
+
+  /** what: 'density', 'flow' or 'lost', if the view of the copper is on */
+  show(what) {
+    const { view, key, flow, full, about } = this.where;
+    this.#shows = this.where.what.value = what;
+    key.hidden = !view.checked;
+    flow.setAttribute('aria-pressed', view.checked && what === 'flow');
+    full.textContent = '–';
+    about.textContent = ABOUT[what];
+    this.arrows(null);
+    if (view.checked) this.paint(new Float32Array(), 1); // the bare copper, until there are currents
+    else this.paint(null);
+    this.panel.look(view.checked ? what : null, ({ lines, arrows, most }) => {
+      const lost = what === 'lost';
+      const end = roundUp(Math.max(most, lost ? 1e-4 : 0.1));
+      full.textContent = lost ? withUnit(end, 'V') : `${end} A/mm²`;
+      this.paint(lines, end);
+      this.arrows(arrows, end);
+    });
+  }
+
+  open(source) {
+    const { toggle, view, key, flow } = this.where;
+    toggle.hidden = flow.hidden = !source;
+    view.checked = false;
+    key.hidden = true;
+    flow.setAttribute('aria-pressed', false);
+    this.arrows(null);
   }
 }

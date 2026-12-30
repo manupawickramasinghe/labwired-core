@@ -20,6 +20,13 @@ export function niceRange(low, high, least = 0) {
   return { low: clean(a * step), high: clean(b * step) };
 }
 
+/** The range for a new result: the one before, while the result fits and still uses half of it, so that the colours do not jump */
+export function steadyRange(before, low, high, least = 0) {
+  const span = before && before.high - before.low;
+  if (before && low >= before.low && high <= before.high && (Math.max(high - low, least) >= span * 0.45)) return before;
+  return niceRange(low, high, least);
+}
+
 /** 5 to 9 round values from low to high, whatever these two are */
 export function ticksOf(low, high) {
   if (!(high > low)) return [];
@@ -40,14 +47,14 @@ export function prefixFor(most, unit) {
 
 /**
  * What the drawings need to know: { low, high, scale: a name in colour-scales.js, unit, ticks: round values from low to
- * high, bands: null for smooth colours, else the values between two colours, text(value): the number as the legend writes it }
+ * high, by: the factor to the shown unit, bands: null for smooth colours, else the values between two colours, text(value): the number as the legend writes it }
  */
 export function rangeOf({ low, high, scale, unit, stepped = false }) {
   const ticks = ticksOf(low, high);
   const { by, unit: shown } = prefixFor(Math.max(Math.abs(low), Math.abs(high)), unit);
   const step = ticks.length > 1 ? (ticks[1] - ticks[0]) * by : 1;
   const digits = [0, 1, 2, 3, 4, 5, 6].find((n) => Math.abs(step * 10 ** n - Math.round(step * 10 ** n)) < 1e-6) ?? 6;
-  return { low, high, scale, unit: shown, ticks, bands: stepped ? ticks : null, text: (value, more = 0) => (value * by).toFixed(digits + more) };
+  return { low, high, scale, unit: shown, ticks, by, bands: stepped ? ticks : null, text: (value, more = 0) => (value * by).toFixed(digits + more) };
 }
 
 /** Where a value is in a range, 0 to 1. With bands all values between two marks are at one place */

@@ -1,7 +1,7 @@
 // The range of a legend and its round values.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { niceRange, placeIn, prefixFor, rangeOf, rgbOf, ticksOf } from '../src/result-range.js';
+import { niceRange, placeIn, prefixFor, rangeOf, rgbOf, steadyRange, ticksOf } from '../src/result-range.js';
 
 test('round values around a result', () => {
   assert.deepEqual(niceRange(25, 47), { low: 25, high: 50 });
@@ -56,4 +56,14 @@ test('smooth colours follow the value, and in steps they change only at the mark
   assert.deepEqual([0, 9.9, 10, 19, 45, 50, 60].map((v) => placeIn(steps, v)), [0, 0, 0.25, 0.25, 1, 1, 1]);
   assert.deepEqual(rgbOf(steps, 11), rgbOf(steps, 19));
   assert.notDeepEqual(rgbOf(smooth, 11), rgbOf(smooth, 19));
+});
+
+test('the range stays while the result only wobbles, and follows when it leaves or shrinks', () => {
+  const first = steadyRange(null, 0, 47);
+  assert.deepEqual(first, { low: 0, high: 50 });
+  assert.equal(steadyRange(first, 0, 38), first);
+  assert.deepEqual(steadyRange(first, 0, 51), { low: 0, high: 60 });
+  assert.deepEqual(steadyRange(first, 0, 9), { low: 0, high: 10 });
+  const cool = steadyRange(null, 25, 26, 10);
+  assert.equal(steadyRange(cool, 25, 25.4, 10), cool, 'the smallest span is not made smaller');
 });
