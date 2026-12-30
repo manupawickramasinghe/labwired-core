@@ -92,7 +92,7 @@ test('a name can be a pin, a net or a pad, and one that cannot be measured says 
 });
 
 test('what an agent nearly got right works, and the rest is explained', async () => {
-  await assert.rejects(find('measure').handler({ node: 'BTN' }), /measure: there is no "node" here, only red, black, wire, mode\. Such as \{"red"/);
+  await assert.rejects(find('measure').handler({ node: 'BTN' }), /measure: there is no "node" here, only red, black, wire, mode, since\. Such as \{"red"/);
   await assert.rejects(find('run').handler({}), /run: "ms" is missing \(How long/);
   await assert.rejects(find('result').handler({ show: 'heat' }), /"show" must be "temperature", "heat-flow"/);
   await assert.rejects(find('probe').handler({ pad: 1 }), /Say which part too/);

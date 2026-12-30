@@ -7,13 +7,14 @@ import { C3, labelOf, listOf, oneOf, pinCalled } from '../src/chips.js';
 import { chipOf, circuitError, connectCircuit, readCircuit } from '../src/circuit.js';
 import { CopperCircuit } from '../src/copper-circuit.js';
 import { NetCopper } from '../src/copper-loss.js';
+import { Extremes, coilNodes, furthest } from '../src/extremes.js';
 import { programFor } from '../src/firmware.js';
 import { heatOf } from '../src/heat.js';
 import { whyNoChip } from '../src/kicad-chip.js';
 import { readCopper } from '../src/kicad-copper.js';
 import { circuitFromBoard, isPlug, joinsOf } from '../src/kicad-parts.js';
 import { readBoard } from '../src/kicad.js';
-import { Limits, limitText } from '../src/limits.js';
+import { Limits, limitText, peakText } from '../src/limits.js';
 import { Machine } from '../src/machine.js';
 import { partsOf } from '../src/own-board.js';
 import { coloursOf, isStripLed, stripsOf } from '../src/strips.js';
@@ -21,7 +22,7 @@ import { readShape } from '../src/kicad-shape.js';
 import { SerialText } from '../src/serial.js';
 import { MODES, Waves, reading, thin } from '../src/waves.js';
 import { EXAMPLES, ours } from './examples.js';
-import { unfedRails } from './problems.js';
+import { onOpening, unfedRails } from './problems.js';
 
 const PART_MS = 5; // the chip runs in such pieces, and in between this program can hear its input
 export const KEPT_SECONDS = 0.2; // of the waveforms
@@ -30,6 +31,7 @@ const MOST_BYTES = 32 * 1024 * 1024;
 const MOST_SERIAL = 1_000_000;
 const BURST = 'wifi_burst';
 
+const ROUNDED = 5e-5; // the times that the tools give have five digits
 const isGround = (name) => /^(0|gnd|ground)$/i.test(name);
 const known = (what, name, names) => new Error(`There is no ${what} "${name}". ${names.length ? `There are: ${names.slice(0, 60).join(', ')}.` : 'This project has none.'}`);
 
@@ -110,9 +112,12 @@ export class Session {
     next.dataOnly = (next.parts ?? []).filter((p) => around.strips.some((s) => s.leds.includes(p.ref)) || around.devices.some((d) => d.id === idOf(p))).map((p) => p.ref);
     const unfed = unfedRails({ ...next, read, around });
     if (unfed.length) next.notes.push(`Nothing in this circuit feeds ${listOf(unfed.map((u) => u.net))}, so ${unfed.length > 1 ? 'they are' : 'it is'} at 0 V. If ${unfed.length > 1 ? 'one of them' : 'it'} is fed from outside, open the project again with "add", such as "VPLUG ${unfed[0].node} 0 ${unfed[0].volts}".`);
+    const opened = { ...next, text, around, read, period: 1 / around.hz, step: JSON.parse(system).cosim_models[0].step_ns / 1e9 };
+    const { notes, unpowered } = onOpening(opened);
+    next.notes.push(...notes);
     const last = this.project;
     const [on, sensors] = [this.#on, this.#sensors];
-    Object.assign(this, { project: { ...next, text, around, read, period: 1 / around.hz } });
+    Object.assign(this, { project: { ...opened, unpowered, coils: coilNodes(read.elements, (name) => next.made?.owners[name.toLowerCase()] ?? name) } });
     [this.#on, this.#sensors] = [new Map(), new Map()];
     try {
       this.restart();
@@ -130,6 +135,7 @@ export class Session {
     this.machine?.free();
     this.machine = machine;
     this.waves = new Waves(machine.waveforms, KEPT_SECONDS);
+    this.extremes = new Extremes(machine.waveforms, this.project.step);
     this.limits = new Limits(machine.waveforms, this.project.around.limits);
     this.levels = {};
     this.#serial = new SerialText();
@@ -164,6 +170,7 @@ export class Session {
       if (over > 0) [this.#text, this.#dropped] = [this.#text.slice(over), this.#dropped + over];
       const samples = this.machine.waves();
       this.waves.add(samples);
+      this.extremes.add(samples);
       this.limits.add(samples);
       await new Promise((next) => { setImmediate(next); });
     }
@@ -178,7 +185,21 @@ export class Session {
   }
 
   get warnings() {
-    return this.limits?.found.map(limitText) ?? [];
+    return [...this.limits?.found.map(limitText) ?? [], ...this.#peaks().filter((p) => p.coil).map((p) => p.text)];
+  }
+
+  /** Voltages at the chip that were beyond its limits for one or two steps of the calculation only. That may be real or not, so it is neither a fail nor a pass */
+  get unsure() {
+    return this.#peaks().filter((p) => !p.coil).map((p) => p.text);
+  }
+
+  #peaks() {
+    return (this.project?.around.limits ?? []).flatMap(([wave, pin]) => [1, -1].map((sign) => ({ coil: this.#coilAt(wave), text: peakText(pin, sign, this.extremes.of(wave, sign)) }))).filter((p) => p.text);
+  }
+
+  /** The part whose coil makes the voltage of this waveform jump, or undefined */
+  #coilAt(wave) {
+    return this.project.coils.get(/^board\.v\((.*)\)$/.exec(wave ?? '')?.[1].toLowerCase());
   }
 
   // ---- names ----
@@ -239,23 +260,56 @@ export class Session {
   }
 
   // ---- measuring ----
-  /** mode: dc, ac, rms, pp, min or max, over the last period. wire: measure a current there instead of a voltage */
-  measure({ red, black, wire, mode = 'dc' }) {
+  /** The waveforms at the two leads, null for ground */
+  #leads({ red, black, wire }) {
     this.#needsProject();
-    const period = this.project.period;
     if (wire === undefined && red === undefined) throw new Error('Say where to measure: "red", and "black" if not against ground, or "wire" for a current.');
-    const lead = wire === undefined ? { red: this.#waveOf(red), black: black === undefined ? null : this.#waveOf(black) } : { red: this.#wireOf(wire), black: null };
+    return wire === undefined ? { red: this.#waveOf(red), black: black === undefined ? null : this.#waveOf(black) } : { red: this.#wireOf(wire), black: null };
+  }
+
+  /** mode: dc, ac, rms or pp over the last period, or min or max, see extreme(). wire: measure a current there instead of a voltage */
+  measure({ mode = 'dc', since, ...where }) {
+    if (mode === 'min' || mode === 'max') return this.extreme({ ...where, mode, since }).value;
+    if (since !== undefined) throw new Error('"since" is for the modes min and max only. The others look at the last period.');
+    const lead = this.#leads(where);
+    const { period } = this.project;
     const sign = lead.red === null ? -1 : 1; // the red lead on ground
     const pair = lead.red === null ? { red: lead.black, black: null } : lead;
     if (pair.red === null) return 0;
     const read = (m) => reading(this.waves, { ...pair, mode: m }, 1 / period);
     if (read('dc') === null) throw this.#tooEarly();
     if (mode in MODES) return mode === 'dc' ? sign * read('dc') : read(mode);
-    const { v } = this.waves.between(pair.red, pair.black, period);
-    const ends = [Math.min(...v), Math.max(...v)].map((x) => x * sign).sort((a, b) => a - b);
-    if (mode === 'min') return ends[0];
-    if (mode === 'max') return ends[1];
     throw new Error(`"${mode}" is not known. Use dc, ac, rms, pp, min or max.`);
+  }
+
+  /**
+   * The highest or lowest value since the start of the chip, or since a time of it in ms. mode: 'max' or 'min'
+   * -> { value, at_ms, held: what lasted for three steps of the calculation, or null, coil: the part whose coil makes the voltage jump here, or null, since_ms: from when
+   *      on it is known, whole: false if something is missing since the time that was asked for, early: true if the value may be from just before that time,
+   *      brief: true if it lasted for one or two steps only }
+   */
+  extreme({ mode, since = 0, ...where }) {
+    const { red, black } = this.#leads(where);
+    if (since * (1 - ROUNDED) > this.ms) throw new Error(`"since" is ${since} ms, but the chip has only run ${Number(this.ms.toPrecision(5))} ms.`);
+    const sign = mode === 'max' ? 1 : -1;
+    const ends = where.wire === undefined ? [] : this.endsOf(where.wire);
+    const coil = [red, black, ...ends.map((node) => `board.v(${node})`)].map((wave) => this.#coilAt(wave)).find(Boolean) ?? null;
+    if (red === null && black === null) return { value: 0, at_ms: since, held: 0, coil, since_ms: since, whole: true, early: false, brief: false };
+    let [found, from] = [null, since];
+    if (red === null || black === null) {
+      const turned = red === null ? -1 : 1; // against ground on the red lead
+      const seen = this.extremes.of(red ?? black, sign * turned, since / 1000);
+      found = seen && { ...seen, value: turned * seen.value, held: seen.held && turned * seen.held };
+    } else {
+      // between two nodes only the last moments are kept
+      const { t, v } = this.waves.between(red, black);
+      const first = t.findIndex((x) => x > since / 1000);
+      found = first === -1 ? null : furthest(t.slice(first), v.slice(first), sign);
+      if (found && first === 0 && t[0] - Math.max(since / 1000, this.extremes.start) > 1.5 * this.project.step) [found.whole, from] = [false, t[0] * 1000];
+    }
+    if (!found) throw this.#tooEarly();
+    const brief = found.held === null || Math.abs(found.value - found.held) > 0.01 * Math.abs(found.value); // a slow wave differs a little from one step to the next too
+    return { value: found.value, at_ms: found.at * 1000, held: found.held, coil, since_ms: from, whole: found.whole, early: found.early, brief };
   }
 
   /** The last ms of some nodes: [{ name, t: [ms], v: [volts] }]. The lowest and highest value of each stretch stay in */

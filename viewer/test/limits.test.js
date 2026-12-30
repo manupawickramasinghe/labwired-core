@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Limits, limitText } from '../src/limits.js';
+import { Limits, limitText, peakText } from '../src/limits.js';
 
 const DT = 1e-5;
 /** One value for each step of 10 µs on GPIO3 */
@@ -43,4 +43,10 @@ test('several events add up over many calls', () => {
   assert.equal(found.volts, 5);
   assert.ok(Math.abs(found.seconds - 10 * DT) < 1e-12, `${found.seconds}`);
   assert.equal(found.now, false);
+});
+
+test('a peak that is too short for an alarm has a sentence of its own', () => {
+  assert.equal(peakText('GPIO3', 1, { value: 9, held: 3.3, at: 0.003 }), 'GPIO3: 9.00 V at 3.00 ms, for one or two steps of the calculation. The limit is 3.6 V.');
+  assert.match(peakText('GPIO3', -1, { value: -5, held: 0, at: 0.003 }), /-5\.00 V .* The limit is -0\.3 V/);
+  assert.deepEqual([peakText('GPIO3', 1, { value: 3.6004, held: 3.3 }), peakText('GPIO3', 1, { value: 9, held: 9 }), peakText('GPIO3', -1, { value: 0, held: 3 }), peakText('GPIO3', 1, null)], [null, null, null, null], 'within, or already in found');
 });

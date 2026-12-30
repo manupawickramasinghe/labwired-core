@@ -81,3 +81,53 @@ test('a mistake in this program is an error, not "not checked"', async () => {
   await assert.rejects(check(pretend({ measure: () => undefined.volts }), { type: 'volts', red: '3V3', min: 1 }), TypeError);
   assert.equal((await check(pretend(), { type: 'serial_matches', text: '(' })).result, 'not checked', 'a broken pattern is the agent\'s');
 });
+
+/** seen: what extreme() finds out about a node */
+const peaked = (seen, more = {}) => pretend({ extreme: () => ({ value: 361.3, held: 5, at_ms: 550.08, coil: null, since_ms: 0, whole: true, early: false, brief: true, ...seen }), ...more });
+const LIMIT = { type: 'volts', red: 'LOW', mode: 'max', max: 30 };
+
+test('the highest voltage of the run: a spike at a coil fails, elsewhere it is not checked, and never a pass', async () => {
+  const [atCoil] = (await check(peaked({ coil: 'K1' }), LIMIT)).tests;
+  assert.deepEqual([atCoil.result, atCoil.at_ms, atCoil.found], ['fail', 550.08, '361.3 V at 550.08 ms, when the current of the coil K1 is switched off']);
+  const [elsewhere] = (await check(peaked({}), LIMIT)).tests;
+  assert.equal(elsewhere.result, 'not checked');
+  assert.match(elsewhere.why, /361\.3 V at 550\.08 ms for one or two steps/);
+  assert.equal((await check(peaked({ held: 40 }), LIMIT)).result, 'fail', 'it lasted');
+  assert.equal((await check(peaked({ value: 29, held: 29 }), LIMIT)).result, 'pass');
+});
+
+test('what was not watched is no pass, and an average does not hide the spike of a coil', async () => {
+  const quiet = { value: 5, held: 5 };
+  assert.equal((await check(peaked({ ...quiet, whole: false }), LIMIT)).result, 'not checked');
+  assert.equal((await check(peaked({ coil: 'K1', early: true }), LIMIT)).result, 'not checked');
+  assert.equal((await check(peaked({}), { ...LIMIT, max: undefined })).result, 'not checked');
+  const average = { ...LIMIT, mode: 'dc' };
+  assert.deepEqual([(await check(peaked({ coil: 'K1' }), average)).result, (await check(peaked({}), average)).result], ['fail', 'pass']);
+  assert.equal((await check(peaked({ coil: 'K1', held: 31 }), average)).result, 'pass', 'pulses that last are what an average is for');
+});
+
+test('the lowest voltage, and one that has to be reached', async () => {
+  const low = peaked({ value: -2, held: -1 });
+  assert.equal((await check(low, { type: 'volts', red: 'A', mode: 'min', min: -1.5 })).result, 'not checked');
+  assert.equal((await check(low, { type: 'volts', red: 'A', mode: 'min', min: -3 })).result, 'pass');
+  assert.equal((await check(peaked({}), { type: 'volts', red: 'A', mode: 'max', min: 100 })).result, 'fail', 'a spike of one step has not reached it');
+});
+
+test('"never above" is looked at until its time is over, and stops at the first fail', async () => {
+  let [ms, value] = [0, 5];
+  const session = peaked({}, { run: async (more) => { ms += more; if (ms > 40) value = 50; return more; }, extreme: () => ({ value, held: value, at_ms: ms, coil: null, since_ms: 0, whole: true, early: false }) });
+  assert.equal((await check(session, { ...LIMIT, within_ms: 100 })).result, 'fail');
+  assert.equal(ms, 50);
+});
+
+test('a part without supply: its output is not checked, and the whole does not pass', async () => {
+  const dead = (certain) => pretend({ project: { unpowered: [{ ref: 'U7', net: '+3.3V', certain, reach: new Set(['sense']) }] } });
+  const { result, tests } = await check(dead(true), { type: 'volts', red: 'SENSE', min: 0 }, { type: 'volts', red: '3V3', min: 3 }, { type: 'watts_below', ref: 'U7', max: 1 });
+  assert.deepEqual([result, tests.map((t) => t.result)], ['fail', ['not checked', 'pass', 'not checked', 'fail']]);
+  assert.match(tests[0].why, /U7 decides the voltage there, and it has no supply on \+3\.3V/);
+  assert.equal((await check(dead(false), { type: 'volts', red: '3V3', min: 3 })).result, 'not checked');
+});
+
+test('a short peak on the chip is not a pass', async () => {
+  assert.equal((await check(pretend({ unsure: ['GPIO3: 9.00 V at 3.00 ms'] }), { type: 'serial_contains', text: 'hello' })).result, 'not checked');
+});

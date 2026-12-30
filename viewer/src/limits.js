@@ -59,3 +59,14 @@ export function limitText({ pin, volts, limit, seconds, now }) {
   const reached = limit > 0 ? `up to ${volts.toFixed(2)} V` : `down to ${volts.toFixed(2)} V`;
   return `${pin}: ${reached}, for ${timeText(seconds)}${now ? ' so far' : ' in all'}. The limit is ${limit} V.`;
 }
+
+/**
+ * A peak beyond the limits of the chip that was too short for `found` above. sign: 1 for too high, -1 for too low. seen: from Extremes
+ * -> a sentence, or null
+ */
+export function peakText(pin, sign, seen) {
+  const limit = sign > 0 ? HIGHEST : LOWEST;
+  const beyond = (volts) => volts !== null && (volts - limit) * sign > MARGIN;
+  if (!seen || !beyond(seen.value) || beyond(seen.held)) return null;
+  return `${pin}: ${seen.value.toFixed(2)} V at ${(seen.at * 1000).toFixed(2)} ms, for one or two steps of the calculation. The limit is ${limit} V.`;
+}
