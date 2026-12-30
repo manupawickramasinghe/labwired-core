@@ -7,7 +7,7 @@ import { material } from './materials.js';
 import { lightOf } from './own-board.js';
 import { buildPart } from './part-build.js';
 import { index, loadModel } from './part-library.js';
-import { fill, markOf } from './part-marks.js';
+import { fill, markOf, readingWay } from './part-marks.js';
 import { findModels, footprintPlace, placeOf } from './part-models.js';
 import { isStripLed } from './strips.js';
 
@@ -42,14 +42,13 @@ function topOf(geometry) {
 const INK = { shield: '#4a4d52', ic: '#b4b6b3', black: '#c4c6c3', res: '#e9e9e4', steel: '#4a4d52', blue: '#eef1f6', pcb: '#d7dadd', white: '#55585c' };
 
 /** Letters on the top of a part, as a sheet just above it, or null if there is no room */
-function lettering(text, surface) {
+function lettering(text, surface, place, side) {
   const colour = INK[surface.finish];
   if (!text || !colour) return null;
   const { y, middle, size: [w, d] } = topOf(surface.geometry);
   if (Math.min(w, d) < 0.0005 || Math.max(w, d) < 0.0008) return null;
-  // letters run along the longer side: the first pin is at their lower left, as on real parts
-  const down = d > w * 1.15;
-  const [long, high] = down ? [d, w] : [w, d];
+  const way = readingWay([w, d], y, place, side);
+  const [long, high] = way % 180 ? [d, w] : [w, d];
   const canvas = document.createElement('canvas');
   const g = canvas.getContext('2d');
   const font = (px) => `500 ${px}px 'IBM Plex Sans', 'Arial Narrow', Arial, sans-serif`;
@@ -63,8 +62,7 @@ function lettering(text, surface) {
   Object.assign(g, { font: font(34), textAlign: 'center', textBaseline: 'middle', fillStyle: colour });
   lines.forEach((line, i) => g.fillText(line, canvas.width / 2, (i + 0.53) * 34 * 1.2));
   const map = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 });
-  const sheet = new THREE.PlaneGeometry(...field).rotateX(-Math.PI / 2);
-  if (down) sheet.rotateY(-Math.PI / 2);
+  const sheet = new THREE.PlaneGeometry(...field).rotateX(-Math.PI / 2).rotateY((way * Math.PI) / 180);
   sheet.translate(middle[0], y + 0.000008, middle[1]);
   return { geometry: sheet, material: new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }) };
 }
@@ -152,7 +150,7 @@ export async function modelOf(shape, { detail = 'full' } = {}) {
       }
       const text = one?.name === 'ESP32-C3-SuperMini' ? '' : markOf(part); // that one brings its own lettering
       const top = text && surfaces.filter((s) => s.role !== 'mark' && INK[s.finish]).toSorted((a, b) => high(b) - high(a))[0];
-      const letters = top && lettering(text, top);
+      const letters = top && lettering(text, top, place, side);
       if (letters) add(letters.geometry, letters.material, 'mark', place, { sheet: true });
     }
     if (!own.length) continue;

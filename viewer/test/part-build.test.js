@@ -1,10 +1,10 @@
 // Packages for footprints without a CAD model, from their own pads.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Box3, Vector3 } from 'three';
+import { Box3, Matrix4, Vector3 } from 'three';
 import { readShape } from '../src/kicad-shape.js';
 import { buildPart } from '../src/part-build.js';
-import { fill, markOf, threeDigits } from '../src/part-marks.js';
+import { fill, markOf, readingWay, threeDigits } from '../src/part-marks.js';
 
 /** pads: [[number, x, y, width, height, drill]] in mm, body: [width, height] of the drawing */
 function build(name, ref, pads, { value = 'x', body, side = 'F', ...flags } = {}) {
@@ -81,6 +81,19 @@ test('resistors and coils carry the code for their value', () => {
   const mark = (ref, value, footprint = 'x:R_0805') => markOf({ ref, value, footprint });
   assert.deepEqual([mark('R1', '330'), mark('R1', '4k7 1%'), mark('R1', '330', 'x:R_0402_1005Metric'), mark('R1', 'unknown')], ['331', '472', '', '']);
   assert.deepEqual([mark('U1', 'STM32F103C8Tx'), mark('C1', '100n'), mark('J1', 'USB'), mark('U1', '~'), mark('L1', '10uH')], ['STM32F103C8Tx', '', '', '', '100']);
+});
+
+test('letters on tall parts read upright from the first view, however the part is turned, and chips keep their first pin', () => {
+  for (const side of [1, -1]) for (const turn of [0, 90, 180, 270]) for (const [w, d] of [[34, 20], [20, 34], [19, 18]]) {
+    const place = new Matrix4().makeRotationY((turn * Math.PI) / 180).premultiply(new Matrix4().makeRotationX(side > 0 ? 0 : Math.PI));
+    const way = (readingWay([w, d], 0.015, place, side) * Math.PI) / 180;
+    const right = new Vector3(Math.cos(way), 0, -Math.sin(way)).transformDirection(place);
+    // to the right in the picture, or running up or down by a quarter turn if only that side has room
+    assert.ok(right.dot(new Vector3(0.95 * side, 0, -0.42)) > 0.4, `${w} x ${d} turned by ${turn} on side ${side}`);
+    if (w / d < 1.1 && d / w < 1.1) assert.ok(right.x * side > 0.99);
+  }
+  const back = new Matrix4().makeRotationY(Math.PI);
+  assert.deepEqual([readingWay([7, 7], 0.0014, back, 1), readingWay([4, 5], 0.0014, back, 1)], [0, -90]);
 });
 
 test('long names are broken so that the letters stay large', () => {

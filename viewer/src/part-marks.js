@@ -23,6 +23,26 @@ export function markOf({ ref, value, footprint }) {
   return said.replace(/[_\s]+/g, ' ').slice(0, 28);
 }
 
+const TALL = 0.004; // m: relays, supply modules and the like
+
+/**
+ * Which way the letters on top of a part run -> degrees about the upright axis, 0 for along x.
+ * Chips keep the place of their first pin at the lower left, as real ones do. Tall boxes have no such custom, so theirs read upright
+ * from where the camera stands at first. size: [w, d] of the top, height: m above the board, place: Matrix4 of the part, side: 1 or -1
+ */
+export function readingWay([w, d], height, place, side) {
+  const down = d > w * 1.15;
+  if (height < TALL) return down ? -90 : 0;
+  const right = [0.95 * side, -0.42]; // of the first picture, and of the same after the board was turned over: x and z
+  const ways = w > d * 1.15 ? [0, 180] : down ? [-90, 90] : [0, 90, 180, -90];
+  const { elements: e } = place;
+  const upright = (degrees) => {
+    const [x, z] = [Math.cos((degrees * Math.PI) / 180), -Math.sin((degrees * Math.PI) / 180)];
+    return (e[0] * x + e[8] * z) * right[0] + (e[2] * x + e[10] * z) * right[1];
+  };
+  return ways.reduce((best, way) => (upright(way) > upright(best) + 1e-9 ? way : best));
+}
+
 /** Break the words so that they fill a w by h field best. measure(text): its width at a letter height of 1 -> { lines, size } */
 export function fill(text, w, h, measure, most = 3) {
   const words = text.split(/(?<=[-/ ])|(?<=[a-z])(?=[A-Z]{2})/).filter(Boolean);
