@@ -17,6 +17,7 @@ export class BoardScene {
   #leds = new Map();
   #plungers = new Map(); // of the buttons, by the name of the part
   #screens = new Map(); // the pictures on the displays, by the name of the device
+  #covered = false; // the board has the colours of a result
   #heat = null; // colours by part while the heat view is on
   #plain = new Map(); // each mesh's own material meanwhile
   #painted = []; // the materials of the heat view
@@ -158,6 +159,7 @@ export class BoardScene {
     if (!this.model) return;
     this.select(null);
     this.setHeat(null);
+    this.#covered = false;
     this.#flow?.show(null);
     this.model.userData.dispose?.();
     for (const mesh of this.#meshes()) {
@@ -236,7 +238,7 @@ export class BoardScene {
     material.emissiveIntensity = 1.25 * level;
     glow.material.opacity = level;
     light.intensity = LIGHT * level;
-    glow.visible = light.visible = level > 0 && !this.#heat; // the heat view shows heat only
+    glow.visible = light.visible = level > 0 && !this.#heat && !this.#covered; // light would change the colours of a result
     this.draw();
   }
 
@@ -315,6 +317,7 @@ export class BoardScene {
   /** Show the copper of a board from a KiCad file coloured by its current, see kicad-model.js; without lines as it looks */
   showCopper(lines, full) {
     this.model?.userData.showCopper?.(lines, full);
+    this.#cover(lines);
     this.#shadowsMoved();
     this.draw();
   }
@@ -323,8 +326,14 @@ export class BoardScene {
   showBoardHeat(map, full, arrows) {
     this.model?.userData.showHeat?.(map, full);
     this.showFlow(arrows?.list ?? null, arrows?.full, [0, 0]);
-    for (const { glow, light, level } of this.#leds.values()) glow.visible = light.visible = !map && level > 0;
+    this.#cover(map);
     this.draw();
+  }
+
+  /** While the board has the colours of a result, no LED lights it up */
+  #cover(result) {
+    this.#covered = Boolean(result);
+    for (const [key, { level }] of this.#leds) this.setLed(key, level);
   }
 
   /** Where a pin or LED is on the canvas, in CSS pixels. `front` is false when it faces away. */
@@ -486,7 +495,7 @@ export class BoardScene {
     this.#marked = null;
     this.draw();
     if (!ref || !this.model) return !ref;
-    const own = this.#meshes().filter((m) => !m.isInstancedMesh && !m.userData.sheet && (m.userData.ref ?? partName(m.userData.name).split(' ')[0]) === ref);
+    const own = this.#meshes().filter((m) => !m.isInstancedMesh && !m.userData.sheet && [m.userData.ref ?? partName(m.userData.name).split(' ')[0], partName(m.userData.name)].includes(ref)); // some parts of a CAD model have only a name
     if (!own.length) return false;
     this.canvas.style.color = 'var(--accent-text, #6aa9ff)'; // so that the browser works out the colour of the theme
     const { color } = getComputedStyle(this.canvas);

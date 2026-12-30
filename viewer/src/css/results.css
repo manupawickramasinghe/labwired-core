@@ -46,12 +46,9 @@
 .flag span { color: var(--text-2); }
 
 /* ---- fields and buttons ---- */
-:is(.legend, .scope, .meter, .meter-tools, .probe-box) :is(input[type=number], select, button) {
-  height: var(--control); box-sizing: border-box; min-width: 0; margin: 0; padding: 0 var(--gap-2); color: var(--text-1); background: var(--surface-3);
-  border: 1px solid var(--rule); border-radius: var(--radius); font: var(--size-s) var(--font);
-}
+:is(.legend, .scope, .meter, .meter-tools, .probe-box) :is(input[type=number], select, button) { min-width: 0; margin: 0; font: var(--size-s) var(--font); }
 :is(.legend, .scope, .meter, .probe-box) :is(input[type=number]) { font-family: var(--mono); width: 100%; }
-:is(.legend, .scope, .meter, .probe-box) :is(input, select, button):disabled { color: var(--text-3); background: none; }
+:is(.legend, .scope, .meter, .probe-box) :is(input, select):disabled { background: none; }
 :is(.legend, .scope, .meter, .probe-box) select { text-overflow: ellipsis; }
 :is(.legend, .result-title, .scope, .meter, .meter-tools, .probe-box) .icon-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 var(--gap-2); cursor: pointer; }
 :is(.legend, .result-title, .scope, .meter, .meter-tools, .probe-box) .icon-button svg { flex: none; }
@@ -62,7 +59,7 @@
 :is(.legend, .result-title, .scope, .meter, .meter-tools, .probe-box) button:hover:not(:disabled) { color: var(--text-1); border-color: var(--text-3); }
 :is(.legend, .result-title, .scope, .meter, .probe-box) button:is([aria-pressed=true], [aria-expanded=true]):not(.channel-key) { color: var(--accent-text); background: var(--accent-wash); }
 .legend .field { display: grid; grid-template-columns: 1fr 108px; align-items: center; gap: var(--gap-2); color: var(--text-2); }
-:is(.legend, .copper-list) .tick { display: flex; align-items: center; gap: 6px; }
+:is(.legend, .copper-list) .tick { font-size: var(--size-s); display: flex; align-items: center; gap: 6px; }
 :is(.legend, .result-title, .scope, .meter, .meter-tools, .probe-box, .copper-list) :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
 
 /* ---- the oscilloscope: a column, or in a wide dock the screen with the channels beside it ---- */
@@ -87,7 +84,7 @@
 .channel { display: grid; grid-template-columns: 20px minmax(0, 1fr) var(--control); gap: var(--gap-1) var(--gap-2); align-items: center; padding: var(--gap-1) 0 6px var(--gap-1); border-bottom: 1px solid var(--rule); }
 .scope .channel .channel-key { height: 20px; width: 20px; padding: 0; border: 0; font: 600 var(--size-xs)/20px var(--mono); color: var(--screen); background: var(--key); cursor: pointer; }
 .scope .channel .channel-key[aria-pressed=true] { outline: 2px solid var(--key); outline-offset: 2px; }
-.scope .channel .channel-key:hover:not(:disabled) { color: var(--screen); }
+.scope .channel .channel-key:hover:not(:disabled) { color: var(--screen); background: var(--key); }
 .channel-scale { grid-column: 2 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 84px 76px; gap: var(--gap-1); align-items: center; }
 .channel-values { grid-column: 2 / -1; margin: 0; display: flex; flex-wrap: wrap; gap: 2px var(--gap-3); }
 .channel-values div { display: flex; gap: 5px; font-size: var(--size-xs); }
@@ -153,19 +150,12 @@
 .probe-values .meter-value b { font-size: var(--size-l); }
 .probe-buttons { display: flex; flex-wrap: wrap; gap: var(--gap-1); }
 
-/* ---- the list of nets ---- */
-.copper-list { font: var(--size-s)/1.4 var(--font); color: var(--text-1); }
-.copper-list table { width: 100%; border-collapse: collapse; }
-.copper-list th { text-align: left; font-weight: 600; }
-.copper-list thead th { color: var(--text-2); font-weight: 400; border-bottom: 1px solid var(--rule); }
-.copper-list :is(th, td) { padding: var(--gap-1) var(--gap-2) 2px 0; vertical-align: top; }
-.copper-list tbody th { overflow-wrap: break-word; max-width: 110px; }
-.copper-list :is(td, thead th:not(:first-child)) { text-align: right; padding-right: 0; padding-left: var(--gap-2); white-space: nowrap; }
-.copper-list td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.copper-list tr.small td:first-child { font: var(--size-xs)/1.4 var(--font); color: var(--text-2); text-align: left; padding: 0 0 var(--gap-2); border-bottom: 1px solid var(--rule); white-space: normal; }
-.copper-list .link { background: none; border: 0; padding: var(--gap-1) 0; color: var(--accent-text); font: inherit; cursor: pointer; }
-.copper-list .hint { color: var(--text-2); margin: var(--gap-2) 0; }
-.copper-list .hint:empty { display: none; }
+/* ---- the list of nets: two rows for each, its numbers and what is known about its copper ---- */
+.copper-list :is(td, thead th:not(:first-child)) { text-align: right; padding-left: var(--gap-2); white-space: nowrap; }
+.copper-list tr:not(.small) > td { font: var(--size-xs) var(--mono); font-variant-numeric: tabular-nums; }
+.copper-list tbody tr:not(.small) > * { border-bottom: 0; padding-bottom: 0; }
+.copper-list tr.small td { font-size: var(--size-xs); color: var(--text-3); text-align: left; padding: 0 0 var(--gap-1); white-space: normal; }
+.copper-list .tick { margin: var(--gap-2) 0; } .copper-list .hint:empty { display: none; }
 
 /* ---- a phone: the legend must leave room for the board ---- */
 @media (max-width: 560px) {

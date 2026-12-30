@@ -1,9 +1,8 @@
-// Shows on the 3D board what is selected and scene.select() does not know: the copper of a net, a header pin, or a part without a reference.
+// Shows on the 3D board which net or header pin is selected: the copper of the net, or a frame around the pin. scene.select() shows parts.
 import { Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, ShapeUtils, Vector2, Vector3 } from 'three';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
-import { partOfMesh } from './contents.js';
 
 const ABOVE = 0.00006; // m over the board, so that the copper below does not shine through
 const CORNER = 0.28; // of an edge
@@ -57,13 +56,6 @@ export class Highlight {
     }
     this.#group.clear();
     this.scene.draw();
-  }
-
-  part(id) {
-    this.clear();
-    const box = new Box3();
-    this.scene.model?.traverse((o) => o.isMesh && partOfMesh(o.userData.name ?? o.name)?.id === id && box.expandByObject(o));
-    if (!box.isEmpty()) this.#frame(box.expandByScalar(0.0002));
   }
 
   /** at: the middle of a header pin, see pinPosition() */

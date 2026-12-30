@@ -139,9 +139,8 @@ function showSelected(chosen) {
   $('status-selection').textContent = kind === 'part' ? nameOf(contents.parts.find((p) => p.id === id)) : kind === 'net' ? `Net ${id}` : id ?? '';
   highlight.clear();
   if (!onShow()) return;
-  // the scene knows parts by their reference; some parts of a CAD model have only a name
-  const marked = scene.select(kind === 'part' ? id : null);
-  if (kind === 'part') return marked || highlight.part(id);
+  scene.select(kind === 'part' ? id : null);
+  if (kind === 'part') return;
   const pin = kind === 'pin' && contents.pins.find((p) => p.id === id);
   const at = pin && model.pins.find((p) => p.gpio === pin.gpio);
   if (at) return highlight.pin(pinPosition(model, at));
