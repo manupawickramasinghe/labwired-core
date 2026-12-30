@@ -60,3 +60,19 @@ for (const [start, rule, parts] of [
     assert.deepEqual([code, findings.map((f) => [f.rule, f.result, f.parts])], [1, [[`protection/${rule}`, 'fail', parts]]]);
   });
 }
+
+const heater = (amps) => (folder) => writeFileSync(join(folder, 'boardscan.yaml'), `loads:\n  - {from: NO, to: NEUTRAL, volts_ac: 230, amps: ${amps}}\n`);
+test('ESPurna v2 with a heater of 5 A: no false alarm', { skip }, async () => {
+  const { findings, not_checked: gaps, loads } = await scan(board('00'), heater(5));
+  assert.deepEqual(findings, []);
+  assert.ok(!gaps.some((g) => g.important && /^(current|heat)/.test(g.check)));
+  assert.deepEqual(loads[0].way, ['J1', 'NO', 'K1', 'COM', 'U2', 'LINE', 'J1', 'NEUTRAL', 'J1']);
+});
+test('ESPurna v2 with 16 A fails, names U2, and loses 0.74 W in its copper', { skip }, async () => {
+  const { code, findings } = await scan(board('00'), heater(16));
+  assert.equal(code, 1);
+  const hot = findings.find((f) => f.rule === 'heat/hot-spot');
+  assert.deepEqual([hot.parts, hot.nets], [['U2'], ['LINE', 'COM']]);
+  assert.match(hot.why, /turns 0\.741 W into heat/);
+  assert.ok(findings.some((f) => f.rule === 'current/part-rating' && f.parts[0] === 'K1'));
+});

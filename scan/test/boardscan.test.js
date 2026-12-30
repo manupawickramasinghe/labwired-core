@@ -145,6 +145,29 @@ test('settings that nothing uses yet are said, and unknown ones are refused', as
   assert.match(wrong.stderr, /ignroe/);
 });
 
+test('a load in the settings: current and heat are looked at, and there are pictures', async () => {
+  const pcb = readFileSync(here('boards/lamp/lamp.kicad_pcb'), 'utf8').replace(/\)\s*$/, `(footprint "x:J" (layer "F.Cu") (at 95 88) (property "Reference" "J1") (property "Value" "IN") (pad "1" smd rect (at 0 0) (size 2 2) (layers "F.Cu") (net "+5V")) (pad "2" smd rect (at 0 18) (size 2 2) (layers "F.Cu") (net "GND")))
+    (footprint "x:J" (layer "F.Cu") (at 125 88) (property "Reference" "J2") (property "Value" "OUT") (pad "1" smd rect (at 0 0) (size 2 2) (layers "F.Cu") (net "+5V")) (pad "2" smd rect (at 0 18) (size 2 2) (layers "F.Cu") (net "GND")))
+    (segment (start 95 88) (end 125 88) (width 0.4) (layer "F.Cu") (net "+5V")) (segment (start 95 106) (end 125 106) (width 3) (layer "F.Cu") (net "GND")))`);
+  const run = (amps) => scan({ files: { 'lamp.kicad_pcb': pcb, 'boardscan.yaml': `loads:\n  - {from: "+5V", to: GND, volts_dc: 5, amps: ${amps}, feed: J1}\n` } });
+  const [small, large] = await Promise.all([run(0.5), run(6)]);
+  for (const check of ['current', 'heat']) assert.equal(gap(small.json, check), undefined);
+  assert.equal(small.code, 2);
+  assert.match(small.json.assumptions.join(), /0\.5 A from \+5V to GND/);
+  assert.equal(large.code, 1);
+  const track = large.json.findings.find((f) => f.rule === 'current/track');
+  assert.deepEqual([track.nets, track.image], [['+5V'], 'images/current.png']);
+  for (const name of ['heat', 'current']) assert.equal(readFileSync(join(large.folder, `out/images/${name}.png`)).subarray(1, 4).toString(), 'PNG');
+});
+
+test('a load that is not complete is refused', async () => {
+  for (const [line, why] of [['{from: A, to: B, amps: 1}', /volts/], ['{from: A, to: B, volts_dc: 5}', /amps/], ['{from: A, volts_dc: 5, amps: 1}', /"to"/], ['{from: A, to: B, volts_dc: 5, amps: 1, ohms: 3}', /ohms/]]) {
+    const { code, stderr } = await scan({ files: { 'boardscan.yaml': `loads:\n  - ${line}\n` } });
+    assert.equal(code, 2);
+    assert.match(stderr, why);
+  }
+});
+
 test('mains in the settings has to name nets of this board', async () => {
   const good = await scan({ files: { 'boardscan.yaml': 'mains: [LAMP]\n' } });
   assert.equal(gap(good.json, 'settings/mains'), undefined);

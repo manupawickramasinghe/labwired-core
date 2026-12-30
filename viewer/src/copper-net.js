@@ -6,7 +6,7 @@ import { round } from './kicad-shape.js';
 import { areaOf, boxOf, boxesMeet, crossing, edgesOf, isInside, isNear, nearest, stretches } from './plane.js';
 
 export const RHO = 1.724e-5; // ohm mm, copper at 20 °C (IEC 60028). About 0.4 % more for each degree warmer
-const PLATING = 0.02; // mm of copper in a via, the average that IPC-6012 asks for in class 2
+export const PLATING = 0.02; // mm of copper in a via, the average that IPC-6012 asks for in class 2
 const MOST_CELLS = 30_000; // about, in the filled areas of one net
 const FINEST = 0.1; // mm, the smallest cell
 const TOUCH = 0.005; // mm between places that count as one
@@ -157,11 +157,13 @@ export function networkOf(net, { layers, gaps }, terminals = terminalsOf(net), s
     for (const { polygons, layers: on } of places.map((i) => net.pads[i])) for (const layer of on) for (const polygon of polygons) land(polygon, point, layer);
     return point;
   });
+  const vias = []; // { at, drill, links: one for each step from a layer to the next }
   for (const { at: [x, y], radius, drill, layers: on } of net.vias) {
+    const own = vias[vias.push({ at: [x, y], drill, links: [] }) - 1].links;
     on.forEach((layer, i) => {
       const point = points.add();
       land(round(x, y, radius).slice(0, -1), point, layer);
-      if (i) link(point - 1, point, (Math.PI * PLATING * (drill + PLATING)) / (RHO * gaps[layer - 1]));
+      if (i) own.push(link(point - 1, point, (Math.PI * PLATING * (drill + PLATING)) / (RHO * gaps[layer - 1])));
     });
   }
   const landsOn = layers.map((_, layer) => lands.filter((l) => l.layer === layer));
@@ -254,6 +256,7 @@ export function networkOf(net, { layers, gaps }, terminals = terminalsOf(net), s
     links: links.map(([a, b, siemens]) => [points.find(a), points.find(b), siemens]),
     terminals: ends.map((point) => points.find(point)),
     tracks: [...pieces.values()],
+    vias,
     cuts: own('cuts'),
     cells: own('cells').map((cell) => ({ ...cell, point: points.find(cell.point) })),
   };

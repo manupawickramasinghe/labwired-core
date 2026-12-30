@@ -95,7 +95,7 @@ export class NetCopper {
 
   /** The currents with their direction, and the voltage lost up to each place, for steady currents into the terminals. See flow.js */
   flow(amps) {
-    const { tracks, cells, links } = this.network;
+    const { tracks, cells, vias, links } = this.network;
     const v = this.volts(amps);
     const [through] = this.#flows([amps]);
     const pieces = (this.pieces ??= this.#pieces);
@@ -106,6 +106,7 @@ export class NetCopper {
     const half = (i, k) => ((through[i] ?? 0) + (through[k] ?? 0)) / 2;
     return {
       tracks: tracks.map(({ layer, line, width, links: [i] }) => ({ layer, line, width, amps: through[i], density: Math.abs(through[i]) / width / thick(layer), volts: links[i].slice(0, 2).map(lost) })),
+      vias: vias.map(({ at, drill, links: own }) => ({ at, drill, amps: Math.max(0, ...own.map((i) => Math.abs(through[i]))) })),
       // the links of a cell go from left to right and from up to down
       cells: cells.map(({ layer, at, size, links: [left, right, up, down], point }) => {
         const vector = [half(left, right) / size, half(up, down) / size];

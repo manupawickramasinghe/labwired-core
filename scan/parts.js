@@ -5,10 +5,13 @@ import { circuitFromBoard, isLed, isPlug, pinsOf, readValue } from '../viewer/sr
 
 const MCU = /ESP-?(01|07|12)|ESP(8266|8285|8684|32)|STM(32|8)|CH32|GD32|AT32|RP2[03]\d0|NRF5|AT(MEGA|TINY|SAMD)|\bPIC\d|MSP430/i;
 const CLAMP = /TVS|ZENER|\bSM[ABCF]J|\bSMF\d|\bP[46]KE|ESD|USBLC|PRTR|SRV05|\bTPD\d|RCLAMP|\bSP05|\bBZ[XTV]|VARISTOR|BAV?99|BAV199|BAT54S/i;
+const CONNECTOR = /TERMINAL|SCREW|HEADER|PINHD|CONN|SOCKET|JST|(^|[^\d])\dX\d/i;
 const AC_DC = /\bHLK-|\bIRM-\d|AC[-_/]?DC/i;
 const GROUND = /^(GND\w*|[ADP]GND|VSS\w*|0V|EARTH)$/i;
 const SUPPLY = /^(\+.*|\d+V\d*|V(CC|DD|BUS|BAT|IN|SYS|USB)\w*|3V3\w*|VDD\w*)$/i;
 
+/** Shunts are also written R005 */
+const ohmsOf = (text) => { const [, part] = /^R(\d+)\b/i.exec(text.trim()) ?? []; return part ? Number(`0.${part}`) : readValue(text); };
 const lastOf = (net) => net.replace(/^.*\//, '');
 export const isGround = (net) => GROUND.test(lastOf(net));
 /** A net with a steady voltage */
@@ -60,11 +63,12 @@ function read(part, id, marked) {
   if (AC_DC.test(id)) {
     const { ac1: a, ac2: b } = pinsOf(part, 'hlk') ?? {};
     const named = [...new Set(byName(part, /^(AC\d?|~\d?|L|N|AC[_/]?[LN])$/i))];
-    return a ? { kind: 'ac-dc', a, b } : named.length === 2 ? { kind: 'ac-dc', a: named[0], b: named[1] } : { kind: 'ac-dc', unread: true };
+    const { plus } = pinsOf(part, 'hlk') ?? {};
+    return a ? { kind: 'ac-dc', a, b, plus } : named.length === 2 ? { kind: 'ac-dc', a: named[0], b: named[1] } : { kind: 'ac-dc', unread: true };
   }
-  if (isPlug(part.ref)) return { kind: 'plug' };
+  if (isPlug(part.ref) || (/^(JP|CON|CONN|X|TB|HDR)$/.test(letters) && CONNECTOR.test(`${part.value} ${part.footprint}`))) return { kind: 'plug' };
   if (/^(RV|MOV|TVS|Z|ZD)$/.test(letters) || (/^(D|U|IC|CR)$/.test(letters) && CLAMP.test(id))) return { kind: 'clamp' };
-  if (letters === 'R') return { kind: 'resistor', value: readValue(part.value), ...two };
+  if (letters === 'R') return { kind: 'resistor', value: ohmsOf(part.value), ...two };
   if (letters === 'C') return { kind: 'capacitor', value: readValue(part.value), ...two };
   if (['L', 'FB', 'F'].includes(letters)) return { kind: letters === 'F' ? 'fuse' : 'inductor', ...two };
   if (isLed(part)) return { kind: 'led' };
@@ -78,7 +82,8 @@ function read(part, id, marked) {
   if (/^(K|RL|RLY|RELAY)$/.test(letters)) {
     const known = pinsOf(part, 'relay');
     const coil = known ? [known.coil1, known.coil2] : [...new Set(byName(part, /^(A[12]|COIL.*)$/i))];
-    return coil.length === 2 ? { kind: 'relay', coil, contacts: nets.filter((net) => !coil.includes(net)) } : { kind: 'relay', unread: true };
+    const named = known ?? roles(part, { com: /^(COM|COMMON|C|11)$/i, no: /^(NO|OPEN|14)$/i, nc: /^(NC|CLOSED|12)$/i }) ?? roles(part, { com: /^(COM|COMMON|C|11)$/i, no: /^(NO|OPEN|14)$/i });
+    return coil.length === 2 ? { kind: 'relay', coil, contacts: nets.filter((net) => !coil.includes(net)), named } : { kind: 'relay', unread: true };
   }
   if (/^(Q|T|M)$/.test(letters) && !/TEMT|PHOTO/i.test(id)) {
     const known = /AO340|SI230|2N7002|BSS138|IRLML/i.test(id) ? 'mosfet' : /MMBT|S8050|S8550|BC8[0145]7/i.test(id) ? 'bipolar' : null;
@@ -105,6 +110,7 @@ export class Parts {
       for (const l of made.left) if (!l.fitted) absent.add(l.ref);
       absent.delete(made.chip);
     } catch { /* a chip that cannot be simulated: then "do not fit" is all there is to know */ }
+    this.absent = absent;
     this.all = board.parts.filter((p) => !absent.has(p.ref) && p.pads.some((pad) => pad.net)).map((p) => {
       const id = `${p.value} ${p.fields?.MPN ?? ''}`;
       const pads = p.pads.map((pad) => ({ ...pad, node: pad.net }));
@@ -115,7 +121,7 @@ export class Parts {
       const nets = [...new Set(k.pads.map((p) => p.net).filter(Boolean))];
       const switched = nets.filter((net) => this.of('mosfet', 'bipolar').some((q) => q.high === net));
       const supplies = nets.filter((net) => isRail(net) && !isGround(net));
-      if (switched.length === 1 && supplies.length === 1) Object.assign(k, { unread: false, coil: [supplies[0], switched[0]], contacts: nets.filter((net) => net !== supplies[0] && net !== switched[0]) });
+      if (switched.length === 1 && supplies.length === 1) Object.assign(k, { unread: false, named: null, coil: [supplies[0], switched[0]], contacts: nets.filter((net) => net !== supplies[0] && net !== switched[0]) });
     }
     this.onNet = new Map();
     for (const part of this.all) for (const net of new Set(part.pads.map((p) => p.net).filter(Boolean))) this.onNet.set(net, [...(this.onNet.get(net) ?? []), part]);

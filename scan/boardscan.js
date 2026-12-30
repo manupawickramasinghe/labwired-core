@@ -8,6 +8,7 @@ import { parseArgs } from 'node:util';
 import { circuitChecks } from './circuit.js';
 import { readBoard } from '../viewer/src/kicad.js';
 import { kicadChecks } from './kicad.js';
+import { loadChecks } from './loads.js';
 import { markedPads } from './parts.js';
 import { protectionChecks } from './protection.js';
 import { resultOf, sarifOf, textOf } from './result.js';
@@ -15,6 +16,7 @@ import { readSettings } from './settings.js';
 
 const USE = 'Use: boardscan BOARD [--firmware FILE] [--settings FILE] [--report FOLDER]\nBOARD is a .kicad_pcb file, or the folder of a KiCad project.';
 const REPORTS = ['report.json', 'report.sarif'];
+const PICTURES = ['heat', 'current', 'current-bottom'].map((name) => `images/${name}.png`); // see loads.js
 
 /** The one board in a folder */
 function boardIn(path) {
@@ -39,18 +41,18 @@ function linesOf(folder) {
   };
 }
 
-function protectionOf(board, mains) {
-  try {
-    const text = readFileSync(board, 'utf8');
-    const read = readBoard(text);
-    const nets = new Set(read.parts.flatMap((p) => p.pads.map((pad) => pad.net)));
-    const wrong = mains.filter((net) => !nets.has(net));
-    const found = protectionChecks(read, { mains, marks: markedPads(text) });
-    if (wrong.length) found.notChecked.push({ check: 'settings/mains', why: `there is no net ${wrong.join(', ')} on this board`, important: true });
-    return found;
-  } catch (error) {
-    return { findings: [], notChecked: [{ check: 'protection', why: `the parts of the board could not be read: ${error.message}`, important: true }], assumptions: [] };
-  }
+/** A board that cannot be read is not checked, whatever the reason */
+const attempt = (names, check) => {
+  try { return check(); } catch (error) { return { findings: [], notChecked: names.map((name) => ({ check: name, why: `the board could not be read for this: ${error.message}`, important: true })), assumptions: [] }; }
+};
+
+function protectionOf(text, mains) {
+  const read = readBoard(text);
+  const nets = new Set(read.parts.flatMap((p) => p.pads.map((pad) => pad.net)));
+  const wrong = mains.filter((net) => !nets.has(net));
+  const found = protectionChecks(read, { mains, marks: markedPads(text) });
+  if (wrong.length) found.notChecked.push({ check: 'settings/mains', why: `there is no net ${wrong.join(', ')} on this board`, important: true });
+  return found;
 }
 
 async function main() {
@@ -58,21 +60,26 @@ async function main() {
   if (values.help) { process.stdout.write(`${USE}\n`); return 0; }
   if (positionals.length !== 1) throw new Error(`Name one board.\n${USE}`);
   // an old report must not be taken for the answer of this run
-  if (values.report) { mkdirSync(values.report, { recursive: true }); for (const name of REPORTS) rmSync(join(values.report, name), { force: true }); }
+  if (values.report) { mkdirSync(values.report, { recursive: true }); for (const name of [...REPORTS, ...PICTURES]) rmSync(join(values.report, name), { force: true }); }
   const board = boardIn(positionals[0]);
   if (values.firmware && !existsSync(values.firmware)) throw new Error(`There is no program ${values.firmware}.`);
   const own = values.settings ?? join(dirname(board), 'boardscan.yaml');
   if (values.settings && !existsSync(own)) throw new Error(`There is no settings file ${own}.`);
-  let settings = { ignore: [], mains: [], later: [] };
+  let settings = { ignore: [], mains: [], loads: [], air: 25, later: [] };
   if (existsSync(own)) try { settings = readSettings(readFileSync(own, 'utf8')); } catch (error) { throw new Error(`${own}: ${error.message}`); }
 
   const kicad = await kicadChecks(board, { program: process.env.KICAD_CLI || undefined, seconds: Number(process.env.BOARDSCAN_SECONDS) || undefined });
   const circuit = await circuitChecks(board, values.firmware && resolve(values.firmware));
-  const protection = protectionOf(board, settings.mains);
+  const text = readFileSync(board, 'utf8');
+  const protection = attempt(['protection'], () => protectionOf(text, settings.mains));
+  const loads = attempt(['current', 'heat'], () => loadChecks(text, { ...settings, marks: markedPads(text) }));
   const files = [board, board.replace(/pcb$/, 'sch'), board.replace(/pcb$/, 'pro'), board.replace(/pcb$/, 'dru'), own, values.firmware].filter((f) => f && existsSync(f));
   const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url)));
-  const result = resultOf({ version, board: basename(board), files: files.map((f) => ({ name: basename(f), sha256: createHash('sha256').update(readFileSync(f)).digest('hex') })), kicad: kicad.version, settings, runs: [kicad, protection, circuit] });
+  const result = resultOf({ version, board: basename(board), files: files.map((f) => ({ name: basename(f), sha256: createHash('sha256').update(readFileSync(f)).digest('hex') })), kicad: kicad.version, settings, runs: [kicad, protection, loads, circuit] });
+  if (!values.report) for (const f of result.findings) f.image = null; // there is none
   if (values.report) {
+    if (loads.pictures?.size) mkdirSync(join(values.report, 'images'), { recursive: true });
+    for (const [name, draw] of loads.pictures ?? []) writeFileSync(join(values.report, `images/${name}.png`), draw());
     const here = relative(process.cwd(), dirname(board));
     const uriOf = (name) => encodeURI((here.startsWith('..') || isAbsolute(here) ? name : join(here, name)).split(sep).join('/'));
     const texts = [result, sarifOf(result, { uriOf, lineIn: linesOf(dirname(board)) })];
