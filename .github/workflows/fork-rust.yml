@@ -26,8 +26,9 @@ jobs:
             test: cargo test --locked --lib
           - name: Rust linter # upstream's fast-gate, which is switched off in this fork
             test: rustup component add clippy && cargo clippy --locked -- -D warnings
+          # and programs for the chips of the viewer, with the event scheduler as in the browser
           - name: Rust browser engine tests
-            test: cargo test --locked -p labwired-wasm --lib
+            test: cargo test --locked -p labwired-wasm --lib && scripts/ci/cargo-test-nonvacuous.sh --locked -p labwired-core --features event-scheduler --test esp -- esp32c3 esp32c6
           # real firmware on about 50 chips, and rules that every chip and board must keep
           - name: Rust firmware and chip tests
             test: scripts/ci/cargo-test-nonvacuous.sh --locked -p labwired-core --test gates

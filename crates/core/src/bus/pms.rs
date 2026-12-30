@@ -271,6 +271,27 @@ impl SystemBus {
         self.esp32c3_pms = Some(pms);
     }
 
+    /// A reset of the whole ESP32-C3: the interrupt matrix forgets its routes
+    /// and enables and the software doorbells are down, so nothing from before
+    /// fires into a program that has not set its handlers up yet. No-op
+    /// without the C3's `INTERRUPT_CORE0`.
+    pub(crate) fn reset_esp32c3_interrupts(&mut self) {
+        if !self.irq_fabric.esp32c3.routing {
+            return;
+        }
+        let Some(idx) = self.irq_fabric.esp32c3.interrupt_core0_idx else {
+            return;
+        };
+        self.reset_cached_declarative(idx);
+        if let Some(system) = self.irq_fabric.esp32c3.system_idx {
+            for doorbell in 0..4 {
+                self.poke_cached_declarative_u32(system, 0x28 + 4 * doorbell, 0);
+            }
+        }
+        // Routing works from a decoded copy of these registers.
+        self.rebuild_esp32c3_irq_cache();
+    }
+
     /// Number of ESP32-C3 PMS violations detected on this bus since reset.
     /// `0` on every bus without a C3 `SENSITIVE` block. This is the
     /// engine-visible counter tests and the inspect wall read; the *content*
