@@ -1,6 +1,7 @@
 // Opening, changing and saving your own circuit.
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { editCircuit, messages, showPanel } from './helpers.js';
 
 const BLINK = new URL('../../examples/esp32c3-blinky/firmware/esp32c3_blinky.elf', import.meta.url).pathname;
 const divider = { name: 'divider.cir', mimeType: '', buffer: Buffer.from('My divider\nV1 in 0 5\nR1 in GPIO3 10k\nR2 GPIO3 0 10k\nSload GPIO3 0 heavy_load ron=10k roff=1g\n.tran 10u\n.end\n') };
@@ -11,22 +12,23 @@ test('start with the example, change it, and see the difference', async ({ page 
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   await page.goto('/');
-  await page.getByRole('button', { name: /Your own circuit/ }).click();
+  await page.getByRole('button', { name: 'New circuit' }).click();
   const text = page.getByLabel('Circuit', { exact: true });
   await expect(text).toHaveValue(/R1 3V3 led 330/);
   await page.getByRole('button', { name: 'Use this circuit' }).click();
   await ready(page);
   await expect(page.locator('#project-name')).toHaveText('my-circuit.cir');
-  await expect(page.locator('#program-note')).toContainText('runs the Blink example');
+  await expect(messages(page, 'project').first()).toContainText('runs the Blink example');
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(page.locator('#serial')).toContainText('LED ON', { timeout: 30_000 });
   const meter = page.getByRole('region', { name: 'Voltmeter 1' });
   await meter.getByLabel('Red lead').selectOption('3V3');
   await expect(reads(page, 'Voltmeter 1')).toHaveText('3.300 V', { timeout: 20_000 });
+  await showPanel(page, 'Controls');
   await expect(page.getByRole('button', { name: 'Press BOOT' })).toBeEnabled();
 
   // a mistake keeps the editor open, with the reason
-  await page.getByRole('button', { name: 'Edit circuit' }).click();
+  await editCircuit(page);
   await text.fill('* pin GPIO8 = nothing\nR1 a b 1k');
   await page.getByRole('button', { name: 'Use this circuit' }).click();
   await expect(page.locator('#circuit-error')).toContainText('no part is connected to "nothing"');
@@ -34,6 +36,7 @@ test('start with the example, change it, and see the difference', async ({ page 
   await page.getByRole('button', { name: 'Use this circuit' }).click();
   await expect(page.locator('#circuit-editor')).toBeHidden();
   await page.getByRole('button', { name: 'Run' }).click();
+  await showPanel(page, 'Instruments');
   await meter.getByLabel('Red lead').selectOption('3V3');
   await expect(reads(page, 'Voltmeter 1')).toHaveText('3.000 V', { timeout: 20_000 });
   expect(problems).toEqual([]);
@@ -49,6 +52,7 @@ test('a circuit file and a program can be opened together, and each replaced alo
   await page.getByRole('button', { name: 'Run' }).click();
   // 5 V through two equal resistors
   await expect(reads(page, 'Voltmeter 1')).toHaveText('2.500 V', { timeout: 30_000 });
+  await showPanel(page, 'Controls');
   const load = page.getByRole('button', { name: 'heavy_load' });
   await load.click(); // a switch that stays on
   await expect(load).toHaveAttribute('aria-pressed', 'true');
@@ -76,7 +80,7 @@ test('the circuit can be saved', async ({ page }) => {
   await page.goto('/#/blink');
   await ready(page);
   await page.locator('#file').setInputFiles(divider);
-  await page.getByRole('button', { name: 'Edit circuit' }).click();
+  await editCircuit(page);
   const waiting = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save to a file' }).click();
   const saved = await waiting;
@@ -98,13 +102,15 @@ test('a Wi-Fi burst on a weak supply resets the chip, and a capacitor cures it',
   await expect(meter.getByLabel('Wire').locator('option:checked')).toHaveText('The chip');
   await expect(reads(page, 'Ammeter 1')).toHaveText(/^27\.\d\d mA$/, { timeout: 30_000 });
   await expect(page.locator('#chip-state')).toHaveText('Running.');
+  await showPanel(page, 'Controls');
   await burst.click();
   await expect(page.locator('#chip-state')).toHaveText('Running. Restarted once by its supply.', { timeout: 20_000 });
 
-  await page.getByRole('button', { name: 'Edit circuit' }).click();
+  await editCircuit(page);
   await page.getByLabel('Circuit', { exact: true }).fill('V1 battery 0 3.3\nR1 battery 3V3 3\nC1 3V3 0 1000u ic=3.2\nR2 GPIO8 0 1meg\n');
   await page.getByRole('button', { name: 'Use this circuit' }).click();
   await page.getByRole('button', { name: 'Run' }).click();
+  await showPanel(page, 'Controls');
   await expect(burst).toBeEnabled({ timeout: 20_000 });
   const seconds = async () => { const [, n, unit] = /([\d.]+) (m?s) of/.exec(await page.locator('#time').textContent()) ?? []; return unit === 'ms' ? n / 1000 : Number(n); };
   await expect.poll(seconds, { timeout: 20_000 }).toBeGreaterThan(0.01);
@@ -176,7 +182,7 @@ test('the opened board itself is on show in 3D, with the names of its parts', as
   // without an outline there is no board to show, but the circuit still works
   await file.setInputFiles(board(...parts));
   await useIt.click();
-  await expect(page.locator('#program-note')).toContainText('Your board is not shown in 3D: This board has no outline.');
+  await expect(messages(page, 'project').first()).toContainText('Your board is not shown in 3D: This board has no outline.');
   await expect(page.locator('#title')).toHaveText('ESP32-C3 SuperMini');
   await ready(page);
   await page.getByRole('button', { name: 'Run' }).click();

@@ -1,5 +1,6 @@
 // STM32 and WCH chips on the page: the two examples, and programs and circuits of the visitor.
 import { expect, test } from '@playwright/test';
+import { chooseResult, messages, pinRow } from './helpers.js';
 
 const fixture = (name) => new URL(`../../tests/fixtures/${name}`, import.meta.url).pathname;
 const ready = (page) => page.locator('html[data-ready=true]').waitFor({ state: 'attached', timeout: 40_000 });
@@ -12,12 +13,12 @@ test('the Blue Pill example: an Arduino program lights the LED, and the probe fi
   await page.getByRole('link', { name: /Blue Pill: Blink/ }).click();
   await ready(page);
   await expect(page.locator('#title')).toHaveText('Blue Pill example');
-  await expect(page.locator('#pins fieldset').first()).toContainText('PA0');
-  await expect(page.locator('#program-note')).toContainText('An Arduino program on an STM32F103C8');
+  await expect(page.locator('#tree [data-kind=pin]').first()).toContainText('PA0');
+  await expect(messages(page, 'project').first()).toContainText('An Arduino program on an STM32F103C8');
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(page.locator('#serial')).toContainText('LED ON', { timeout: 30_000 });
   await expect.poll(() => brightness(page), { timeout: 30_000 }).toBeGreaterThan(0.3);
-  await expect(page.locator('#pins fieldset', { hasText: 'PA5' }).getByLabel('High')).toBeChecked();
+  await expect(pinRow(page, 'PA5').getByLabel('High')).toBeChecked();
   // the track from PA5 to the resistor, at 1.75 mm left of the middle
   await page.getByRole('button', { name: 'Probe', exact: true }).click();
   const at = await page.evaluate(() => { const { scene, board } = window.labwiredViewer; const p = scene.project([-0.00175, board.model.board_mm[2] / 1000, 0.0082]); const box = scene.canvas.getBoundingClientRect(); return [box.x + p.x, box.y + p.y]; });
@@ -25,7 +26,7 @@ test('the Blue Pill example: an Arduino program lights the LED, and the probe fi
   await expect(page.locator('#probe-leads')).toContainText('LED, Track, 0.30 mm wide');
   await expect(page.locator('#probe-volts')).toHaveText(/^3\.\d+ V DC/, { timeout: 10_000 });
   await expect(page.locator('#probe-current')).toHaveText(/^3\.\d+ mA RMS through this track/, { timeout: 10_000 });
-  await page.getByRole('button', { name: 'Current flow' }).click();
+  await chooseResult(page, 'Current flow');
   await expect(page.locator('#copper-full')).not.toHaveText('–', { timeout: 10_000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: process.env.SHOT ? `${process.env.SHOT}-stm32.png` : test.info().outputPath('stm32.png') });
@@ -46,7 +47,7 @@ test('a program alone goes to the chip it was built for', async ({ page }) => {
   await page.locator('#file').setInputFiles(fixture('ch32v003f4p6-arduino-openwch.elf'));
   await ready(page);
   await expect(page.locator('#title')).toHaveText('CH32V003F4');
-  await expect(page.locator('#program-note')).toContainText('This runs on a CH32V003F4.');
+  await expect(messages(page, 'project').first()).toContainText('This runs on a CH32V003F4.');
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(page.locator('#serial')).toContainText('CH32V003_ARDUINO_BOOT', { timeout: 30_000 });
 });

@@ -1,5 +1,6 @@
 // The page running a real ESP32-C3 program in the simulator.
 import { expect, test } from '@playwright/test';
+import { pinRow } from './helpers.js';
 
 const ready = (page) => expect(page.locator('html[data-ready=true]')).toBeAttached({ timeout: 40_000 });
 const serial = (page) => page.locator('#serial').textContent();
@@ -65,7 +66,7 @@ test('pause stops the chip, and restart begins again', async ({ page }) => {
 test('pins cannot be set by hand while the program drives them', async ({ page }) => {
   await page.goto('/#/blink');
   await ready(page);
-  const low = page.locator('fieldset[data-pin="IO8"]').getByLabel('Low');
+  const low = pinRow(page, 'IO8').getByLabel('Low');
   await expect(low).toBeEnabled();
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(low).toBeDisabled({ timeout: 30_000 });
@@ -77,6 +78,6 @@ test('without the simulator the page says so, and still works by hand', async ({
   await ready(page);
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(page.locator('#program-error')).toContainText('the simulator is not installed', { timeout: 15_000 });
-  await page.locator('fieldset[data-pin="IO8"]').getByLabel('Low').check();
+  await pinRow(page, 'IO8').getByLabel('Low').check();
   expect(await level(page, 8)).toBe(0);
 });

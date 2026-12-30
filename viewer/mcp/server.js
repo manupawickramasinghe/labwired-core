@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // node viewer/mcp/server.js [--root FOLDER]: lets an AI agent open, run and measure boards on this computer, over MCP.
 import { existsSync, readFileSync } from 'node:fs';
+import { INSTRUCTIONS, PROMPTS, RESOURCES } from './guide.js';
 import { serve } from './protocol.js';
 import { Session } from './session.js';
 import { toolsFor } from './tools.js';
@@ -25,4 +26,4 @@ const { WasmSimulator, initSync } = await import('../public/engine/labwired_wasm
 initSync({ module: readFileSync(wasm) });
 const session = new Session(WasmSimulator, root);
 say(`LabWired is ready. It reads files from ${session.root}.`);
-await serve({ tools: toolsFor(session) });
+await serve({ tools: toolsFor(session), prompts: PROMPTS, resources: RESOURCES, instructions: INSTRUCTIONS, serverInfo: { name: 'labwired-local', title: 'LabWired board simulator', version: '0.2.0' } });

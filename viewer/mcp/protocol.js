@@ -15,8 +15,15 @@ export class RpcError extends Error {
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const isValidId = (id) => id === null || typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id));
 
+const SHOWN = ['name', 'title', 'description', 'inputSchema', 'outputSchema', 'annotations'];
+/** Only what the client has to know, and only what there is */
+const about = (thing, keys) => Object.fromEntries(keys.filter((key) => thing[key] !== undefined).map((key) => [key, thing[key]]));
+
 /**
- * Serves `tools` ([{ name, description, inputSchema, handler }]) on `input` and `output` until `input` closes.
+ * Serves `tools` ([{ name, description, inputSchema, handler, and maybe title, outputSchema, annotations }]) on `input` and
+ * `output` until `input` closes. A tool that is `hidden` works, but is not listed: an older name of another one.
+ * prompts: [{ name, title, description, arguments, text: (args) => string }]. resources: [{ uri, name, title, description, mimeType, read: () => string }]
+ * instructions: what the client tells its model about this server.
  * Broken JSON-RPC requests become JSON-RPC errors; a tool that throws becomes a result with `isError: true`.
  */
 export function serve({
@@ -24,6 +31,9 @@ export function serve({
   output = process.stdout,
   log = (text) => process.stderr.write(`${text}\n`),
   tools = [],
+  prompts,
+  resources,
+  instructions,
   serverInfo = { name: 'labwired-local', version: '0.1.0' },
 } = {}) {
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
@@ -37,20 +47,37 @@ export function serve({
       }
       return {
         protocolVersion: chooseVersion(params.protocolVersion),
-        capabilities: { tools: {} },
+        capabilities: { tools: {}, ...(prompts ? { prompts: {} } : {}), ...(resources ? { resources: {} } : {}) },
         serverInfo,
+        ...(instructions ? { instructions } : {}),
       };
     }
     if (method === 'ping') return {};
     if (method === 'tools/list') {
-      return { tools: tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) };
+      return { tools: tools.filter((tool) => !tool.hidden).map((tool) => about(tool, SHOWN)) };
+    }
+    if (prompts && method === 'prompts/list') return { prompts: prompts.map((prompt) => about(prompt, ['name', 'title', 'description', 'arguments'])) };
+    if (prompts && method === 'prompts/get') {
+      const prompt = prompts.find(({ name }) => name === params.name);
+      if (!prompt) throw new RpcError(-32602, `Unknown prompt "${params.name}". There are: ${prompts.map((p) => p.name).join(', ')}.`);
+      const args = params.arguments ?? {};
+      const missing = (prompt.arguments ?? []).filter((a) => a.required && !args[a.name]);
+      if (missing.length) throw new RpcError(-32602, `The prompt "${prompt.name}" needs ${missing.map((a) => `"${a.name}" (${a.description})`).join(' and ')}.`);
+      return { description: prompt.description, messages: [{ role: 'user', content: { type: 'text', text: prompt.text(args) } }] };
+    }
+    if (resources && method === 'resources/list') return { resources: resources.map((resource) => about(resource, ['uri', 'name', 'title', 'description', 'mimeType'])) };
+    if (resources && method === 'resources/templates/list') return { resourceTemplates: [] };
+    if (resources && method === 'resources/read') {
+      const resource = resources.find(({ uri }) => uri === params.uri);
+      if (!resource) throw new RpcError(-32002, `Unknown resource "${params.uri}". There are: ${resources.map((r) => r.uri).join(', ')}.`);
+      return { contents: [{ uri: resource.uri, mimeType: resource.mimeType, text: resource.read() }] };
     }
     if (method === 'tools/call') {
       const { name, arguments: args = {} } = params;
       if (typeof name !== 'string' || !name) throw new RpcError(-32602, 'Invalid params: tools/call needs a tool name.');
       if (!isObject(args)) throw new RpcError(-32602, 'Invalid params: tool arguments must be an object.');
       const tool = byName.get(name);
-      if (!tool) throw new RpcError(-32602, `Unknown tool "${name}".`);
+      if (!tool) throw new RpcError(-32602, `Unknown tool "${name}". There are: ${tools.filter((t) => !t.hidden).map((t) => t.name).join(', ')}.`);
       try {
         const out = await tool.handler(args);
         if (isObject(out) && Array.isArray(out.content)) return out;

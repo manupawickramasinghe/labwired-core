@@ -28,7 +28,8 @@ What comes next is in [BACKLOG.md](BACKLOG.md).
 | LEDs with a chip inside | WS2812 and SK6812 chains read the bits on the ESP32-C3's pin from their timing, on your own board too. Their current and supply are not simulated |
 | Measuring on the board itself | Two leads on the 3D board: voltage of any pad, track or area of a KiCad board, and the current there if it is known |
 | Current flow | Arrows on the 3D board show direction and strength of the current, and colours the voltage lost, from the same calculation as the copper losses |
-| Checks for AI agents, step 8 | Works, as a local MCP server in `viewer/mcp`. A part without a model on the measured net gives "not checked" |
+| Checks for AI agents, step 8 | Works, as a local MCP server in `viewer/mcp`. A part without a model on the measured net gives "not checked", and so does one of which only the data is simulated |
+| Mistakes found without running | Five plain rules, in the MCP server only so far: LED without a resistor, I2C without pull-up, enable and boot pins of the ESP32-C3, more than 3.6 V on its pins, and the data level of WS2812 LEDs. Tried on 13 real board files: one finding, the advice to pull up GPIO2, which is right |
 | Other chips | STM32F103C8, STM32F401CC and CE, CH32V203C8 and CH32V003F4 run programs with circuits on their pins, also from a KiCad board. Their own current and brown-out are still to come |
 | Everything else below | Not started |
 

@@ -15,7 +15,7 @@ test('the start page loads quickly, without the 3D part, and leads to a project 
   const loaded = [];
   page.on('request', (r) => loaded.push(r.url()));
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: /Run real firmware/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Open a project' })).toBeVisible();
   await expect(page.locator('#bench')).toBeHidden();
   await page.waitForLoadState('networkidle');
   expect(loaded.filter((u) => /\.glb|\.wasm|main-/.test(u))).toEqual([]);
@@ -63,7 +63,7 @@ test('panels fold away, the board gets the room, and it is remembered', async ({
   await ready(page);
   const width = () => page.locator('#view').evaluate((v) => v.clientWidth);
   const before = await width();
-  for (const [button, panel] of [['Project', '#project'], ['Instruments', '#instruments'], ['Serial', '#serial-panel']]) {
+  for (const [button, panel] of [['Explorer', '#explorer'], ['Inspector', '#inspector'], ['Console', '#bottom']]) {
     const toggle = page.getByRole('button', { name: button, exact: true });
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await toggle.click();
@@ -73,9 +73,9 @@ test('panels fold away, the board gets the room, and it is remembered', async ({
   expect(await width()).toBeGreaterThan(before + 500);
   await page.reload();
   await ready(page);
-  await expect(page.locator('#project')).toBeHidden();
-  await page.getByRole('button', { name: 'Project', exact: true }).click();
-  await expect(page.locator('#project')).toBeVisible();
+  await expect(page.locator('#explorer')).toBeHidden();
+  await page.getByRole('button', { name: 'Explorer', exact: true }).click();
+  await expect(page.locator('#explorer')).toBeVisible();
 });
 
 test('settings change the look and the 3D detail, last, and can be undone', async ({ page }) => {
@@ -84,19 +84,25 @@ test('settings change the look and the 3D detail, last, and can be undone', asyn
   await ready(page);
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const pixels = () => page.locator('#view').evaluate((v) => v.width);
-  const [light, full] = [await background(), await pixels()];
-  await page.getByRole('button', { name: 'Settings' }).click();
+  const [dark, full] = [await background(), await pixels()]; // dark is the usual look, whatever the device has
+  const settings = page.getByRole('button', { name: 'Settings' });
+  await settings.click();
+  await page.getByLabel('Appearance').selectOption('Same as the device');
+  const light = await background();
+  expect(light).not.toBe(dark);
   await page.getByLabel('Appearance').selectOption('Dark');
+  expect(await background()).toBe(dark);
+  await page.getByLabel('Appearance').selectOption('Light');
   await page.getByLabel('3D detail').selectOption('Lower, for slow devices');
   await page.getByRole('button', { name: 'Done' }).click();
-  expect(await background()).not.toBe(light);
+  expect(await background()).toBe(light);
   expect(await pixels()).toBeLessThan(full);
   await page.reload();
   await ready(page);
-  expect(await background()).not.toBe(light);
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Restore defaults' }).click();
   expect(await background()).toBe(light);
+  await settings.click();
+  await page.getByRole('button', { name: 'Restore defaults' }).click();
+  expect(await background()).toBe(dark);
 });
 
 test('start page and workbench fit a phone', async ({ page }) => {

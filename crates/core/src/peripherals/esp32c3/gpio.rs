@@ -13,7 +13,8 @@
 use crate::peripherals::gpio::{GpioMode, GpioRouting};
 use crate::pins::{External, InputChange, PinPort};
 use crate::{MmioAccessClass, Peripheral, PeripheralTickResult, SimResult};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 
 const PIN_COUNT: u8 = 26;
 const C5_PIN_COUNT: u8 = 29;
@@ -82,6 +83,8 @@ fn c3_out_signal_name(idx: u32) -> Option<&'static str> {
         64 => "FSPIQ", // FSPI MISO
         65 => "FSPID", // FSPI MOSI
         68 => "FSPICS0",
+        51 => "RMT_SIG_OUT0",
+        52 => "RMT_SIG_OUT1",
         SIG_LEDC_LS_OUT0..=50 => {
             crate::peripherals::esp32c3::ledc::LEDC_LINES[(idx - SIG_LEDC_LS_OUT0) as usize]
         }
@@ -180,6 +183,8 @@ impl MatrixLayout {
         Some(match idx {
             6 => "U0TXD",
             9 => "U1TXD",
+            71 if *self == C6_MATRIX => "RMT_SIG_OUT0",
+            72 if *self == C6_MATRIX => "RMT_SIG_OUT1",
             i if i == self.i2c_scl => "I2CEXT0_SCL",
             i if i == self.i2c_sda => "I2CEXT0_SDA",
             i if i == self.fspiclk => "FSPICLK",
@@ -215,6 +220,53 @@ const PCPU_INT: u64 = 0x5C;
 const PCPU_NMI_INT: u64 = 0x60;
 const CPUSDIO_INT: u64 = 0x64;
 const PIN0: u64 = 0x74;
+
+/// Off-chip observers of pads that a peripheral's wire drives.
+///
+/// Such a pad's edges come from the wire, not from register writes, and at the
+/// cycle the peripheral says: a WS2812 tells a 0 from a 1 by a few hundred
+/// nanoseconds.
+#[derive(Debug)]
+struct WireObservers {
+    /// The matrix signal each pad carries now, [`NOT_ROUTED`] for none.
+    carried: Vec<AtomicU32>,
+    observers: Mutex<Vec<Arc<dyn crate::peripherals::device::GpioObserver>>>,
+}
+
+const NOT_ROUTED: u32 = u32::MAX;
+
+impl Default for WireObservers {
+    fn default() -> Self {
+        Self {
+            carried: (0..MAX_PIN_COUNT)
+                .map(|_| AtomicU32::new(NOT_ROUTED))
+                .collect(),
+            observers: Mutex::default(),
+        }
+    }
+}
+
+/// Listens to one line of a wire that is matrix signal `signal`.
+#[derive(Debug)]
+struct WireToPads {
+    signal: u32,
+    pads: Arc<WireObservers>,
+}
+
+impl crate::peripherals::pad_lines::LineListener for WireToPads {
+    fn line_edge(&self, _line: usize, level: bool, at: Option<u64>) {
+        // Every publisher bound here stamps its edges. One without a cycle has
+        // no pulse width that an observer could measure.
+        let Some(at) = at else { return };
+        for (pin, carried) in self.pads.carried.iter().enumerate() {
+            if carried.load(Ordering::Relaxed) == self.signal {
+                for observer in self.pads.observers.lock().unwrap().iter() {
+                    observer.on_pin_change(pin as u8, !level, level, at);
+                }
+            }
+        }
+    }
+}
 
 #[derive(Debug)]
 pub struct Esp32c3Gpio {
@@ -266,6 +318,11 @@ pub struct Esp32c3Gpio {
     intr_source: u32,
     /// Off-chip observers such as the WS2812 model watch GPIO_OUT latch edges.
     observers: Vec<Arc<dyn crate::peripherals::device::GpioObserver>>,
+    /// The same observers for pads on a peripheral's wire
+    /// ([`Peripheral::bind_matrix_output_lines`]), and what listens to those
+    /// wires for them. A wire holds its listeners weakly.
+    wire_observers: Arc<WireObservers>,
+    wire_listeners: Vec<Arc<dyn crate::peripherals::pad_lines::LineListener>>,
     /// Matrix numbering of the chip this block sits on (C3, C5 or C6).
     layout: MatrixLayout,
     /// C5 and C61 move GPIO_ENABLE and GPIO_IN and use different matrix
@@ -313,6 +370,8 @@ impl Esp32c3Gpio {
             irq_watch: Default::default(),
             intr_source: GPIO_INTR_SOURCE,
             observers: Vec::new(),
+            wire_observers: Arc::default(),
+            wire_listeners: Vec::new(),
             layout: C3_MATRIX,
             c5_register_map: false,
             c61_register_map: false,
@@ -390,7 +449,25 @@ impl Esp32c3Gpio {
         for pin in 0..self.pin_count {
             observer.on_pad_source(pin, self.pad_source(pin));
         }
+        self.wire_observers
+            .observers
+            .lock()
+            .unwrap()
+            .push(observer.clone());
         self.observers.push(observer);
+    }
+
+    /// Keep the wires' listeners informed of which pad carries which signal.
+    fn sync_wire_observers(&self) {
+        if self.wire_listeners.is_empty() {
+            return;
+        }
+        for pin in 0..self.pin_count {
+            self.wire_observers.carried[pin as usize].store(
+                self.matrix_signal(pin).unwrap_or(NOT_ROUTED),
+                Ordering::Relaxed,
+            );
+        }
     }
 
     fn pad_source(&self, pin: u8) -> crate::peripherals::device::PadSource {
@@ -1057,6 +1134,7 @@ impl Esp32c3Gpio {
     fn after_matrix_write(&mut self) {
         self.refresh_i2c_matrix_route();
         self.sync_net_routes();
+        self.sync_wire_observers();
     }
 
     /// The level the outside holds on `pin`, if any.
@@ -1263,6 +1341,31 @@ impl Peripheral for Esp32c3Gpio {
 
     fn restore_runtime_snapshot(&mut self, bytes: &[u8]) -> SimResult<()> {
         self.restore_runtime_state(bytes)
+    }
+
+    /// The RMT's channel outputs, the same way LEDC's are bound
+    /// ([`Self::bind_ledc_lines`]): every pad, live while `FUNCn_OUT_SEL`
+    /// selects the line's signal. Observers on such a pad follow the wire.
+    fn bind_matrix_output_lines(
+        &mut self,
+        first_signal: u32,
+        lines: &Arc<crate::peripherals::pad_lines::PadLines>,
+    ) -> bool {
+        for (line, func) in lines.names().iter().enumerate() {
+            let signal = first_signal + line as u32;
+            for pin in 0..self.pin_count {
+                self.pad_routes.bind(lines, pin, Some(signal), line, func);
+            }
+            let listener: Arc<dyn crate::peripherals::pad_lines::LineListener> =
+                Arc::new(WireToPads {
+                    signal,
+                    pads: self.wire_observers.clone(),
+                });
+            lines.add_listener(line, &listener);
+            self.wire_listeners.push(listener);
+        }
+        self.sync_wire_observers();
+        true
     }
 
     fn register_esp_gpio_observer(

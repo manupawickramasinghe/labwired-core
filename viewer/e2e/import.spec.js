@@ -2,6 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
+import { messages } from './helpers.js';
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url));
 const HELLO = read('crates/wasm/tests/fixtures/esp32c3-hello-world-flash.bin');
@@ -48,7 +49,7 @@ test('one board and one program: they open by themselves, run, and the address o
   await expect(page.locator('#circuit-left-title')).toHaveText('1 part of small.kicad_pcb not simulated');
   await page.getByRole('button', { name: 'Use this circuit' }).click();
   await expect(page.locator('#project-name')).toHaveText('hello.bin + small.cir');
-  await expect(page.locator('#program-note')).toContainText('Board from a/hw, commit 0123456. Program from b/fw, commit 0123456.');
+  await expect(messages(page, 'project').first()).toContainText('Board from a/hw, commit 0123456. Program from b/fw, commit 0123456.');
   const address = `#/import?hw=a/hw/pcb/small.kicad_pcb@${SHA}&fw=b/fw/out/hello.bin@${SHA}`;
   expect(new URL(page.url()).hash).toBe(address);
   await page.getByRole('button', { name: 'Run' }).click();
@@ -63,7 +64,7 @@ test('one board and one program: they open by themselves, run, and the address o
   await page.getByLabel('Circuit', { exact: true }).fill('V1 3V3 0 3.0\nR1 GPIO8 0 1k');
   await page.getByRole('button', { name: 'Use this circuit' }).click();
   await expect(page).toHaveURL(/#\/own$/);
-  await expect(page.locator('#program-note')).toContainText('Your files stay on this device');
+  await expect(messages(page, 'project').first()).toContainText('Your files stay on this device');
 });
 
 test('several files: the person chooses, a wrong choice is explained, and file names are only text', async ({ page }) => {
