@@ -105,7 +105,7 @@ The whole is *pass* only if every test passed. It is *fail* if a test failed, if
 
 `fail: volts REL_D (361.3 V at 550.08 ms, for one or two steps, at the coil K1. A coil makes such peaks when its current is switched off)`. At a coil a peak of one step is real, though its height depends on the step of the calculation. The other modes look at the last period. Between two nodes (`red` and `black`) only the last 200 ms are kept.
 
-**Temperature.** For a KiCad board, `degrees_below`, `heat` and `result` with `parts-temperature` give two estimates: `on_board`, the highest and average temperature of the board under the part, and `alone`, the part by itself from its datasheet. The test takes the higher one. The first counts the heat of all parts and of the copper, for an open board in still air after some minutes. No heat leaves through the parts themselves in it, so it is rather too warm. Nobody has compared it with a measured board.
+**Temperature.** For a KiCad board, `degrees_below`, `heat` and `result` with `parts-temperature` give two estimates: `on_board`, the highest and average temperature of the board under the part, and `alone`, the part by itself from its datasheet. The test takes the higher one. The first counts the heat of all parts and of the copper, for an open board in still air after some minutes. Tall parts such as a relay give heat to the air by their own surface too. Nobody has compared it with a measured board.
 
 ## Limits
 

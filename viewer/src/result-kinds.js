@@ -3,7 +3,7 @@
 const WARMER = 10; // °C: the smallest range of a temperature. A board 1 °C warmer than the air must not look red-hot
 const DROPS = 'Where alternating current flows, this is the moment when it is strongest, the same for all nets.';
 const TWO = 'The two temperatures can differ by tens of degrees: the board\'s adds up the heat of all parts and of the copper, and a part\'s own figure knows only its own heat.';
-const MAP = `The board after a long time, as one layer of cells: heat spreads through its copper and glass fibre and leaves to the air from both sides. The power of each part goes into the board under it. No heat leaves through the parts themselves, so under tall parts such as a relay it is on the high side. Without a case or a heat sink. ${TWO}`;
+const MAP = `The board after a long time, as one layer of cells: heat spreads through its copper and glass fibre and leaves to the air from both sides. The power of each part goes into the board under it. Tall parts such as a relay give heat to the air by their own surface too, by the usual height of their kind. Without a case or a heat sink. ${TWO}`;
 
 export const RESULTS = {
   temperature: {

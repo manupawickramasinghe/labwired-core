@@ -1,18 +1,18 @@
 // The seven results that the page can show on a board, as numbers and as something to paint. The names are those of the
 // page's commands: result.temperature and so on. Lengths are in mm with 0, 0 in the middle of the board, as in readShape().
-import { gridOf, heatFlow, powerOn, spread, warmest } from '../src/board-heat.js';
+import { gridOf, heatFlow, warmest } from '../src/board-heat.js';
 import { steadyParts } from '../src/copper-loss.js';
-import { RHO } from '../src/copper-net.js';
 import { crossSections } from '../src/copper-sections.js';
 import { arrowsOf, lossesOf } from '../src/flow.js';
 import { isPlug } from '../src/kicad-parts.js';
+import { warmBoard } from '../src/warm-board.js';
 import { KEPT_SECONDS } from './session.js';
 
 export { crossSections };
 
 const POWER = `the power of the last ${KEPT_SECONDS} s`; // that is what heatOf() takes the average of
 const STEADY = `Open board after some minutes with ${POWER}. Estimate`;
-const PARTS = `Estimate, after some minutes with ${POWER}. The board under each part: an open board in still air, with the heat of all parts and of the copper. No heat leaves through the parts themselves, so it is rather too warm. The part alone: from datasheets, without its neighbours`;
+const PARTS = `Estimate, after some minutes with ${POWER}. The board under each part: an open board in still air, with the heat of all parts and of the copper. Tall parts such as a relay give heat to the air by their own surface, by their usual height. Not measured on a real board. The part alone: from datasheets, without its neighbours`;
 const COPPER = 'Direct current resistance of the copper at 20 °C, over the last period';
 export const RESULTS = {
   temperature: { title: 'Temperature of the board', unit: '°C', about: 'how warm the board gets, as a map', when: STEADY },
@@ -40,25 +40,14 @@ function withoutPower(session, known) {
   return (parts ?? []).filter((p) => p.ref && p.pads.some((pad) => pad.net) && !gone(p) && !isPlug(p.ref) && !/^(C|SW|TP|H|MH|FID|G|LOGO)\d*$/i.test(p.ref) && !known.has(p.ref)).map((p) => p.ref);
 }
 
-function warmBoard(session, air, wind) {
+function warmth(session, air, wind) {
   const { shape, project, machine, waves } = session;
   // the same moment is asked for by more than one tool
   if (project.warm?.machine === machine && project.warm.end === waves.end && project.warm.wind === wind) return project.warm.found;
   const { nets, squares, copper } = session.currents();
   const grid = (project.grid ??= gridOf(shape, copper));
   const known = new Map(session.heat(air).filter((p) => p.watts).map((p) => [p.ref, p.watts[1]]));
-  const [mx, my] = shape.middle;
-  const sources = shape.parts.filter((p) => known.get(p.ref) > 0).map((p) => ({ box: p.box, watts: known.get(p.ref) }));
-  for (const [name, own] of squares) {
-    for (const { layer, line: [[x1, y1], [x2, y2]], width, density } of nets.get(name).under(own, true).lines) {
-      // R I² with I = density x width x thickness
-      const watts = RHO * density ** 2 * Math.hypot(x2 - x1, y2 - y1) * width * copper.layers[layer].thickness;
-      if (watts > 1e-9) sources.push({ watts, box: [Math.min(x1, x2) - mx, Math.min(y1, y2) - my, Math.max(x1, x2) - mx, Math.max(y1, y2) - my] });
-    }
-  }
-  const warmer = spread(grid, powerOn(grid, sources), wind);
-  const missing = withoutPower(session, known);
-  const found = { grid, warmer, missing, watts: sources.reduce((sum, s) => sum + s.watts, 0) };
+  const found = { grid, missing: withoutPower(session, known), ...warmBoard({ shape, grid, copper, nets, squares, watts: known, wind }) };
   project.warm = { machine, end: waves.end, wind, found };
   return found;
 }
@@ -81,7 +70,7 @@ function underParts({ parts }, { size, columns, rows, from, on }, warmer, air) {
 export function boardUnder(session, { air = 25, wind = 10 } = {}) {
   if (!session.project.file) return { parts: new Map(), missing: [], why: 'This project is a circuit without a board.' };
   try {
-    const { grid, warmer, missing } = warmBoard(session, air, wind);
+    const { grid, warmer, missing } = warmth(session, air, wind);
     return { parts: new Map(underParts(session.shape, grid, warmer, air).map((p) => [p.ref, { highest: p.highest, average: p.celsius }])), missing, why: null };
   } catch (error) {
     if (error.constructor !== Error) throw error; // a mistake in this program
@@ -106,7 +95,7 @@ export function heatRows(session, conditions) {
 
 /** The temperature of the board; arrows: with the way of its heat */
 function mapOf(session, { air, wind }, arrows) {
-  const { grid, warmer, missing, watts } = warmBoard(session, air, wind);
+  const { grid, warmer, missing, watts } = warmth(session, air, wind);
   const { at, warmer: most } = warmest(grid, warmer);
   const least = warmer.reduce((low, t, i) => (grid.on[i] && t < low ? t : low), Infinity);
   const { parts } = session.shape;
