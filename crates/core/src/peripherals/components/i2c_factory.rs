@@ -158,8 +158,7 @@ pub fn validate_i2c_mux_topology(
         let parent_device = resolve_i2c_leaf(manifest, parent)?;
         let Some(channels) = parent_device
             .as_deref()
-            .and_then(as_i2c_switch)
-            .map(|switch| switch.channel_count())
+            .and_then(|device| device.i2c_mux_channels())
         else {
             anyhow::bail!(
                 "external device '{}' hangs off '{}', but '{}' is a '{}' — only an I²C bus \
@@ -279,13 +278,7 @@ pub fn build_i2c_tree(
 }
 
 fn is_mux_device(device: &dyn I2cDevice) -> bool {
-    as_i2c_switch(device).is_some()
-}
-
-fn as_i2c_switch(
-    device: &dyn I2cDevice,
-) -> Option<&crate::peripherals::components::tca9548a::Tca9548a> {
-    device.as_any()?.downcast_ref()
+    device.i2c_mux_channels().is_some()
 }
 
 /// Resolve a single leaf for BOTH topology preflight and actual construction.

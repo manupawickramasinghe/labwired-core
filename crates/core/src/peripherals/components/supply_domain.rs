@@ -441,6 +441,10 @@ impl I2cDevice for GatedI2cDevice {
         self.inner.is_i2c_mux()
     }
 
+    fn i2c_mux_channels(&self) -> Option<usize> {
+        self.inner.i2c_mux_channels()
+    }
+
     fn address(&self) -> u8 {
         self.inner.address()
     }
