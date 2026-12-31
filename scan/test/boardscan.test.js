@@ -8,6 +8,8 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { together } from '../result.js';
+import { writeLines } from '../tracks.js';
+import { area, board, box, module, pad, part, track } from './draw-board.js';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const made = [];
@@ -216,4 +218,31 @@ test('a missing protection and what it does to a part are one fault', () => {
 test('no output claims more than a check can', async () => {
   const { text, json, sarif } = await scan();
   assert.doesNotMatch(`${text}${JSON.stringify(json)}${JSON.stringify(sarif)}`, /\b(safe|certified|guaranteed)\b/i);
+});
+
+test('fast tracks and radio: in the report, in its text, for GitHub, and as Touchstone files', async () => {
+  const plane = area('GND', 'B.Cu', box(0, 0, 60, 40));
+  const wide = (ref, x) => part(ref, ref === 'J1' ? 'U.FL' : 'SX1262', [x, 20], [pad(1, 0, 0, 'RF').replace('0.5 0.5', '0.2 0.2'), pad(2, 0, 4, 'GND')]);
+  const drawn = board({ gaps: [[0.2, 4.4]], items: [wide('U1', 5), wide('J1', 55), track('RF', 1, [[5, 20], [55, 20]]), plane, module('ESP32-S3-MINI-1', 'U2', [30, 12.8, 0])] });
+  const settings = 'radio:\n  - {net: RF, ghz: [2.4, 2.48]}\nignore:\n  - {rule: radio/no-matching-place, reason: only a test}\n';
+  const { code, json, text, sarif, folder } = await scan({ files: { 'lamp.kicad_pcb': drawn, 'boardscan.yaml': settings } });
+  assert.equal(code, 1);
+  assert.deepEqual(rules(json.findings).filter((r) => /^(radio|lines)/.test(r)).sort(), ['lines/impedance', 'radio/copper-under-antenna']);
+  assert.deepEqual(json.ignored.filter((i) => /radio/.test(i.rule ?? i.what ?? JSON.stringify(i))).length, 1);
+  assert.ok(sarif.runs[0].results.some((r) => r.ruleId === 'radio/copper-under-antenna' && r.level === 'error'));
+  assert.deepEqual([json.lines.length, json.lines[0].nets, json.lines[0].target_ohms], [1, ['RF'], 50]);
+  assert.match(text, /Fast tracks/);
+  assert.match(text, /- RF: 50 mm, \d+ ohm where 50 is meant, at most [\d.]+ dB lost/);
+  const files = join(folder, 'out', 'lines');
+  assert.deepEqual(readdirSync(files), ['RF.s2p']);
+  // the next run clears its own old files, and leaves those of others
+  writeFileSync(join(files, 'measured.s2p'), '# HZ S RI R 50\n1 0 0 1 0 1 0 0 0\n');
+  writeLines(join(folder, 'out'));
+  assert.deepEqual(readdirSync(files), ['measured.s2p']);
+});
+
+test('a board that the track checks cannot read is not checked, never clean', async () => {
+  const { code, json } = await scan({ files: { 'lamp.kicad_pcb': readFileSync(here('boards/lamp/lamp.kicad_pcb'), 'utf8').slice(0, 900) } }); // cut off in the middle
+  assert.equal(code, 2);
+  if (json) assert.ok(['radio', 'fast-tracks'].every((check) => gap(json, check)?.important), JSON.stringify(json.not_checked));
 });

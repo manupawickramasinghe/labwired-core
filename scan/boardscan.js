@@ -14,7 +14,7 @@ import { markedPads } from './parts.js';
 import { protectionChecks } from './protection.js';
 import { resultOf, sarifOf, textOf, together } from './result.js';
 import { readSettings } from './settings.js';
-import { trackChecks } from './tracks.js';
+import { trackChecks, writeLines } from './tracks.js';
 
 const USE = 'Use: boardscan BOARD [--firmware FILE] [--settings FILE] [--report FOLDER]\nBOARD is a .kicad_pcb file, or the folder of a KiCad project.';
 const REPORTS = ['report.json', 'report.sarif'];
@@ -62,7 +62,7 @@ async function main() {
   if (values.help) { process.stdout.write(`${USE}\n`); return 0; }
   if (positionals.length !== 1) throw new Error(`Name one board.\n${USE}`);
   // an old report must not be taken for the answer of this run
-  if (values.report) { mkdirSync(values.report, { recursive: true }); for (const name of [...REPORTS, ...PICTURES]) rmSync(join(values.report, name), { force: true }); }
+  if (values.report) { mkdirSync(values.report, { recursive: true }); for (const name of [...REPORTS, ...PICTURES]) rmSync(join(values.report, name), { force: true }); writeLines(values.report); }
   const board = boardIn(positionals[0]);
   if (values.firmware && !existsSync(values.firmware)) throw new Error(`There is no program ${values.firmware}.`);
   const own = values.settings ?? join(dirname(board), 'boardscan.yaml');
@@ -76,7 +76,8 @@ async function main() {
   const protection = await attempt(['protection'], () => protectionOf(text, settings.mains));
   const loads = await attempt(['current', 'heat'], () => loadChecks(text, { ...settings, marks: markedPads(text) }));
   const limits = await attempt(['part-limits'], () => limitChecks(text, { ...settings, marks: markedPads(text) }));
-  const tracks = await attempt(['radio'], () => trackChecks(text));
+  const tracks = await attempt(['radio', 'fast-tracks'], () => trackChecks(text, settings));
+  if (values.report) writeLines(values.report, tracks.files);
   [protection.findings, limits.findings] = [together(protection.findings, limits.findings), []];
   const files = [board, board.replace(/pcb$/, 'sch'), board.replace(/pcb$/, 'pro'), board.replace(/pcb$/, 'dru'), own, values.firmware].filter((f) => f && existsSync(f));
   const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url)));

@@ -7,7 +7,6 @@ export const CODES = { 'no fault found': 0, 'faults found': 1, 'not checked': 2 
 export const LATER = [
   ['firmware', 'the program is not run yet', true],
   ['mains-spacing', 'distances to mains are not looked at by this program. Only the rules of the KiCad project count', false],
-  ['matching', 'lengths and impedance of fast tracks are not looked at yet', false],
   ['parasitics', 'supply capacitors, current loops and interference are not looked at yet', false],
 ].map(([check, why, important]) => ({ check, why, important }));
 const NOTE = 'This is a check on a computer. It does not show that a real board works, and a mains board needs a measurement and a person who knows mains.';
@@ -51,11 +50,13 @@ export function resultOf({ version, board, files, kicad, settings, runs }) {
     tool: 'boardscan', version, verdict, exit_code: CODES[verdict], board, files, kicad,
     ignored,
     assumptions: [...runs.flatMap((r) => r.assumptions), ...settings.ignore.filter((e) => !used.has(e)).map((e) => `The settings ignore ${nameOfEntry(e)} ("${e.reason}"), but there is nothing like that.`)],
-    not_checked: notChecked, findings, loads: runs.flatMap((r) => r.loads ?? []), part_loads: runs.flatMap((r) => r.checked ?? []), note: NOTE,
+    not_checked: notChecked, findings, loads: runs.flatMap((r) => r.loads ?? []), part_loads: runs.flatMap((r) => r.checked ?? []), lines: runs.flatMap((r) => r.lines ?? []), note: NOTE,
   };
 }
 
 const placeOf = (f) => [...f.parts, ...f.nets].join(', ') || (f.places[0]?.x_mm == null ? '' : `${f.places[0].x_mm}, ${f.places[0].y_mm} mm in ${f.file}`);
+const range = ([least, most]) => (Math.round(least) === Math.round(most) ? Math.round(least) : `${Math.round(least)} to ${Math.round(most)}`);
+const trackOf = (l) => `- ${l.nets.join(', ')}: ${l.length_mm} mm${l.difference_mm === undefined ? '' : `, ${l.difference_mm} mm apart`}${l.ohms ? `, ${range(l.ohms)} ohm where ${l.target_ohms} is meant, ${l.reflected_db < 0.01 ? 'less than 0.01' : `at most ${l.reflected_db}`} dB lost${l.stack === 'stated' ? '' : ', with any usual stack-up'}` : ''}`;
 const lineOf = (f) => `- ${f.severity.toUpperCase()} ${f.rule}${placeOf(f) && ` at ${placeOf(f)}`}${f.count > 1 ? ` (${f.count} times)` : ''}: ${f.found}`;
 
 /** For a person or an agent at a terminal. What may have been hidden comes before the faults */
@@ -71,6 +72,7 @@ export function textOf(r) {
     ...part('Not checked, important', important.map((n) => `- ${n.check}: ${n.why}`)),
     ...part('Faults', faults.map((f) => `${lineOf(f)}\n  Why: ${f.why}\n  Fix: ${f.fix}\n  Known from: ${f.basis}`)),
     ...part('Warnings', warnings.map((f) => `${lineOf(f)}\n  Fix: ${f.fix}`)),
+    ...part('Fast tracks', (r.lines ?? []).map(trackOf)),
     ...part('Not checked, less important', others.map((n) => `- ${n.check}: ${n.why}`)),
     `\n${r.note}`,
   ].join('\n');
