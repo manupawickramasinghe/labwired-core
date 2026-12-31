@@ -51,11 +51,11 @@ pub use mna::{Integration, Solver, MAX_STEP_CUTS, MAX_UNKNOWNS};
 pub use netlist::{
     parse_netlist, parse_spice_value, AnalogError, Bjt, BjtModel, Capacitor, Cccs, Ccvs, Circuit,
     ComparatorModel, ComparatorOutput, CurrentSource, Diode, DiodeModel, Inductor, ModelCard,
-    MosChannelChargeModel, MosModel, Mosfet, MutualInductor, NodeRef, NtcModel, OpAmpModel,
-    Polarity, PowerSink, RegulatorKind, RegulatorModel, Resistor, ResistorTemperatureModel, Switch,
-    Vccs, Vcvs, VoltageSource, VoltageSwitchControl, Waveform, COMPARATOR_PP_GAIN,
-    MACRO_CLAMP_DIODE, MACRO_GAIN_RESISTANCE, POWER_SINK_VMIN, REGULATOR_LIMIT_DIODE,
-    REGULATOR_LIMIT_GAIN,
+    MosChannelChargeModel, MosModel, Mosfet, MutualInductor, NodeRef, NtcModel, OneWayOutput,
+    OpAmpModel, Polarity, PowerSink, RegulatorKind, RegulatorModel, Resistor,
+    ResistorTemperatureModel, Switch, Vccs, Vcvs, VoltageSource, VoltageSwitchControl, Waveform,
+    BLOCKED_OUTPUT_OHMS, COMPARATOR_PP_GAIN, MACRO_CLAMP_DIODE, MACRO_GAIN_RESISTANCE,
+    POWER_SINK_VMIN, REGULATOR_LIMIT_DIODE, REGULATOR_LIMIT_GAIN,
 };
 pub use trace::{
     AnalogChannel, AnalogCrossing, AnalogSample, AnalogSeries, AnalogSeriesChannel, AnalogTrace,

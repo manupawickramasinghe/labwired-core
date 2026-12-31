@@ -94,8 +94,8 @@ use crate::analog::netlist::builtin_model;
 use crate::analog::{
     netlist_source_with_registry, parse_netlist, Circuit, ComparatorModel, ComparatorOutput,
     DiodeModel, ModelCard, NodeRef, OpAmpModel, RegulatorKind, RegulatorModel, Switch, Waveform,
-    COMPARATOR_PP_GAIN, MACRO_CLAMP_DIODE, MACRO_GAIN_RESISTANCE, POWER_SINK_VMIN,
-    REGULATOR_LIMIT_DIODE, REGULATOR_LIMIT_GAIN,
+    BLOCKED_OUTPUT_OHMS, COMPARATOR_PP_GAIN, MACRO_CLAMP_DIODE, MACRO_GAIN_RESISTANCE,
+    POWER_SINK_VMIN, REGULATOR_LIMIT_DIODE, REGULATOR_LIMIT_GAIN,
 };
 use crate::cosim::{
     AnalogTraceHandle, CosimAdapter, CosimInputKind, CosimSignalValue, CosimSourcePin, CosimStep,
@@ -915,9 +915,11 @@ fn regulator_subckt(name: &str, model: &RegulatorModel) -> Result<String, String
          Dlw_d lw_a lw_hd lw_clamp\n",
         model.dmax, model.vdo
     );
-    // Output: v(oi) = v(ref) + v(a), behind ROUT.
+    // Output: v(oi) = v(ref) + v(a), behind ROUT, which only lets current out.
     text += &format!(
-        "Elw_o lw_oi {reference} lw_a 0 1\nRlw_o lw_oi out {:.17e}\n",
+        "Elw_o lw_oi {reference} lw_a 0 1\n\
+         Blw_o lw_oi out I = v(lw_oi,out) > 0 ? v(lw_oi,out)/{:.17e} : \
+         v(lw_oi,out)/{BLOCKED_OUTPUT_OHMS:.17e}\n",
         model.rout
     );
     // Current limit: the clamp conducts once I(out) passes ILIM. The output
