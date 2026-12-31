@@ -245,7 +245,7 @@ For a board from a KiCad file, *Tables* lists what its tracks, vias and filled a
 | What you added to the circuit | Counts as on the connector of the net: the first line on its first pin, the next on its next |
 | Warming | IPC-2221, for the place with the most current for its size. A rule of thumb for one long track in still air: a short narrow place stays cooler, two warm layers above each other get warmer |
 
-*Put this copper into the circuit* adds the resistances to the simulation from the next start. The simulator solves at most 128 unknowns, and each part on a net costs one, so only nets that have lost 1 mV or more so far go in, the largest loss first, as long as there is room. The page names them. So run the program once with everything switched on, tick the box and press *Restart*.
+*Put this copper into the circuit* adds the resistances to the simulation from the next start. Copper is added up to 128 unknowns, so that the simulation stays fast, and each part on a net costs one, so only nets that have lost 1 mV or more so far go in, the largest loss first, as long as there is room. The page names them. So run the program once with everything switched on, tick the box and press *Restart*.
 
 Checked against hand calculations: a track, two side by side, a via, a square sheet, the published 0.559 squares for the corner of an L, and the path of the load current through the ESPurna-H v2 board, plug to sensor to relay to plug and back. At 16 A that path loses 0.74 W both ways; its four parts agree within 8 %.
 
@@ -285,7 +285,7 @@ It is an estimate:
 Limits:
 
 - The parts are [those of LabWired's own solver](../crates/core/src/analog/netlist.rs). `.subckt` and `.include` need ngspice, which only the command line has. The page says which line is the problem.
-- At most 128 unknowns: nodes, plus voltage sources and coils.
+- At most 512 unknowns: nodes, plus voltage sources and coils. Up to 128 is fast. Twice as many take about five times as long for each step.
 - When the supply returns, a program from a bare `.elf` file is loaded and started again by the simulator. On a real chip such a program needs a boot loader for that. Settings of the chip's timers and other units survive the restart here, unlike on a real chip.
 
 ## Circuits

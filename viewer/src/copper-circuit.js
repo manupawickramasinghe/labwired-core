@@ -6,7 +6,7 @@
 import { COPPER_NODE, number, partOf, readCircuit } from './circuit.js';
 import { isPlug } from './kicad-parts.js';
 
-const MOST_UNKNOWNS = 128; // in crates/core/src/analog/mna.rs
+const MOST_UNKNOWNS = 128; // with the copper in it. The simulator could solve more, but each step would take much longer
 export const LEAST_VOLTS = 0.001; // a net goes into the circuit when its copper lost this much
 const TOUCHING = 1e-6; // ohm: pads that lie on each other are one node
 const TURNS = 0.05; // a current that also flows the other way with this share of its strength alternates
