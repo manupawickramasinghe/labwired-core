@@ -20,6 +20,7 @@ mod common;
 
 mod analog_adapter;
 mod analog_beta_thermistor;
+mod analog_capacity;
 mod analog_coil_series;
 mod analog_copper_capacity;
 mod analog_devices;

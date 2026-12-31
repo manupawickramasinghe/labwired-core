@@ -37,6 +37,7 @@ mod analog {
             noise_seed: 0,
             thermistors: BTreeMap::new(),
             photoresistors: BTreeMap::new(),
+            max_unknowns: labwired_core::analog::MAX_UNKNOWNS,
         }
     }
 
