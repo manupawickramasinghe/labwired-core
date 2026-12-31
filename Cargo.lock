@@ -3533,6 +3533,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "labwired-spice"
+version = "0.28.0"
+dependencies = [
+ "libm",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "thiserror 1.0.69",
+]
+
+[[package]]
 name = "labwired-wasm"
 version = "0.28.0"
 dependencies = [

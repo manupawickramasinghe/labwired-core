@@ -302,6 +302,7 @@ For each chip, "in the viewer" means: an entry in `viewer/src/chips.js` with pin
 
 ### F32 Frequency response (M)
 
+- **There already:** `cargo run -p labwired-spice -- ac` ([crates/spice](../crates/spice/README.md)) gives size and phase from a circuit file. The viewer does not use it yet.
 - **Why:** PSpice and Altium's simulator have an AC sweep. Filters, amplifiers and regulators are judged by it.
 - **Build:** a small-signal sweep around the working point, a Bode plot, and from it bandwidth, gain and phase margin.
 - **Files:** `crates/core/src/analog/mna.rs` (complex numbers), `crates/wasm/src/lib.rs`, new `viewer/src/bode.js`, `viewer/mcp/tools.js`.
@@ -310,6 +311,7 @@ For each chip, "in the viewer" means: an entry in `viewer/src/chips.js` with pin
 
 ### F33 Spread, worst case and sensitivity (M)
 
+- **There already:** `cargo run -p labwired-spice -- parts` ([crates/spice](../crates/spice/README.md)) lists the parts that move a voltage most. No spread and no worst case yet.
 - **Why:** PSpice has Monte Carlo, worst case and sensitivity, and Altium has Monte Carlo and sweeps. A board that works with exact values can fail with 5 % parts.
 - **Build:** a tolerance for each part, from its value field or a default that is shown. N runs from a seed, a histogram, the share that passes a test, the two extremes, and the parts that matter most.
 - **Files:** new `viewer/src/spread.js`, `viewer/mcp/tools.js`; the engine runs in several workers.
