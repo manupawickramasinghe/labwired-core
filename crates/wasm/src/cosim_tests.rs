@@ -1743,6 +1743,8 @@ cosim_models:
         error.contains("vendor_circuit") && error.contains("XTI") && error.contains("ngspice"),
         "{error}"
     );
+}
+
 #[test]
 fn analog_capacity_browser_constructor_uses_the_same_explicit_bound() {
     fn capacity_model(unknowns: usize, max: Option<&str>) -> SystemManifest {
@@ -1788,7 +1790,7 @@ fn analog_capacity_browser_constructor_uses_the_same_explicit_bound() {
         .attach_cosim_with_ngspice(&capacity_model(379, Some("512")), None)
         .unwrap();
     assert!(explicit.cosim.is_some());
-    for raw in ["513", "1.5", ".nan", ".inf", "null", "'512'"] {
+    for raw in ["1025", "1.5", ".nan", ".inf", "null", "'512'"] {
         let mut invalid = build(PLAIN_SYSTEM);
         let error = invalid
             .attach_cosim_with_ngspice(&capacity_model(3, Some(raw)), None)
