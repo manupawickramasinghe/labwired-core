@@ -1,0 +1,6 @@
+* 1.8 V driver, 20 ohm, 50 ohm line of 0.5 ns, open end
+V1 in 0 PULSE(0 1.8 1n 0.1n 0.1n 20n 40n)
+RS in a 20
+T1 a 0 b 0 Z0=50 TD=0.5n
+RL b 0 1meg
+.end

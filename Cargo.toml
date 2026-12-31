@@ -219,6 +219,7 @@ members = [
     "crates/hw-trace",
     "crates/ir",
     "crates/loader",
+    "crates/spice",
     "crates/validation-report",
     "crates/python",
     "crates/riscv-ci-fixture",
