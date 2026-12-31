@@ -185,7 +185,10 @@ use std::path::{Path, PathBuf};
 /// These are test-only observations; no production path gains a downcast.
 /// 200 → 199: instruction fetch uses the XIP capability instead of downcasting.
 // 199 → 198: the bus reaches a declarative peripheral in one place.
-const MAX_AS_ANY: usize = 198;
+///
+/// 198 → 197: an I²C bus switch is asked for its channels through
+/// `I2cDevice::i2c_mux_channels`, not recognised by its concrete type.
+const MAX_AS_ANY: usize = 197;
 // GPIO schedule migration removes four concrete sensor downcasts.
 // 195 → 196: `tests/session/sim_input_reachability.rs` reads the ADXL345 back out of
 // `Rp2040I2c` by downcast, the same independent-witness reach every other
