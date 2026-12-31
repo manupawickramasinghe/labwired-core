@@ -77,3 +77,30 @@ test('what never got a voltage or a signal is not checked', { skip }, async () =
   const idle = await look(without(RELAY, 'U1'));
   assert.match(gaps(idle), /Q1/);
 });
+
+const SENSE = `J1 5V_IN PinHeader: 1/Pin_1=+5V 2/Pin_2=GND
+U1 ESP32-C3-WROOM-02 x: 1/3V3=+3V3 9/GND=GND 3/IO4=READ
+U3 AMS1117-3.3 SOT-223: 1/GND=GND 2/VO=+3V3 3/VI=+5V
+R3 10k R_0603: 1=+5V 2=IN
+R4 10k R_0603: 1=IN 2=GND
+U7 MCP6001 SOT-23-5: 1/OUT=OUT 2/VSS=GND 3/IN+=IN 4/IN-=OUT 5/VDD=+5V
+R1 10k R_0603: 1=OUT 2=READ
+R2 10k R_0603: 1=READ 2=GND`;
+test('a measuring pin that gets more than its converter can read', { skip }, async () => {
+  // 2.5 V from the amplifier, halved
+  assert.deepEqual(rules(await look(SENSE)), []);
+  // without R2 it gets 2.5 V. With 6k8 and 10k at the input the amplifier gives 2.98 V
+  const r = await look(without(SENSE, 'R2').replace('R3 10k', 'R3 6k8'));
+  assert.deepEqual(rules(r), ['fail limits/converter-range U1']);
+  assert.match(r.findings[0].basis, /Table 5-6/);
+  assert.match(r.findings[0].limit, /^2\.5 V$/);
+});
+
+test('an amplifier that runs into its supply cuts off what it should measure', { skip }, async () => {
+  // gain 1 + 90k / 10k = 10 of 0.24 V is 2.4 V. Of 1 V it would be 10 V
+  const amp = (top) => `J1 5V_IN PinHeader: 1/Pin_1=+5V 2/Pin_2=GND\nR3 ${top} R_0603: 1=+5V 2=IN\nR4 5k R_0603: 1=IN 2=GND\nU7 MCP6001 SOT-23-5: 1/OUT=OUT 2/VSS=GND 3/IN+=IN 4/IN-=FB 5/VDD=+5V\nR5 90k R_0603: 1=OUT 2=FB\nR6 10k R_0603: 1=FB 2=GND`;
+  assert.deepEqual(rules(await look(amp('100k'))), []);
+  assert.deepEqual(rules(await look(amp('20k'))), ['fail limits/cut-off U7']);
+  // without feedback it is a comparator, and that is what those do
+  assert.deepEqual(rules(await look(amp('20k').replace('R5 90k R_0603: 1=OUT', 'R5 90k R_0603: 1=+5V'))), []);
+});

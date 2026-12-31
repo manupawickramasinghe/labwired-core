@@ -14,7 +14,7 @@ description: Check a KiCad board for faults before calling it finished. Use it w
    mains: [LINE, NEUTRAL]
    ```
 
-2. **Scan.** Use the first that is there: the tool `scan_board`, `scan/in-docker.sh BOARD --report out`, or `node scan/boardscan.js BOARD --report out`.
+2. **Scan.** Use the first that is there: the tool `scan_board`, `scan/in-docker.sh BOARD --report out`, or `node scan/boardscan.js BOARD --report out`. Add the program with `--firmware FILE` as soon as there is one.
 
 3. **Look at the exit code.**
 
@@ -24,7 +24,7 @@ description: Check a KiCad board for faults before calling it finished. Use it w
    | 2, not checked | Read the important entries under `not_checked`. Add what is missing, or tell the person. This is **not** a pass |
    | 0, no fault found | Only now the check lets the board through |
 
-   Today the best answer is 2 with only `firmware` left, because the program is not run yet.
+   A 0 needs the loads in `boardscan.yaml` and the program. Some chips cannot run here yet: then the best answer is 2 with only `firmware` left, and you say so.
 
 4. **Read the line with the way of each load** under *Assumed*. If the current takes another way in reality, the answer about heat is wrong.
 

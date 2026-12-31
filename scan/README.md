@@ -46,7 +46,7 @@ It has no network, can write to nothing but the report, and stops after 10 minut
 | 1 | Faults were found |
 | 2 | Something important was **not checked**, or the command could not run |
 
-**No board can get a 0 yet.** The program of the board comes with a later step. Until then the best answer is 2, and the report says why. That is on purpose: a gate that opens before it has looked is worse than none.
+A 0 needs three things: the board with its schematic, the `loads` in `boardscan.yaml`, and the program with `--firmware`. Without them the best answer is 2, and the report says what is missing. That is on purpose: a gate that opens before it has looked is worse than none.
 
 ## What it looks at today
 
@@ -85,6 +85,16 @@ It has no network, can write to nothing but the report, and stops after 10 minut
   | `limits/never-switches` | A transistor whose gate does not move when its pin does |
 
   `report.json` lists every part with its load in per cent under `part_loads`. A part without figures here is named as *not checked*. If a missing protection explains what happens to a part, it is said there, as one fault.
+- **What is measured:** `limits/converter-range` is a pin of the ESP32-C3 that gets more volts than its converter can read, and `limits/cut-off` an amplifier that runs into its supply.
+- **The program**, named with `--firmware`. It runs on this board for 0.6 s, and nobody presses a button.
+
+  | Rule | Finds |
+  |---|---|
+  | `program/drives-a-button` | A pin that the program uses as an output and that is a button on this board |
+  | `program/pin-not-driven` | A transistor or an LED on a pin that the program does not use as an output. A warning |
+  | `program/crashes`, `never-starts`, `supply-dips` | A program that does not keep running, or a chip without enough supply |
+
+  Whether it does what it should is not known. Chips that can run: ESP32-C3, STM32F103C8, STM32F401CC and CE, CH32V203C8, CH32V003F4. For other chips it is *not checked*.
 - **The rules of this project for the circuit** (`viewer/mcp/problems.js`): parts without a supply, too much voltage on a pin, LEDs without a resistor, pull-ups of the I2C bus, enable and boot pins, values against part numbers. They need a chip that the simulator knows. For any other board they are *not checked*.
 
 ## What it writes

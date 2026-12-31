@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto';
 export const CODES = { 'no fault found': 0, 'faults found': 1, 'not checked': 2 };
 /** Checks of the plan that do not exist yet. As long as an important one is here, no board can get a 0 */
 export const LATER = [
-  ['firmware', 'the program is not run yet', true],
   ['mains-spacing', 'distances to mains are not looked at by this program. Only the rules of the KiCad project count', false],
   ['matching', 'lengths and impedance of fast tracks are not looked at yet', false],
   ['parasitics', 'supply capacitors, current loops and interference are not looked at yet', false],
