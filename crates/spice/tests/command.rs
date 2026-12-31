@@ -43,47 +43,50 @@ fn close(got: f64, want: f64, share: f64) {
     assert!((got / want - 1.0).abs() < share, "{got} is not {want}");
 }
 
-/// ESPurna v2: the voltage divider that measures the mains. At rest the pin
-/// sits at 0.4853 V; 230 V at 50 Hz put 0.3541 V peak on it.
+/// The mains sensor of ESPurna v2. At rest the chip's pin sits at 0.4853 V;
+/// 230 V at 50 Hz put 0.3541 V peak on it, and 1 kHz a little less.
 #[test]
-fn espurna_mains_measurement_agrees_with_ngspice() {
-    let deck = board("espurna-v2");
+fn the_mains_sensor_agrees_with_ngspice() {
+    let deck = board("mains-sensor");
     let (ok, rest) = tool(&["op", &deck]);
     assert!(ok, "{rest}");
-    close(value(&rest, "V_SENSE", " "), 0.48529, 2e-4);
-    close(value(&rest, "+3V3", " "), 3.3, 1e-3);
+    close(value(&rest, "AD", " "), 0.485_289_2, 1e-5);
     assert!(!rest.contains('#'), "nodes inside a part stay out:\n{rest}");
 
-    let (ok, ac) = tool(&["ac", &deck, "V_SENSE", "50"]);
+    let (ok, ac) = tool(&["ac", &deck, "AD", "50", "1k"]);
     assert!(ok, "{ac}");
-    close(value(&ac, "50", "Hz "), 0.354_117_8, 1e-5);
+    close(value(&ac, "50", "Hz "), 0.354_115_6, 1e-5);
+    close(value(&ac, "50", "V "), 0.163_543_8, 1e-2);
+    close(value(&ac, "1000", "Hz "), 0.323_898_2, 1e-5);
+    close(value(&ac, "1000", "V "), -23.9036, 1e-4);
 }
 
 /// `parts` names the parts that decide the reading, and its figure is the
 /// change that a really changed part gives.
 #[test]
 fn parts_agrees_with_a_changed_part() {
-    let deck = board("espurna-v2");
-    let (ok, text) = tool(&["parts", &deck, "V_SENSE", "50"]);
+    let deck = board("mains-sensor");
+    let (ok, text) = tool(&["parts", &deck, "AD", "50"]);
     assert!(ok, "{text}");
-    let first: Vec<&str> = text.lines().skip(1).take(4).map(|l| &l[..2]).collect();
-    assert_eq!(first, ["C8", "C1", "R7", "R8"]);
+    let first: Vec<&str> = text
+        .lines()
+        .skip(1)
+        .take(4)
+        .map(|l| l.split(' ').next().unwrap())
+        .collect();
+    assert_eq!(first, ["CA", "C2A", "RF", "RFB"]);
 
     let circuit = std::fs::read_to_string(&deck).unwrap();
     for (part, from, to) in [
-        ("C8", "C8 0 V_P 2.7e-8", "C8 0 V_P 2.7027e-8"),
-        (
-            "R7",
-            "Net-_C9-Pad2_ V_SENSE 24000",
-            "Net-_C9-Pad2_ V_SENSE 24024",
-        ),
+        ("C2A", "C2A P1 0 27n", "C2A P1 0 27.027n"),
+        ("RF", "RF OUT AD 24k", "RF OUT AD 24.024k"),
     ] {
         assert!(circuit.contains(from));
         let path =
             std::env::temp_dir().join(format!("labwired-spice-{}-{part}.cir", std::process::id()));
         std::fs::write(&path, circuit.replace(from, to)).unwrap();
-        let (_, before) = tool(&["ac", &deck, "V_SENSE", "50"]);
-        let (_, after) = tool(&["ac", path.to_str().unwrap(), "V_SENSE", "50"]);
+        let (_, before) = tool(&["ac", &deck, "AD", "50"]);
+        let (_, after) = tool(&["ac", path.to_str().unwrap(), "AD", "50"]);
         std::fs::remove_file(&path).unwrap();
         // The part went up by 0.1 %, and `parts` speaks of 1 %.
         let moved = (value(&after, "50", "Hz ") / value(&before, "50", "Hz ") - 1.0) * 100.0 * 10.0;
