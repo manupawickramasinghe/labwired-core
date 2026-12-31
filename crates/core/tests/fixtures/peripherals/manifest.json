@@ -4403,6 +4403,40 @@
       "inputs": []
     },
     {
+      "device_type": "xgzp6857d",
+      "label": "XGZP6857D pressure sensor",
+      "summary": "XGZP6857D200KPGPN33 gauge pressure and temperature over I²C.",
+      "detail": "Non-C V2.5 protocol at 0x6D. Signed 24-bit pressure with K=32 counts/Pa, signed 16-bit temperature with 256 counts/°C, 20 ms conversion timing, command busy status, single-shot and periodic acquisition.",
+      "transport": "i2c",
+      "category": "i2c",
+      "config_keys": [
+        {
+          "name": "i2c_address",
+          "ty": "int",
+          "doc": "Fixed 7-bit factory address 0x6D for this sensor variant."
+        }
+      ],
+      "labs": [],
+      "inputs": [
+        {
+          "key": "pressure_pa",
+          "label": "Gauge pressure",
+          "unit": "Pa",
+          "min": -100000.0,
+          "max": 200000.0,
+          "default": 0.0
+        },
+        {
+          "key": "temperature_c",
+          "label": "Temperature",
+          "unit": "°C",
+          "min": -20.0,
+          "max": 100.0,
+          "default": 25.0
+        }
+      ]
+    },
+    {
       "device_type": "mma8451q",
       "label": "MMA8451Q Accelerometer",
       "summary": "3-axis 14-bit accelerometer over I2C with standby/active gating.",

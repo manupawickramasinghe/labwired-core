@@ -387,8 +387,8 @@ Each `external_devices:` entry:
 |---|---|
 | `id` | Instance name. `board_io` and stimulus channels address the device by it, and mux children name it as their `connection`. |
 | `type` | The device model — see the catalog below. An unknown type is a hard load error; nothing is silently skipped. |
-| `connection` | What the device hangs off: normally a controller peripheral id (`"i2c1"`, `"spi1"`, `"uart2"`), or a GPIO peripheral id for pin-timing parts. It may also name ANOTHER external device's `id` — that is how a slave is placed behind a TCA9548A bus switch. |
-| `channel` | Downstream channel on a bus switch (`0..=7`; absent behind a switch means 0). Meaningless and ignored when `connection` names a controller. |
+| `connection` | What the device hangs off: normally a controller peripheral id (`"i2c1"`, `"spi1"`, `"uart2"`), or a GPIO peripheral id for pin-timing parts. It may also name ANOTHER external device's `id` — that is how a slave is placed behind a TCA9548A or PCA9545A bus switch. |
+| `channel` | Downstream channel on a bus switch (`0..=7`, or `0..=3` for the PCA9545A; absent behind a switch means 0). Meaningless and ignored when `connection` names a controller. |
 | `route` | Optional signal→pad route: `sda`/`scl`, `mosi`/`miso`/`sck`, `tx`/`rx`. Required by controllers whose pads are runtime-routed — an ESP32-C3 I²C rejects a missing route because its GPIO matrix makes the wiring runtime-configurable. |
 | `config` | Per-device knobs (`i2c_address`, pin labels, seeds, …); the model's metadata lists the keys it reads. |
 
@@ -487,6 +487,7 @@ canonical `type:`; the table below is rendered from that file by
 | `veml7700` | I²C | Ambient-light sensor (lux) over I2C |
 | `vl53l0x` | I²C | Laser time-of-flight distance sensor over I²C (ST VL53L0X) |
 | `vl53l1x` | I²C | Laser time-of-flight distance sensor over I2C |
+| `xgzp6857d` | I²C | XGZP6857D200KPGPN33 gauge pressure and temperature over I²C |
 | `74hc595` | SPI | 8-bit serial-in / parallel-out shift register over SPI |
 | `ads1256` | SPI | 8-channel 24-bit delta-sigma SPI ADC (RREG/WREG/RDATA, PGA, DRDY) |
 | `adxl345_spi` | SPI | 3-axis ±16 g accelerometer over SPI (full-resolution, 256 LSB/g) |
@@ -599,12 +600,14 @@ Legacy and alternate spellings resolve to the same canonical models:
 `ssd1680_tricolor_290`; `tm1637_7seg` = `tm1637-7seg`; `epd-2in9-uc8151d` =
 `uc8151d_tricolor_290`; `stepper-28byj48` = `uln2003`.
 
-Two I²C types are attached by the I²C factory rather than the kit registry and
+Three I²C types are attached by the I²C factory rather than the kit registry and
 so are absent from the generated catalog: `tca9548a` (aliases `pca9548a`,
 `tca9548`) — the 8-channel bus switch whose `channel:` places children behind
-it; and `shm_i2c` — a shared-memory I²C bridge for host-injected traffic.
+it; `pca9545a` — the 4-channel switch with interrupt status, whose channel
+opens at STOP; and `shm_i2c` — a shared-memory I²C bridge for host-injected
+traffic.
 
-Beyond the catalog and those two, any `type:` is valid if the manifest's own
+Beyond the catalog and those three, any `type:` is valid if the manifest's own
 `parts:` defines it — see [Part packs](part-packs.md) for the
 `labwired.part/v1` contract and the `behavior:` primitive reference.
 
