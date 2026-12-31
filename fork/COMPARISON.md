@@ -21,7 +21,7 @@ So the aim is not to copy a layout program. KiCad draws the board. This fork sho
 | Stress on parts | - | - | PSpice: Smoke. Allegro X: overload and lifetime | Voltage limits of the ESP32-C3's pins | F34, without lifetime |
 | Voltage drop, current density | Power Analyzer by Keysight | SIwave | Sigrity X | Resistance, losses and arrows for direct current, no limits | F42 |
 | Supply impedance, decoupling | - | SIwave, with automatic choice of capacitors | Sigrity X | Missing | F45, by hand |
-| Track impedance | Signal Analyzer by Keysight | SIwave | Allegro X, Sigrity X | Missing | F44 |
+| Track impedance | Signal Analyzer by Keysight | SIwave | Allegro X, Sigrity X | In boardscan, not yet on the 3D board | F44 |
 | Reflections, crosstalk | Signal Integrity, Signal Analyzer | SIwave, IBIS and IBIS-AMI, DDR | Sigrity X, field solver | Missing | F47, simple cases |
 | Interference | Return-path rule | SIwave: EMI scanner. HFSS: full-wave | Return-path check | Missing | F46, as geometry rules |
 | Full 3D fields, antennas | - | HFSS | - | Missing | [PHYSICS.md](PHYSICS.md) step 7, with openEMS or Palace |
@@ -70,7 +70,10 @@ Licences were read in each project's own licence file, unless stated. **This for
 | [KiTherm](https://github.com/samerps/KiTherm) | GPL-3.0 | Heat of a KiCad board | Compare results: F35 |
 | [openEMS](https://github.com/thliebig/openEMS), Elmer, Xyce | GPL-3.0, GPL-2.0, GPL-3.0 | Fields, multi-physics, very large circuits | Run separately |
 | [gerber2ems](https://github.com/antmicro/gerber2ems), [Palace](https://github.com/awslabs/palace) | Apache-2.0 | Track impedance from Gerbers, 3D fields | Check F44, antenna |
-| [scikit-rf](https://github.com/scikit-rf/scikit-rf) | BSD-3-Clause | S-parameters | Antenna |
+| [RFsim](https://github.com/NBalciunas/kicad-rfsim) | MIT | Antennas and tracks of a KiCad board with openEMS, from inside KiCad | Ideas and code allowed: R7 in F44 |
+| [kicad2ems](https://github.com/lowprocess/kicad2ems) | GPL-3.0 | KiCad board to openEMS model | Ideas only |
+| [EMerge](https://github.com/FennisRobert/EMerge) | GPL-2.0 | Fields with finite elements | Run separately, as a second opinion |
+| [scikit-rf](https://github.com/scikit-rf/scikit-rf) | BSD-3-Clause | S-parameters | Second opinion for F44, antenna |
 | [Renode](https://github.com/renode/renode) | MIT | Whole systems of several boards, tests in CI | Ideas for F27 and F52, code allowed |
 | [Wokwi](https://docs.espressif.com/projects/esp-idf/en/stable/third-party-tools/wokwi.html) | Service closed; [wokwi-elements](https://github.com/wokwi/wokwi-elements), rp2040js and avr8js are MIT | Tests in CI, a simple way to write a new part | Idea for F20 and F52 |
 | [KiCanvas](https://github.com/theacodes/kicanvas) | MIT | Shows KiCad schematics in the browser | Build in: F53 |
