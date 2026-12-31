@@ -10,18 +10,19 @@ each part moves a voltage, transmission lines and many SPICE macro-models. It
 can go when upstream merges its branch.
 
 ```sh
-cargo run -q -p labwired-spice -- parts crates/spice/tests/fixtures/boards/espurna-v2.cir V_SENSE 50
+cargo run -q -p labwired-spice -- parts crates/spice/tests/fixtures/boards/mains-sensor.cir AD 50
 ```
 
 ```text
-V_SENSE 0.354118 V
-C8 +1% moves it -0.9944%
-C1 +1% moves it +0.9944%
-R7 +1% moves it -0.7060%
-R8 +1% moves it +0.7055%
+AD 0.354116 V
+CA +1% moves it +0.9944%
+C2A +1% moves it -0.9942%
+RF +1% moves it -0.7060%
+RFB +1% moves it +0.7055%
 ```
 
-So C1 and C8 decide how well that board measures the mains.
+That is the mains sensor of ESPurna v2: the capacitors CA and C2A decide how
+well it measures, more than its resistors.
 
 | Command | Answers |
 | --- | --- |
@@ -39,5 +40,5 @@ need ngspice. The linear and buck regulator models are those of the branch;
 lost input.
 
 Checked against ngspice 42 on the two circuits in `tests/fixtures/boards`: the
-divider that measures the mains on ESPurna v2 at rest and at 50 Hz, and a 1.8 V
+mains sensor of ESPurna v2 at rest, at 50 Hz and at 1 kHz, and a 1.8 V
 output on a 50 ohm line. `parts` agrees with really changing the part.

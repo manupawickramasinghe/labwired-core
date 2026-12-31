@@ -1,0 +1,33 @@
+* The mains voltage sensor of ESPurna v2, from viewer/projects/espurna-v2/board.cir
+* CA and CB bring a small part of the mains to an amplifier, RF and RFB divide its output for the chip's pin AD.
+VL L Nn DC 0 AC 325.269119
+Rn Nn E 0.1
+RE E 0 1meg
+V33 V33 0 3.3
+CA L P1 100p
+CB Nn M1 100p
+C2A P1 0 27n
+R2A P1 VREF 4.7e6
+R1 V33 VREF 100k
+R2 VREF 0 100k
+CR VREF 0 1u
+C2B M1 OUT 27n
+R2B M1 OUT 4.7e6
+.model BAV D(IS=3e-12 N=1.6 CJO=2p RS=1)
+DPa P1 V33 BAV
+DPb 0 P1 BAV
+DMa M1 V33 BAV
+DMb 0 M1 BAV
+RIa P1 IP 10k
+RIb M1 IM 10k
+CIa IP 0 6p
+CIb IM 0 6p
+G1 0 X IP IM 1m
+RX X 0 100MEG
+CX X 0 159p
+EO O2 0 X 0 1
+RO O2 OUT 300
+RF OUT AD 24k
+RFB AD 0 10k
+CF AD 0 10n
+.end
