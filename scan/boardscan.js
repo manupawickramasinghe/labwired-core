@@ -14,6 +14,7 @@ import { markedPads } from './parts.js';
 import { protectionChecks } from './protection.js';
 import { resultOf, sarifOf, textOf, together } from './result.js';
 import { readSettings } from './settings.js';
+import { trackChecks } from './tracks.js';
 
 const USE = 'Use: boardscan BOARD [--firmware FILE] [--settings FILE] [--report FOLDER]\nBOARD is a .kicad_pcb file, or the folder of a KiCad project.';
 const REPORTS = ['report.json', 'report.sarif'];
@@ -75,10 +76,11 @@ async function main() {
   const protection = await attempt(['protection'], () => protectionOf(text, settings.mains));
   const loads = await attempt(['current', 'heat'], () => loadChecks(text, { ...settings, marks: markedPads(text) }));
   const limits = await attempt(['part-limits'], () => limitChecks(text, { ...settings, marks: markedPads(text) }));
+  const tracks = await attempt(['radio'], () => trackChecks(text));
   [protection.findings, limits.findings] = [together(protection.findings, limits.findings), []];
   const files = [board, board.replace(/pcb$/, 'sch'), board.replace(/pcb$/, 'pro'), board.replace(/pcb$/, 'dru'), own, values.firmware].filter((f) => f && existsSync(f));
   const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url)));
-  const result = resultOf({ version, board: basename(board), files: files.map((f) => ({ name: basename(f), sha256: createHash('sha256').update(readFileSync(f)).digest('hex') })), kicad: kicad.version, settings, runs: [kicad, protection, loads, limits, circuit] });
+  const result = resultOf({ version, board: basename(board), files: files.map((f) => ({ name: basename(f), sha256: createHash('sha256').update(readFileSync(f)).digest('hex') })), kicad: kicad.version, settings, runs: [kicad, protection, loads, limits, tracks, circuit] });
   if (!values.report) for (const f of result.findings) f.image = null; // there is none
   if (values.report) {
     if (loads.pictures?.size) mkdirSync(join(values.report, 'images'), { recursive: true });
