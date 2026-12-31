@@ -933,9 +933,9 @@ const REGULATOR_SYSTEM: &str = include_str!("../tests/fixtures/analog-regulator/
 const BOOTLOG_FIRMWARE: &[u8] =
     include_bytes!("../../../tests/fixtures/stm32f401-supply-bootlog.elf");
 
-/// 40 × 21 000 cycles = 10 ms at 84 MHz. The Node gate uses the same numbers.
+/// 48 × 21 000 cycles = 12 ms at 84 MHz. The Node gate uses the same numbers.
 const REGULATOR_BATCH_CYCLES: u32 = 21_000;
-const REGULATOR_BATCHES: usize = 40;
+const REGULATOR_BATCHES: usize = 48;
 
 /// The F401 descriptor with the board's BOR_LEV option byte at level 3. The
 /// Node gate makes the same one-line edit.
@@ -1037,8 +1037,8 @@ fn regulated_supply_runs_in_the_browser_engine_as_committed() {
     );
     let rows = run["rows"].as_array().unwrap();
     assert!(
-        rows.len() >= 1990,
-        "{} samples over 10 ms of 5 µs steps",
+        rows.len() >= 2390,
+        "{} samples over 12 ms of 5 µs steps",
         rows.len()
     );
     let column = |index: usize| -> Vec<f32> {
