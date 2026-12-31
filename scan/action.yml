@@ -11,8 +11,8 @@ inputs:
     description: Another settings file than boardscan.yaml beside the board
     default: ''
   image:
-    description: The image to use. Without one it is built here, which takes some minutes
-    default: ''
+    description: The image to use. "build" makes it here from the source, which takes some minutes
+    default: ghcr.io/manupawickramasinghe/boardscan:edge
   not-checked:
     description: What "something important was not checked" does to the job, "fail" or "warn"
     default: warn
@@ -37,7 +37,7 @@ runs:
         STRICT: ${{ inputs.not-checked }}
         HERE: ${{ github.action_path }}
       run: |
-        if [ -n "$IMAGE" ]; then docker pull -q "$IMAGE"; else IMAGE=boardscan; docker build -q -f "$HERE/Dockerfile" -t "$IMAGE" "$HERE/.."; fi
+        if [ "$IMAGE" != build ]; then docker pull -q "$IMAGE"; else IMAGE=boardscan; docker build -q -f "$HERE/Dockerfile" -t "$IMAGE" "$HERE/.."; fi
         report=$RUNNER_TEMP/boardscan; mkdir -p "$report"
         flags=(--report "$report")
         [ -z "$FIRMWARE" ] || flags+=(--firmware "$FIRMWARE")

@@ -8,6 +8,7 @@ COPY viewer/mcp viewer/mcp
 RUN node viewer/fetch-engine.js
 COPY scan scan
 COPY LICENSE ./
+COPY scan/NOTICE.md ./
 COPY configs/chips configs/chips
 COPY configs/devices configs/devices
 COPY examples/esp32c3-blinky/firmware/esp32c3_blinky.elf examples/esp32c3-blinky/firmware/

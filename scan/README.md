@@ -13,9 +13,10 @@ It needs Node 22, `kicad-cli` from KiCad, and the simulator engine (`npm run fet
 For boards from strangers, and where KiCad is not installed:
 
 ```sh
-docker build -f scan/Dockerfile -t boardscan .      # once, from the top folder. 3.7 GB, nearly all of it KiCad
 scan/in-docker.sh ./my-board --report out/
 ```
+
+The first time it gets the image `ghcr.io/manupawickramasinghe/boardscan:edge`: 3.7 GB on the disk, nearly all of it KiCad. [NOTICE.md](NOTICE.md) says what is in it. To build it yourself: `docker build -f scan/Dockerfile -t boardscan .` in the top folder, and `BOARDSCAN_IMAGE=boardscan` before the command.
 
 It has no network, can write to nothing but the report, and stops after 10 minutes (`BOARDSCAN_LIMIT`, in seconds).
 
@@ -132,6 +133,7 @@ From the names of its pins, or from the printed bar in the drawing. The numbers 
 | Name | For |
 |---|---|
 | `KICAD_CLI` | Path of `kicad-cli`, if it is not found by itself |
+| `BOARDSCAN_IMAGE` | Another image for `in-docker.sh` |
 | `BOARDSCAN_FOLDER` | Folder of the board in its repository, if it is called otherwise here. `in-docker.sh` sets it |
 | `BOARDSCAN_SECONDS` | The longest that one check of KiCad may take, 120 if not given |
 

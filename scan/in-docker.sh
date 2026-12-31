@@ -2,7 +2,7 @@
 # scan/in-docker.sh BOARD [--firmware FILE] [--settings FILE] [--report FOLDER]: boardscan from its image, for boards from strangers.
 # No network, nothing of the computer to write to but the report, and a limit for time, memory and processes.
 set -eu
-image=${BOARDSCAN_IMAGE:-boardscan}
+image=${BOARDSCAN_IMAGE:-ghcr.io/manupawickramasinghe/boardscan:edge}
 full() { d=$(cd "$(dirname "$1")" && pwd) && echo "$d/$(basename "$1")"; }
 [ $# -ge 1 ] && [ -e "$1" ] || { echo "Use: $0 BOARD [--firmware FILE] [--settings FILE] [--report FOLDER]" >&2; exit 2; }
 board=$(full "$1"); shift

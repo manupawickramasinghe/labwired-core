@@ -26,3 +26,12 @@ test('the start script shuts the container off, and refuses what it does not kno
   for (const flag of ['--network none', '--read-only', '--cap-drop ALL', 'no-new-privileges', '--pids-limit', '--memory', ':/board:ro']) assert.ok(read('in-docker.sh').includes(flag), flag);
   for (const args of [[], ['/nowhere'], [path, '--privileged', 'x'], [path, '--report']]) assert.equal(spawnSync('sh', [path, ...args], { env: { PATH: process.env.PATH, BOARDSCAN_IMAGE: 'does-not-exist' } }).status, 2, args.join(' '));
 });
+
+test('the image says whose programs are in it, and is published by hand from main only', () => {
+  for (const said of ['GPL-3.0-or-later', 'gitlab.com/kicad/code/kicad/-/tree/10.0.9', 'MIT']) assert.ok(read('NOTICE.md').includes(said), said);
+  const version = /kicad\/kicad:([\d.]+)@sha256:/.exec(read('Dockerfile'))[1];
+  assert.ok(read('NOTICE.md').includes(`KiCad ${version}`), 'the notice names the version of the image');
+  const workflow = read('../.github/workflows/fork-scan.yml');
+  assert.match(workflow, /on:\n  workflow_dispatch:[^\n]*\n\npermissions/);
+  assert.match(workflow, /name: Publish\n        if: github\.ref == 'refs\/heads\/main'/);
+});
