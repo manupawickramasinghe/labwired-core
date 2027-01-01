@@ -7,9 +7,8 @@
 use super::*;
 use labwired_core::bus::SystemBus;
 use labwired_core::cpu::cortex_m::CortexM;
-use labwired_core::peripherals::i2c::I2c;
 use labwired_core::world::MachineTrait;
-use labwired_core::Machine;
+use labwired_core::{Bus, Machine};
 
 fn motor_world() -> WasmWorld {
     let manifest = serde_yaml::from_str(
@@ -153,40 +152,49 @@ external_devices:
     )
 }
 
-/// Read the actual BMI270 measurement register burst, not input intent.
-fn sensor_registers(machine: &mut Machine<CortexM>, component: &str) -> Vec<i16> {
-    for entry in &mut machine.bus.peripherals {
-        let Some(i2c) = entry
-            .dev
-            .as_any_mut()
-            .and_then(|any| any.downcast_mut::<I2c>())
-        else {
-            continue;
-        };
-        for cell in i2c.attached_devices() {
-            let mut dev = cell.borrow_mut();
-            if !dev
-                .as_sim_input_mut()
-                .is_some_and(|input| input.component_id() == Some(component))
-            {
-                continue;
+/// Read the BMI270's measurement registers the way firmware does, through the
+/// chip's I2C1: what the sensor answers, not what the input was set to.
+fn sensor_registers(machine: &mut Machine<CortexM>, address: u32) -> Vec<i16> {
+    const I2C1: u64 = 0x4000_5400;
+    const CR2: u64 = I2C1 + 0x04;
+    const START: u32 = 1 << 13;
+    let bus = &mut machine.bus;
+    let wait = |bus: &mut SystemBus, flag: u32| {
+        for _ in 0..100_000 {
+            if bus.read_u32(I2C1 + 0x18).unwrap() & flag != 0 {
+                return;
             }
-            dev.stop();
-            dev.write(0x0c);
-            let bytes: Vec<_> = (0..12).map(|_| dev.read()).collect();
-            return bytes
-                .chunks_exact(2)
-                .map(|b| i16::from_le_bytes([b[0], b[1]]))
-                .collect();
+            bus.tick_peripherals_fully_forced();
         }
-    }
-    panic!("missing native sensor {component}");
+        panic!("I2C1 never raised {flag:#x} for {address:#x}");
+    };
+    bus.write_u32(I2C1, 1).unwrap(); // PE
+    bus.write_u32(CR2, address << 1 | 1 << 16 | START).unwrap();
+    wait(bus, 1 << 1); // TXIS
+    bus.write_u32(I2C1 + 0x28, 0x0C).unwrap(); // the first data register
+    wait(bus, 1 << 6); // TC
+    let read_12_then_stop = 1 << 25 | 12 << 16 | 1 << 10;
+    bus.write_u32(CR2, address << 1 | read_12_then_stop | START)
+        .unwrap();
+    let bytes: Vec<u8> = (0..12)
+        .map(|_| {
+            wait(bus, 1 << 2); // RXNE
+            bus.read_u32(I2C1 + 0x24).unwrap() as u8
+        })
+        .collect();
+    bytes
+        .chunks_exact(2)
+        .map(|b| i16::from_le_bytes([b[0], b[1]]))
+        .collect()
 }
+
+const IMU: u32 = 0x68;
+const SECOND: u32 = 0x69;
 
 #[test]
 fn world_machine_qualified_batches_reach_bmi270_registers_atomically() {
     let mut machine = sensor_machine();
-    let untouched = sensor_registers(&mut machine, "second");
+    let untouched = sensor_registers(&mut machine, SECOND);
     let channels = MachineTrait::list_input_channels(&mut machine);
     assert!(channels
         .iter()
@@ -204,8 +212,8 @@ fn world_machine_qualified_batches_reach_bmi270_registers_atomically() {
     )
     .unwrap();
     let driven = vec![4096, -2048, 1024, 4096, -16384, 2048];
-    assert_eq!(sensor_registers(&mut machine, "imu"), driven);
-    assert_eq!(sensor_registers(&mut machine, "second"), untouched);
+    assert_eq!(sensor_registers(&mut machine, IMU), driven);
+    assert_eq!(sensor_registers(&mut machine, SECOND), untouched);
     for invalid in [
         vec![(Some("imu"), "ax", -1.0), (Some("imu"), "missing", 0.0)],
         vec![(Some("imu"), "ax", -1.0), (Some("imu"), "ay", f64::NAN)],
@@ -213,8 +221,8 @@ fn world_machine_qualified_batches_reach_bmi270_registers_atomically() {
         vec![(None, "ax", 1.0)],
     ] {
         assert!(MachineTrait::set_input_channels(&mut machine, &invalid).is_err());
-        assert_eq!(sensor_registers(&mut machine, "imu"), driven);
-        assert_eq!(sensor_registers(&mut machine, "second"), untouched);
+        assert_eq!(sensor_registers(&mut machine, IMU), driven);
+        assert_eq!(sensor_registers(&mut machine, SECOND), untouched);
     }
     assert_eq!(
         machine.total_cycles, 0,
