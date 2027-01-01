@@ -39,6 +39,7 @@ mod avr_mega2560_usart_eeprom;
 mod avr_mega_timer1;
 mod avr_nano_every_bme280;
 mod avr_nano_every_max31855;
+mod avr_nano_every_pwm;
 mod avr_nano_golden_survival;
 mod avr_nano_live_run;
 mod avr_nano_machine_run;
