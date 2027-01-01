@@ -58,6 +58,10 @@ const SOURCES: &[(&str, &str)] = &[
     ("source_debug.rs", include_str!("source_debug.rs")),
     ("traces.rs", include_str!("traces.rs")),
     ("world.rs", include_str!("world.rs")),
+    (
+        "world_observations_tests.rs",
+        include_str!("world_observations_tests.rs"),
+    ),
 ];
 
 /// Files in `crates/wasm/src` deliberately left OUT of `SOURCES`, each with the
