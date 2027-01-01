@@ -159,6 +159,26 @@ pub static EMBEDDED_DEVICES: &[(&[&str], &str)] = &[
         include_str!("../../../configs/devices/lsm303agr_mag.yaml"),
     ),
     (
+        &["lsm9ds1_ag"],
+        include_str!("../../../configs/devices/lsm9ds1_ag.yaml"),
+    ),
+    (
+        &["lsm9ds1_m"],
+        include_str!("../../../configs/devices/lsm9ds1_m.yaml"),
+    ),
+    (
+        &["hts221"],
+        include_str!("../../../configs/devices/hts221.yaml"),
+    ),
+    (
+        &["lps22hb"],
+        include_str!("../../../configs/devices/lps22hb.yaml"),
+    ),
+    (
+        &["apds9960"],
+        include_str!("../../../configs/devices/apds9960.yaml"),
+    ),
+    (
         &["pushbutton"],
         include_str!("../../../configs/devices/pushbutton.yaml"),
     ),

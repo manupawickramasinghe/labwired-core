@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: MIT
+# Broadcom (Avago) APDS-9960 light, colour and proximity sensor (I²C),
+# declarative. On the Arduino Nano 33 BLE Sense it sits on Wire1 at 0x39, its
+# only address.
+#
+# Ported from `feat/agent-session-2026-08-14` (826fd0d4b7), which had the
+# clear channel and proximity only and reported them as valid while the sensor
+# was still switched off.
+#
+# Source: Avago APDS-9960 datasheet (AV02-4191EN), register set.
+#   * ENABLE (80h): PON = bit 0, AEN = bit 1, PEN = bit 2, GEN = bit 6.
+#   * STATUS (93h): AVALID = bit 0, cleared by reading any of the four light
+#     channels. PVALID = bit 1, cleared by reading PDATA.
+#   * ID (92h) = 0xAB.
+#
+# The inputs are the counts that the sensor reports at the settings in use.
+# The datasheet gives no fixed light level for a count, because it depends on
+# gain, integration time and the light itself.
+#
+# Stated approximations:
+#   * Gain (CONTROL) and integration time (ATIME) are stored and change
+#     nothing, and counts are not limited to 1025 for each ATIME step.
+#   * Light is ready after 2.78 ms, the shortest integration, and proximity
+#     after 1 ms.
+#   * Not modelled: gestures (the FIFO reads empty), interrupts, thresholds,
+#     offsets, saturation flags.
+type: apds9960
+
+behavior:
+  primitive: i2c_device
+  i2c:
+    default_address: 0x39
+    auto_increment: true
+    unmapped_byte: 0x00
+    registers:
+      - { name: ENABLE,     addr: 0x80, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: ATIME,      addr: 0x81, width: 1, endian: le, access: rw, reset: 0xFF }
+      - { name: WTIME,      addr: 0x83, width: 1, endian: le, access: rw, reset: 0xFF }
+      - { name: AILT,       addr: 0x84, width: 2, endian: le, access: rw, reset: 0x0000 }
+      - { name: AIHT,       addr: 0x86, width: 2, endian: le, access: rw, reset: 0x0000 }
+      - { name: PILT,       addr: 0x89, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: PIHT,       addr: 0x8B, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: PERS,       addr: 0x8C, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: CONFIG1,    addr: 0x8D, width: 1, endian: le, access: rw, reset: 0x60 }
+      - { name: PPULSE,     addr: 0x8E, width: 1, endian: le, access: rw, reset: 0x40 }
+      - { name: CONTROL,    addr: 0x8F, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: CONFIG2,    addr: 0x90, width: 1, endian: le, access: rw, reset: 0x01 }
+      - { name: ID,         addr: 0x92, width: 1, endian: le, access: r,  reset: 0xAB }
+      - { name: STATUS,     addr: 0x93, width: 1, endian: le, access: r,  reset: 0x00 }
+      - { name: CDATA,      addr: 0x94, width: 2, endian: le, access: r, source: clear, encode: { scale: 1.0, clamp_min: 0, clamp_max: 65535 }, zero_unless: { register: ENABLE, mask: 0x02 } }
+      - { name: RDATA,      addr: 0x96, width: 2, endian: le, access: r, source: red,   encode: { scale: 1.0, clamp_min: 0, clamp_max: 65535 }, zero_unless: { register: ENABLE, mask: 0x02 } }
+      - { name: GDATA,      addr: 0x98, width: 2, endian: le, access: r, source: green, encode: { scale: 1.0, clamp_min: 0, clamp_max: 65535 }, zero_unless: { register: ENABLE, mask: 0x02 } }
+      - { name: BDATA,      addr: 0x9A, width: 2, endian: le, access: r, source: blue,  encode: { scale: 1.0, clamp_min: 0, clamp_max: 65535 }, zero_unless: { register: ENABLE, mask: 0x02 } }
+      - { name: PDATA,      addr: 0x9C, width: 1, endian: le, access: r, source: proximity, encode: { scale: 1.0, clamp_min: 0, clamp_max: 255 }, zero_unless: { register: ENABLE, mask: 0x04 } }
+      - { name: POFFSET_UR, addr: 0x9D, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: POFFSET_DL, addr: 0x9E, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: CONFIG3,    addr: 0x9F, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: GPENTH,     addr: 0xA0, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: GEXTH,      addr: 0xA1, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: GCONF1,     addr: 0xA2, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: GCONF2,     addr: 0xA3, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: GOFFSET_U,  addr: 0xA4, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: GOFFSET_D,  addr: 0xA5, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: GPULSE,     addr: 0xA6, width: 1, endian: le, access: rw, reset: 0x40 }
+      - { name: GOFFSET_L,  addr: 0xA7, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: GOFFSET_R,  addr: 0xA9, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: GCONF3,     addr: 0xAA, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: GCONF4,     addr: 0xAB, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: GFLVL,      addr: 0xAE, width: 1, endian: le, access: r,  reset: 0x00 }
+      - { name: GSTATUS,    addr: 0xAF, width: 1, endian: le, access: r,  reset: 0x00 }
+
+    data_ready:
+      - { name: light,     start_register: ENABLE, start_mask: 0x03, start_value: 0x03, ready_register: STATUS, ready_mask: 0x01, conversion_us: 2780, clear_on_read: [CDATA, RDATA, GDATA, BDATA] }
+      - { name: proximity, start_register: ENABLE, start_mask: 0x05, start_value: 0x05, ready_register: STATUS, ready_mask: 0x02, conversion_us: 1000, clear_on_read: [PDATA] }
+
+metadata:
+  label: "APDS-9960 light, colour and proximity"
+  summary: "APDS-9960 light, colour and proximity sensor over I2C (address 0x39)."
+  detail: "On the Arduino Nano 33 BLE Sense. Clear, red, green, blue and proximity in counts at the settings in use. Gain and integration time are stored but do not scale the counts. Gestures and interrupts are not modelled."
+  category: i2c
+  config_keys:
+    - name: i2c_address
+      ty: int
+      doc: "7-bit address. The part has only 0x39."
+  inputs:
+    - { key: clear, label: "Clear light", unit: "counts", min: 0.0, max: 65535.0, default: 100.0 }
+    - { key: red, label: "Red", unit: "counts", min: 0.0, max: 65535.0, default: 35.0 }
+    - { key: green, label: "Green", unit: "counts", min: 0.0, max: 65535.0, default: 35.0 }
+    - { key: blue, label: "Blue", unit: "counts", min: 0.0, max: 65535.0, default: 30.0 }
+    - { key: proximity, label: "Proximity", unit: "counts", min: 0.0, max: 255.0, default: 0.0 }

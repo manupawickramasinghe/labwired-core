@@ -1,0 +1,53 @@
+# Arduino Nano 33 BLE Sense (nRF52840 @ 64 MHz, ABX00031, the first revision)
+# with its onboard I2C sensors on `Wire1` (SDA1 = P0.14, SCL1 = P0.15):
+#   LSM9DS1  accelerometer and gyroscope 0x6B, magnetometer 0x1E
+#   HTS221   humidity and temperature 0x5F
+#   LPS22HB  pressure 0x5C
+#   APDS-9960 light, colour and proximity 0x39
+# The Rev2 board carries other sensors (BMI270, BMM150, HS3003).
+#
+# The sketch is linked for the board's resident bootloader, which is not
+# modelled: reset enters the application's vector table at 0x10000, and UARTE0
+# starts as the bootloader leaves it. `Serial` is the native USB port.
+#
+# Not modelled: the sensor supply switch (P0.22) and the pull-up switch
+# (P1.00), so a sketch that forgets them still finds its sensors here; the
+# sensors' interrupt pins; the PDM microphone; the radio's BLE stack.
+name: arduino-nano-33-ble-sense
+chip: ../chips/nrf52840.yaml
+memory_overrides:
+  reset_vector_offset: "0x10000"
+external_devices:
+  - id: "motion"
+    type: "lsm9ds1_ag"
+    connection: "i2c0"
+  - id: "compass"
+    type: "lsm9ds1_m"
+    connection: "i2c0"
+  - id: "humidity"
+    type: "hts221"
+    connection: "i2c0"
+  - id: "pressure"
+    type: "lps22hb"
+    connection: "i2c0"
+  - id: "light"
+    type: "apds9960"
+    connection: "i2c0"
+peripherals:
+  - id: "uart0"
+    type: "nrf52840_uart"
+    base_address: 0x40002000
+    config:
+      bootloader_rx_running: true
+  - id: "usbd"
+    type: "nrf52840_usbd"
+    base_address: 0x40027000
+    config:
+      host: true
+board_io:
+  - id: "status_led"
+    kind: "led"
+    peripheral: "gpio0"
+    pin: 13         # P0.13 / Arduino D13 / LED_BUILTIN
+    signal: "output"
+    active_high: true
