@@ -2083,6 +2083,7 @@ impl RiscV {
                         )));
                     }
 
+                    let mut stored = false;
                     match step.inst {
                         Instruction::Lui { rd, imm } => self.write_reg(rd, imm),
                         Instruction::Auipc { rd, imm } => {
@@ -2344,12 +2345,7 @@ impl RiscV {
                             }
                             self.invalidate_fetch_if_store_overlaps(addr, 1);
                             self.reservation = None;
-                            if exact_clock && pending_schedule_deadline(bus).is_some() {
-                                self.pc = next_pc;
-                                streak_retired += idx as u32 + 1;
-                                broke_early = true;
-                                break;
-                            }
+                            stored = true;
                         }
                         Instruction::Sh { rs1, rs2, imm } => {
                             let addr = self.read_reg(rs1).wrapping_add(imm as u32);
@@ -2362,12 +2358,7 @@ impl RiscV {
                             }
                             self.invalidate_fetch_if_store_overlaps(addr, 2);
                             self.reservation = None;
-                            if exact_clock && pending_schedule_deadline(bus).is_some() {
-                                self.pc = next_pc;
-                                streak_retired += idx as u32 + 1;
-                                broke_early = true;
-                                break;
-                            }
+                            stored = true;
                         }
                         Instruction::Sw { rs1, rs2, imm } => {
                             let addr = self.read_reg(rs1).wrapping_add(imm as u32);
@@ -2380,12 +2371,7 @@ impl RiscV {
                             }
                             self.invalidate_fetch_if_store_overlaps(addr, 4);
                             self.reservation = None;
-                            if exact_clock && pending_schedule_deadline(bus).is_some() {
-                                self.pc = next_pc;
-                                streak_retired += idx as u32 + 1;
-                                broke_early = true;
-                                break;
-                            }
+                            stored = true;
                         }
                         Instruction::CSw { rs2, rs1, imm } => {
                             let addr = self.read_reg(rs1).wrapping_add(imm);
@@ -2398,12 +2384,7 @@ impl RiscV {
                             }
                             self.invalidate_fetch_if_store_overlaps(addr, 4);
                             self.reservation = None;
-                            if exact_clock && pending_schedule_deadline(bus).is_some() {
-                                self.pc = next_pc;
-                                streak_retired += idx as u32 + 1;
-                                broke_early = true;
-                                break;
-                            }
+                            stored = true;
                         }
                         Instruction::CSwsp { rs2, imm } => {
                             let addr = self.read_reg(2).wrapping_add(imm);
@@ -2416,12 +2397,7 @@ impl RiscV {
                             }
                             self.invalidate_fetch_if_store_overlaps(addr, 4);
                             self.reservation = None;
-                            if exact_clock && pending_schedule_deadline(bus).is_some() {
-                                self.pc = next_pc;
-                                streak_retired += idx as u32 + 1;
-                                broke_early = true;
-                                break;
-                            }
+                            stored = true;
                         }
                         Instruction::Jal { rd, imm } => {
                             let target = step.pc.wrapping_add(imm as u32);
@@ -2485,6 +2461,25 @@ impl RiscV {
                             }
                         }
                         _ => unreachable!("unsupported instruction in Rv32BlockCache"),
+                    }
+
+                    if stored {
+                        // A store can raise an interrupt by itself: FreeRTOS
+                        // on the ESP32-C3 switches tasks by writing a
+                        // FROM_CPU register. The trap belongs before the next
+                        // instruction, so this one ends the way `step` ends it.
+                        let retired = streak_retired + idx as u32 + 1;
+                        if self.block_would_cross_irq(bus, retired) {
+                            self.update_mtime_after_elapsed_cycles(u64::from(retired - 1));
+                            self.finish_cycle(bus, &[], step.pc, 0, 0, next_pc)?;
+                            return Ok(total_retired + retired);
+                        }
+                        if exact_clock && pending_schedule_deadline(bus).is_some() {
+                            self.pc = next_pc;
+                            streak_retired = retired;
+                            broke_early = true;
+                            break;
+                        }
                     }
                 }
 
