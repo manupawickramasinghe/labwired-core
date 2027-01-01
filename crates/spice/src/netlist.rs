@@ -763,6 +763,8 @@ pub enum Waveform {
         tau2: f64,
     },
     /// `PULSE(v1 v2 [td [tr [tf [pw [per]]]]])` — a trapezoidal pulse train.
+    /// Without `pw` it stays at `v2`, as in ngspice. A `pw` of 0 is taken as
+    /// written, a triangle, where ngspice would hold `v2` too.
     Pulse {
         /// Initial (and resting) value.
         v1: f64,
@@ -774,7 +776,8 @@ pub enum Waveform {
         rise: f64,
         /// Fall time, seconds.
         fall: f64,
-        /// Time held at `v2`, seconds, not counting the edges.
+        /// Time held at `v2`, seconds, not counting the edges; infinite when
+        /// the source names none.
         width: f64,
         /// Period, seconds.
         period: f64,
@@ -794,6 +797,87 @@ pub enum Waveform {
 }
 
 impl Waveform {
+    /// The first time after `from` at which the waveform bends: an edge of a
+    /// pulse, a point of a table, the start of a sine or of an exponential.
+    /// Infinite when it stays smooth. A fixed step that does not stop there
+    /// can step over a whole pulse.
+    pub fn next_corner(&self, from: f64) -> f64 {
+        // The clock is a sum of steps, so it can stop a rounding error short
+        // of a corner. That corner is behind it, not ahead.
+        let after = from + from.abs() * 1e-12;
+        let first = |corners: &mut dyn Iterator<Item = f64>| {
+            corners
+                .filter(|corner| *corner > after)
+                .fold(f64::INFINITY, f64::min)
+        };
+        match self {
+            Self::Dc(_) | Self::Sffm { .. } => f64::INFINITY,
+            Self::Sin { delay, .. } => first(&mut [*delay].into_iter()),
+            Self::Exp { td1, td2, .. } => first(&mut [*td1, *td2].into_iter()),
+            Self::Pulse {
+                delay,
+                rise,
+                fall,
+                width,
+                period,
+                ..
+            } => {
+                let edges = [0.0, *rise, rise + width, rise + width + fall];
+                if *period <= 0.0 {
+                    return first(&mut edges.iter().map(|edge| delay + edge));
+                }
+                let cycle = libm::floor((after - delay) / period).max(0.0);
+                first(&mut [cycle, cycle + 1.0].iter().flat_map(|cycle| {
+                    edges
+                        .iter()
+                        .filter(|edge| **edge <= *period)
+                        .map(move |edge| delay + cycle * period + edge)
+                }))
+            }
+            Self::Pwl {
+                points,
+                repeat_time,
+                delay,
+            } => {
+                let last = points.last().map_or(0.0, |point| point.0);
+                let (start, length) = match repeat_time {
+                    Some(repeat) if last > *repeat => (*repeat, last - repeat),
+                    _ => return first(&mut points.iter().map(|point| delay + point.0)),
+                };
+                let cycle = libm::floor((after - delay - start) / length).max(0.0);
+                first(&mut [cycle, cycle + 1.0].iter().flat_map(|cycle| {
+                    points
+                        .iter()
+                        .filter(|point| *cycle == 0.0 || point.0 >= start)
+                        .map(move |point| delay + cycle * length + point.0)
+                }))
+            }
+        }
+    }
+
+    /// The shortest period of a sine in the waveform, in seconds. Infinite
+    /// when there is none.
+    pub fn sine_period(&self) -> f64 {
+        let fastest = match self {
+            Self::Sin {
+                amplitude,
+                frequency,
+                ..
+            } if *amplitude != 0.0 => frequency.abs(),
+            Self::Sffm {
+                amplitude,
+                carrier_frequency,
+                modulation_index,
+                signal_frequency,
+                ..
+            } if *amplitude != 0.0 => {
+                carrier_frequency.abs() + (modulation_index * signal_frequency).abs()
+            }
+            _ => 0.0,
+        };
+        1.0 / fastest
+    }
+
     /// Value at `t` seconds.
     ///
     /// Deterministic: `sin`, `exp` and `floor` come from `libm` rather than
@@ -3569,6 +3653,9 @@ pub struct Circuit {
     /// instead of from a solved operating point (see
     /// [`crate::Solver::solve_operating_point`]).
     pub uic: bool,
+    /// Every `.model` parameter this engine has no term for, as
+    /// `.model NAME: PARAM`. They are dropped, so a misspelt one shows here.
+    pub ignored_parameters: Vec<String>,
     /// The deck's `.ac` sweep, if it has one; see
     /// [`crate::Solver::ac_analysis`].
     pub ac_sweep: Option<AcSweep>,
@@ -3913,6 +4000,10 @@ pub fn parse_spice_value(raw: &str) -> Option<f64> {
     }
     let power: i32 = if suffix.starts_with("meg") {
         6
+    } else if suffix.starts_with(['\u{b5}', '\u{3bc}']) {
+        // `100µF` typed with the micro sign, or with the Greek letter that
+        // looks the same. Taken for a unit, it would be a hundred farads.
+        -6
     } else {
         match suffix.as_bytes().first() {
             None => 0,
@@ -5517,6 +5608,7 @@ fn parse_lines_at(
                         &tokens[1..],
                         temperatures.nominal_celsius(),
                         None,
+                        &mut circuit.ignored_parameters,
                     )?;
                     let key = tokens[1].to_ascii_lowercase();
                     if let Some((model, parameter, value)) = perturbation
@@ -5532,6 +5624,7 @@ fn parse_lines_at(
                             &variant,
                             temperatures.nominal_celsius(),
                             Some((parameter, value)),
+                            &mut Vec::new(),
                         )?;
                     }
                     if !written.is_empty() {
@@ -8497,11 +8590,11 @@ fn parse_source(ctx: &LineCtx<'_>, tokens: &[&str], shape: &str) -> Result<Wavef
         let period = arg(6, 0.0);
         let rise = arg(3, 0.0);
         let fall = arg(4, 0.0);
-        let width = arg(5, period);
+        let width = arg(5, f64::INFINITY);
         if rise < 0.0 || fall < 0.0 || width < 0.0 || period < 0.0 {
             return Err(ctx.parse_err("PULSE times must not be negative"));
         }
-        if period > 0.0 && rise + width + fall > period {
+        if period > 0.0 && width.is_finite() && rise + width + fall > period {
             return Err(ctx.parse_err(
                 "PULSE tr + pw + tf is longer than per, so the pulse never returns to v1"
                     .to_string(),
@@ -8536,7 +8629,7 @@ fn parse_source(ctx: &LineCtx<'_>, tokens: &[&str], shape: &str) -> Result<Wavef
 
 /// Parse `.model <name> <type>(<param>=<value> ...)`.
 ///
-/// Unknown parameters are accepted and dropped on purpose: a vendor model card
+/// Unknown parameters are accepted and listed in `ignored`, on purpose: a vendor model card
 /// carries a dozen charge and temperature parameters this engine has no term
 /// for, and refusing the card would mean the user has to hand-edit every
 /// datasheet model to run it. The docs say what survives; [`super::device`]
@@ -8547,6 +8640,7 @@ fn parse_model(
     tokens: &[&str],
     default_tnom_celsius: f64,
     replace: Option<(&str, f64)>,
+    ignored: &mut Vec<String>,
 ) -> Result<Vec<(String, f64)>, AnalogError> {
     if tokens.len() < 2 {
         return Err(ctx.parse_err("expected `.model <name> <type>(<param>=<value> ...)`"));
@@ -8652,7 +8746,7 @@ fn parse_model(
         let value = ctx.value(raw, param)?;
         let param = param.to_ascii_uppercase();
         match (&mut card, param.as_str()) {
-            (ModelCard::Diode(model), "IS") => model.is = value,
+            (ModelCard::Diode(model), "IS" | "JS") => model.is = value,
             (ModelCard::Diode(model), "N") => model.n = value,
             (ModelCard::Diode(model), "EG") => model.eg = value,
             (ModelCard::Diode(model), "XTI") => model.xti = value,
@@ -8674,9 +8768,9 @@ fn parse_model(
             (ModelCard::Diode(model), "BV") => model.bv = Some(value),
             (ModelCard::Diode(model), "IBV") => model.ibv = value,
             (ModelCard::Diode(model), "NBV") => model.nbv = Some(value),
-            (ModelCard::Diode(model), "CJO") => model.cjo = value,
-            (ModelCard::Diode(model), "VJ") => model.vj = value,
-            (ModelCard::Diode(model), "M") => model.m = value,
+            (ModelCard::Diode(model), "CJO" | "CJ0" | "CJ") => model.cjo = value,
+            (ModelCard::Diode(model), "VJ" | "PB") => model.vj = value,
+            (ModelCard::Diode(model), "M" | "MJ") => model.m = value,
             (ModelCard::Diode(model), "FC") => model.fc = value,
             (ModelCard::Diode(model), "JSW" | "ISW") => model.jsw = value,
             (ModelCard::Diode(model), "NS") => model.ns = Some(value),
@@ -9042,7 +9136,12 @@ fn parse_model(
             (ModelCard::Mos(model), "AF") => model.af = value,
             (ModelCard::Jfet(model), "KF") => model.kf = value,
             (ModelCard::Jfet(model), "AF") => model.af = value,
-            _ => continue,
+            // Level 1 is the law every device here follows.
+            (_, "LEVEL") if value == 1.0 => continue,
+            _ => {
+                ignored.push(format!(".model {name}: {param}"));
+                continue;
+            }
         }
         // A level or law selector is a choice, not a value `.sens` can move.
         let selector = matches!(param.as_str(), "LEVEL" | "TLEV" | "TLEVC" | "QUASIMOD");

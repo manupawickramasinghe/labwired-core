@@ -1109,6 +1109,11 @@ pub struct Solver {
     /// Conductance from every node to ground, siemens; nonzero only inside
     /// [`Solver::gmin_stepping`].
     node_shunt: f64,
+    /// True while [`Solver::newton`] retries an iteration that rounding noise
+    /// kept from settling: [`Solver::build`] then solves for the distance from
+    /// `newton_origin`.
+    centred: bool,
+    newton_origin: Vec<f64>,
     /// True when the last [`Solver::relinearise`] damped a step, so the next
     /// solution is not a Newton step and must not be accepted as converged.
     limiter_clamped: bool,
@@ -1281,6 +1286,8 @@ impl Solver {
             saved_output_limit_point: vec![0.0; output_limits],
             saved_slew_limit_point: vec![0.0; slew_limits],
             node_shunt: 0.0,
+            centred: false,
+            newton_origin: vec![0.0; unknowns],
             limiter_clamped: false,
             nonlinear,
             has_waveforms,
@@ -1610,6 +1617,14 @@ impl Solver {
             self.settled = false;
         }
         changed
+    }
+
+    /// Move every voltage- or current-controlled switch to where the present
+    /// solution puts it, and say whether one moved. [`Self::advance`] does the
+    /// same at the start of a step; a caller that picks its own steps can ask
+    /// first, and follow a switch with a short one.
+    pub fn move_switches(&mut self) -> bool {
+        self.update_voltage_switches()
     }
 
     /// Voltage at a node (`None` is ground, which is always 0 V).
@@ -4448,10 +4463,16 @@ impl Solver {
         self.stamp_dependent_sources();
         self.stamp_lines(stamp);
         self.stamp_line_history(stamp);
+        if self.centred {
+            self.centre_rhs();
+        }
         self.stamp_devices(stamp);
         if self.node_shunt != 0.0 {
             for node in 0..self.nodes {
                 self.matrix[node * dim + node] += self.node_shunt;
+                if self.centred {
+                    self.rhs[node] -= self.node_shunt * self.newton_origin[node];
+                }
             }
         }
         if self.holding {
@@ -4459,6 +4480,18 @@ impl Solver {
         }
         if self.holding_ic {
             self.stamp_node_values(NodeHold::InitialCondition);
+        }
+    }
+
+    /// Turn `A·x = b`, with only the linear parts stamped, into
+    /// `A·(x − origin) = b − A·origin`. Nothing here changes from one Newton
+    /// iteration to the next, so neither does its rounding.
+    fn centre_rhs(&mut self) {
+        let dim = self.dim();
+        for (row, cells) in self.matrix.chunks_exact(dim).enumerate() {
+            for (cell, origin) in cells.iter().zip(&self.newton_origin) {
+                self.rhs[row] -= cell * origin;
+            }
         }
     }
 
@@ -4776,6 +4809,36 @@ impl Solver {
     /// damped one, not a Newton step, so accepting one would report an answer
     /// the equations do not satisfy.
     fn newton(&mut self, stamp: Stamp, step: Option<u64>, time: f64) -> Result<(), AnalogError> {
+        let result = self.newton_pass(stamp, step, time);
+        if self.holding
+            || self.holding_ic
+            || !matches!(result, Err(AnalogError::NoConvergence { .. }))
+        {
+            return result;
+        }
+        // Hundreds of volts on a few milliohms round to picoamps, more than
+        // the tolerance on a current that is just starting to flow: a mains
+        // rectifier then never settles. Solve again for the distance from one
+        // fixed point, where that rounding is the same on every iteration. An
+        // iteration that settled the first time is not touched.
+        if let Stamp::Transient(..) = stamp {
+            self.newton_origin[..self.nodes].copy_from_slice(&self.node_v);
+            self.newton_origin[self.nodes..].copy_from_slice(&self.branch_i);
+        } else {
+            self.newton_origin.copy_from_slice(&self.solution);
+        }
+        self.centred = true;
+        let retried = self.newton_pass(stamp, step, time);
+        self.centred = false;
+        retried
+    }
+
+    fn newton_pass(
+        &mut self,
+        stamp: Stamp,
+        step: Option<u64>,
+        time: f64,
+    ) -> Result<(), AnalogError> {
         let dim = self.dim();
         self.cached_stamp = None;
         self.settled = false;
@@ -4785,18 +4848,26 @@ impl Solver {
         self.limiter_clamped = true;
         self.behavioural_time = time;
 
-        for _ in 1..=MAX_NEWTON_ITERATIONS {
+        for iteration in 1..=MAX_NEWTON_ITERATIONS {
             self.build(stamp);
             if let Some(error) = self.behavioural_error.take() {
                 return Err(error);
             }
             self.factorize()?;
             self.solve();
+            if self.centred {
+                for (value, origin) in self.solution.iter_mut().zip(&self.newton_origin) {
+                    *value += origin;
+                }
+            }
             if self.newton_converged() {
                 return Ok(());
             }
-            self.previous[..dim].copy_from_slice(&self.solution[..dim]);
-            self.relinearise();
+            // Keep the last two answers apart for the failure message.
+            if iteration < MAX_NEWTON_ITERATIONS {
+                self.previous[..dim].copy_from_slice(&self.solution[..dim]);
+                self.relinearise();
+            }
         }
 
         let (unknown, delta) = self.worst_residual();
@@ -4990,12 +5061,16 @@ impl Solver {
             let eff_ds = device::vds_limit(eff_ds_new, eff_ds_old);
             let eff_gs =
                 device::fet_limit(eff_gs_new, eff_gs_old, sign * mosfet.operating_model.vto);
-            let (gs, ds) = if reversed_now {
-                (eff_gs - eff_ds, -eff_ds)
-            } else {
-                (eff_gs, eff_ds)
+            // Asked of the effective voltages: turning them back rounds, and a
+            // last-bit difference is not a limiter at work. A MOSFET that
+            // conducts backwards would otherwise never count as settled.
+            let limited = eff_gs != eff_gs_new || eff_ds != eff_ds_new;
+            let (gs, ds) = match (limited, reversed_now) {
+                (false, _) => (raw_gs, raw_ds),
+                (true, true) => (eff_gs - eff_ds, -eff_ds),
+                (true, false) => (eff_gs, eff_ds),
             };
-            self.limiter_clamped |= gs != raw_gs || ds != raw_ds;
+            self.limiter_clamped |= limited;
             self.mos_vgs[index] = gs;
             self.mos_vds[index] = ds;
 
@@ -5125,12 +5200,20 @@ impl Solver {
         let dim = self.dim();
         let matrix = &mut self.matrix;
         let rhs = &mut self.rhs;
+        // Empty unless the rounding-noise retry of `newton` is running.
+        let origin: &[f64] = if self.centred {
+            &self.newton_origin
+        } else {
+            &[]
+        };
 
         for (index, diode) in self.circuit.diodes.iter().enumerate() {
             let m = diode.multiplier;
             let charge_model = diode.operating_model;
             if diode.series_resistance_ohms > 0.0 {
-                conductance(
+                conductance_from(
+                    origin,
+                    rhs,
                     matrix,
                     dim,
                     diode.anode,
@@ -5141,8 +5224,18 @@ impl Solver {
             let vj = self.diode_vj[index];
             let op = diode_model_op(vj, diode.model, diode.breakdown, diode.temperature_celsius);
             let control = [(op.gd, diode.junction_anode, diode.cathode, vj)];
-            stamp_linearised(matrix, rhs, dim, m, diode.junction_anode, op.id, &control);
             stamp_linearised(
+                origin,
+                matrix,
+                rhs,
+                dim,
+                m,
+                diode.junction_anode,
+                op.id,
+                &control,
+            );
+            stamp_linearised(
+                origin,
                 matrix,
                 rhs,
                 dim,
@@ -5166,6 +5259,7 @@ impl Solver {
                     };
                     let charge_control = [(geq, diode.junction_anode, diode.cathode, vj)];
                     stamp_linearised(
+                        origin,
                         matrix,
                         rhs,
                         dim,
@@ -5175,6 +5269,7 @@ impl Solver {
                         &charge_control,
                     );
                     stamp_linearised(
+                        origin,
                         matrix,
                         rhs,
                         dim,
@@ -5203,6 +5298,7 @@ impl Solver {
                         vj,
                     )];
                     stamp_linearised(
+                        origin,
                         matrix,
                         rhs,
                         dim,
@@ -5212,6 +5308,7 @@ impl Solver {
                         &recovery_control,
                     );
                     stamp_linearised(
+                        origin,
                         matrix,
                         rhs,
                         dim,
@@ -5259,21 +5356,33 @@ impl Solver {
             // conductance stamp. Fixed RB remains in the linear build path.
             if device::bjt_has_bias_dependent_base_resistance(model) {
                 let resistance = device::bjt_base_resistance(model, op.ib);
-                conductance(matrix, dim, bjt.b, bjt.junction_b, m / resistance);
+                conductance_from(
+                    origin,
+                    rhs,
+                    matrix,
+                    dim,
+                    bjt.b,
+                    bjt.junction_b,
+                    m / resistance,
+                );
             }
 
             // GMIN across both junctions. Without it a transistor that is fully
             // off leaves its base and collector tied to the rest of the circuit
             // by nothing at all, and the matrix is singular on a netlist the
             // user can see is connected.
-            conductance(
+            conductance_from(
+                origin,
+                rhs,
                 matrix,
                 dim,
                 bjt.junction_b,
                 bjt.junction_e,
                 m * device::GMIN,
             );
-            conductance(
+            conductance_from(
+                origin,
+                rhs,
                 matrix,
                 dim,
                 bjt.junction_b,
@@ -5300,6 +5409,7 @@ impl Solver {
                 (op.gir, bjt.junction_b, bjt.junction_c, u2),
             ];
             stamp_linearised(
+                origin,
                 matrix,
                 rhs,
                 dim,
@@ -5308,8 +5418,18 @@ impl Solver {
                 sign * op.ic,
                 &collector,
             );
-            stamp_linearised(matrix, rhs, dim, m, bjt.junction_b, sign * op.ib, &base);
             stamp_linearised(
+                origin,
+                matrix,
+                rhs,
+                dim,
+                m,
+                bjt.junction_b,
+                sign * op.ib,
+                &base,
+            );
+            stamp_linearised(
+                origin,
                 matrix,
                 rhs,
                 dim,
@@ -5332,6 +5452,7 @@ impl Solver {
                     (epi.g_vbcx, bjt.junction_b, bjt.junction_cx, u4),
                 ];
                 stamp_linearised(
+                    origin,
                     matrix,
                     rhs,
                     dim,
@@ -5341,6 +5462,7 @@ impl Solver {
                     &control,
                 );
                 stamp_linearised(
+                    origin,
                     matrix,
                     rhs,
                     dim,
@@ -5404,8 +5526,18 @@ impl Solver {
                             u4,
                         ),
                     ];
-                    stamp_linearised(matrix, rhs, dim, m, positive, sign * current, &control);
                     stamp_linearised(
+                        origin,
+                        matrix,
+                        rhs,
+                        dim,
+                        m,
+                        positive,
+                        sign * current,
+                        &control,
+                    );
+                    stamp_linearised(
+                        origin,
                         matrix,
                         rhs,
                         dim,
@@ -5427,7 +5559,9 @@ impl Solver {
             // Below Vto the channel is off, so GMIN connects drain to source.
             // The two bulk pn junctions include their own GMIN through
             // diode_op, and use the model's bulk-junction saturation current.
-            conductance(
+            conductance_from(
+                origin,
+                rhs,
                 matrix,
                 dim,
                 mosfet.junction_d,
@@ -5474,8 +5608,18 @@ impl Solver {
                 (op.gds, drain, source, u2),
                 (op.gmb, mosfet.bulk, source, u3),
             ];
-            stamp_linearised(matrix, rhs, dim, m, drain, sign * op.id, &drain_terms);
             stamp_linearised(
+                origin,
+                matrix,
+                rhs,
+                dim,
+                m,
+                drain,
+                sign * op.id,
+                &drain_terms,
+            );
+            stamp_linearised(
+                origin,
                 matrix,
                 rhs,
                 dim,
@@ -5512,8 +5656,17 @@ impl Solver {
                         ),
                     };
                     let control = [(geq, positive, negative, voltage)];
-                    stamp_linearised(matrix, rhs, dim, m, positive, current, &control);
-                    stamp_linearised(matrix, rhs, dim, m, negative, -current, &negate(&control));
+                    stamp_linearised(origin, matrix, rhs, dim, m, positive, current, &control);
+                    stamp_linearised(
+                        origin,
+                        matrix,
+                        rhs,
+                        dim,
+                        m,
+                        negative,
+                        -current,
+                        &negate(&control),
+                    );
                 }
 
                 if model.channel_charge_model == MosChannelChargeModel::WardDutton {
@@ -5555,7 +5708,7 @@ impl Solver {
                                     voltages[control],
                                 )
                             });
-                        stamp_linearised(matrix, rhs, dim, m, node, current, &control);
+                        stamp_linearised(origin, matrix, rhs, dim, m, node, current, &control);
                     }
                 } else {
                     let channel_caps = mos_channel_capacitance_halves(
@@ -5589,8 +5742,9 @@ impl Solver {
                             }
                         };
                         let control = [(geq, positive, negative, voltage)];
-                        stamp_linearised(matrix, rhs, dim, m, positive, current, &control);
+                        stamp_linearised(origin, matrix, rhs, dim, m, positive, current, &control);
                         stamp_linearised(
+                            origin,
                             matrix,
                             rhs,
                             dim,
@@ -5618,8 +5772,18 @@ impl Solver {
                 mosfet.junction_d,
                 sign * self.mos_vbd[index],
             )];
-            stamp_linearised(matrix, rhs, dim, m, mosfet.bulk, sign * bd.id, &bd_terms);
             stamp_linearised(
+                origin,
+                matrix,
+                rhs,
+                dim,
+                m,
+                mosfet.bulk,
+                sign * bd.id,
+                &bd_terms,
+            );
+            stamp_linearised(
+                origin,
                 matrix,
                 rhs,
                 dim,
@@ -5640,8 +5804,18 @@ impl Solver {
                 mosfet.junction_s,
                 sign * self.mos_vbs[index],
             )];
-            stamp_linearised(matrix, rhs, dim, m, mosfet.bulk, sign * bs.id, &bs_terms);
             stamp_linearised(
+                origin,
+                matrix,
+                rhs,
+                dim,
+                m,
+                mosfet.bulk,
+                sign * bs.id,
+                &bs_terms,
+            );
+            stamp_linearised(
+                origin,
                 matrix,
                 rhs,
                 dim,
@@ -5677,6 +5851,7 @@ impl Solver {
                     };
                     let charge_terms = [(geq, mosfet.bulk, junction, sign * voltage)];
                     stamp_linearised(
+                        origin,
                         matrix,
                         rhs,
                         dim,
@@ -5686,6 +5861,7 @@ impl Solver {
                         &charge_terms,
                     );
                     stamp_linearised(
+                        origin,
                         matrix,
                         rhs,
                         dim,
@@ -5722,7 +5898,9 @@ impl Solver {
             // The channel's GMIN keeps a cut-off device connected. The gate
             // junctions below each carry their own SPICE GMIN as part of the
             // diode equation.
-            conductance(
+            conductance_from(
+                origin,
+                rhs,
                 matrix,
                 dim,
                 jfet.junction_d,
@@ -5734,8 +5912,18 @@ impl Solver {
                 (op.gm, jfet.g, source, sign * vgs),
                 (op.gds, drain, source, sign * vds),
             ];
-            stamp_linearised(matrix, rhs, dim, m, drain, sign * op.id, &channel_terms);
             stamp_linearised(
+                origin,
+                matrix,
+                rhs,
+                dim,
+                m,
+                drain,
+                sign * op.id,
+                &channel_terms,
+            );
+            stamp_linearised(
+                origin,
                 matrix,
                 rhs,
                 dim,
@@ -5762,8 +5950,18 @@ impl Solver {
                 );
                 let gate_voltage = sign * voltage;
                 let gate_terms = [(gate.gd, jfet.g, cathode, gate_voltage)];
-                stamp_linearised(matrix, rhs, dim, m, jfet.g, sign * gate.id, &gate_terms);
                 stamp_linearised(
+                    origin,
+                    matrix,
+                    rhs,
+                    dim,
+                    m,
+                    jfet.g,
+                    sign * gate.id,
+                    &gate_terms,
+                );
+                stamp_linearised(
+                    origin,
                     matrix,
                     rhs,
                     dim,
@@ -5794,6 +5992,7 @@ impl Solver {
                         };
                         let charge_terms = [(geq, jfet.g, cathode, sign * voltage)];
                         stamp_linearised(
+                            origin,
                             matrix,
                             rhs,
                             dim,
@@ -5803,6 +6002,7 @@ impl Solver {
                             &charge_terms,
                         );
                         stamp_linearised(
+                            origin,
                             matrix,
                             rhs,
                             dim,
@@ -5837,7 +6037,13 @@ impl Solver {
                 add(matrix, dim, Some(row), sink.op, sign * g_vo);
                 add(matrix, dim, Some(row), sink.on, -sign * g_vo);
                 add(matrix, dim, Some(row), column, sign * g_ib);
-                let equivalent = current - g_vin * vin - g_vo * vo - g_ib * ib;
+                let mut equivalent = current - g_vin * vin - g_vo * vo - g_ib * ib;
+                if !origin.is_empty() {
+                    equivalent = current
+                        + g_vin * (node_diff(origin, sink.p, sink.n) - vin)
+                        + g_vo * (node_diff(origin, sink.op, sink.on) - vo)
+                        + g_ib * (node_diff(origin, column, None) - ib);
+                }
                 rhs[row] -= sign * equivalent;
             }
         }
@@ -5856,7 +6062,16 @@ impl Solver {
                 0.0
             };
             let control = [(-conductance, limit.drive, limit.output, delta)];
-            stamp_linearised(matrix, rhs, dim, 1.0, limit.output, -current, &control);
+            stamp_linearised(
+                origin,
+                matrix,
+                rhs,
+                dim,
+                1.0,
+                limit.output,
+                -current,
+                &control,
+            );
         }
 
         // A finite SR limits only the gain-node capacitor current. The Rg
@@ -5916,8 +6131,17 @@ impl Solver {
                     node_diff(nodes, source.p, source.n),
                 ),
             ];
-            stamp_linearised(matrix, rhs, dim, 1.0, source.p, current, &control);
-            stamp_linearised(matrix, rhs, dim, 1.0, source.n, -current, &negate(&control));
+            stamp_linearised(origin, matrix, rhs, dim, 1.0, source.p, current, &control);
+            stamp_linearised(
+                origin,
+                matrix,
+                rhs,
+                dim,
+                1.0,
+                source.n,
+                -current,
+                &negate(&control),
+            );
         }
 
         // Behavioural sources: f(u) ≈ f0 + Σ gₖ·(uₖ − uₖ0), where each uₖ is a
@@ -5951,15 +6175,30 @@ impl Solver {
                     continue;
                 }
             };
-            let equivalent = value
+            let mut equivalent = value
                 - slopes
                     .iter()
                     .zip(point)
                     .map(|(slope, at)| slope * at)
                     .sum::<f64>();
+            let nodes = self.nodes;
+            if !origin.is_empty() {
+                equivalent = value
+                    + slopes
+                        .iter()
+                        .zip(point)
+                        .zip(&source.controls)
+                        .map(|((slope, at), control)| {
+                            let now = match *control {
+                                BehaviouralControl::Voltage(p, n) => node_diff(origin, p, n),
+                                BehaviouralControl::Branch(branch) => origin[nodes + branch],
+                            };
+                            slope * (now - at)
+                        })
+                        .sum::<f64>();
+            }
             // Each slope enters a row as `scale·g` on the columns of its
             // control.
-            let nodes = self.nodes;
             let stamp_row = |matrix: &mut [f64], row: usize, scale: f64| {
                 for (slope, control) in slopes.iter().zip(&source.controls) {
                     match *control {
@@ -5981,6 +6220,11 @@ impl Solver {
                 add(matrix, dim, source.n, Some(row), -1.0);
                 stamp_row(matrix, row, -1.0);
                 rhs[row] += equivalent;
+                if !origin.is_empty() {
+                    rhs[row] -= node_diff(origin, source.p, source.n);
+                    inject(rhs, source.p, -origin[row]);
+                    inject(rhs, source.n, origin[row]);
+                }
             } else {
                 for (terminal, sign) in [(source.p, 1.0), (source.n, -1.0)] {
                     let Some(row) = terminal else { continue };
@@ -6034,7 +6278,11 @@ fn line_alpha(delay: f64, stamp: Stamp) -> f64 {
     }
 }
 
+/// With an `origin` the unknowns are the distances from it, so each term is
+/// taken from there; without one they are the values themselves.
+#[allow(clippy::too_many_arguments)]
 fn stamp_linearised(
+    origin: &[f64],
     matrix: &mut [f64],
     rhs: &mut [f64],
     dim: usize,
@@ -6051,7 +6299,11 @@ fn stamp_linearised(
     for (g, p, n, u) in control {
         add(matrix, dim, Some(row), *p, multiplier * g);
         add(matrix, dim, Some(row), *n, -multiplier * g);
-        equivalent -= g * u;
+        if origin.is_empty() {
+            equivalent -= g * u;
+        } else {
+            equivalent += g * (node_diff(origin, *p, *n) - u);
+        }
     }
     rhs[row] -= multiplier * equivalent;
 }
@@ -6081,6 +6333,26 @@ fn conductance(matrix: &mut [f64], dim: usize, a: NodeRef, b: NodeRef, g: f64) {
     add(matrix, dim, b, b, g);
     add(matrix, dim, a, b, -g);
     add(matrix, dim, b, a, -g);
+}
+
+/// A resistor between `a` and `b` in a device model; see [`stamp_linearised`]
+/// for `origin`. The voltages are subtracted before they are multiplied, so a
+/// few picoamps survive beside hundreds of volts.
+fn conductance_from(
+    origin: &[f64],
+    rhs: &mut [f64],
+    matrix: &mut [f64],
+    dim: usize,
+    a: NodeRef,
+    b: NodeRef,
+    g: f64,
+) {
+    conductance(matrix, dim, a, b, g);
+    if !origin.is_empty() {
+        let amps = g * node_diff(origin, a, b);
+        inject(rhs, a, -amps);
+        inject(rhs, b, amps);
+    }
 }
 
 /// How one element value enters the small-signal system; see

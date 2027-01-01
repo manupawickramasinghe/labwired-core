@@ -31,7 +31,21 @@ well it measures, more than its resistors.
 | `parts CIRCUIT NODE dc\|HERTZ` | how far one per cent more of each resistor, capacitor and coil moves the node |
 | `run CIRCUIT STEP STOP NODE...` | the lowest, highest and last voltage over time |
 
-It ends with code 2 and one line of plain text when it cannot answer.
+It ends with code 2 and one line of plain text when it cannot answer. What it
+wants to add to an answer goes to standard error as a line that starts with
+`note:`, such as a model value it does not use.
+
+`run` stops at every edge of a source, takes short steps after an edge or a
+switch, and repeats the run with half the step until no figure moves by more
+than 0.5 % of the node's range. When five million steps are not enough for
+that, it says so. `STEP` is the longest step, so a smaller one only makes it
+surer. Starting voltages (`.ic`, `ic=`, `uic`) count for `run` alone: `op`,
+`ac` and `parts` look at the circuit at rest.
+
+Values are read as SPICE reads them: `1M` is a thousandth and `1Meg` a
+million, `4k7` is 4k. `u`, `µ` and `μ` are all a millionth. A `PULSE` with no
+width stays up, as in ngspice; a width written as 0 makes a triangle, where
+ngspice would stay up too.
 
 Limits: 512 unknowns (nodes, plus the currents of sources and coils). No
 `.include` from the command. MOSFETs and JFETs are level 1 only, larger models
@@ -41,4 +55,5 @@ lost input.
 
 Checked against ngspice 42 on the two circuits in `tests/fixtures/boards`: the
 mains sensor of ESPurna v2 at rest, at 50 Hz and at 1 kHz, and a 1.8 V
-output on a 50 ohm line. `parts` agrees with really changing the part.
+output on a 50 ohm line. Also on mains bridges of one and three phases, a
+switching stage, a ringing supply and short pulses. `parts` agrees with really changing the part.

@@ -74,7 +74,10 @@ fn lex(text: &str) -> Result<Vec<Token>, EvalError> {
                         }
                     }
                 }
-                while index < bytes.len() && bytes[index].is_ascii_alphabetic() {
+                // The rest is a scale or a unit, in any alphabet: `10k`, `5µ`.
+                while index < bytes.len()
+                    && (bytes[index].is_ascii_alphabetic() || !bytes[index].is_ascii())
+                {
                     index += 1;
                 }
                 let raw = &text[start..index];
@@ -477,8 +480,9 @@ fn expand_within(
             continue;
         }
         if !(byte.is_ascii_alphabetic() || byte == b'_') {
-            out.push(byte as char);
-            index += 1;
+            let other = text[index..].chars().next().expect("inside the text");
+            out.push(other);
+            index += other.len_utf8();
             continue;
         }
         let start = index;
@@ -582,8 +586,9 @@ fn bind(body: &str, names: &[String], values: &[String]) -> String {
                 None => out.push_str(word),
             }
         } else {
-            out.push(byte as char);
-            index += 1;
+            let other = body[index..].chars().next().expect("inside the body");
+            out.push(other);
+            index += other.len_utf8();
         }
     }
     out

@@ -1222,6 +1222,87 @@ C1 out 0 100n $ dollar comment
     // Transient sources
     // -----------------------------------------------------------------------
 
+    /// The micro sign and the Greek letter that looks like it both scale by a
+    /// millionth, in a plain value, in braces and in a `.func`. Read as a unit
+    /// they would turn 100 uF into 100 F.
+    #[test]
+    fn the_micro_sign_is_a_scale() {
+        for micro in ["\u{b5}", "\u{3bc}", "u"] {
+            let circuit = parse_netlist(&format!(
+                ".func twice(x) {{2*x}}\n.param c=5{micro}\n\
+                 C1 a 0 100{micro}F\nC2 a 0 {{2*c}}\nC3 a 0 {{twice(3{micro})}}\n\
+                 R1 a 0 10\u{3a9}\n"
+            ))
+            .expect("the values parse");
+            let farads: Vec<f64> = circuit.capacitors.iter().map(|c| c.farads).collect();
+            for (got, want) in farads.iter().zip([100e-6, 10e-6, 6e-6]) {
+                assert!((got / want - 1.0).abs() < 1e-12, "{micro}: {got} F");
+            }
+            assert_eq!(circuit.resistors[0].ohms, 10.0);
+        }
+    }
+
+    /// Without a width a pulse stays up, for good or until its period ends.
+    /// ngspice-42 gives the same values. A width of 0 stays a triangle.
+    #[test]
+    fn a_pulse_without_a_width_stays_up() {
+        let wave = |source: &str| {
+            let circuit = parse_netlist(&format!("V1 a 0 {source}\nR1 a 0 1k\n")).unwrap();
+            circuit.voltage_sources[0].wave.clone()
+        };
+        let once = wave("PULSE(0 5 1u 1n 1n)");
+        assert_eq!(
+            [0.5e-6, 1.5e-6, 9.5e-6].map(|t| once.at(t)),
+            [0.0, 5.0, 5.0]
+        );
+        assert_eq!(wave("PULSE(0 5)").at(1e-6), 5.0);
+        let triangle = wave("PULSE(0 5 0 1u 1u 0 2u)");
+        assert!((triangle.at(1.5e-6) - 2.5).abs() < 1e-9);
+    }
+
+    /// The corners that a fixed step has to stop at.
+    #[test]
+    fn a_waveform_names_its_next_corner() {
+        let corners = |source: &str, count: usize| {
+            let circuit = parse_netlist(&format!("V1 a 0 {source}\nR1 a 0 1k\n")).unwrap();
+            let wave = &circuit.voltage_sources[0].wave;
+            let mut at = 0.0;
+            (0..count)
+                .map(|_| {
+                    at = wave.next_corner(at);
+                    (at * 1e9_f64).round() // nanoseconds
+                })
+                .collect::<Vec<_>>()
+        };
+        let never = f64::INFINITY;
+        assert_eq!(
+            corners("PULSE(0 5 1u 10n 20n 100n 1u)", 9),
+            [1000.0, 1010.0, 1110.0, 1130.0, 2000.0, 2010.0, 2110.0, 2130.0, 3000.0]
+        );
+        assert_eq!(corners("PULSE(0 5 1u 10n 20n)", 3), [1000.0, 1010.0, never]);
+        assert_eq!(
+            corners("PWL(0 0 1u 1 3u 0) r=1u td=1u", 5),
+            [1000.0, 2000.0, 4000.0, 6000.0, 8000.0]
+        );
+        assert_eq!(corners("PWL(0 0 1u 1 3u 0)", 3), [1000.0, 3000.0, never]);
+        assert_eq!(corners("SIN(0 1 1k 2u)", 2), [2000.0, never]);
+        assert_eq!(corners("EXP(0 1 1u 1u 5u 1u)", 3), [1000.0, 5000.0, never]);
+        assert_eq!(corners("DC 5", 1), [never]);
+    }
+
+    /// The names ngspice takes for a diode's `CJO`, `VJ`, `M` and `IS`.
+    #[test]
+    fn a_diode_model_takes_every_name_of_its_values() {
+        let model = |card: &str| {
+            let circuit = parse_netlist(&format!("D1 a 0 DX\n.model DX D({card})\n")).unwrap();
+            assert!(circuit.ignored_parameters.is_empty());
+            circuit.diodes[0].model
+        };
+        let want = model("IS=2e-9 CJO=100p VJ=0.5 M=0.3");
+        assert_eq!(model("JS=2e-9 CJ0=100p PB=0.5 MJ=0.3"), want);
+        assert_eq!(model("is=2e-9 cj=100p vj=0.5 m=0.3"), want);
+    }
+
     /// `SIN`, `SFFM`, `EXP`, and `PULSE` source semantics, including each value
     /// at `t = 0` that the operating point is solved with.
     #[test]

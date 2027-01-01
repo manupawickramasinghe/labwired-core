@@ -689,7 +689,10 @@ fn lex(text: &str) -> Result<Vec<Token>, String> {
                         }
                     }
                 }
-                while index < bytes.len() && bytes[index].is_ascii_alphabetic() {
+                // The rest is a scale or a unit, in any alphabet: `10k`, `5µ`.
+                while index < bytes.len()
+                    && (bytes[index].is_ascii_alphabetic() || !bytes[index].is_ascii())
+                {
                     index += 1;
                 }
                 let raw = &text[start..index];
