@@ -424,6 +424,7 @@ canonical `type:`; the table below is rendered from that file by
 | `ads1115` | I²C | 4-channel 16-bit I²C ADC (TI ADS1115) |
 | `adxl345` | I²C | 3-axis ±2/4/8/16 g digital accelerometer over I2C |
 | `aht20` | I²C | Aosong AHT20 I²C temperature and humidity sensor |
+| `apds9960` | I²C | APDS-9960 light, colour and proximity sensor over I2C (address 0x39) |
 | `as5600` | I²C | 12-bit contactless magnetic rotary position sensor over I²C |
 | `at24c256` | I²C | I²C serial EEPROM with a 16-bit address pointer and 64-byte pages |
 | `atecc608a` | I²C | I²C secure element: P-256 sign/verify, RNG, key slots (HSM/TPM role) |
@@ -444,6 +445,7 @@ canonical `type:`; the table below is rendered from that file by
 | `fxos8700` | I²C | NXP FXOS8700 6-axis accelerometer + magnetometer over I2C |
 | `hd44780_pcf8574` | I²C | 16x2 character LCD: HD44780 controller in 4-bit mode behind a PCF8574 I2C backpack |
 | `ht16k33` | I²C | 16×8 LED matrix / 7-segment I²C controller (display RAM, setup commands) |
+| `hts221` | I²C | ST HTS221 humidity and temperature sensor over I2C (address 0x5F) |
 | `icm20948` | I²C | TDK InvenSense ICM-20948 motion sensor (accel + gyro + temperature; magnetometer not modelled) over I²C |
 | `icm42688` | I²C | TDK InvenSense ICM-42688-P 6-axis IMU (accel + gyro + temperature) over I²C |
 | `ina219` | I²C | High-side current and bus voltage sensor over I²C |
@@ -451,6 +453,9 @@ canonical `type:`; the table below is rendered from that file by
 | `ina260` | I²C | TI INA260 current / voltage / power monitor with an integrated 2 mΩ shunt over I²C (36 V, 15 A) |
 | `ina3221` | I²C | TI INA3221 three-channel shunt and bus voltage monitor over I²C (26 V) |
 | `lcd1602` | I²C | 16×2 HD44780 character LCD behind a PCF8574 I2C backpack |
+| `lps22hb` | I²C | ST LPS22HB pressure and temperature sensor over I2C (address 0x5C) |
+| `lsm9ds1_ag` | I²C | ST LSM9DS1 accelerometer and gyroscope half over I2C (address 0x6B) |
+| `lsm9ds1_m` | I²C | ST LSM9DS1 magnetometer half over I2C (address 0x1E) |
 | `lsm303agr_accel` | I²C | ST LSM303AGR accelerometer half over I2C (address 0x19) |
 | `lsm303agr_mag` | I²C | ST LSM303AGR magnetometer half over I2C (address 0x1E) |
 | `max30102` | I²C | Maxim MAX30102 pulse-oximetry / heart-rate front-end over I2C |
