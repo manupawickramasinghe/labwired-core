@@ -692,6 +692,97 @@ fn esp32c3_irq_choke_reaggregates_on_write() {
     );
 }
 
+/// A store that raises an interrupt traps before the next instruction, also
+/// when it sits in the middle of a cached block of decoded instructions.
+/// FreeRTOS switches tasks this way, with a write to FROM_CPU_0.
+#[test]
+fn a_store_that_raises_an_interrupt_traps_before_the_next_instruction() {
+    const INTMATRIX: u64 = 0x600C_2000;
+    const CODE: u32 = 0x4039_0000;
+    const VECTORS: u32 = 0x4039_1000;
+    const LINE: u32 = 5;
+    const SPIN: u32 = 0x0000_006F; // jal x0, 0
+
+    for decoded_blocks in [false, true] {
+        let chip =
+            ChipDescriptor::from_file(root().join("../../configs/chips/esp32c3.yaml")).unwrap();
+        let manifest =
+            SystemManifest::from_file(root().join("../../configs/systems/esp32c3-devkit.yaml"))
+                .unwrap();
+        let mut bus = SystemBus::from_config(&chip, &manifest).unwrap();
+        bus.irq_fabric.esp32c3.routing = true;
+        // FROM_CPU_0 is matrix source 50.
+        bus.write_u32(INTMATRIX + 50 * 4, LINE).unwrap();
+        bus.write_u32(INTMATRIX + 0x114 + u64::from(LINE) * 4, 1)
+            .unwrap();
+        bus.write_u32(INTMATRIX + 0x194, 1).unwrap();
+        bus.write_u32(INTMATRIX + 0x104, 1 << LINE).unwrap();
+        let program = [
+            0x600C_07B7, // lui  a5, 0x600c0
+            0x0010_0713, // addi a4, x0, 1
+            0x02E7_A423, // sw   a4, 0x28(a5)
+            0x0015_0513, // addi a0, a0, 1
+            0x0015_0513, // addi a0, a0, 1
+            SPIN,
+        ];
+        for (i, word) in program.into_iter().enumerate() {
+            bus.write_u32(u64::from(CODE) + 4 * i as u64, word).unwrap();
+        }
+        for slot in 0..32 {
+            bus.write_u32(u64::from(VECTORS) + 4 * slot, SPIN).unwrap();
+        }
+
+        let mut cpu = RiscV::new();
+        cpu.pc = CODE;
+        cpu.mtvec = VECTORS | 1;
+        cpu.mstatus = 1 << 3;
+        let mut machine = Machine::new(cpu, bus);
+        machine.set_peripheral_tick_interval(RECOMMENDED_TICK_INTERVAL);
+        machine.config.decode_cache_enabled = decoded_blocks;
+        machine.bus.config.decode_cache_enabled = decoded_blocks;
+        machine.run(Some(20)).unwrap();
+
+        let cpu = &machine.cpu;
+        assert_eq!(
+            (cpu.mepc, cpu.x[10], cpu.pc),
+            (CODE + 12, 0, VECTORS + 4 * LINE),
+            "decoded blocks: {decoded_blocks}"
+        );
+    }
+}
+
+/// The cache of decoded blocks is only there for speed. Over the boot of the
+/// real OLED firmware and its first FreeRTOS task switches, every register
+/// must match a run that decodes one instruction at a time.
+#[test]
+fn oled_lab_is_identical_with_and_without_decoded_blocks() {
+    let mut labs = [true, false].map(|decoded_blocks| {
+        let mut lab = build_oled_lab(RECOMMENDED_TICK_INTERVAL, false, false, false, false, false);
+        lab.machine.config.decode_cache_enabled = decoded_blocks;
+        lab.machine.bus.config.decode_cache_enabled = decoded_blocks;
+        lab
+    });
+    for million in 1..=PAINT_BUDGET / 1_000_000 {
+        let [fast, slow] = labs.each_mut().map(|lab| {
+            lab.machine.run(Some(1_000_000)).expect("run oled lab");
+            let cpu = &lab.machine.cpu;
+            (
+                (cpu.pc, cpu.x, lab.machine.total_cycles, cpu.mtime),
+                (cpu.mstatus, cpu.mepc, cpu.mcause, cpu.mtval, cpu.mip),
+            )
+        });
+        assert_eq!(fast, slow, "after {million} million instructions");
+    }
+    let [fast, slow] = &labs;
+    let painted = ssd1306_framebuffer(&fast.machine);
+    assert!(
+        lit_pixels(&painted) > 0,
+        "the firmware must reach its paint"
+    );
+    assert!(painted == ssd1306_framebuffer(&slow.machine), "screens");
+    assert_eq!(*fast.serial.lock().unwrap(), *slow.serial.lock().unwrap());
+}
+
 /// Native throughput probe for the campaign report: the OLED lab (browser
 /// fast-start assembly) run for 50M instructions through `Machine::run`,
 /// wall-clocked. Run 3x and take the median:
