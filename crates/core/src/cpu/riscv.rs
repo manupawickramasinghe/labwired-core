@@ -3581,6 +3581,29 @@ impl Cpu for RiscV {
         #[allow(unused_mut)]
         let mut limit = max_count;
         let mut i = 0u32;
+        // A hart parked in WFI only lets its clock run. Inside one batch the
+        // interrupt lines hold still, so nothing but its own timer can wake it
+        // and the quiet part of the wait is one addition. The cycle that
+        // raises the timer, and the trap, go through `step` below.
+        // `Machine` skips longer waits on its own when idle fast-forward is
+        // on, but not while a peripheral still needs its ticks (Wi-Fi).
+        if max_count != 0 && observers.is_empty() && tap.is_none() {
+            if let Some(quiet) = self.idle_fast_forward_budget(bus) {
+                #[allow(unused_mut)]
+                let mut cycles = u64::from(max_count).min(quiet);
+                #[cfg(feature = "event-scheduler")]
+                if exact_clock {
+                    if let Some(deadline) = bus.earliest_pending_deadline() {
+                        cycles = cycles.min(deadline.saturating_sub(batch_start).max(1));
+                    }
+                }
+                self.fast_forward_idle_cycles(cycles);
+                if exact_clock {
+                    bus.publish_cycle(batch_start + cycles - 1);
+                }
+                return Ok(cycles as u32);
+            }
+        }
         if config.decode_cache_enabled
             && observers.is_empty()
             && tap.is_none()
