@@ -32,6 +32,7 @@ mod esp32_classic_wdt;
 mod esp32_family_gpio_head;
 mod esp32_onboarding_exec_oracle;
 mod esp32_syscon_overlap;
+mod esp32_w3_chips;
 mod esp32_ws2812_rmt;
 mod esp32c3_bt_active_walk_pinners;
 mod esp32c3_esp_hal_interrupts;

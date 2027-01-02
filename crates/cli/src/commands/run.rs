@@ -884,6 +884,153 @@ fn run_firmware_xtensa_batched(
     ExitCode::from(EXIT_PASS)
 }
 
+/// Direct ELF fast boot for ESP32-S2 (single-core Xtensa LX7). Keeps S2 out
+/// of the ESP32-S3 (`xtensa-lx7`) path so `--rom-boot` checks and reports
+/// `LABWIRED_ESP32S2_FLASH` rather than `LABWIRED_ESP32S3_FLASH`, and so the
+/// S2 descriptor's own memory map (including `drom0` at `0x3F00_0000`) is used.
+fn run_firmware_esp32s2(
+    args: &RunArgs,
+    chip: &labwired_config::ChipDescriptor,
+    plugins: &[&dyn labwired_core::plugin::ChipPlugin],
+    part_packs: &labwired_core::plugin::PartPackRegistry,
+) -> ExitCode {
+    use labwired_core::bus::SystemBus;
+    use labwired_core::SimulationError;
+
+    if args.rom_boot {
+        let flash_env = crate::esp32_rom_boot_flash_env(chip).unwrap_or("LABWIRED_ESP32S2_FLASH");
+        let flash_set = std::env::var(flash_env)
+            .map(|v| !v.is_empty())
+            .unwrap_or(false);
+        eprintln!("error: {}", crate::esp32s2_rom_boot_error(flash_set));
+        return ExitCode::from(EXIT_CONFIG_ERROR);
+    }
+
+    let elf_bytes = match std::fs::read(&args.firmware) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!(
+                "error: cannot read firmware ELF at {:?}: {e}",
+                args.firmware
+            );
+            return ExitCode::from(EXIT_CONFIG_ERROR);
+        }
+    };
+
+    let image = match labwired_loader::load_elf_bytes(&elf_bytes) {
+        Ok(img) => img,
+        Err(e) => {
+            eprintln!("error: failed to parse ELF: {e}");
+            return ExitCode::from(EXIT_CONFIG_ERROR);
+        }
+    };
+
+    let (mut bus, mut cpu, stack_top) = if let Some(sys_path) = &args.system {
+        let mut manifest = match labwired_config::SystemManifest::from_file(sys_path) {
+            Ok(m) => m,
+            Err(e) => {
+                eprintln!("error: cannot read system manifest {sys_path:?}: {e}");
+                return ExitCode::from(EXIT_CONFIG_ERROR);
+            }
+        };
+        if let Err(e) = part_packs.add_to_system_manifest(&mut manifest) {
+            eprintln!("error: invalid plugin part packs: {e:#}");
+            return ExitCode::from(EXIT_CONFIG_ERROR);
+        }
+        match labwired_core::system::builder::build_esp32s2_system_from_manifest_with_plugins(
+            &manifest,
+            sys_path,
+            &crate::plugin_chip_yaml(plugins),
+            plugins,
+        ) {
+            Ok(sys) => sys,
+            Err(e) => {
+                eprintln!("error: ESP32-S2 system config: {e:#}");
+                return ExitCode::from(EXIT_CONFIG_ERROR);
+            }
+        }
+    } else {
+        let mut manifest = labwired_config::SystemManifest {
+            chip: args.chip_path().to_string_lossy().into_owned(),
+            ..Default::default()
+        };
+        if let Err(e) = part_packs.add_to_system_manifest(&mut manifest) {
+            eprintln!("error: invalid plugin part packs: {e:#}");
+            return ExitCode::from(EXIT_CONFIG_ERROR);
+        }
+        let mut bus = match SystemBus::from_config_with_plugins(chip, &manifest, plugins) {
+            Ok(b) => b,
+            Err(e) => {
+                eprintln!("error: ESP32-S2 bus config: {e:#}");
+                return ExitCode::from(EXIT_CONFIG_ERROR);
+            }
+        };
+        bus.bit_band_enabled = false;
+        bus.refresh_peripheral_index();
+        let Some(stack_top) = chip
+            .ram
+            .base
+            .checked_add(chip.ram.size)
+            .and_then(|top| top.checked_sub(16))
+            .and_then(|top| u32::try_from(top).ok())
+        else {
+            eprintln!("error: ESP32-S2 RAM range cannot provide a 32-bit stack");
+            return ExitCode::from(EXIT_CONFIG_ERROR);
+        };
+        (bus, labwired_core::cpu::XtensaLx7::new(), stack_top)
+    };
+
+    bus.attach_uart_tx_sink(std::sync::Arc::new(std::sync::Mutex::new(Vec::new())), true);
+
+    cpu.ps = labwired_core::cpu::xtensa_regs::Ps::from_raw(1 << 18);
+    let mut machine = labwired_core::Machine::new(cpu, bus);
+    if let Err(e) = machine.load_firmware(&image) {
+        eprintln!("error: failed to load ESP32-S2 firmware: {e}");
+        return ExitCode::from(EXIT_RUNTIME_ERROR);
+    }
+    machine.cpu.set_pc(image.entry_point as u32);
+    machine.cpu.set_sp(stack_top);
+
+    crate::log_ts::set_hz(machine.bus.cpu_hz);
+    machine.config.host_time_mode = args.time_mode;
+    let limit = args.max_steps.unwrap_or(u64::MAX);
+    if args.batched {
+        return run_firmware_xtensa_batched(machine, args, limit, "esp32s2");
+    }
+
+    let mut steps = 0u64;
+    while steps < limit {
+        crate::log_ts::refresh_cycles(machine.total_cycles);
+        match machine.step() {
+            Ok(()) => {}
+            Err(SimulationError::BreakpointHit(_)) => break,
+            Err(SimulationError::ExceptionRaised { cause, pc }) => {
+                crate::log_ts::eventln!(
+                    "labwired-cli run (esp32s2): ExceptionRaised cause={cause} at 0x{pc:08x}"
+                );
+                return ExitCode::from(EXIT_RUNTIME_ERROR);
+            }
+            Err(e) => {
+                crate::log_ts::eventln!(
+                    "labwired-cli run (esp32s2): simulator error at pc=0x{:08x}: {e}",
+                    machine.cpu.get_pc(),
+                );
+                return ExitCode::from(EXIT_RUNTIME_ERROR);
+            }
+        }
+        steps += 1;
+    }
+    crate::log_ts::refresh_cycles(machine.total_cycles);
+    crate::log_ts::eventln!(
+        "labwired-cli run (esp32s2): reached --max-steps {limit}; pc=0x{:08x}",
+        machine.cpu.get_pc(),
+    );
+    export_bus_trace_if_requested(&args.bus_trace_out, &machine.bus);
+    crate::export_analog_trace_if_requested(&args.analog_trace, &machine);
+    export_display_if_requested(&args.display_out, &machine.bus);
+    ExitCode::from(EXIT_PASS)
+}
+
 pub(crate) fn run_firmware(
     args: RunArgs,
     plugins: &[&dyn labwired_core::plugin::ChipPlugin],
@@ -989,6 +1136,9 @@ pub(crate) fn run_firmware(
                     ExitCode::from(EXIT_CONFIG_ERROR)
                 }
             };
+        }
+        if chip.is_esp32s2() {
+            return run_firmware_esp32s2(&args, &chip, plugins, part_packs);
         }
     }
 

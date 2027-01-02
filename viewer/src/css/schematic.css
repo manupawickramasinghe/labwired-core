@@ -1,0 +1,168 @@
+/* Linked KiCad schematic pane beside the 3D board */
+#stage-split {
+  flex: 1;
+  min-height: 80px;
+  min-width: 0;
+  display: flex;
+  overflow: hidden;
+}
+#stage-split > #stage {
+  flex: 1 1 55%;
+  min-width: 120px;
+}
+#schematic-pane {
+  flex: 1 1 45%;
+  min-width: 240px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-1);
+  border-left: 1px solid var(--rule);
+  overflow: hidden;
+}
+#schematic-pane[hidden] { display: none; }
+.sch-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--gap-1);
+  height: 30px;
+  padding: 0 var(--gap-2);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--rule);
+}
+.sch-head h2 {
+  font-size: var(--size-s);
+  margin-right: var(--gap-1);
+  white-space: nowrap;
+}
+.sch-head button, .sch-head select {
+  height: 22px;
+  font-size: var(--size-xs);
+  padding: 0 6px;
+}
+.sch-sheet-select {
+  max-width: 160px;
+}
+.sch-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.sch-canvas {
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.sch-canvas:active { cursor: grabbing; }
+.sch-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--gap-4);
+  text-align: center;
+  color: var(--text-3);
+  font-size: var(--size-s);
+  pointer-events: none;
+}
+.sch-empty[hidden] { display: none; }
+
+.sch-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.sch-wire, .sch-pin {
+  stroke: var(--good);
+  stroke-width: 0.25;
+  stroke-linecap: round;
+  fill: none;
+  cursor: pointer;
+}
+.sch-junction {
+  fill: var(--good);
+  cursor: pointer;
+}
+.sch-nc {
+  stroke: var(--warning);
+  stroke-width: 0.25;
+  fill: none;
+}
+.sch-sym-body {
+  fill: var(--accent-wash);
+  stroke: var(--text-1);
+  stroke-width: 0.3;
+}
+.sch-sym-line {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 0.28;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sch-symbol { cursor: pointer; }
+.sch-ref, .sch-val, .sch-pin-name, .sch-pin-num, .sch-power-label, .sch-label-text, .sch-sheet-name, .sch-sheet-file, .sch-voltage-text {
+  font-family: var(--mono);
+  fill: var(--text-1);
+}
+.sch-ref { font-size: 2px; font-weight: 600; text-anchor: middle; }
+.sch-val { font-size: 1.7px; fill: var(--text-2); text-anchor: middle; }
+.sch-pin-name { font-size: 1.3px; fill: var(--text-2); }
+.sch-pin-num { font-size: 1.2px; fill: var(--text-3); text-anchor: middle; }
+.sch-power-label { font-size: 1.7px; fill: var(--accent-text); text-anchor: middle; font-weight: 600; }
+.sch-label { cursor: pointer; }
+.sch-label-box {
+  fill: var(--surface-1);
+  stroke: var(--accent-text);
+  stroke-width: 0.22;
+}
+.sch-label-text {
+  font-size: 1.8px;
+  fill: var(--text-1);
+  font-weight: 600;
+}
+.sch-sheet { cursor: pointer; }
+.sch-sheet-box {
+  fill: var(--surface-3);
+  stroke: var(--text-2);
+  stroke-width: 0.3;
+}
+.sch-sheet-name { font-size: 2px; font-weight: 600; }
+.sch-sheet-file { font-size: 1.5px; fill: var(--text-3); }
+.sch-sheet-pin { fill: var(--accent-text); }
+.sch-voltage-bg {
+  fill: var(--surface-1);
+  stroke: var(--good);
+  stroke-width: 0.18;
+}
+.sch-voltage-text {
+  font-size: 1.5px;
+  fill: var(--good);
+  font-weight: 600;
+}
+.sch-svg .is-selected > .sch-sym-body,
+.sch-svg .is-selected > .sch-label-box,
+.sch-svg line.is-selected {
+  stroke: var(--accent-text);
+  stroke-width: 0.6;
+}
+.sch-svg .is-selected > .sch-sym-line,
+.sch-svg .is-selected > .sch-pin {
+  stroke: var(--accent-text);
+  stroke-width: 0.55;
+}
+.sch-svg circle.is-selected { fill: var(--accent-text); }
+.sch-svg .is-selected > .sch-ref,
+.sch-svg .is-selected > .sch-label-text {
+  fill: var(--accent-text);
+}
+
+@media (max-width: 860px) {
+  #stage-split { flex-direction: column; }
+  #schematic-pane { border-left: 0; border-top: 1px solid var(--rule); min-height: 220px; }
+}
