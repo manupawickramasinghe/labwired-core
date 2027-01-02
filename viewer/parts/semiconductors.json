@@ -1,0 +1,588 @@
+[
+  {
+    "id": "ao3400a",
+    "names": ["AO3400A"],
+    "kind": "mosfet",
+    "pins": {
+      "scheme": "mosfet",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": { "g": ["1", "G"], "s": ["2", "S"], "d": ["3", "D"] }
+    },
+    "model": {
+      "type": "nmos",
+      "name": "AO3400",
+      "spice": "NMOS(VTO=1.05 KP=20)"
+    },
+    "limits": { "vds": 30, "vgs": 12, "amps": 5.7, "watts": 1.4 },
+    "source": "Alpha & Omega AO3400A datasheet, Rev 3.1, July 2023",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "ao3400",
+    "names": ["AO3400(?!A)"],
+    "kind": "mosfet",
+    "pins": {
+      "scheme": "mosfet",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": { "g": ["1", "G"], "s": ["2", "S"], "d": ["3", "D"] }
+    },
+    "model": {
+      "type": "nmos",
+      "name": "AO3400",
+      "spice": "NMOS(VTO=1.05 KP=20)"
+    },
+    "limits": {},
+    "source": "Alpha & Omega AO3400 datasheet, Electrical Characteristics, page 2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "si2302cds",
+    "names": ["SI2302CDS"],
+    "kind": "mosfet",
+    "pins": {
+      "scheme": "mosfet",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": { "g": ["1", "G"], "s": ["2", "S"], "d": ["3", "D"] }
+    },
+    "model": {
+      "type": "nmos",
+      "name": "AO3400",
+      "spice": "NMOS(VTO=1.05 KP=20)"
+    },
+    "limits": { "vds": 20, "vgs": 8, "amps": 2.6 },
+    "source": "Vishay Si2302CDS datasheet 68645, Rev D",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "si2302",
+    "names": ["SI2302(?!CDS)"],
+    "kind": "mosfet",
+    "pins": {
+      "scheme": "mosfet",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": { "g": ["1", "G"], "s": ["2", "S"], "d": ["3", "D"] }
+    },
+    "model": {
+      "type": "nmos",
+      "name": "AO3400",
+      "spice": "NMOS(VTO=1.05 KP=20)"
+    },
+    "limits": {},
+    "source": "Vishay Si2302 family datasheet 68645, Rev D",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "2n7002",
+    "names": ["2N7002"],
+    "kind": "mosfet",
+    "pins": {
+      "scheme": "mosfet",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": { "g": ["1", "G"], "s": ["2", "S"], "d": ["3", "D"] }
+    },
+    "model": {
+      "type": "nmos",
+      "name": "N7002",
+      "spice": "NMOS(VTO=2.0 KP=0.3)"
+    },
+    "limits": {},
+    "source": "onsemi 2N7002 datasheet Rev. 14, Electrical Characteristics, page 2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "bss138",
+    "names": ["BSS138"],
+    "kind": "mosfet",
+    "pins": {
+      "scheme": "mosfet",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": { "g": ["1", "G"], "s": ["2", "S"], "d": ["3", "D"] }
+    },
+    "model": {
+      "type": "nmos",
+      "name": "BSS138",
+      "spice": "NMOS(VTO=1.2 KP=0.6)"
+    },
+    "limits": {},
+    "source": "onsemi BSS138 datasheet Rev. 12, Electrical Characteristics, page 2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "ao3401a",
+    "names": ["AO3401A?"],
+    "kind": "mosfet",
+    "pins": {
+      "scheme": "mosfet",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": { "g": ["1", "G"], "s": ["2", "S"], "d": ["3", "D"] }
+    },
+    "model": {
+      "type": "pmos",
+      "name": "AO3401A",
+      "spice": "PMOS(VTO=-0.9 KP=15)"
+    },
+    "limits": { "vds": 30, "vgs": 12, "amps": 4.0, "watts": 1.4 },
+    "source": "Alpha & Omega AO3401A datasheet, Rev 3, Absolute Maximum Ratings & Electrical Characteristics, pages 1-2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "irlml6402",
+    "names": ["IRLML6402"],
+    "kind": "mosfet",
+    "pins": {
+      "scheme": "mosfet",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": { "g": ["1", "G"], "s": ["2", "S"], "d": ["3", "D"] }
+    },
+    "model": {
+      "type": "pmos",
+      "name": "IRLML6402",
+      "spice": "PMOS(VTO=-0.7 KP=12)"
+    },
+    "limits": { "vds": 20, "vgs": 12, "amps": 3.7, "watts": 1.25 },
+    "source": "Infineon IRLML6402 datasheet PD-94093B, Absolute Maximum Ratings & Electrical Characteristics, pages 1-2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "mmbt3904",
+    "names": ["MMBT3904"],
+    "kind": "bipolar",
+    "pins": {
+      "scheme": "bipolar",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": { "b": ["1", "B"], "e": ["2", "E"], "c": ["3", "C"] }
+    },
+    "model": {
+      "type": "npn",
+      "name": "NPN_SMALL",
+      "spice": "NPN(IS=6.7e-15 BF=200)"
+    },
+    "limits": { "vceo": 40, "vcbo": 60, "vebo": 6, "amps": 0.2 },
+    "source": "Diodes Incorporated MMBT3904 datasheet DS30036, Rev 27",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "mmbt2222a",
+    "names": ["MMBT2222A"],
+    "kind": "bipolar",
+    "pins": {
+      "scheme": "bipolar",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": { "b": ["1", "B"], "e": ["2", "E"], "c": ["3", "C"] }
+    },
+    "model": {
+      "type": "npn",
+      "name": "NPN_SMALL",
+      "spice": "NPN(IS=6.7e-15 BF=200)"
+    },
+    "limits": { "vceo": 40, "vcbo": 75, "vebo": 6, "amps": 0.6 },
+    "source": "Diodes Incorporated MMBT2222A datasheet DS30041, Rev 18",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "mmbt2222",
+    "names": ["MMBT2222(?!A)"],
+    "kind": "bipolar",
+    "pins": {
+      "scheme": "bipolar",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": { "b": ["1", "B"], "e": ["2", "E"], "c": ["3", "C"] }
+    },
+    "model": {
+      "type": "npn",
+      "name": "NPN_SMALL",
+      "spice": "NPN(IS=6.7e-15 BF=200)"
+    },
+    "limits": {},
+    "source": "Diodes Incorporated MMBT2222 datasheet DS30041, Rev 18",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "s8050",
+    "names": ["S8050"],
+    "kind": "bipolar",
+    "pins": {
+      "scheme": "bipolar",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": { "b": ["1", "B"], "e": ["2", "E"], "c": ["3", "C"] }
+    },
+    "model": {
+      "type": "npn",
+      "name": "NPN_SMALL",
+      "spice": "NPN(IS=6.7e-15 BF=200)"
+    },
+    "limits": { "vceo": 25, "vcbo": 40, "vebo": 5, "amps": 0.5 },
+    "source": "UTC / Galaxy S8050 datasheet, Absolute Maximum Ratings (25 °C), page 1",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "bc8x7-npn",
+    "names": ["BC8[14]7"],
+    "kind": "bipolar",
+    "pins": {
+      "scheme": "bipolar",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": { "b": ["1", "B"], "e": ["2", "E"], "c": ["3", "C"] }
+    },
+    "model": {
+      "type": "npn",
+      "name": "NPN_SMALL",
+      "spice": "NPN(IS=6.7e-15 BF=200)"
+    },
+    "limits": {},
+    "source": "Nexperia BC817/BC847 datasheet, Electrical Characteristics, page 2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "mmbt3906",
+    "names": ["MMBT3906"],
+    "kind": "bipolar",
+    "pins": {
+      "scheme": "bipolar",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": { "b": ["1", "B"], "e": ["2", "E"], "c": ["3", "C"] }
+    },
+    "model": {
+      "type": "pnp",
+      "name": "PNP_SMALL",
+      "spice": "PNP(IS=6.7e-15 BF=200)"
+    },
+    "limits": {},
+    "source": "Diodes Incorporated MMBT3906 datasheet DS30037, Electrical Characteristics, page 2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "s8550",
+    "names": ["S8550"],
+    "kind": "bipolar",
+    "pins": {
+      "scheme": "bipolar",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": { "b": ["1", "B"], "e": ["2", "E"], "c": ["3", "C"] }
+    },
+    "model": {
+      "type": "pnp",
+      "name": "PNP_SMALL",
+      "spice": "PNP(IS=6.7e-15 BF=200)"
+    },
+    "limits": { "vceo": 25, "vcbo": 40, "vebo": 5, "amps": 0.5 },
+    "source": "UTC / Galaxy S8550 datasheet, Absolute Maximum Ratings (25 °C), page 1",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "bc8x7-pnp",
+    "names": ["BC8[05]7"],
+    "kind": "bipolar",
+    "pins": {
+      "scheme": "bipolar",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": { "b": ["1", "B"], "e": ["2", "E"], "c": ["3", "C"] }
+    },
+    "model": {
+      "type": "pnp",
+      "name": "PNP_SMALL",
+      "spice": "PNP(IS=6.7e-15 BF=200)"
+    },
+    "limits": {},
+    "source": "Nexperia BC807/BC857 datasheet, Electrical Characteristics, page 2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "1n4148w",
+    "names": ["1N4148W(?!S|T)"],
+    "kind": "diode",
+    "pins": {
+      "scheme": "diode",
+      "package": ".",
+      "roles": { "a": ["2", "A", "ANODE"], "k": ["1", "K", "CATHODE"] }
+    },
+    "model": {
+      "type": "diode",
+      "name": "D4148",
+      "spice": "D(IS=2.52e-9 N=1.752 RS=0.568 CJO=4e-12)"
+    },
+    "limits": { "reverse": 100, "amps": 0.3 },
+    "source": "Diodes Incorporated 1N4148W datasheet DS30086, Rev 32",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "1n4148",
+    "names": ["1N4148"],
+    "kind": "diode",
+    "pins": {
+      "scheme": "diode",
+      "package": ".",
+      "roles": { "a": ["2", "A", "ANODE"], "k": ["1", "K", "CATHODE"] }
+    },
+    "model": {
+      "type": "diode",
+      "name": "D4148",
+      "spice": "D(IS=2.52e-9 N=1.752 RS=0.568 CJO=4e-12)"
+    },
+    "limits": {},
+    "source": "Diodes Incorporated 1N4148 datasheet DS30086, Rev 32",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "1n400x",
+    "names": ["1N400[1-7]", "^M7\\b"],
+    "kind": "diode",
+    "pins": {
+      "scheme": "diode",
+      "package": ".",
+      "roles": { "a": ["2", "A", "ANODE"], "k": ["1", "K", "CATHODE"] }
+    },
+    "model": {
+      "type": "diode",
+      "name": "D4007",
+      "spice": "D(IS=7.0e-9 N=1.8 RS=0.034)"
+    },
+    "limits": {},
+    "source": "Vishay 1N4001-1N4007 / M7 datasheet 88503, Electrical Characteristics, page 2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "ss26",
+    "names": ["SS26"],
+    "kind": "diode",
+    "pins": {
+      "scheme": "diode",
+      "package": ".",
+      "roles": { "a": ["2", "A", "ANODE"], "k": ["1", "K", "CATHODE"] }
+    },
+    "model": {
+      "type": "schottky",
+      "name": "SS26",
+      "spice": "D(IS=5e-6 N=1.08 RS=0.05 CJO=120e-12)"
+    },
+    "limits": { "reverse": 60, "amps": 2.0 },
+    "source": "onsemi / Vishay SS26 datasheet, Maximum Ratings & Electrical Characteristics (VRRM 60 V, IF 2.0 A, VF 0.70 V @ 2 A), pages 1-2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "sk36a",
+    "names": ["SK36A"],
+    "kind": "diode",
+    "pins": {
+      "scheme": "diode",
+      "package": ".",
+      "roles": { "a": ["2", "A", "ANODE"], "k": ["1", "K", "CATHODE"] }
+    },
+    "model": {
+      "type": "schottky",
+      "name": "SK36A",
+      "spice": "D(IS=6e-6 N=1.08 RS=0.035 CJO=180e-12)"
+    },
+    "limits": { "reverse": 60, "amps": 3.0 },
+    "source": "Micro Commercial / MDD SK36A datasheet, Maximum Ratings & Electrical Characteristics (VRRM 60 V, IF 3.0 A, VF 0.75 V @ 3 A), pages 1-2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "mbr0520",
+    "names": ["MBR0520"],
+    "kind": "diode",
+    "pins": {
+      "scheme": "diode",
+      "package": ".",
+      "roles": { "a": ["2", "A", "ANODE"], "k": ["1", "K", "CATHODE"] }
+    },
+    "model": {
+      "type": "schottky",
+      "name": "MBR0520",
+      "spice": "D(IS=1.5e-5 N=1.05 RS=0.18 CJO=55e-12)"
+    },
+    "limits": { "reverse": 20, "amps": 0.5 },
+    "source": "onsemi MBR0520LT1G datasheet Rev. 13, Maximum Ratings & Electrical Characteristics (VRRM 20 V, IF 0.5 A, VF 0.385 V max @ 0.5 A), pages 1-2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "b5819w",
+    "names": ["B5819W"],
+    "kind": "diode",
+    "pins": {
+      "scheme": "diode",
+      "package": ".",
+      "roles": { "a": ["2", "A", "ANODE"], "k": ["1", "K", "CATHODE"] }
+    },
+    "model": {
+      "type": "schottky",
+      "name": "SCHOTTKY",
+      "spice": "D(IS=3e-6 N=1.05 RS=0.06)"
+    },
+    "limits": { "reverse": 40, "amps": 1.0 },
+    "source": "MDD / Diodes Incorporated B5819W datasheet, Maximum Ratings & Electrical Characteristics (VRRM 40 V, IF 1.0 A, VF 0.60 V max @ 1 A), pages 1-2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "ss14",
+    "names": ["SS14"],
+    "kind": "diode",
+    "pins": {
+      "scheme": "diode",
+      "package": ".",
+      "roles": { "a": ["2", "A", "ANODE"], "k": ["1", "K", "CATHODE"] }
+    },
+    "model": {
+      "type": "schottky",
+      "name": "SCHOTTKY",
+      "spice": "D(IS=3e-6 N=1.05 RS=0.06)"
+    },
+    "limits": { "reverse": 40, "amps": 1.0 },
+    "source": "Vishay SS14 datasheet 88746, Maximum Ratings (VRRM 40 V, IF 1.0 A), page 1",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "ss34",
+    "names": ["SS34"],
+    "kind": "diode",
+    "pins": {
+      "scheme": "diode",
+      "package": ".",
+      "roles": { "a": ["2", "A", "ANODE"], "k": ["1", "K", "CATHODE"] }
+    },
+    "model": {
+      "type": "schottky",
+      "name": "SCHOTTKY",
+      "spice": "D(IS=3e-6 N=1.05 RS=0.06)"
+    },
+    "limits": { "reverse": 40, "amps": 3.0 },
+    "source": "Vishay SS34 datasheet 88751, Maximum Ratings (VRRM 40 V, IF 3.0 A), page 1",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "schottky-5819",
+    "names": ["B5819(?!W)|1N5819"],
+    "kind": "diode",
+    "pins": {
+      "scheme": "diode",
+      "package": ".",
+      "roles": { "a": ["2", "A", "ANODE"], "k": ["1", "K", "CATHODE"] }
+    },
+    "model": {
+      "type": "schottky",
+      "name": "SCHOTTKY",
+      "spice": "D(IS=3e-6 N=1.05 RS=0.06)"
+    },
+    "limits": { "reverse": 40, "amps": 1.0 },
+    "source": "Diodes Incorporated / onsemi 1N5819 datasheet, Maximum Ratings (VRRM 40 V, IF 1.0 A), page 1",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "bav199dw",
+    "names": ["BAV199DW"],
+    "kind": "diode",
+    "pins": {
+      "scheme": "bav199",
+      "package": "SOT-?363|SC-?88",
+      "roles": { "a1": ["1"], "k1": ["2"], "m1": ["3"], "a2": ["4"], "k2": ["5"], "m2": ["6"] }
+    },
+    "model": {
+      "type": "diode_array",
+      "name": "BAV199",
+      "spice": "D(IS=3e-12 N=1.6 RS=1 CJO=2e-12)"
+    },
+    "limits": { "reverse": 85, "amps": 0.16 },
+    "source": "Diodes Incorporated BAV199DW datasheet DS30417, Rev 11, page 2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "bav199",
+    "names": ["BAV199(?!DW)"],
+    "kind": "diode",
+    "pins": {
+      "scheme": "diode",
+      "package": "SOT-?23",
+      "roles": { "a": ["1"], "k": ["2"] }
+    },
+    "model": {
+      "type": "limits_only"
+    },
+    "limits": { "reverse": 85, "amps": 0.16 },
+    "source": "Diodes Incorporated BAV199 datasheet DS30232, Rev 12",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "mcp6001",
+    "names": ["MCP6001"],
+    "kind": "amplifier",
+    "pins": {
+      "scheme": "mcp6001",
+      "package": "SOT-?23-5",
+      "roles": {
+        "out": ["1", "OUT", "~"],
+        "low": ["2", "V-", "VSS"],
+        "plus": ["3", "+", "IN+"],
+        "minus": ["4", "-", "IN-"],
+        "high": ["5", "V+", "VDD"]
+      }
+    },
+    "model": {
+      "type": "opamp",
+      "name": "MCP6001",
+      "spice": "OPAMP(AOL=4e5 GBW=1e6 ROUT=300 VMIN=1.8 VMAX=6)"
+    },
+    "limits": { "supply": 7, "least": 1.8 },
+    "source": "Microchip MCP6001 datasheet DS20001733L (Rev L, supersedes DS21733J), page 3",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "acs712",
+    "names": ["ACS712"],
+    "kind": "acs712",
+    "pins": {
+      "scheme": "acs712",
+      "package": "SO(IC)?-?8",
+      "roles": {
+        "in1": ["1"],
+        "in2": ["2"],
+        "out1": ["3"],
+        "out2": ["4"],
+        "gnd": ["5"],
+        "filter": ["6"],
+        "out": ["7"],
+        "vcc": ["8"]
+      }
+    },
+    "model": {
+      "type": "sensor",
+      "variants": {
+        "05B": [0.185, 0.021],
+        "20A": [0.1, 0.011],
+        "30A": [0.066, 0.007]
+      }
+    },
+    "limits": { "supply": 8, "below": -0.1 },
+    "source": "Allegro ACS712 datasheet (ACS712-DS Rev. 22), typical at 25 °C & absolute maximum ratings; AN296282 noise factor",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  }
+]

@@ -15,6 +15,7 @@ import { findProblems } from './problems.js';
 import { RESULTS, heatRows, resultOf } from './results.js';
 import { KEPT_SECONDS, MOST_REAL_MS, readInside } from './session.js';
 import { creepageToolsFor } from './creepage-tools.js';
+import { overrideToolsFor } from './override-tools.js';
 import { spiceToolsFor } from './spice-tools.js';
 
 export { verdict };
@@ -506,6 +507,7 @@ const listFor = (session) => [
     },
   },
   ...creepageToolsFor(session),
+  ...overrideToolsFor(session),
   ...spiceToolsFor(session),
   // ---- names from before the page and this server used the same words ----
   {

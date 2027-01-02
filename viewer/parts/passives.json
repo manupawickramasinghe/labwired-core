@@ -1,0 +1,123 @@
+[
+  {
+    "id": "potentiometer",
+    "names": ["POT", "TRIM(?:MER|POT)?", "R_POT"],
+    "kind": "potentiometer",
+    "pins": {
+      "scheme": "pot3",
+      "package": ".",
+      "roles": {
+        "a": ["1", "A", "CCW"],
+        "w": ["2", "W", "WIPER", "S"],
+        "b": ["3", "B", "CW"]
+      }
+    },
+    "model": {
+      "type": "divider",
+      "params": {
+        "alpha": 0.5,
+        "min_ohms": 0.001
+      }
+    },
+    "limits": {},
+    "source": "IEC 60393-1 / Bourns 3296/3386 trimmer potentiometer datasheet, 3-terminal voltage divider model (R_a = alpha * R, R_b = (1 - alpha) * R)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "crystal",
+    "names": ["(?:8|12|16|24|25|26|40)\\s*MHz", "32\\.?768\\s*kHz", "XTAL", "CRYSTAL"],
+    "kind": "crystal",
+    "pins": {
+      "scheme": "passive_ignore",
+      "package": "Crystal|ABM|FA-?\\d|HC-?49",
+      "roles": {}
+    },
+    "model": {
+      "type": "open_passive",
+      "frequencies_hz": [32768, 8000000, 12000000, 16000000, 24000000, 25000000]
+    },
+    "limits": {},
+    "source": "IEEE Std 177 / Abracon ABM3 & ABS07 quartz crystal datasheet (high-impedance passive at DC, no oscillation in DC operating point)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "jumper",
+    "names": ["CAN_TERMINATION", "^TERM(?:INATION)?$", "ALWAYS_ON", "^SLEEP$", "5V[_\\s-]?LINK", "SOLDER[_\\s-]?JUMPER", "^JUMPER$"],
+    "kind": "jumper",
+    "pins": {
+      "scheme": "link",
+      "package": "Jumper|SolderJumper|GS[23]|SJ",
+      "roles": {}
+    },
+    "model": {
+      "type": "link",
+      "params": {
+        "r_closed": 0.01,
+        "r_open": 1e9
+      }
+    },
+    "limits": {},
+    "source": "KiCad standard SolderJumper/Jumper footprint specification (0.01 ohm closed bridge, 1 Gohm open gap)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "resistor-array",
+    "names": ["^R_Pack\\d+", "^RN\\d+", "\\b\\d+x\\d"],
+    "kind": "resistor_array",
+    "pins": {
+      "scheme": "pack_isolated",
+      "package": "R_Array|R_Pack|Convex|Concave|RES-ARRAY",
+      "roles": {}
+    },
+    "model": {
+      "type": "resistor_pack",
+      "params": {
+        "min_ohms": 0.001
+      }
+    },
+    "limits": {},
+    "source": "Yageo YC124 / Vishay CRA04P isolated chip resistor array datasheet, pin pairing 1-8, 2-7, 3-6, 4-5 (KiCad R_Pack04)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "common-mode-choke",
+    "names": ["\\bCMC\\b", "CM[_\\s-]?CHOKE", "COMMON[_\\s-]?MODE", "\\bDLW\\d", "\\bACT45", "\\bCMF\\d"],
+    "kind": "common_mode_choke",
+    "pins": {
+      "scheme": "cmc4",
+      "package": "Choke|CMC|DLW|ACT45",
+      "roles": {}
+    },
+    "model": {
+      "type": "cmc",
+      "params": {
+        "dcr_default": 0.2
+      }
+    },
+    "limits": {},
+    "source": "Murata DLW21SN / TDK ACT45B common-mode choke datasheet, DC resistance typical 0.2 ohm per winding",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "mechanical",
+    "names": ["MOUNTING[_\\s-]?HOLE", "TEST[_\\s-]?POINT", "FIDUCIAL", "LOGO"],
+    "kind": "mechanical",
+    "pins": {
+      "scheme": "mechanical",
+      "package": "MountingHole|TestPoint|Fiducial",
+      "roles": {}
+    },
+    "model": {
+      "type": "none"
+    },
+    "limits": {},
+    "source": "KiCad standard mechanical footprint library specification (non-electrical mounting holes, test points, fiducials)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  }
+]
