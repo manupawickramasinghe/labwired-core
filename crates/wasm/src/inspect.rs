@@ -34,6 +34,64 @@ pub(crate) struct LogicRef {
     pub(crate) line: Option<String>,
 }
 
+pub(crate) fn wire_surface_value<P: Serialize, L: Serialize>(rows: Vec<(P, L)>) -> JsValue {
+    let surface: Vec<_> = rows
+        .into_iter()
+        .map(|(peripheral, lines)| serde_json::json!({ "peripheral": peripheral, "lines": lines }))
+        .collect();
+    serde_wasm_bindgen::to_value(&surface).unwrap_or(JsValue::NULL)
+}
+
+pub(crate) fn pin_routing_value(
+    refs: JsValue,
+    route: impl Fn(&str, u8) -> Option<labwired_core::peripherals::gpio::GpioRouting>,
+) -> JsValue {
+    #[derive(serde::Deserialize)]
+    struct Ref {
+        kind: String,
+        peripheral: String,
+        pin: u8,
+    }
+
+    let refs: Vec<Ref> = match serde_wasm_bindgen::from_value(refs) {
+        Ok(r) => r,
+        Err(_) => return JsValue::NULL,
+    };
+
+    let out: Vec<serde_json::Value> = refs
+        .iter()
+        .map(|r| {
+            let routing = if r.kind == "gpio" {
+                route(&r.peripheral, r.pin)
+            } else {
+                None
+            };
+            let (mode, func) = match routing {
+                Some(rt) => (
+                    serde_json::to_value(rt.mode)
+                        .unwrap_or_else(|_| serde_json::Value::String("unknown".into())),
+                    rt.func
+                        .map(serde_json::Value::String)
+                        .unwrap_or(serde_json::Value::Null),
+                ),
+                None => (
+                    serde_json::Value::String("unknown".into()),
+                    serde_json::Value::Null,
+                ),
+            };
+            serde_json::json!({
+                "kind": r.kind,
+                "peripheral": r.peripheral,
+                "pin": r.pin,
+                "mode": mode,
+                "func": func,
+            })
+        })
+        .collect();
+
+    serde_wasm_bindgen::to_value(&out).unwrap_or(JsValue::NULL)
+}
+
 pub(crate) fn motor_states_json(
     snapshots: Vec<labwired_core::bus::MotorSnapshot>,
 ) -> Vec<serde_json::Value> {
@@ -464,14 +522,7 @@ impl WasmSimulator {
         let Some(machine) = self.machine.as_ref() else {
             return JsValue::NULL;
         };
-        let surface: Vec<serde_json::Value> = machine
-            .wire_surface()
-            .into_iter()
-            .map(|(peripheral, lines)| {
-                serde_json::json!({ "peripheral": peripheral, "lines": lines })
-            })
-            .collect();
-        serde_wasm_bindgen::to_value(&surface).unwrap_or(JsValue::NULL)
+        wire_surface_value(machine.wire_surface())
     }
 
     /// Arm deterministic, in-engine logic-analyzer capture. TWO channel kinds,
@@ -696,13 +747,6 @@ impl WasmSimulator {
     ///     `"AF4"`, …) or `null` — never a guess.
     #[wasm_bindgen]
     pub fn pin_routing(&self, refs: JsValue) -> JsValue {
-        #[derive(serde::Deserialize)]
-        struct Ref {
-            kind: String,
-            peripheral: String,
-            pin: u8,
-        }
-
         // A panic here would throw a JS exception straight out of this wasm
         // frame; JS exceptions do NOT run Rust destructors, so the
         // wasm-bindgen borrow guard would never drop and EVERY later call
@@ -711,46 +755,12 @@ impl WasmSimulator {
         let Some(machine) = self.machine.as_ref() else {
             return JsValue::NULL;
         };
-        let refs: Vec<Ref> = match serde_wasm_bindgen::from_value(refs) {
-            Ok(r) => r,
-            Err(_) => return JsValue::NULL,
-        };
-
-        let out: Vec<serde_json::Value> = refs
-            .iter()
-            .map(|r| {
-                let routing = if r.kind == "gpio" {
-                    machine
-                        .bus
-                        .find_peripheral_index_by_name(&r.peripheral)
-                        .and_then(|idx| machine.bus.peripherals[idx].dev.gpio_routing(r.pin))
-                } else {
-                    None
-                };
-                let (mode, func) = match routing {
-                    Some(rt) => (
-                        serde_json::to_value(rt.mode)
-                            .unwrap_or_else(|_| serde_json::Value::String("unknown".into())),
-                        rt.func
-                            .map(serde_json::Value::String)
-                            .unwrap_or(serde_json::Value::Null),
-                    ),
-                    None => (
-                        serde_json::Value::String("unknown".into()),
-                        serde_json::Value::Null,
-                    ),
-                };
-                serde_json::json!({
-                    "kind": r.kind,
-                    "peripheral": r.peripheral,
-                    "pin": r.pin,
-                    "mode": mode,
-                    "func": func,
-                })
-            })
-            .collect();
-
-        serde_wasm_bindgen::to_value(&out).unwrap_or(JsValue::NULL)
+        pin_routing_value(refs, |peripheral, pin| {
+            machine
+                .bus
+                .find_peripheral_index_by_name(peripheral)
+                .and_then(|index| machine.bus.peripherals[index].dev.gpio_routing(pin))
+        })
     }
 
     /// Get a peripheral's full state snapshot as JSON.

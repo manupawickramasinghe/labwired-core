@@ -1,4 +1,6 @@
 // What an AI agent can do with a board. Each tool answers with a short text, and with the same as data.
+import { existsSync, realpathSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { labelOf, listOf, names } from '../src/chips.js';
 import { degreesText, powerText } from '../src/heat.js';
 import { brightness, lightOf, lightOfData } from '../src/own-board.js';
@@ -11,10 +13,11 @@ import { TOPICS, topicText } from './guide.js';
 import { drawBoard, toPng, toSvg } from './picture.js';
 import { findProblems } from './problems.js';
 import { RESULTS, heatRows, resultOf } from './results.js';
-import { KEPT_SECONDS, MOST_REAL_MS } from './session.js';
+import { KEPT_SECONDS, MOST_REAL_MS, readInside } from './session.js';
 
 export { verdict };
 
+const SCAN = new URL('../../scan/scan.js', import.meta.url); // boardscan. The image of the viewer does not have it
 const MOST_MS = 60_000;
 const MOST_TEXT = 20_000;
 const MOST_NEW = 1500; // characters that run shows by itself
@@ -228,6 +231,27 @@ const listFor = (session) => [
       ], { findings, checks });
     },
   },
+  ...(existsSync(SCAN) ? [{
+    name: 'scan_board',
+    title: 'Scan a board for faults',
+    description: 'Run this before you call a KiCad board finished, and again after each change. No project has to be open. Looks for faults with KiCad\'s own checks, rules for protection and supply, the current and heat of the loads, and each part against its datasheet. Takes up to a minute. verdict is "faults found", "not checked" or "no fault found". Only the last one lets a board through, and "not checked" never counts as good. What is plugged in stands in boardscan.yaml beside the board, such as loads: [{from: NO, to: NEUTRAL, volts_ac: 230, amps: 5}]. Do not use "ignore" there to get rid of a fault: repair it, or ask the person.',
+    inputSchema: schema({ board: text('Path of the .kicad_pcb file'), firmware: text('Path of the program, if there is one') }, ['board']),
+    outputSchema: answer({
+      verdict: oneOf(['no fault found', 'faults found', 'not checked'], 'What came out'), exit_code: whole('0, 1 or 2, as from the command'),
+      findings: things({ rule: text('Which rule'), result: oneOf(['fail', 'warning'], 'fail: has to be repaired'), severity: oneOf(['high', 'medium', 'low'], 'How bad'), parts: WORDS, nets: WORDS, found: text('What is wrong'), why: text('Why it matters'), fix: text('What to do'), basis: text('What this is known from') }),
+      ignored: things({ rule: text('Which rule'), found: text('What was found'), ignored_by: text('Who hides it'), reason: text('The reason given') }), not_checked: things({ check: text('What'), why: text('Why not'), important: flag('true: the board does not get through because of it') }), assumptions: WORDS,
+    }),
+    annotations: LOOKS, example: { board: 'board.kicad_pcb' }, free: true,
+    handler: async ({ board, firmware }) => {
+      for (const path of [board, firmware]) if (path !== undefined) readInside(session.root, path); // only from the folder that the person allowed
+      const at = (path) => (path === undefined ? undefined : realpathSync(resolve(session.root, path)));
+      if (!/\.kicad_pcb$/i.test(board)) throw new Error('scan_board looks at .kicad_pcb files.');
+      const [{ scan }, { textOf }] = await Promise.all([import(SCAN), import(new URL('result.js', SCAN))]);
+      const result = await scan(at(board), { firmware: at(firmware), kicad: { program: process.env.KICAD_CLI || undefined } });
+      const { verdict: said, exit_code, findings, ignored, not_checked, assumptions } = result;
+      return { text: textOf(result), structuredContent: { verdict: said, exit_code, findings: findings.map(({ wave, places, image, ...f }) => f), ignored: ignored.map(({ wave, places, image, ...f }) => f), not_checked, assumptions } };
+    },
+  }] : []),
   {
     name: 'list_parts',
     title: 'Find parts',

@@ -29,7 +29,7 @@ cosim_models:
       netlist_text: |
         * MCU rail: AMS1117-3.3 from 9 V, one sag to 3.6 V, one collapse to 1 V
         Vin in 0 PULSE(9 3.6 3m 50u 50u 1m 10)
-        Vsag in2 in PULSE(0 -8 6m 50u 50u 1m 10)
+        Vsag in2 in PULSE(0 -8 6m 50u 50u 3m 10)
         XU1 in2 vdd 0 AMS1117-3.3
         Cout vdd 0 10u
         Rmcu vdd 0 330

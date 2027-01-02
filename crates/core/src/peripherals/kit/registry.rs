@@ -94,6 +94,12 @@ pub static KITS: &[&'static dyn PeripheralKit] = &[
     &components::declarative_i2c::SPS30_KIT,
     &components::declarative_i2c::LSM303AGR_ACCEL_KIT,
     &components::declarative_i2c::LSM303AGR_MAG_KIT,
+    // Arduino Nano 33 BLE Sense, on Wire1.
+    &components::declarative_i2c::LSM9DS1_AG_KIT,
+    &components::declarative_i2c::LSM9DS1_M_KIT,
+    &components::declarative_i2c::HTS221_KIT,
+    &components::declarative_i2c::LPS22HB_KIT,
+    &components::declarative_i2c::APDS9960_KIT,
     &components::declarative_spi::MAX7219_KIT,
     &components::lcd1602::LCD1602_KIT,
     // Declarative I²C devices — model lives entirely in configs/devices/*.yaml,
@@ -152,6 +158,7 @@ pub static KITS: &[&'static dyn PeripheralKit] = &[
     &components::declarative_i2c::CAP1188_KIT,
     &components::nau88l21::NAU88L21_KIT,
     &components::mlx90640::MLX90640_KIT,
+    &components::xgzp6857d::XGZP6857D_KIT,
     // GPIO-group actuators migrated off from_config residual arms.
     &components::declarative_pwm_servo::PWM_SERVO_KIT,
     &components::declarative_led_strip::WS2812_KIT,

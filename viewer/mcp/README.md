@@ -30,6 +30,7 @@ Then ask your agent to test a board. It starts best with the prompt *Test this b
 | `open_project` | Opens a board, a circuit or an example, and a program. Says what is **not** simulated, and which supply is missing |
 | `describe` | All about the open project in one answer: what is on each pin, LEDs, buttons, sensors, what is not simulated |
 | `find_problems` | [Looks for mistakes](#finding-problems) without running |
+| `scan_board` | The whole check of a KiCad board with [boardscan](../../scan/README.md): run it before a board is called finished. Needs `kicad-cli`, or `KICAD_CLI` with its path |
 | `list_parts`, `list_nets` | Parts and nets, all or those that fit a `filter` |
 | `run`, `restart` | Let the chip run, also until the program prints something |
 | `press`, `set_control`, `set_sensor` | Hold a button, turn a switch, set what a sensor measures |

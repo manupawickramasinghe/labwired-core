@@ -51,6 +51,11 @@ export class Machine {
     return { width, height, bytes, generation: now };
   }
 
+  /** What the program made of some pins: [{ pin, mode: 'input', 'output', 'af' for a peripheral, 'analog' or 'unknown', func: the signal on it, or null }] */
+  routing(pins) {
+    return plain(this.#sim.pin_routing(pins.map(wireOf))).map(({ mode, func }, i) => ({ pin: pins[i], mode, func: func ?? null }));
+  }
+
   /** { routed, vdd_volts, held_in_reset, brown_out_resets, power_on_resets, reset_volts, ... }; routed is false without a circuit that feeds the chip */
   supply() {
     return plain(this.#sim.supply_status());

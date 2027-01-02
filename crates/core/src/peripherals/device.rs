@@ -134,6 +134,12 @@ pub trait I2cDevice: Send {
         false
     }
 
+    /// How many downstream channels a bus switch has. `None` for every device
+    /// that is not a switch and so cannot carry others.
+    fn i2c_mux_channels(&self) -> Option<usize> {
+        None
+    }
+
     /// Modeled pulse width in microseconds for PWM output `channel`. `None`
     /// includes static, absent, unsupported, and unknown outputs; it is not
     /// proof of silence. The query does not establish output-enable, servo
