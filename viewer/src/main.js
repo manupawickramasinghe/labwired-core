@@ -29,6 +29,7 @@ import { Results } from './results.js';
 import { BoardScene } from './scene.js';
 import { Selection } from './selection.js';
 import { SerialText } from './serial.js';
+import { SpicePanel, spiceElements } from './spice-panel.js';
 import { mountViewAids } from './view-aids.js';
 import { withUnit } from './waves.js';
 
@@ -59,6 +60,21 @@ const messages = new Messages();
 const pinNames = new PinNames(scene);
 const highlight = new Highlight(scene);
 const worker = new Worker(new URL('./engine.worker.js', import.meta.url), { type: 'module' });
+const spicePending = new Map();
+let spiceReqSeq = 0;
+function callSpice(op, netlist, node, arg) {
+  return new Promise((resolve) => {
+    const reqId = ++spiceReqSeq;
+    spicePending.set(reqId, resolve);
+    worker.postMessage({ type: 'spice', reqId, op, engineUrl: new URL('engine/', document.baseURI).href, netlist, node, arg });
+  });
+}
+const spiceEngine = {
+  spice_op: (netlist) => callSpice('op', netlist).then((r) => { if (!r.ok) throw new Error(r.reason); return r.raw; }),
+  spice_ac: (netlist, node, freqsJson) => callSpice('ac', netlist, node, freqsJson).then((r) => { if (!r.ok) throw new Error(r.reason); return r.raw; }),
+  spice_parts: (netlist, node, freqOrDc) => callSpice('parts', netlist, node, freqOrDc).then((r) => { if (!r.ok) throw new Error(r.reason); return r.raw; }),
+};
+const spice = new SpicePanel(spiceElements($('spice-analysis')), spiceEngine);
 const onShow = () => scene.board === board; // the 3D model of another board may still be loading
 
 /** A program may start to drive pins before its 3D board is there */
@@ -393,6 +409,14 @@ function fail(message) {
 }
 
 worker.onmessage = ({ data }) => {
+  if (data.type === 'spice') {
+    const done = spicePending.get(data.reqId);
+    if (done) {
+      spicePending.delete(data.reqId);
+      done(data);
+    }
+    return;
+  }
   if (data.id !== runId) return; // from a program that was replaced
   if (data.type === 'ready') {
     if (program.circuit) {
@@ -428,7 +452,11 @@ worker.onmessage = ({ data }) => {
     }
   }
 };
-worker.onerror = (e) => fail(`The program could not run: ${e.message}`);
+worker.onerror = (e) => {
+  for (const done of spicePending.values()) done({ ok: false, reason: e.message });
+  spicePending.clear();
+  fail(`The program could not run: ${e.message}`);
+};
 
 // ---- messages ----
 function showNotes() {
@@ -530,6 +558,7 @@ function buildCircuit() {
   $('heat').replaceChildren(...(circuit?.heat ?? []).map(({ ref, name, note }) => make('tr', { className: 'part-heat', title: note, 'data-ref': ref, 'data-command': 'select.part', 'data-args': JSON.stringify({ part: ref }) },
     make('th', { scope: 'row', textContent: name }), make('td', { className: 'degrees number', textContent: '–' }), make('td', { className: 'watts number', textContent: '–' }))));
   if (circuit) instruments.open(circuit);
+  spice.open(program);
   copper.open(program.copper);
   probe.open();
 }
@@ -608,7 +637,12 @@ $('speed').addEventListener('change', () => setSpeed($('speed').value));
 
 // ---- used by start.js and actions.js ----
 export const bench = {
-  selection, results, probe, controls, pinNames, instruments, select, toggleRun, restart, setSpeed, turnProbe, probePad, clearProbe, addVoltmeter, addAmmeter, addTrace, setPin,
+  selection, results, probe, controls, pinNames, instruments, spice, select, toggleRun, restart, setSpeed, turnProbe, probePad, clearProbe, addVoltmeter, addAmmeter, addTrace, setPin,
+  showAcSensitivity: () => {
+    docks.show('instruments');
+    $('spice-panel').open = true;
+    spice.focus();
+  },
   get state() { return state; },
   get program() { return program; },
   get chip() { return chipName(); },

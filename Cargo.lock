@@ -3556,6 +3556,7 @@ dependencies = [
  "labwired-core",
  "labwired-gdbstub",
  "labwired-loader",
+ "labwired-spice",
  "serde",
  "serde-wasm-bindgen",
  "serde_json",

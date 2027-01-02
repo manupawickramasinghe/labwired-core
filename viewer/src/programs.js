@@ -88,6 +88,7 @@ export const programs = [
     board: 'espurna-h-v2',
     note: 'A real ESP-IDF program measuring a simulated 230 V circuit. It starts in about 6 seconds, then prints a reading every 5. A simulation cannot show that a board is safe on mains.',
     system: withCircuit(espurnaSystem, './board.cir', espurnaBoard),
+    netlist: espurnaBoard,
     chip: c3,
     clockHz: 160_000_000,
     slowMotion: 2_000_000,
@@ -246,6 +247,7 @@ export function openProject({ firmware, circuit }, from) {
     note: notes.join(' '),
     files: { firmware, circuit },
     system,
+    netlist: circuit?.text,
     circuit: around && withInputs(around),
     left: circuit?.left ?? [], // the parts that are not simulated
     summary: circuit?.summary,
