@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import catalog from '../../models3d/models.json';
 import { Board, pinPosition } from './board.js';
+import { labelOf } from './chips.js';
 import { checksOf } from './check-circuit.js';
 import { circuitError } from './circuit.js';
 import { commands } from './commands.js';
@@ -30,11 +31,14 @@ import { programs } from './programs.js';
 import { buildImpedanceGroup, computeImpedanceOverlay } from './lines/impedance-overlay.js';
 import { Results } from './results.js';
 import { BoardScene } from './scene.js';
+import { SchematicView, buildSchematicTree } from './schematic-view.js';
 import { Selection } from './selection.js';
 import { SerialText } from './serial.js';
 import { SpicePanel, spiceElements } from './spice-panel.js';
+import { SessionRecorder } from './test-runner.js';
 import { mountViewAids } from './view-aids.js';
 import { withUnit } from './waves.js';
+import './css/schematic.css';
 
 const files = import.meta.glob('../../models3d/glb/*.glb', { query: '?url', import: 'default', eager: true });
 const MAX_SERIAL = 20_000;
@@ -63,6 +67,90 @@ const selection = new Selection();
 const messages = new Messages();
 const pinNames = new PinNames(scene);
 const highlight = new Highlight(scene);
+let recorder = new SessionRecorder({ name: 'session test' });
+let fromSchematic = false;
+function setSchematicOpen(open) {
+  const pane = $('schematic-pane');
+  const toggle = $('schematic-toggle');
+  if (!pane) return;
+  pane.hidden = !open;
+  toggle?.setAttribute('aria-pressed', String(open));
+  if (open) {
+    schematicView?.setVoltages(volts);
+    schematicView?.setSelection(selection.current, { center: true });
+  }
+  scene.draw?.();
+}
+const schematicView = $('schematic-pane') ? new SchematicView($('schematic-pane'), {
+  onSelect: (kind, id) => {
+    fromSchematic = true;
+    try { select(kind, id); } catch { /* part/net may only exist in schematic */ } finally { fromSchematic = false; }
+  },
+  onClose: () => setSchematicOpen(false),
+  onOpenFile: () => $('sch-file')?.click(),
+}) : null;
+$('schematic-toggle')?.addEventListener('click', () => setSchematicOpen($('schematic-pane').hidden));
+$('sch-file')?.addEventListener('change', async (e) => {
+  const picked = [...(e.target.files ?? [])];
+  e.target.value = '';
+  if (!picked.length || !schematicView) return;
+  const map = new Map();
+  for (const f of picked) map.set(f.name, await f.text());
+  const root = picked.find((f) => map.get(f.name)?.includes('(sheet '))?.name ?? picked[0].name;
+  const tree = buildSchematicTree(root, map);
+  if (tree.sheets.size) {
+    schematicView.setSheets(tree.sheets, tree.rootPath);
+    schematicView.setVoltages(volts);
+    schematicView.setSelection(selection.current, { center: false });
+    setSchematicOpen(true);
+  }
+});
+function loadProjectSchematics(next) {
+  if (!schematicView) return;
+  const raw = next?.schematics ?? next?.files?.schematics;
+  if (raw instanceof Map || (raw && typeof raw === 'object')) {
+    const map = raw instanceof Map ? raw : new Map(Object.entries(raw));
+    const entry = next?.schematicPath ?? [...map.keys()][0];
+    if (entry) {
+      const tree = buildSchematicTree(entry, map);
+      if (tree.sheets.size) return schematicView.setSheets(tree.sheets, tree.rootPath);
+    }
+  }
+  const single = next?.schematic ?? next?.files?.schematic;
+  if (typeof single === 'string' && single.includes('(kicad_sch')) {
+    const tree = buildSchematicTree('root.kicad_sch', new Map([['root.kicad_sch', single]]));
+    if (tree.sheets.size) return schematicView.setSheets(tree.sheets, tree.rootPath);
+  } else if (single && typeof single.text === 'string') {
+    const name = single.name || 'root.kicad_sch';
+    const tree = buildSchematicTree(name, new Map([[name, single.text]]));
+    if (tree.sheets.size) return schematicView.setSheets(tree.sheets, tree.rootPath);
+  }
+  schematicView.clear();
+}
+function saveTestJson() {
+  const ms = Number((seconds * 1000).toFixed(3));
+  const snapshot = SessionRecorder.fromJSON(recorder.toJSON()).recorder;
+  if (ms > 0 && !snapshot.steps.some((s) => s.type === 'run')) snapshot.recordRun(ms);
+  for (const [net, text] of volts.entries()) {
+    const m = /^(-?\d+(?:\.\d+)?)\s*(m)?V\b/.exec(text);
+    if (!m) continue;
+    const v = Number(m[1]) * (m[2] === 'm' ? 1e-3 : 1);
+    if (Number.isFinite(v)) snapshot.recordVoltage(net, v, { tol_v: 0.1 });
+  }
+  for (const gpio of board?.gpios ?? []) {
+    const lvl = board.level(gpio);
+    if (lvl === 0 || lvl === 1) snapshot.recordPinState(labelOf(gpio), lvl === 1 ? 'high' : 'low');
+  }
+  const base = String(program?.id ?? program?.title ?? 'board').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'board';
+  const blob = new Blob([snapshot.toJSON()], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${base}.test.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+$('save-test-json')?.addEventListener('click', saveTestJson);
 const worker = new Worker(new URL('./engine.worker.js', import.meta.url), { type: 'module' });
 const spicePending = new Map();
 let spiceReqSeq = 0;
@@ -174,6 +262,7 @@ function showSelected(chosen) {
 selection.watch((chosen) => {
   copper.watched = chosen?.kind === 'net';
   showSelected(chosen);
+  schematicView?.setSelection(chosen, { center: !fromSchematic });
   commands.changed();
 });
 
@@ -235,6 +324,7 @@ const presses = new Presses({
       return allOff();
     }
     // it stays down for a moment even after a short click: the chip may run slower than life
+    recorder.recordPress(signal, Math.round(least * 1000));
     worker.postMessage({ type: 'set', signal, value: 1 });
     worker.postMessage({ type: 'press', signal, cycles: least * cyclesPerSecond() });
   },
@@ -539,6 +629,7 @@ function readVolts(circuit) {
   const levels = levelsOf(samples);
   volts = new Map(contents.nets.flatMap(({ id, wave }) => (wave === undefined ? [] : [[id, wave === null ? '0 V' : levelText(levels[waves.channels.indexOf(wave)])]])));
   explorer.showVolts(volts);
+  schematicView?.setVoltages(volts);
   inspector.update();
 }
 let heatDrawn = 0;
@@ -592,6 +683,11 @@ function choose(next) {
   selection.nothing();
   results.open(); // the colours of the project before go away with it
   program = next;
+  recorder = new SessionRecorder({
+    name: next.title ? `${next.title} test` : 'board test',
+    ...(next.id && programs.includes(next) ? { example: next.id } : {}),
+  });
+  loadProjectSchematics(next);
   useBoard(program);
   openPresses(); // the board may be the same one, with another circuit
   const known = programs.includes(program);
@@ -660,7 +756,7 @@ $('speed').addEventListener('change', () => setSpeed($('speed').value));
 
 // ---- used by start.js and actions.js ----
 export const bench = {
-  selection, results, probe, controls, pinNames, instruments, spice, select, toggleRun, restart, setSpeed, turnProbe, probePad, clearProbe, addVoltmeter, addAmmeter, addTrace, setPin,
+  selection, results, probe, controls, pinNames, instruments, spice, schematicView, recorder, setSchematicOpen, saveTestJson, select, toggleRun, restart, setSpeed, turnProbe, probePad, clearProbe, addVoltmeter, addAmmeter, addTrace, setPin,
   showAcSensitivity: () => {
     docks.show('instruments');
     $('spice-panel').open = true;
@@ -710,4 +806,4 @@ export function apply(settings) {
 }
 
 // The tests drive the board through this.
-window.labwiredViewer = { get board() { return board; }, scene, bench };
+window.labwiredViewer = { get board() { return board; }, scene, bench, schematicView, get recorder() { return recorder; } };
