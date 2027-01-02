@@ -45,8 +45,9 @@ export function resultOf({ version, board, files, kicad, settings, runs }) {
     ...runs.flatMap((r) => r.ignored ?? []).map((f) => ({ id: idOf(f), ...f })),
     ...[...apart].filter(([entry]) => entry).flatMap(([entry, list]) => list.map((f) => ({ ...f, ignored_by: 'the settings file', reason: entry.reason }))),
   ];
+  const replaced = new Set(runs.flatMap((r) => [...(r.replaces ?? []), ...r.notChecked.map((n) => n.check)]));
   const notChecked = [
-    ...runs.flatMap((r) => r.notChecked), ...settings.later.map(({ key, why }) => ({ check: `settings/${key}`, why, important: true })), ...LATER,
+    ...runs.flatMap((r) => r.notChecked), ...settings.later.map(({ key, why }) => ({ check: `settings/${key}`, why, important: true })), ...LATER.filter((n) => !replaced.has(n.check)),
   ].sort((a, b) => b.important - a.important);
   const verdict = findings.some((f) => f.result === 'fail') ? 'faults found' : notChecked.some((n) => n.important) ? 'not checked' : 'no fault found';
   return {
