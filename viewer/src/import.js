@@ -1,6 +1,7 @@
 // The part of the start page that brings in a whole project: from GitHub, a .zip or a folder.
 import { boardsIn, checkFirmware, esphomeIn, firmwareIn, howToBuild, readProgram, sourcesIn, withC3First } from './candidates.js';
 import { addressOf, downloads, nameOf, openRepository, pageOf, readAddress, readFile } from './github.js';
+import { readSchematicTree, siblingSchematic } from './kicad-sch.js';
 import { circuitOfBoard } from './programs.js';
 
 const SHOWN = 8; // of a long list
@@ -58,7 +59,18 @@ export function setUpImport(use) {
 
   // a problem with one file has to say which one
   const named = (f, action) => action().catch((error) => { throw new Error(`${fileName(f.path)}: ${error.message}`); });
-  const circuitFrom = (hw) => named(hw, async () => circuitOfBoard(fileName(hw.path), new TextDecoder().decode(await hw.read(hw.path))));
+  const circuitFrom = (hw) => named(hw, async () => {
+    const pcbText = new TextDecoder().decode(await hw.read(hw.path));
+    const entry = siblingSchematic(hw.path);
+    const findFile = (path) => hw.files?.find((f) => f.path.toLowerCase() === path.toLowerCase())?.path;
+    const top = entry && findFile(entry);
+    const schematic = top ? await readSchematicTree(top, async (path) => {
+      const actual = findFile(path);
+      if (!actual) throw new Error(`missing schematic ${path}`);
+      return new TextDecoder().decode(await hw.read(actual));
+    }) : undefined;
+    return circuitOfBoard(fileName(hw.path), pcbText, schematic);
+  });
   const waiting = () => (missing ? pick(hardware, $('import-hw-file').value) : undefined);
 
   /** hw, fw: { path, place, read(path, limits) }, or undefined */
@@ -76,7 +88,7 @@ export function setUpImport(use) {
     use(files, { address: all ? addressOf(places) : undefined, from: [...said('Board', places.hw), ...said(program?.merged ? 'Program, joined with the bootloader and partition table next to it,' : 'Program', places.fw)].join('. ') });
     say('');
   }
-  const pick = (source, path) => (path ? { path, place: placeOf(source, path), read: source.read } : undefined);
+  const pick = (source, path) => (path ? { path, place: placeOf(source, path), read: source.read, files: source.files } : undefined);
 
   const chipLabel = (f) => (f.chip ? `, ${f.chip}` : f.c3 === false ? ', circuit only (no known chip)' : '');
   const options = (files, none) => [...files.map((f) => make('option', { value: f.path, textContent: `${f.path} (${size(f.size)}${chipLabel(f)})` })), make('option', { value: '', textContent: none })];

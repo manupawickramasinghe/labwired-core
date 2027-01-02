@@ -21,10 +21,11 @@ import stripFlash from '../projects/rgb-strip/firmware.bin?url';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
 import { isStripLed, stripsOf } from './strips.js';
 import { devicesOf, idOf, inputsOf, isDisplay, mayShow } from './board-devices.js';
-import { C3, NO_CHIP, oneOf } from './chips.js';
+import { C3, NO_CHIP, listOf, oneOf } from './chips.js';
 import { EXAMPLE, NOTHING, chipOf, connectCircuit, noiseButton } from './circuit.js';
 import { programFor } from './firmware.js';
 import { circuitFromBoard, joinsOf } from './kicad-parts.js';
+import { applyPinNames } from './kicad-sch.js';
 import { readShape } from './kicad-shape.js';
 import { readBoard } from './kicad.js';
 import { idle, summarizeBoard, summaryNote } from './no-chip.js';
@@ -136,9 +137,12 @@ export const isCircuit = (name) => /\.(cir|ckt|net|sp|spi|spice)$/i.test(name);
 export const isBoard = (name) => /\.kicad_pcb$/i.test(name);
 export const isKiCadOther = (name) => /\.kicad_(sch|pro)$/i.test(name);
 
-/** A KiCad board becomes a circuit that can be edited. left: the parts that are not simulated, and why */
-export function circuitOfBoard(name, text) {
-  const board = readBoard(text);
+/** A KiCad board becomes a circuit that can be edited. schematic: optional { pins, files, skipped } from readSchematicTree(). left: the parts that are not simulated, and why */
+export function circuitOfBoard(name, text, schematic) {
+  const rawBoard = readBoard(text);
+  const enriched = schematic ? applyPinNames(rawBoard, schematic.pins, schematic.files, schematic.skipped) : { board: rawBoard, filled: 0, parts: [], sources: [], skipped: [] };
+  const board = enriched.board;
+  const pinNames = { filled: enriched.filled, from: enriched.sources, skipped: enriched.skipped };
   const simulated = circuitFromBoard(board);
   const { chip, kind, made, nodes, owners } = simulated;
   const devices = devicesOf(board, simulated);
@@ -164,6 +168,7 @@ export function circuitOfBoard(name, text) {
     copper: { file: text, nodes, owners, chip, joins: joinsOf(board.parts, left) },
     board: boardOf(name, text, board, made, left.filter((p) => !p.fitted).map((p) => p.ref), kind),
     summary,
+    pinNames,
     ...(supplies ? { supplies } : {}),
   };
 }
@@ -214,9 +219,14 @@ export function openProject({ firmware, circuit }, from) {
   const { system, circuit: around, ...alone } = circuit ? connectCircuit(circuit.text, connecting) : chip === C3 ? bare : { system: JSON.stringify({ name: 'bare', chip: chip.id }) };
   const [blink, blinks] = BLINKS[chip.id] ?? [];
   const board = circuit?.board ?? (chip === C3 || isNoChip ? undefined : plainBoard(chip));
+  const pinNote = [
+    ...(circuit?.pinNames?.filled ? [`Pin names for ${circuit.pinNames.filled} ${circuit.pinNames.filled === 1 ? 'pad' : 'pads'} came from ${listOf(circuit.pinNames.from)}.`] : []),
+    ...(circuit?.pinNames?.skipped?.length ? [`Could not read schematic ${listOf(circuit.pinNames.skipped.map((s) => s.file))}.`] : []),
+  ];
   const notes = [
     ...(circuit?.board?.problem ? [`Your board is not shown in 3D: ${circuit.board.problem}`] : []),
     from ? `${from}. The address of this page opens the same files again.` : 'Your files stay on this device.',
+    ...pinNote,
     ...(isNoChip ? [
       circuit?.summary?.whyNoProgram ?? 'This circuit says "* chip none", so no program runs here.',
       ...(circuit?.summary ? [summaryNote(circuit.summary)] : []),

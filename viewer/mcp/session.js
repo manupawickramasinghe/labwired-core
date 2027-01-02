@@ -12,6 +12,7 @@ import { programFor } from '../src/firmware.js';
 import { heatOf } from '../src/heat.js';
 import { readCopper } from '../src/kicad-copper.js';
 import { circuitFromBoard, isPlug, joinsOf } from '../src/kicad-parts.js';
+import { applyPinNames, readSchematicTreeSync, siblingSchematic } from '../src/kicad-sch.js';
 import { readBoard } from '../src/kicad.js';
 import { Limits, limitText, peakText } from '../src/limits.js';
 import { Machine } from '../src/machine.js';
@@ -79,7 +80,16 @@ export class Session {
     let text;
     if (board) {
       const file = fileOf(board, own).toString();
-      const read = readBoard(file);
+      const rawRead = readBoard(file);
+      const schEntry = siblingSchematic(board);
+      let firstSch = null;
+      if (schEntry) {
+        try { firstSch = fileOf(schEntry, own).toString(); } catch { firstSch = null; }
+      }
+      const schTree = firstSch !== null ? readSchematicTreeSync(schEntry, (path) => (path === schEntry ? firstSch : fileOf(path, own).toString())) : null;
+      const enriched = schTree ? applyPinNames(rawRead, schTree.pins, schTree.files, schTree.skipped) : { board: rawRead, filled: 0, parts: [], sources: [], skipped: [] };
+      const read = enriched.board;
+      const pinNames = { filled: enriched.filled, from: enriched.sources, skipped: enriched.skipped };
       const made = circuitFromBoard(read);
       const isNoChip = !made.chip;
       const devices = devicesOf(read, made);
@@ -98,8 +108,10 @@ export class Session {
       if (!hasParts && !isNoChip) throw new Error(`No part next to the chip ${made.chip} can be simulated${left.length ? `: ${left.slice(0, 20).map((l) => `${l.ref} ${l.value} (${l.why})`).join('; ')}` : ''}. Give at least one line of a circuit in "add", such as "V3V3 3V3 0 3.3".`);
       text = made.text.replace(/\.end$/, () => [...known, add, ...(hasParts ? [] : [NOTHING]), '.end'].join('\n'));
       const summary = summarizeBoard(read, made, left, { deviceLines: devices.lines, stripLines: lines, supplies });
+      if (pinNames.filled) next.notes.push(`Pin names for ${pinNames.filled} ${pinNames.filled === 1 ? 'pad' : 'pads'} came from ${listOf(pinNames.from)}.`);
+      if (pinNames.skipped.length) next.notes.push(`Could not read schematic ${listOf(pinNames.skipped.map((s) => s.file))}.`);
       const { leds, warm } = partsOf(read, made.made, read.parts);
-      Object.assign(next, { file, made, left, leds, warm, parts: read.parts, title: read.title, summary, supplies });
+      Object.assign(next, { file, made, left, leds, warm, parts: read.parts, title: read.title, summary, supplies, pinNames });
     } else text = [fileOf(circuit, own), add].map(String).map(own?.change ?? String).join('\n');
     const program = firmware && new Uint8Array(fileOf(firmware, own && !paths.firmware));
     const said = chipOf(text);
