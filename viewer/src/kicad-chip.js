@@ -63,9 +63,12 @@ export function chipIn(part) {
   return namesC3(part) ? C3 : CHIPS.find((chip) => chip !== C3 && chip.part.test(valueOf(part)));
 }
 
+/** A chip on the board that cannot run programs here yet, or undefined */
+export const findOtherChip = (parts) => parts.find((p) => looksLikeChip(p) && OTHER.test(valueOf(p)));
+
 /** Why a board has no chip that can run here */
 export function whyNoChip(parts) {
-  const other = parts.find((p) => looksLikeChip(p) && OTHER.test(valueOf(p)));
+  const other = findOtherChip(parts);
   const only = `These chips can run here: ${listOf(names)}.`;
   if (!other) return `No chip that can run was found on this board. ${only}`;
   const borrowed = NAMES_C3.test(footprintOf(other)) ? ', although its footprint is named after the ESP32-C3' : '';

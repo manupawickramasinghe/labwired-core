@@ -3,23 +3,25 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { devicesOf, idOf, inputsOf, isDisplay } from '../src/board-devices.js';
-import { C3, labelOf, listOf, oneOf, pinCalled } from '../src/chips.js';
-import { chipOf, circuitError, connectCircuit, readCircuit } from '../src/circuit.js';
+import { C3, NO_CHIP, labelOf, listOf, oneOf, pinCalled } from '../src/chips.js';
+import { NOTHING, chipOf, circuitError, connectCircuit, readCircuit } from '../src/circuit.js';
 import { CopperCircuit } from '../src/copper-circuit.js';
 import { NetCopper } from '../src/copper-loss.js';
 import { Extremes, coilNodes, furthest } from '../src/extremes.js';
 import { programFor } from '../src/firmware.js';
 import { heatOf } from '../src/heat.js';
-import { whyNoChip } from '../src/kicad-chip.js';
 import { readCopper } from '../src/kicad-copper.js';
 import { circuitFromBoard, isPlug, joinsOf } from '../src/kicad-parts.js';
+import { applyPinNames, readSchematicTreeSync, siblingSchematic } from '../src/kicad-sch.js';
 import { readBoard } from '../src/kicad.js';
 import { Limits, limitText, peakText } from '../src/limits.js';
 import { Machine } from '../src/machine.js';
+import { idle, summarizeBoard, summaryNote } from '../src/no-chip.js';
 import { partsOf } from '../src/own-board.js';
 import { coloursOf, isStripLed, stripsOf } from '../src/strips.js';
 import { readShape } from '../src/kicad-shape.js';
 import { SerialText } from '../src/serial.js';
+import { suppliesOf } from '../src/supplies.js';
 import { MODES, Waves, reading, thin } from '../src/waves.js';
 import { EXAMPLES, ours } from './examples.js';
 import { onOpening, unfedRails } from './problems.js';
@@ -78,33 +80,64 @@ export class Session {
     let text;
     if (board) {
       const file = fileOf(board, own).toString();
-      const read = readBoard(file);
+      const rawRead = readBoard(file);
+      const schEntry = siblingSchematic(board);
+      let firstSch = null;
+      if (schEntry) {
+        try { firstSch = fileOf(schEntry, own).toString(); } catch { firstSch = null; }
+      }
+      const schTree = firstSch !== null ? readSchematicTreeSync(schEntry, (path) => (path === schEntry ? firstSch : fileOf(path, own).toString())) : null;
+      const enriched = schTree ? applyPinNames(rawRead, schTree.pins, schTree.files, schTree.skipped) : { board: rawRead, filled: 0, parts: [], sources: [], skipped: [] };
+      const read = enriched.board;
+      const pinNames = { filled: enriched.filled, from: enriched.sources, skipped: enriched.skipped };
       const made = circuitFromBoard(read);
-      if (!made.chip) throw new Error(whyNoChip(read.parts));
+      const isNoChip = !made.chip;
       const devices = devicesOf(read, made);
       const { lines, left } = made.kind === C3 ? stripsOf(read, { ...made, left: devices.left }) : { lines: [], left: devices.left };
       const known = [...devices.lines, ...lines];
-      // a board with nothing but LEDs with a chip inside is a circuit too
-      if (known.length && !/^[a-z]/im.test([made.text, ...known].join('\n'))) known.push('V3V3 3V3 0 3.3');
-      text = made.text.replace(/\.end$/, () => [...known, add, '.end'].join('\n'));
-      if (!/^[a-z]/im.test(text)) throw new Error(`No part next to the chip ${made.chip} can be simulated${left.length ? `: ${left.slice(0, 20).map((l) => `${l.ref} ${l.value} (${l.why})`).join('; ')}` : ''}. Give at least one line of a circuit in "add", such as "V3V3 3V3 0 3.3".`);
+      let supplies = null;
+      if (isNoChip) {
+        supplies = suppliesOf(read, { ...made, text: [made.text, ...known].join('\n') }, add);
+        known.push(...supplies.lines);
+      } else if (known.length && !/^[a-z]/im.test([made.text, ...known].join('\n'))) {
+        // a board with nothing but LEDs with a chip inside is a circuit too
+        known.push('V3V3 3V3 0 3.3');
+      }
+      const body = made.text.replace(/\.end$/, () => [...known, add].join('\n'));
+      const hasParts = /^[a-z]/im.test(body);
+      if (!hasParts && !isNoChip) throw new Error(`No part next to the chip ${made.chip} can be simulated${left.length ? `: ${left.slice(0, 20).map((l) => `${l.ref} ${l.value} (${l.why})`).join('; ')}` : ''}. Give at least one line of a circuit in "add", such as "V3V3 3V3 0 3.3".`);
+      text = made.text.replace(/\.end$/, () => [...known, add, ...(hasParts ? [] : [NOTHING]), '.end'].join('\n'));
+      const summary = summarizeBoard(read, made, left, { deviceLines: devices.lines, stripLines: lines, supplies });
+      if (pinNames.filled) next.notes.push(`Pin names for ${pinNames.filled} ${pinNames.filled === 1 ? 'pad' : 'pads'} came from ${listOf(pinNames.from)}.`);
+      if (pinNames.skipped.length) next.notes.push(`Could not read schematic ${listOf(pinNames.skipped.map((s) => s.file))}.`);
       const { leds, warm } = partsOf(read, made.made, read.parts);
-      Object.assign(next, { file, made, left, leds, warm, parts: read.parts, title: read.title });
+      Object.assign(next, { file, made, left, leds, warm, parts: read.parts, title: read.title, summary, supplies, pinNames });
     } else text = [fileOf(circuit, own), add].map(String).map(own?.change ?? String).join('\n');
     const program = firmware && new Uint8Array(fileOf(firmware, own && !paths.firmware));
     const said = chipOf(text);
+    if (said === NO_CHIP && program) throw new Error(next.summary?.whyNoProgram ?? 'This circuit says "* chip none", so it cannot run a program.');
     const found = program && programFor(program, said);
     const chip = said ?? found?.chip ?? C3;
-    if (!found && chip !== C3) throw new Error(`Give a program for the ${chip.name} too, as "firmware": an .elf, .hex or .bin file.`);
-    if (!found) next.notes.push('No firmware was given, so the chip runs the Blink example, which switches GPIO8.');
-    if (chip !== C3) next.notes.push(`This is ${oneOf(chip)}. Its own current, a reset by a low supply and too much voltage on a pin are not simulated for this chip yet.`);
+    if (!found && chip !== C3 && chip !== NO_CHIP) throw new Error(`Give a program for the ${chip.name} too, as "firmware": an .elf, .hex or .bin file.`);
+    if (chip === NO_CHIP) {
+      next.notes.push(next.summary?.whyNoProgram ?? 'This circuit says "* chip none", so no program runs here.');
+      if (next.summary) next.notes.push(summaryNote(next.summary));
+      if (next.supplies?.unread.length) next.notes.push(`Not fed: ${listOf(next.supplies.unread.map((u) => u.net))} (voltage not known or mains).`);
+    } else {
+      if (!found) next.notes.push('No firmware was given, so the chip runs the Blink example, which switches GPIO8.');
+      if (chip !== C3) next.notes.push(`This is ${oneOf(chip)}. Its own current, a reset by a low supply and too much voltage on a pin are not simulated for this chip yet.`);
+      if (next.summary?.warning) next.notes.push(next.summary.warning);
+    }
     const { system, circuit: around } = connectCircuit(text, { leds: next.leds, warm: next.warm, fallback: chip });
     const read = readCircuit(text, chip);
+    const chipYaml = readFileSync(ours(`configs/chips/${chip.file}.yaml`), 'utf8');
     next.program = {
       system,
-      chip: readFileSync(ours(`configs/chips/${chip.file}.yaml`), 'utf8'),
-      ...(found?.kind !== 'flash' ? { firmware: found?.bytes ?? readFileSync(ours('examples/esp32c3-blinky/firmware/esp32c3_blinky.elf')) }
-        : { blobs: { esp32c3_flash: found.bytes, esp32c3_irom: readFileSync(ours('crates/core/roms/esp32c3/esp32c3_rom.bin')), esp32c3_drom: readFileSync(ours('crates/core/roms/esp32c3/esp32c3_drom.bin')) } }),
+      ...(chip === NO_CHIP ? idle(chipYaml) : {
+        chip: chipYaml,
+        ...(found?.kind !== 'flash' ? { firmware: found?.bytes ?? readFileSync(ours('examples/esp32c3-blinky/firmware/esp32c3_blinky.elf')) }
+          : { blobs: { esp32c3_flash: found.bytes, esp32c3_irom: readFileSync(ours('crates/core/roms/esp32c3/esp32c3_rom.bin')), esp32c3_drom: readFileSync(ours('crates/core/roms/esp32c3/esp32c3_drom.bin')) } }),
+      }),
     };
     next.sensors = around.devices.map(({ id, type }) => ({ id, type, inputs: isDisplay(type) ? [] : inputsOf(readFileSync(ours(`configs/devices/${type}.yaml`), 'utf8')) }));
     next.controls = new Map([...read.controls.map((name) => [name, `ui.${name}.on`]), ...(around.supply ? [[BURST, 'ui.lw_send.on']] : [])]);
@@ -112,7 +145,8 @@ export class Session {
     next.dataOnly = (next.parts ?? []).filter((p) => around.strips.some((s) => s.leds.includes(p.ref)) || around.devices.some((d) => d.id === idOf(p))).map((p) => p.ref);
     const unfed = unfedRails({ ...next, read, around });
     if (unfed.length) next.notes.push(`Nothing in this circuit feeds ${listOf(unfed.map((u) => u.net))}, so ${unfed.length > 1 ? 'they are' : 'it is'} at 0 V. If ${unfed.length > 1 ? 'one of them' : 'it'} is fed from outside, open the project again with "add", such as "VPLUG ${unfed[0].node} 0 ${unfed[0].volts}".`);
-    const opened = { ...next, text, around, read, period: 1 / around.hz, step: JSON.parse(system).cosim_models[0].step_ns / 1e9 };
+    const stepNs = JSON.parse(system).cosim_models?.[0]?.step_ns;
+    const opened = { ...next, text, around, read, period: 1 / around.hz, step: stepNs ? stepNs / 1e9 : read.step };
     const { notes, unpowered } = onOpening(opened);
     next.notes.push(...notes);
     const last = this.project;

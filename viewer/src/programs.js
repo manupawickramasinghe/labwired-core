@@ -21,14 +21,16 @@ import stripFlash from '../projects/rgb-strip/firmware.bin?url';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
 import { isStripLed, stripsOf } from './strips.js';
 import { devicesOf, idOf, inputsOf, isDisplay, mayShow } from './board-devices.js';
-import { C3, oneOf } from './chips.js';
-import { EXAMPLE, chipOf, connectCircuit, noiseButton } from './circuit.js';
+import { C3, NO_CHIP, listOf, oneOf } from './chips.js';
+import { EXAMPLE, NOTHING, chipOf, connectCircuit, noiseButton } from './circuit.js';
 import { programFor } from './firmware.js';
-import { whyNoChip } from './kicad-chip.js';
 import { circuitFromBoard, joinsOf } from './kicad-parts.js';
+import { applyPinNames } from './kicad-sch.js';
 import { readShape } from './kicad-shape.js';
 import { readBoard } from './kicad.js';
+import { idle, summarizeBoard, summaryNote } from './no-chip.js';
 import { partsOf } from './own-board.js';
+import { suppliesOf } from './supplies.js';
 
 // LabWired's own descriptions of the sensors: what can be set on each
 const sensors = import.meta.glob('../../configs/devices/{bme280,bmp280,bme680,sht30,sht31,sht40,aht20,dht20,scd41,sgp40,sgp41,sps30,ens160,mpu6050,mpu9250,icm42688,icm20948,bmi160,bmi270,bno055,adxl345,bh1750,veml7700,tsl2591,vl53l0x,mlx90614,as5600,ds3231,tmp117}.yaml', { query: '?raw', import: 'default', eager: true });
@@ -132,21 +134,32 @@ export const programs = [
 
 /** Files that hold a circuit, not a program */
 export const isCircuit = (name) => /\.(cir|ckt|net|sp|spi|spice)$/i.test(name);
-export const isBoard = (name) => /\.kicad_(pcb|sch|pro)$/i.test(name);
+export const isBoard = (name) => /\.kicad_pcb$/i.test(name);
+export const isKiCadOther = (name) => /\.kicad_(sch|pro)$/i.test(name);
 
-/** A KiCad board becomes a circuit that can be edited. left: the parts that are not simulated, and why */
-export function circuitOfBoard(name, text) {
-  const board = readBoard(text);
+/** A KiCad board becomes a circuit that can be edited. schematic: optional { pins, files, skipped } from readSchematicTree(). left: the parts that are not simulated, and why */
+export function circuitOfBoard(name, text, schematic) {
+  const rawBoard = readBoard(text);
+  const enriched = schematic ? applyPinNames(rawBoard, schematic.pins, schematic.files, schematic.skipped) : { board: rawBoard, filled: 0, parts: [], sources: [], skipped: [] };
+  const board = enriched.board;
+  const pinNames = { filled: enriched.filled, from: enriched.sources, skipped: enriched.skipped };
   const simulated = circuitFromBoard(board);
   const { chip, kind, made, nodes, owners } = simulated;
-  if (!chip) throw new Error(whyNoChip(board.parts));
   const devices = devicesOf(board, simulated);
   const strips = kind === C3 ? stripsOf(board, { ...simulated, left: devices.left }) : { lines: [], left: devices.left };
   const lines = [...devices.lines, ...strips.lines];
-  // a board with nothing but such LEDs is a circuit too
-  if (lines.length && !/^[a-z]/im.test([simulated.text, ...lines].join('\n'))) lines.push('V3V3 3V3 0 3.3');
+  let supplies = null;
+  if (!chip) {
+    supplies = suppliesOf(board, { ...simulated, text: [simulated.text, ...lines].join('\n') });
+    lines.push(...supplies.lines);
+    if (!/^[a-z]/im.test([simulated.text, ...lines].join('\n'))) lines.push(NOTHING);
+  } else if (lines.length && !/^[a-z]/im.test([simulated.text, ...lines].join('\n'))) {
+    // a board with nothing but such LEDs is a circuit too
+    lines.push('V3V3 3V3 0 3.3');
+  }
   const { left } = strips;
   const circuit = simulated.text.replace(/\.end$/, () => [...lines, '.end'].join('\n'));
+  const summary = summarizeBoard(board, simulated, left, { deviceLines: devices.lines, stripLines: strips.lines, supplies });
   return {
     name: name.replace(/\.[^.]*$/, '.cir'),
     text: circuit,
@@ -154,6 +167,9 @@ export function circuitOfBoard(name, text) {
     from: name,
     copper: { file: text, nodes, owners, chip, joins: joinsOf(board.parts, left) },
     board: boardOf(name, text, board, made, left.filter((p) => !p.fitted).map((p) => p.ref), kind),
+    summary,
+    pinNames,
+    ...(supplies ? { supplies } : {}),
   };
 }
 
@@ -194,21 +210,34 @@ export const newCircuit = { name: 'my-circuit.cir', text: EXAMPLE };
  */
 export function openProject({ firmware, circuit }, from) {
   const said = circuit && chipOf(circuit.text);
+  if (said === NO_CHIP && firmware) throw new Error(circuit?.summary?.whyNoProgram ?? 'This circuit says "* chip none", so it cannot run a program.');
   // a circuit without pins of another chip and without a "* chip" line is for the chip of the program
   const program = firmware && programFor(firmware.bytes, said); // refuses programs for other chips
   const chip = said ?? program?.chip ?? C3;
+  const isNoChip = chip === NO_CHIP;
   const connecting = { fallback: chip, leds: circuit?.board?.leds, warm: circuit?.board?.warm };
   const { system, circuit: around, ...alone } = circuit ? connectCircuit(circuit.text, connecting) : chip === C3 ? bare : { system: JSON.stringify({ name: 'bare', chip: chip.id }) };
   const [blink, blinks] = BLINKS[chip.id] ?? [];
-  const board = circuit?.board ?? (chip === C3 ? undefined : plainBoard(chip));
+  const board = circuit?.board ?? (chip === C3 || isNoChip ? undefined : plainBoard(chip));
+  const pinNote = [
+    ...(circuit?.pinNames?.filled ? [`Pin names for ${circuit.pinNames.filled} ${circuit.pinNames.filled === 1 ? 'pad' : 'pads'} came from ${listOf(circuit.pinNames.from)}.`] : []),
+    ...(circuit?.pinNames?.skipped?.length ? [`Could not read schematic ${listOf(circuit.pinNames.skipped.map((s) => s.file))}.`] : []),
+  ];
   const notes = [
     ...(circuit?.board?.problem ? [`Your board is not shown in 3D: ${circuit.board.problem}`] : []),
     from ? `${from}. The address of this page opens the same files again.` : 'Your files stay on this device.',
-    ...(chip === C3 ? [] : [`This runs on ${oneOf(chip)}. Its own current, a reset by a low supply and too much voltage on a pin are not simulated for this chip yet.`]),
-    ...(firmware ? [] : [blink ? `The chip runs the Blink example, which switches ${blinks} on and off. Open your own program with "Open file".` : 'Open your program too, with "Open file".']),
-    circuit
-      ? 'Pins are connected to the circuit nodes with their names. Other pins are not connected.'
-      : chip === C3 ? 'Only the chip and the buttons of its board are simulated: a pin that nothing drives reads low, so a button that relies on an outside pull-up looks pressed.' : 'Only the chip is simulated, without anything around it. If it is another chip, open a circuit with a line such as "* chip CH32V203C8".',
+    ...pinNote,
+    ...(isNoChip ? [
+      circuit?.summary?.whyNoProgram ?? 'This circuit says "* chip none", so no program runs here.',
+      ...(circuit?.summary ? [summaryNote(circuit.summary)] : []),
+    ] : [
+      ...(chip === C3 ? [] : [`This runs on ${oneOf(chip)}. Its own current, a reset by a low supply and too much voltage on a pin are not simulated for this chip yet.`]),
+      ...(firmware ? [] : [blink ? `The chip runs the Blink example, which switches ${blinks} on and off. Open your own program with "Open file".` : 'Open your program too, with "Open file".']),
+      circuit
+        ? 'Pins are connected to the circuit nodes with their names. Other pins are not connected.'
+        : chip === C3 ? 'Only the chip and the buttons of its board are simulated: a pin that nothing drives reads low, so a button that relies on an outside pull-up looks pressed.' : 'Only the chip is simulated, without anything around it. If it is another chip, open a circuit with a line such as "* chip CH32V203C8".',
+      ...(circuit?.summary?.warning ? [circuit.summary.warning] : []),
+    ]),
   ];
   return {
     title: [firmware?.name, circuit?.name].filter(Boolean).join(' + '),
@@ -219,6 +248,7 @@ export function openProject({ firmware, circuit }, from) {
     system,
     circuit: around && withInputs(around),
     left: circuit?.left ?? [], // the parts that are not simulated
+    summary: circuit?.summary,
     chipName: chip.name,
     ...alone,
     copper: circuit?.copper && { ...circuit.copper, text: circuit.text, ...connecting },
@@ -227,6 +257,7 @@ export function openProject({ firmware, circuit }, from) {
     slowMotion: SLOW[chip.id] ?? 200_000,
     startFast: Boolean(firmware), // an operating system takes a while to start
     parts: async () => {
+      if (isNoChip) return idle(await fileOf(NO_CHIP));
       if (!firmware && !blink) throw new Error(`There is no example for the ${chip.name}. Open your program with "Open file".`);
       if (chip !== C3) return { chip: await fileOf(chip), firmware: program?.bytes ?? await get(blink) };
       if (!firmware) return { firmware: await get(blinkElf) };

@@ -149,12 +149,28 @@ const listFor = (session) => [
     outputSchema: answer({
       chip: text('Its name'), pins: things({ pin: text('Such as GPIO8'), node: text('Its node') }), nodes: { ...WORDS, description: 'For measure and waveform' }, wires: { ...WORDS, description: 'For measure, as "wire"' },
       controls: { ...WORDS, description: 'Buttons and switches, for press and set_control' }, sensors: SENSORS, strips: STRIPS, not_simulated: NOT_SIMULATED, period_ms: number('Run at least so long before you measure'), notes: WORDS,
-    }),
+      connection_summary: answer({
+        connected_pins: whole('How many chip pins are connected to simulated parts'),
+        modeled_parts: whole('How many fitted parts have a model'),
+        unmodeled_on_supplies_or_pins: things({ ref: text('Part'), value: text('Its value'), why: text('Reason'), on: WORDS }),
+        chip_found: { type: ['object', 'null'], description: 'The chip on the board, if any', properties: { ref: text('Part'), name: text('Chip name'), runnable: flag('true: can run programs here') } },
+        why_no_program: orNull('string', 'Why no program can run, or null when a known chip is present'),
+        warning: orNull('string', 'Set when 0 chip pins are connected'),
+      }),
+    }, ['chip', 'pins', 'nodes', 'wires', 'controls', 'sensors', 'strips', 'not_simulated', 'period_ms', 'notes']),
     annotations: RUNS, example: { board: 'board.kicad_pcb', firmware: 'build/merged-binary.bin', add: 'VPLUG VBUS 0 5' }, free: true,
     handler: (args) => {
       session.open(args);
-      const { read, around, notes } = session.project;
+      const { read, around, notes, summary } = session.project;
       const { controls, sensors, strips, not_simulated: left } = describe(session.project);
+      const connection_summary = summary && {
+        connected_pins: summary.connectedPins,
+        modeled_parts: summary.modeledParts,
+        unmodeled_on_supplies_or_pins: summary.unmodeledOnSuppliesOrPins,
+        chip_found: summary.chipFound,
+        why_no_program: summary.whyNoProgram,
+        warning: summary.warning,
+      };
       const data = {
         chip: read.chip.name,
         pins: [...read.pins].map(([pin, node]) => ({ pin: labelOf(pin), node })),
@@ -163,6 +179,7 @@ const listFor = (session) => [
         controls, sensors, strips, not_simulated: left,
         period_ms: round(session.project.period * 1000),
         notes,
+        ...(connection_summary ? { connection_summary } : {}),
       };
       const [gone, absent] = [left.filter((l) => l.on_the_board), left.filter((l) => !l.on_the_board)];
       return say([
