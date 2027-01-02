@@ -1077,6 +1077,13 @@ fn every_shipped_descriptor_is_ratcheted() {
         // coverage matrix and vendor::at32f421_contract. No catalog board,
         // no silicon oracle, no differential. Promote when all three exist.
         "at32f421g8u7",
+        // Wave 3 MCU descriptors (F16, F18): STM32F105RB connectivity line
+        // and tinyAVR 0/1-series ATtiny402 / ATtiny816. Honest L0 onboarding
+        // descriptors with smoke tests in crates/core/tests/{stm32,avr}; no
+        // catalog board, no silicon oracle, no differential yet.
+        "stm32f105rb",
+        "attiny402",
+        "attiny816",
     ];
     // configs/chips id -> ratchet chip id (kw41z ships as mkw41z4.yaml).
     fn to_ratchet_id(stem: &str) -> &str {
