@@ -2,7 +2,7 @@
 // licence and are not in this repository.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -11,12 +11,12 @@ import { fileURLToPath } from 'node:url';
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const { KICAD_CLI, PLANTED } = process.env;
 
-async function scan(board, change = () => {}) {
+async function scan(board, change = () => {}, more = []) {
   const folder = mkdtempSync(join(tmpdir(), 'boardscan-real-'));
   try {
     cpSync(board, join(folder, 'board'), { recursive: true });
     change(join(folder, 'board'));
-    const code = await new Promise((done) => { execFile(process.execPath, [here('../boardscan.js'), join(folder, 'board'), '--report', join(folder, 'out')], (error) => done(error?.code ?? 0)); });
+    const code = await new Promise((done) => { execFile(process.execPath, [here('../boardscan.js'), join(folder, 'board'), '--report', join(folder, 'out'), ...more], (error) => done(error?.code ?? 0)); });
     return { code, ...JSON.parse(readFileSync(join(folder, 'out/report.json'))) };
   } finally { rmSync(folder, { recursive: true, force: true }); }
 }
@@ -89,3 +89,18 @@ test('ESPurna v2 with 16 A fails, names U2, and loses 0.74 W in its copper', { s
   assert.match(hot.why, /turns 0\.741 W into heat/);
   assert.ok(findings.some((f) => f.rule === 'current/part-rating' && f.parts[0] === 'K1'));
 });
+
+// the program lies beside the folder of the boards, or FIRMWARE names it
+const program = PLANTED && (process.env.FIRMWARE ?? join(PLANTED, '../firmware.bin'));
+const noProgram = skip || (!existsSync(program) && 'FIRMWARE is not set');
+test('the correct ESPurna v2 with its program and a heater of 5 A gets through: exit code 0', { skip: noProgram }, async () => {
+  const { code, verdict, findings, not_checked: gaps } = await scan(board('00'), heater(5), ['--firmware', program]);
+  assert.deepEqual([code, verdict, findings, gaps.filter((g) => g.important)], [0, 'no fault found', [], []]);
+});
+for (const [start, rule, parts] of [['02', 'limits/converter-range', ['U5']], ['05', 'program/drives-a-button', ['J2', 'U5']], ['11', 'limits/cut-off', ['U7']]]) {
+  test(`the planted board ${start} with its program and a heater: ${rule}`, { skip: noProgram }, async () => {
+    const { code, findings } = await scan(board(start), heater(5), ['--firmware', program]);
+    assert.equal(code, 1);
+    assert.deepEqual(findings.find((f) => f.rule === rule)?.parts, parts, JSON.stringify(findings.map((f) => f.rule)));
+  });
+}

@@ -25,6 +25,12 @@ const MOST_OUTPUTS = 24;
 const PERIOD = 0.02; // s, for averages
 const HOLDS = 1e6; // ohm
 
+/** ESP32-C3 Series Datasheet v2.5, Table 5-6: "ATTEN3, effective measurement range of 0 ~ 2500" mV. Its converter 1 is on GPIO0 to GPIO4 */
+const READS = { most: 2.5, pins: /^GPIO[0-4]$/, basis: 'ESP32-C3 Series Datasheet v2.5, Table 5-6: 0 to 2500 mV at its highest setting' };
+const AT_RAIL = 0.03; // V: an output this near to its supply is at its end
+const CUT = 0.02; // of the time
+
+const plain = (value, unit) => withUnit(value, unit).replace(/(\.\d*?)0+(?= )/, '$1').replace(/\.(?= )/, '');
 const and = (words) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words.join(''));
 const key = (node) => (/^(0|gnd|ground)$/i.test(node) ? '0' : node.toLowerCase());
 const FIX = { V: 'Keep the voltage away from it, or use a part for more volts.', A: 'Limit the current, or use a part for more.', W: 'Use a larger part, or change the circuit so that it takes less.' };
@@ -44,7 +50,7 @@ function withRating({ ref, value, fields = {} }) {
 }
 
 /** The nets on pins of the chip that switch a transistor or an LED -> [net] */
-function outputsOf(b) {
+export function outputsOf(b) {
   const found = [];
   for (const chip of b.of('chip')) {
     for (const net of new Set(chip.pads.map((p) => p.net))) {
@@ -56,8 +62,20 @@ function outputsOf(b) {
   return [...new Set(found)];
 }
 
+/** The nodes that a node reaches through resistors, and capacitors if wanted, without going on from a rail */
+function along(elements, from, letters) {
+  const found = new Set([key(from)]);
+  for (const now of found) {
+    if (now === '0') continue;
+    for (const [name, a, b] of elements.values()) if (letters.test(name)) for (const [x, y] of [[a, b], [b, a]]) if (key(x) === now && key(y) !== '0') found.add(key(y));
+  }
+  return found;
+}
+/** Amplifiers with feedback, which should follow their input: [{ ref, out, high, low }]. One without feedback is a comparator */
+const amplifiersIn = (elements, owners) => [...elements.values()].filter((e) => /^X/i.test(e[0]) && e.length === 7).map(([name, , minus, high, low, out]) => ({ ref: owners[name.toLowerCase()], minus, high, low, out })).filter((a) => along(elements, a.minus, /^[RC]/i).has(key(a.out)));
+
 /** What is plugged in, as lines of a circuit */
-function pluggedIn(b, loads, nodes) {
+export function pluggedIn(b, loads, nodes) {
   const [lines, failed, fed] = [[], [], new Set()];
   loads.forEach((load, i) => {
     let route;
@@ -148,11 +166,21 @@ export async function limitChecks(text, { loads = [], marks } = {}) {
       stress.watch({ ...load, ref, read: reads, keep: !load.mean, period: PERIOD, margin: 1e-3 * Math.max(load.high ?? 0, 0.1) });
     };
     const chips = new Set(b.of('chip').map((c) => c.ref));
+    const amplifiers = amplifiersIn(elements, made.owners);
+    // what gives a voltage that somebody wants to measure: amplifiers, and the output of a current sensor
+    const measured = [...amplifiers.map((a) => a.out), ...[...elements.values()].filter(([name]) => /^RU.*_OUT$/i.test(name)).map((e) => e[2])];
+    let pinOf = new Map();
+    try { pinOf = circuitFromBoard(read).wired; } catch { /* a chip that cannot be simulated: then its pins are not known */ }
     for (const part of read.parts) {
       if (!part.ref || b.absent.has(part.ref) || (gone.has(part.ref) && !chips.has(part.ref)) || isPlug(part.ref) || !part.pads.some((p) => p.net) || /^(TP|H|MH|FID|SW)\d*$/i.test(part.ref)) continue;
       if (chips.has(part.ref)) {
         if (!/ESP32-?C3/i.test(`${part.value} ${part.fields.MPN ?? ''}`)) { lacks(part.ref, 'what its pins can take is not known here'); continue; }
         const pins = [...new Set(part.pads.map((p) => p.net))].filter((net) => net && made.nodes[net] !== '0' && used.has(key(made.nodes[net] ?? '')) && !/^(\/?VBUS|\+?5V)$/i.test(net));
+        for (const net of pins) {
+          if (!READS.pins.test(pinOf.get(net) ?? '')) continue;
+          const near = along(elements, made.nodes[net], /^R/i);
+          if (measured.some((node) => near.has(key(node)))) watch(part.ref, { id: 'converter', unit: 'V', what: `voltage to measure on ${net}`, across: [made.nodes[net], '0'], high: READS.most, low: null, derate: null, source: READS.basis, line: null });
+        }
         for (const load of pinLoads(pins.map((net) => [made.nodes[net], `voltage on ${net}`]))) watch(part.ref, load);
         continue;
       }
@@ -165,11 +193,16 @@ export async function limitChecks(text, { loads = [], marks } = {}) {
     }
 
     // ---- the run ----
+    const ends = amplifiers.map((a) => ({ ...a, at: [a.out, a.high, a.low].map((node) => (key(node) === '0' ? -1 : place.get(`board.v(${key(node)})`))), cut: 0, steps: 0 })).filter((a) => a.at.every((i) => i !== undefined));
     const nodeRange = new Map(b.of('mosfet').map((q) => [q, { i: place.get(`board.v(${key(made.nodes[q.gate] ?? '')})`), low: Infinity, high: -Infinity }]));
     while (machine.cycles / NO_CHIP.clockHz < seconds) {
       machine.step(5000);
       const samples = machine.waves();
       stress.add(samples);
+      for (const { t, values } of samples) {
+        if (t < PERIOD) continue; // the first moments are not a signal yet
+        for (const a of ends) { const [out, high, low] = a.at.map((i) => (i === -1 ? 0 : values[i])); a.steps += 1; if (high - low > 1 && (high - out < AT_RAIL || out - low < AT_RAIL)) a.cut += 1; }
+      }
       for (const { values } of samples) for (const r of nodeRange.values()) if (r.i !== undefined) { r.low = Math.min(r.low, values[r.i]); r.high = Math.max(r.high, values[r.i]); }
     }
     if (stress.missing) gap(`${stress.missing} steps of the run are missing`);
@@ -199,13 +232,23 @@ export async function limitChecks(text, { loads = [], marks } = {}) {
         const add = (result, severity, rule, why, fix) => {
           if (said.has(`${rule} ${ref} ${what}`)) return;
           said.add(`${rule} ${ref} ${what}`);
-          findings.push({ rule, result, severity, parts: [ref], nets, found: `${words}.`, limit: withUnit(limit, unit).replace(/\.0+(?= )/, ''), why, fix, basis: `${source}. Simulated without a program`, image: null, count: 1, ...(result === 'fail' && track.shape ? { wave: { ref, what, unit, limit, t: track.shape.map(([t]) => Number(t.toPrecision(7))), v: track.shape.map(([, v]) => Number(v.toPrecision(5))) } } : {}), places: [{ x_mm: part.at[0], y_mm: part.at[1], what: `${ref} ${part.value}`, ref }] });
+          findings.push({ rule, result, severity, parts: [ref], nets, found: `${words}.`, limit: plain(limit, unit), why, fix, basis: `${source}. Simulated without a program`, image: null, count: 1, ...(result === 'fail' && track.shape ? { wave: { ref, what, unit, limit, t: track.shape.map(([t]) => Number(t.toPrecision(7))), v: track.shape.map(([, v]) => Number(v.toPrecision(5))) } } : {}), places: [{ x_mm: part.at[0], y_mm: part.at[1], what: `${ref} ${part.value}`, ref }] });
         };
         if (verdict === 'over') {
-          add('fail', 'high', `limits/${KIND[unit]}`, coil ? 'The coil next to it drives the voltage up when its current is cut off.' : `More than its maker allows can break it, at once or after some time.`, coil ? 'Give the current of the coil a way, such as a diode across it.' : FIX[unit]);
-        } else if (verdict === 'unsure') gap(`${words} for one or two steps of the calculation only. The limit is ${withUnit(limit, unit).replace(/\.0+(?= )/, '')}. That may be a rounding or real`);
+          if (track.id === 'converter') add('fail', 'medium', 'limits/converter-range', 'All above that reads the same, so the program gets a wrong value.', 'Divide the voltage before the pin. Check that both resistors of the divider are there.');
+          else add('fail', 'high', `limits/${KIND[unit]}`, coil ? 'The coil next to it drives the voltage up when its current is cut off.' : `More than its maker allows can break it, at once or after some time.`, coil ? 'Give the current of the coil a way, such as a diode across it.' : FIX[unit]);
+        } else if (verdict === 'unsure') gap(`${words} for one or two steps of the calculation only. The limit is ${plain(limit, unit)}. That may be a rounding or real`);
         else if (derate && limit > 0 && value > derate * limit) add('warning', 'low', 'limits/margin', `That is ${percent} % of its limit. Usual practice is ${derate * 100} % at most.`, FIX[unit]);
       }
+    }
+    for (const a of ends.filter((x) => x.cut > CUT * x.steps)) {
+      const part = read.parts.find((p) => p.ref === a.ref);
+      const [net] = part.pads.map((p) => p.net).filter((n) => key(made.nodes[n] ?? '') === key(a.out));
+      findings.push({
+        rule: 'limits/cut-off', result: 'fail', severity: 'medium', parts: [a.ref], nets: [net].filter(Boolean), found: `The output of ${a.ref}, ${part.value}, is at the end of its supply for ${Math.round((100 * a.cut) / a.steps)} % of the time.`, limit: null,
+        why: 'It cannot follow its input any further, so the signal is cut off and what is measured from it is wrong.', fix: `Check the values of the parts that set its gain and its input: resistors and capacitors around ${a.ref}.`, basis: 'Simulated without a program', image: null, count: 1,
+        places: [{ x_mm: part.at[0], y_mm: part.at[1], what: `${a.ref} ${part.value}`, ref: a.ref }],
+      });
     }
     const still = [...nodeRange].filter(([q, r]) => r.i !== undefined && !isRail(q.gate) && r.high - r.low < 0.5);
     const unknown = [];
