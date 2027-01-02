@@ -28,10 +28,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Pin official openEMS-Project commit for reproducible builds.
+ARG OPENEMS_COMMIT=4c2a4e7a3014f0e7d711b129ca03b03c56a77a88
 WORKDIR /src
-RUN git clone --recursive https://github.com/thliebig/openEMS-Project.git \
+RUN git init openEMS-Project \
     && cd openEMS-Project \
-    && ./update_openEMS.sh "${INSTALL_DIR}" --python --disable-GUI
+    && git remote add origin https://github.com/thliebig/openEMS-Project.git \
+    && git fetch --depth 1 origin "${OPENEMS_COMMIT}" \
+    && git checkout --detach FETCH_HEAD \
+    && git submodule update --init --recursive --depth 1 \
+    && ./update_openEMS.sh "${INSTALL_DIR}" --njobs=2 --python --disable-GUI
 
 FROM ubuntu:24.04
 
