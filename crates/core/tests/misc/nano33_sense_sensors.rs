@@ -263,9 +263,10 @@ fn the_board_answers_on_the_i2c_controller() {
     const TWI0: u64 = 0x4000_3000;
     const SHORT_BB_STOP: u32 = 2;
 
-    let chip =
-        labwired_config::ChipDescriptor::from_file(common::root("configs/chips/nrf52840.yaml"))
-            .unwrap();
+    let chip = labwired_config::ChipDescriptor::from_file(common::root(
+        "configs/chips/boards/nrf52840-arduino-nano-33ble.yaml",
+    ))
+    .unwrap();
     let board = labwired_config::SystemManifest::from_file(common::root(
         "configs/systems/arduino-nano-33-ble-sense.yaml",
     ))
