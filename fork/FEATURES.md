@@ -284,6 +284,7 @@ For each chip, "in the viewer" means: an entry in `viewer/src/chips.js` with pin
 ### F30 Circuits with more than 128 unknowns (L)
 
 - **Why:** lumenpnp mobo needs 150 and vontar-x3-pcb 170, and every new part model adds more.
+- **There already:** the limit is a setting of the circuit, 128 if not given and 1024 at most. The viewer asks for 512. A diode and resistor network of 1,000 unknowns agrees with ngspice within 0.05 %, but 500 steps of it take 16 seconds.
 - **Split:** (a) Cut the circuit into islands that share only ground and fixed supplies, and solve each alone. That is small and helps speed everywhere. (b) A sparse solver with a fixed order of elimination, next to the dense one, and a higher limit. Results stay bit-identical from run to run, as `mna.rs` promises.
 - **How:** faer (MIT) is one candidate for sparse LU in Rust, KLU (LGPL) is not to be linked in. Check licence, WebAssembly and determinism first.
 - **Files:** `crates/core/src/analog/mna.rs` (`MAX_UNKNOWNS`), `netlist.rs`, `mod.rs`.

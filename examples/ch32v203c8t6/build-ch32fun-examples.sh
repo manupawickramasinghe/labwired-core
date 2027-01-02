@@ -14,6 +14,13 @@
 #                        TARGET_MCU=CH32V203): SysTick_Handler through PFIC
 #                        interrupt 12 once per millisecond, advancing the
 #                        64-bit CMP; main prints the millisecond count.
+#   canbus_network.elf   examples_v20x/canbus_network as committed upstream
+#                        (TRANSMIT 0): CAN1 on PA11/PA12, filter 0 accepts all
+#                        into FIFO0, polled every Delay_Ms(50), each frame
+#                        printed on the debug printf channel.
+#   canbus_network_tx.elf the same source with `#define TRANSMIT 1`, the one
+#                        edit its README asks for on the second node: extended
+#                        ID 0xBADC0DE, 8 bytes, every Delay_Ms(1000).
 #   spi_dma_tx.elf       local smoke fixture using ch32fun startup: SPI2
 #                        16-bit master TX fed by DMA1 channel 5 (circular,
 #                        half-word); the channel 5 handler (PFIC interrupt
@@ -65,13 +72,24 @@ fi
 cp "${src}/LICENSE" "${out_dir}/LICENSE-ch32fun"
 
 ld="$(mktemp)"
-trap 'rm -f "${ld}"' EXIT
+tx_dir="$(mktemp -d)"
+trap 'rm -rf "${ld}" "${tx_dir}"' EXIT
 "${prefix}gcc" -E -P -x c -DTARGET_MCU=CH32V203 -DMCU_PACKAGE=1 -DTARGET_MCU_LD=2 \
   -DTARGET_MCU_MEMORY_SPLIT= "${src}/ch32fun/ch32fun.ld" > "${ld}"
 
+# canbus_network_tx: the README's TRANSMIT 1 node, from a copy of the example
+# directory (funconfig.h comes along) with that single define flipped.
+mkdir -p "${tx_dir}/canbus_network_tx"
+cp "${src}/examples_v20x/canbus_network/funconfig.h" "${tx_dir}/canbus_network_tx/"
+sed 's/^#define TRANSMIT 0 /#define TRANSMIT 1 /' \
+  "${src}/examples_v20x/canbus_network/canbus_network.c" \
+  > "${tx_dir}/canbus_network_tx/canbus_network_tx.c"
+grep -q '^#define TRANSMIT 1 ' "${tx_dir}/canbus_network_tx/canbus_network_tx.c"
+
 for example in examples_v20x/blink examples_v20x/debugprintfdemo examples_v20x/exti_blink \
-  examples/systick_irq; do
+  examples/systick_irq examples_v20x/canbus_network canbus_network_tx; do
   example_dir="${src}/${example}"
+  [[ "${example}" == canbus_network_tx ]] && example_dir="${tx_dir}/${example}"
   name="$(basename "${example}")"
   "${prefix}gcc" -o "${out_dir}/${name}.elf" \
     "${src}/ch32fun/ch32fun.c" "${example_dir}/${name}.c" \

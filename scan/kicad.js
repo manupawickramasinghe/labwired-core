@@ -190,3 +190,15 @@ export async function kicadChecks(board, { program = 'kicad-cli', seconds = 120 
   }
   return { version, findings, ignored, notChecked, assumptions };
 }
+
+/** A picture of the board in 3D -> the bytes of a .png, or null: it is only a picture, so nothing depends on it */
+export async function picture3d(board, { program = 'kicad-cli', seconds = 60 } = {}) {
+  const folder = mkdtempSync(join(tmpdir(), 'boardscan-3d-'));
+  const out = join(folder, '3d.png');
+  try {
+    await run(program, ['pcb', 'render', '--quality', 'basic', '--background', 'transparent', '--perspective', '--rotate', '-35,0,25', '--zoom', '0.75', '-w', '1200', '-h', '800', '-o', out, board], seconds);
+    return existsSync(out) ? readFileSync(out) : null;
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}

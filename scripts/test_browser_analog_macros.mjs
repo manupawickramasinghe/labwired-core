@@ -107,7 +107,7 @@ check(mismatches === 0, `${mismatches} of ${rows} rows differ from native.json`)
 // Must equal REGULATOR_BATCH_CYCLES / REGULATOR_BATCHES and bor3_chip_yaml()
 // in cosim_tests.rs.
 const REG_BATCH_CYCLES = 21_000;
-const REG_BATCHES = 40;
+const REG_BATCHES = 48;
 const regFixtures = resolve(repoRoot, 'crates/wasm/tests/fixtures/analog-regulator');
 const regSystem = readFileSync(resolve(regFixtures, 'system.yaml'), 'utf8');
 const regExpected = JSON.parse(readFileSync(resolve(regFixtures, 'native.json'), 'utf8'));

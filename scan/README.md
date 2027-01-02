@@ -8,13 +8,45 @@ node scan/boardscan.js ./my-board --firmware build/app.bin --report out/
 
 It needs Node 22, `kicad-cli` from KiCad, and the simulator engine (`npm run fetch-engine` in `viewer/`). It has no packages to install.
 
+### In a container
+
+For boards from strangers, and where KiCad is not installed:
+
+```sh
+scan/in-docker.sh ./my-board --report out/
+```
+
+The first time it gets the image `ghcr.io/manupawickramasinghe/boardscan:edge`: 3.7 GB on the disk, nearly all of it KiCad. [NOTICE.md](NOTICE.md) says what is in it. To build it yourself: `docker build -f scan/Dockerfile -t boardscan .` in the top folder, and `BOARDSCAN_IMAGE=boardscan` before the command.
+
+It has no network, can write to nothing but the report, and stops after 10 minutes (`BOARDSCAN_LIMIT`, in seconds).
+
+### For an agent
+
+- **MCP:** the server in [viewer/mcp](../viewer/mcp/README.md) has the tool `scan_board`.
+- **Skill:** copy [skill/SKILL.md](skill/SKILL.md) to `.claude/skills/boardscan/` in your project, or give its text to another agent.
+
+### In a pull request
+
+```yaml
+- uses: actions/checkout@v4
+- id: boardscan
+  uses: manupawickramasinghe/labwired-core/scan@main
+  with: { board: hardware/my-board }
+- uses: actions/upload-artifact@v4            # the report with its pictures
+  if: always()
+  with: { name: boardscan, path: "${{ steps.boardscan.outputs.report }}" }
+- uses: github/codeql-action/upload-sarif@v3  # shows each fault at its line. Needs "security-events: write"
+  if: always()
+  with: { sarif_file: "${{ steps.boardscan.outputs.report }}/report.sarif" }
+```
+
 | Exit code | Means |
 |---|---|
 | 0 | No fault was found, and everything important was checked |
 | 1 | Faults were found |
 | 2 | Something important was **not checked**, or the command could not run |
 
-**No board can get a 0 yet.** The program of the board comes with a later step. Until then the best answer is 2, and the report says why. That is on purpose: a gate that opens before it has looked is worse than none.
+A 0 needs three things: the board with its schematic, the `loads` in `boardscan.yaml`, and the program with `--firmware`. Without them the best answer is 2, and the report says what is missing. That is on purpose: a gate that opens before it has looked is worse than none.
 
 ## What it looks at today
 
@@ -53,18 +85,29 @@ It needs Node 22, `kicad-cli` from KiCad, and the simulator engine (`npm run fet
   | `limits/never-switches` | A transistor whose gate does not move when its pin does |
 
   `report.json` lists every part with its load in per cent under `part_loads`. A part without figures here is named as *not checked*. If a missing protection explains what happens to a part, it is said there, as one fault.
+- **What is measured:** `limits/converter-range` is a pin of the ESP32-C3 that gets more volts than its converter can read, and `limits/cut-off` an amplifier that runs into its supply.
+- **The program**, named with `--firmware`. It runs on this board for 0.6 s, and nobody presses a button.
+
+  | Rule | Finds |
+  |---|---|
+  | `program/drives-a-button` | A pin that the program uses as an output and that is a button on this board |
+  | `program/pin-not-driven` | A transistor or an LED on a pin that the program does not use as an output. A warning |
+  | `program/crashes`, `never-starts`, `supply-dips` | A program that does not keep running, or a chip without enough supply |
+
+  Whether it does what it should is not known. Chips that can run: ESP32-C3, STM32F103C8, STM32F401CC and CE, CH32V203C8, CH32V003F4. For other chips it is *not checked*.
 - **The rules of this project for the circuit** (`viewer/mcp/problems.js`): parts without a supply, too much voltage on a pin, LEDs without a resistor, pull-ups of the I2C bus, enable and boot pins, values against part numbers. They need a chip that the simulator knows. For any other board they are *not checked*.
 
 ## What it writes
 
-The answer comes as text. With `--report FOLDER` there are two files as well:
+The answer comes as text. With `--report FOLDER` there are files as well:
 
+- `report.html`: for people. The verdict, what was not checked, each fault with its cause, what to do, where it is and the wave behind it, and pictures of the board. It is one file with everything inside, runs nothing and loads nothing.
 - `report.json`: every finding with its rule, parts, nets, place, reason and fix, and what it rests on.
 - `report.sarif`: the same for GitHub, which shows it in a pull request. Run the command from the top folder of the repository, so that the paths fit.
 
 A report starts with **what was ignored, what was assumed and what was not checked**, before the faults.
 
-With loads there are also pictures in `images/`: `heat.png`, `current.png` and `current-bottom.png`.
+The pictures lie in `images/` too: `3d.png`, drawn by KiCad, and with loads `heat.png`, `current.png` and `current-bottom.png`.
 
 ## Settings: boardscan.yaml
 
@@ -100,9 +143,9 @@ From the names of its pins, or from the printed bar in the drawing. The numbers 
 | Name | For |
 |---|---|
 | `KICAD_CLI` | Path of `kicad-cli`, if it is not found by itself |
+| `BOARDSCAN_IMAGE` | Another image for `in-docker.sh` |
+| `BOARDSCAN_FOLDER` | Folder of the board in its repository, if it is called otherwise here. `in-docker.sh` sets it |
 | `BOARDSCAN_SECONDS` | The longest that one check of KiCad may take, 120 if not given |
-
-Boards from strangers: run it where there is no network and nothing to lose. An image for that comes with a later step.
 
 ## Tests
 

@@ -370,3 +370,20 @@ peripherals:
     clock: { reg: "apb1enr", bit: 22 }
     config:
       irq_error: 50
+
+  # Independent watchdog: STM32F1 register file at the F1 address
+  # (ch32v20xhw.h IWDG_BASE). Resets the chip when it is not fed. LSI is
+  # nominally 40 kHz.
+  - id: "iwdg"
+    type: "iwdg"
+    base_address: 0x40003000
+    size: "1KB"
+    config: { reset_on_expiry: { lsi_hz: 40000 } }
+
+  # CAN1: the bxCAN register block at the STM32F1 offsets, APB1PCENR bit 25.
+  # Entry from upstream e86395e89d (lane/new-hw-onboarding, w1ne).
+  - id: "bxcan1"
+    type: "bxcan"
+    base_address: 0x40006400
+    size: "1KB"
+    clock: { reg: "apb1enr", bit: 25 }

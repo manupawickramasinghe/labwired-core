@@ -5,6 +5,7 @@ example_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 repo_root=$(CDPATH='' cd -- "$example_dir/../.." && pwd)
 output="$repo_root/tests/fixtures/ch32v203c8t6-blink.elf"
 hello_output="$repo_root/tests/fixtures/ch32v203c8t6-uart-hello.elf"
+watchdog_output="$repo_root/tests/fixtures/ch32v203c8t6-watchdog.elf"
 
 if [ -n "${RISCV_CC:-}" ]; then
     cc=$RISCV_CC
@@ -20,7 +21,7 @@ else
 fi
 
 mkdir -p "$(dirname -- "$output")"
-for pair in "main.c:$output" "uart_hello.c:$hello_output"; do
+for pair in "main.c:$output" "uart_hello.c:$hello_output" "watchdog.c:$watchdog_output"; do
     src=${pair%%:*}
     out=${pair#*:}
     "$cc" \
