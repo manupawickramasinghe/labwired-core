@@ -149,8 +149,11 @@ test('a KiCad file that cannot be used says why', async ({ page }) => {
   const file = page.locator('#file');
   await file.setInputFiles({ name: 'a.kicad_sch', mimeType: '', buffer: Buffer.from('(kicad_sch (version 1))') });
   await expect(page.locator('#start-error')).toContainText('Open the board file (.kicad_pcb) instead');
+  await file.setInputFiles({ name: 'old.kicad_pcb', mimeType: '', buffer: Buffer.from('(kicad_pcb (version 20171130))') });
+  await expect(page.locator('#start-error')).toContainText('old.kicad_pcb: This board was saved by KiCad 5 or older.');
   await file.setInputFiles(board(part('R1', '10k', { 1: 'A', 2: 'B' })));
-  await expect(page.locator('#start-error')).toContainText('small.kicad_pcb: No chip that can run was found on this board');
+  await expect(page.locator('#circuit-editor')).toBeVisible();
+  await expect(page.locator('#circuit-name')).toHaveText('small.cir');
 });
 
 test('the opened board itself is on show in 3D, with the names of its parts', async ({ page }) => {

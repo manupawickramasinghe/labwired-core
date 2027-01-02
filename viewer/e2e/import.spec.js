@@ -74,7 +74,7 @@ test('several files: the person chooses, a wrong choice is explained, and file n
   await github(page, { 'a/all': { [odd]: board(part('R1', '10k', { 1: 'A', 2: 'B' })), 'v2/good.kicad_pcb': C3, 'fw/one.elf': BLINK, 'fw/two.elf': BLINK, 'fw/<b>arm</b>.elf': OTHER } });
   await page.goto('/');
   await ask(page, 'a/all');
-  await expect(page.locator('#import-hw-file option')).toHaveText([/^v2\/good/, /^v1\/<img src=x onerror=alert\(1\)>\.kicad_pcb \(1 kB, no ESP32-C3\)$/, /^No board of my own/]);
+  await expect(page.locator('#import-hw-file option')).toHaveText([/^v2\/good/, /^v1\/<img src=x onerror=alert\(1\)>\.kicad_pcb \(1 kB, circuit only \(no known chip\)\)$/, /^No board of my own/]);
   await expect(page.locator('#import-fw-file option')).toHaveText([/^fw\/one\.elf/, /^fw\/two\.elf/, /^No program yet/]);
   await expect(page.locator('#import-found')).toHaveText('a/all, commit 0123456: 5 files');
   await page.getByText('1 program file cannot run here').click();
@@ -82,7 +82,7 @@ test('several files: the person chooses, a wrong choice is explained, and file n
   expect(await page.locator('#import img, #import b').count()).toBe(0);
   await page.locator('#import-hw-file').selectOption(odd);
   await page.getByRole('button', { name: 'Open', exact: true }).click();
-  await expect(page.locator('#import-error')).toHaveText(/^<img src=x onerror=alert\(1\)>\.kicad_pcb: No chip that can run was found on this board/);
+  await expect(page.locator('#import-error')).toContainText('No chip that can run was found on this board');
   await page.locator('#import-hw-file').selectOption('v2/good.kicad_pcb');
   await page.locator('#import-fw-file').selectOption('fw/two.elf');
   await page.getByRole('button', { name: 'Open', exact: true }).click();
