@@ -58,23 +58,45 @@ export function drawing(item) {
 const close = ([ax, ay], [bx, by]) => Math.hypot(ax - bx, ay - by) < JOIN;
 const area = (points) => Math.abs(points.reduce((sum, [x, y], i) => { const [nx, ny] = points[(i + 1) % points.length]; return sum + x * ny - nx * y; }, 0)) / 2;
 
-/** Pieces in any order and direction -> closed loops, the largest first */
-function loops(pieces) {
-  const done = pieces.filter((p) => p.closed).map((p) => p.points);
-  const open = pieces.filter((p) => !p.closed).map((p) => p.points);
-  while (open.length) {
-    let path = open.pop();
+/** Pieces in any order and direction -> { closed: [{ points, width }] (largest first), open: [{ points, width }] } */
+function edgeLoops(pieces) {
+  const closed = pieces.filter((p) => p.closed).map((p) => ({ points: p.points, width: p.width ?? 0 }));
+  const pool = pieces.filter((p) => !p.closed).map((p) => ({ points: p.points, width: p.width ?? 0 }));
+  const open = [];
+  while (pool.length) {
+    let { points: path, width } = pool.pop();
     for (let more = true; more && !close(path[0], path.at(-1));) {
-      const i = open.findIndex((p) => close(p[0], path.at(-1)) || close(p.at(-1), path.at(-1)));
+      let i = pool.findIndex((p) => close(p.points[0], path.at(-1)) || close(p.points.at(-1), path.at(-1)));
+      if (i !== -1) {
+        const [next] = pool.splice(i, 1);
+        path = path.concat((close(next.points[0], path.at(-1)) ? next.points : next.points.toReversed()).slice(1));
+        width = Math.max(width, next.width);
+        continue;
+      }
+      i = pool.findIndex((p) => close(p.points[0], path[0]) || close(p.points.at(-1), path[0]));
       more = i !== -1;
       if (more) {
-        const [next] = open.splice(i, 1);
-        path = path.concat((close(next[0], path.at(-1)) ? next : next.toReversed()).slice(1));
+        const [next] = pool.splice(i, 1);
+        path = (close(next.points.at(-1), path[0]) ? next.points : next.points.toReversed()).slice(0, -1).concat(path);
+        width = Math.max(width, next.width);
       }
     }
-    if (path.length > 3 && close(path[0], path.at(-1))) done.push(path.slice(0, -1));
+    if (path.length > 3 && close(path[0], path.at(-1))) closed.push({ points: path.slice(0, -1), width });
+    else if (path.length >= 2) open.push({ points: path, width });
   }
-  return done.sort((a, b) => area(b) - area(a));
+  closed.sort((a, b) => area(b.points) - area(a.points));
+  return { closed, open };
+}
+
+/** Strict ray-casting point-in-polygon check */
+function insidePoly([px, py], poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
 }
 
 const bounds = (points) => points.reduce(([x1, y1, x2, y2], [x, y]) => [Math.min(x1, x), Math.min(y1, y), Math.max(x2, x), Math.max(y2, y)], [Infinity, Infinity, -Infinity, -Infinity]);
@@ -231,9 +253,17 @@ export function readShape(text) {
 
   if (!edges.length) throw new Error('This board has no outline. Draw one on the layer Edge.Cuts in KiCad.');
   const [x1, y1, x2, y2] = bounds(edges.flatMap((e) => e.points));
-  const [outline = box([x1, y1], [x2, y2]), ...holes] = loops(edges);
+  const { closed: closedEdges, open: openEdges } = edgeLoops(edges);
+  const [outlineItem, ...holeItems] = closedEdges;
+  const outline = outlineItem?.points ?? box([x1, y1], [x2, y2]);
+  const holes = holeItems.map((h) => h.points);
   const middle = [(x1 + x2) / 2, (y1 + y2) / 2];
   const move = ([x, y, ...rest]) => [x - middle[0], y - middle[1], ...rest];
+  const interiorOpen = openEdges.filter(({ points }) => {
+    const mid = points[Math.floor(points.length / 2)];
+    const [mx, my] = points.length === 2 ? [(points[0][0] + points[1][0]) / 2, (points[0][1] + points[1][1]) / 2] : mid;
+    return insidePoly([mx, my], outline);
+  });
   const side = ({ copper, pads, zones, silk }) => ({
     copper: copper.map((c) => ({ ...c, points: c.points.map(move) })),
     pads: pads.map((p) => p.map(move)),
@@ -249,6 +279,11 @@ export function readShape(text) {
     vias: vias.map((v) => ({ ...v, x: v.x - middle[0], y: v.y - middle[1] })),
     outline: outline.map(move),
     holes: holes.map((h) => h.map(move)),
+    cutouts: holes.map((h) => h.map(move)),
+    slots: [
+      ...holeItems.map((h) => ({ points: h.points.map(move), width: h.width, closed: true })),
+      ...interiorOpen.map((s) => ({ points: s.points.map(move), width: s.width, closed: false })),
+    ],
     drills: drills.map((d) => ({ ...d, x: d.x - middle[0], y: d.y - middle[1] })),
     front: side(sides.front),
     back: side(sides.back),

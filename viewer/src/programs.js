@@ -31,6 +31,14 @@ import { applyPinNames } from './kicad-sch.js';
 import { readShape } from './kicad-shape.js';
 import { readBoard } from './kicad.js';
 import { idle, summarizeBoard, summaryNote } from './no-chip.js';
+import {
+  applyOverridesSummary,
+  applyOverridesToBoard,
+  applyOverridesToCircuit,
+  bareChipSuggestion,
+  compatibilityHint,
+  hasOverrides,
+} from './overrides.js';
 import { partsOf } from './own-board.js';
 import { suppliesOf } from './supplies.js';
 
@@ -148,13 +156,13 @@ export const isCircuit = (name) => /\.(cir|ckt|net|sp|spi|spice)$/i.test(name);
 export const isBoard = (name) => /\.kicad_pcb$/i.test(name);
 export const isKiCadOther = (name) => /\.kicad_(sch|pro)$/i.test(name);
 
-/** A KiCad board becomes a circuit that can be edited. schematic: optional { pins, files, skipped } from readSchematicTree(). left: the parts that are not simulated, and why */
-export function circuitOfBoard(name, text, schematic) {
+/** A KiCad board becomes a circuit that can be edited. schematic: optional { pins, files, skipped } from readSchematicTree(). overrides: optional <board>.labwired.json object. left: the parts that are not simulated, and why */
+export function circuitOfBoard(name, text, schematic, overrides) {
   const rawBoard = readBoard(text);
   const enriched = schematic ? applyPinNames(rawBoard, schematic.pins, schematic.files, schematic.skipped) : { board: rawBoard, filled: 0, parts: [], sources: [], skipped: [] };
-  const board = enriched.board;
+  const board = hasOverrides(overrides) ? applyOverridesToBoard(enriched.board, overrides) : enriched.board;
   const pinNames = { filled: enriched.filled, from: enriched.sources, skipped: enriched.skipped };
-  const simulated = circuitFromBoard(board);
+  const simulated = circuitFromBoard(board, overrides?.chip === 'none' ? { chip: false } : undefined);
   const { chip, kind, made, nodes, owners } = simulated;
   const devices = devicesOf(board, simulated);
   const strips = kind === C3 ? stripsOf(board, { ...simulated, left: devices.left }) : { lines: [], left: devices.left };
@@ -169,17 +177,22 @@ export function circuitOfBoard(name, text, schematic) {
     lines.push('V3V3 3V3 0 3.3');
   }
   const { left } = strips;
-  const circuit = simulated.text.replace(/\.end$/, () => [...lines, '.end'].join('\n'));
+  let circuit = simulated.text.replace(/\.end$/, () => [...lines, '.end'].join('\n'));
+  if (hasOverrides(overrides)) circuit = applyOverridesToCircuit(circuit, overrides, { board, made, nodes });
+  const chipSuggestion = !chip ? bareChipSuggestion(enriched.board) : null;
   const summary = summarizeBoard(board, simulated, left, { deviceLines: devices.lines, stripLines: strips.lines, supplies });
   return {
     name: name.replace(/\.[^.]*$/, '.cir'),
     text: circuit,
     left,
     from: name,
+    rawText: text,
     copper: { file: text, nodes, owners, chip, joins: joinsOf(board.parts, left) },
     board: boardOf(name, text, board, made, left.filter((p) => !p.fitted).map((p) => p.ref), kind),
     summary,
     pinNames,
+    ...(chipSuggestion ? { chipSuggestion } : {}),
+    ...(hasOverrides(overrides) ? { overrides, overridesApplied: true } : {}),
     ...(supplies ? { supplies } : {}),
   };
 }
@@ -219,15 +232,30 @@ export const newCircuit = { name: 'my-circuit.cir', text: EXAMPLE };
  * firmware: { name, bytes }, circuit: { name, text }. One of them may be missing: without firmware, Blink runs.
  * from: where the files came from, if not from this device
  */
-export function openProject({ firmware, circuit }, from) {
-  const said = circuit && chipOf(circuit.text);
-  if (said === NO_CHIP && firmware) throw new Error(circuit?.summary?.whyNoProgram ?? 'This circuit says "* chip none", so it cannot run a program.');
+export function openProject({ firmware, circuit, overrides: givenOverrides }, from) {
+  const overrides = givenOverrides ?? circuit?.overrides;
+  const circuitText = circuit?.text && hasOverrides(overrides) && !(circuit.overridesApplied && givenOverrides === undefined)
+    ? applyOverridesToCircuit(circuit.text, overrides)
+    : circuit?.text;
+  const said = circuitText && chipOf(circuitText);
+  if (said === NO_CHIP && firmware) {
+    const base = circuit?.summary?.whyNoProgram ?? 'This circuit says "* chip none", so it cannot run a program.';
+    throw new Error(circuit?.chipSuggestion ? `${base} ${circuit.chipSuggestion.message}` : base);
+  }
   // a circuit without pins of another chip and without a "* chip" line is for the chip of the program
-  const program = firmware && programFor(firmware.bytes, said); // refuses programs for other chips
+  let program;
+  try {
+    program = firmware && programFor(firmware.bytes, said); // refuses programs for other chips
+  } catch (error) {
+    let fwChip;
+    try { fwChip = programFor(firmware.bytes)?.chip; } catch { /* not identifiable */ }
+    const hint = compatibilityHint(said, fwChip);
+    throw hint ? new Error(`${error.message} ${hint}`) : error;
+  }
   const chip = said ?? program?.chip ?? C3;
   const isNoChip = chip === NO_CHIP;
   const connecting = { fallback: chip, leds: circuit?.board?.leds, warm: circuit?.board?.warm };
-  const { system, circuit: around, ...alone } = circuit ? connectCircuit(circuit.text, connecting) : chip === C3 ? bare : { system: JSON.stringify({ name: 'bare', chip: chip.id }) };
+  const { system, circuit: around, ...alone } = circuitText ? connectCircuit(circuitText, connecting) : chip === C3 ? bare : { system: JSON.stringify({ name: 'bare', chip: chip.id }) };
   const [blink, blinks] = BLINKS[chip.id] ?? [];
   const board = circuit?.board ?? (chip === C3 || isNoChip ? undefined : plainBoard(chip));
   const pinNote = [
@@ -238,13 +266,15 @@ export function openProject({ firmware, circuit }, from) {
     ...(circuit?.board?.problem ? [`Your board is not shown in 3D: ${circuit.board.problem}`] : []),
     from ? `${from}. The address of this page opens the same files again.` : 'Your files stay on this device.',
     ...pinNote,
+    ...(circuit?.chipSuggestion ? [circuit.chipSuggestion.message] : []),
+    ...(hasOverrides(overrides) ? [`Overrides: ${applyOverridesSummary(overrides).join('; ')}.`] : []),
     ...(isNoChip ? [
       circuit?.summary?.whyNoProgram ?? 'This circuit says "* chip none", so no program runs here.',
       ...(circuit?.summary ? [summaryNote(circuit.summary)] : []),
     ] : [
       ...(chip === C3 ? [] : [`This runs on ${oneOf(chip)}. Its own current, a reset by a low supply and too much voltage on a pin are not simulated for this chip yet.`]),
       ...(firmware ? [] : [blink ? `The chip runs the Blink example, which switches ${blinks} on and off. Open your own program with "Open file".` : 'Open your program too, with "Open file".']),
-      circuit
+      circuitText
         ? 'Pins are connected to the circuit nodes with their names. Other pins are not connected.'
         : chip === C3 ? 'Only the chip and the buttons of its board are simulated: a pin that nothing drives reads low, so a button that relies on an outside pull-up looks pressed.' : 'Only the chip is simulated, without anything around it. If it is another chip, open a circuit with a line such as "* chip CH32V203C8".',
       ...(circuit?.summary?.warning ? [circuit.summary.warning] : []),
@@ -255,15 +285,16 @@ export function openProject({ firmware, circuit }, from) {
     board: board?.model?.id ?? 'esp32-c3-supermini',
     ownBoard: board?.model && board,
     note: notes.join(' '),
-    files: { firmware, circuit },
+    files: { firmware, circuit, ...(hasOverrides(overrides) ? { overrides } : {}) },
+    ...(hasOverrides(overrides) ? { overrides } : {}),
     system,
-    netlist: circuit?.text,
+    netlist: circuitText,
     circuit: around && withInputs(around),
     left: circuit?.left ?? [], // the parts that are not simulated
     summary: circuit?.summary,
     chipName: chip.name,
     ...alone,
-    copper: circuit?.copper && { ...circuit.copper, text: circuit.text, ...connecting },
+    copper: circuit?.copper && { ...circuit.copper, text: circuitText, ...connecting },
     chip: c3,
     clockHz: chip.clockHz,
     slowMotion: SLOW[chip.id] ?? 200_000,

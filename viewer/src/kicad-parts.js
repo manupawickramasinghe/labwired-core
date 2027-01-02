@@ -3,6 +3,15 @@
 import { C3, NO_CHIP, S3 } from './chips.js';
 import { voltsOfNet } from './net-names.js';
 import { chipIn, isNamedTwice, namesOf, pinByName, pinByNumber, pinOfOther } from './kicad-chip.js';
+import {
+  findRegulator,
+  findSemiconductor,
+  findTvs,
+  parseRegulatorVoltage,
+  regulatorModelCard,
+  resolveEntryPins,
+  spiceModelName,
+} from './parts-db.js';
 
 const SCALES = { f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, µ: 1e-6, μ: 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9 };
 
@@ -78,9 +87,9 @@ const simple = (letter, least = 0) => (part, add) => {
   add(letter, '', nodes, value || 0.001);
 };
 /** build may return why the part has to be left out */
-const withPins = (kind, build) => (part, add) => {
+const withPins = (kind, build) => (part, add, register) => {
   const pins = pinsOf(part, kind);
-  return pins ? build(pins, add, part) : UNKNOWN_PINS;
+  return pins ? build(pins, add, part, register) : UNKNOWN_PINS;
 };
 const diode = (model) => withPins('diode', ({ a, k }, add) => void add('D', '', a, k, model));
 const bipolar = (model) => withPins('bipolar', ({ b, e, c }, add) => void add('Q', '', c, b, e, model));
@@ -88,7 +97,189 @@ const mosfet = (model) => withPins('mosfet', ({ g, s, d }, add) => {
   add('M', '', d, g, s, s, model);
   add('D', '', s, d, 'BODY');
 });
+const pmosfet = (model, card) => withPins('mosfet', ({ g, s, d }, add, part, register) => {
+  if (card) register(model, card);
+  add('M', '', d, g, s, s, model);
+  add('D', '', d, s, 'BODY');
+});
 const regulator = (kind, model) => withPins(kind, (p, add) => void add('X', '', p.in, p.out, p.gnd, model));
+
+const CONNECTOR_HINT = /TERMINAL|SCREW|HEADER|PINHD|CONN|SOCKET|JST/i;
+const CRYSTAL_HINT = /(?:8|12|16|24|25|26|40)\s*MHz|32\.?768\s*kHz|XTAL|CRYSTAL|ABM|FA-?\d|HC-?49/i;
+const JUMPER_HINT = /CAN_TERMINATION|^TERM(?:INATION)?$|ALWAYS_ON|^SLEEP$|5V[_\s-]?LINK|SOLDER[_\s-]?JUMPER|^JUMPER$/i;
+const CMC_HINT = /\bCMC\b|CM[_\s-]?CHOKE|COMMON[_\s-]?MODE|\bDLW\d|\bACT45|\bCMF\d/i;
+const POT_HINT = /POT|TRIM/i;
+
+function buildPotentiometer(part, add) {
+  const value = readValue(part.value);
+  const byName = (names) => part.pads.find((p) => p.name && names.includes(p.name.toUpperCase()));
+  const byNum = (n) => part.pads.find((p) => p.number === n);
+  let a = byName(['A', 'CCW']);
+  let w = byName(['W', 'WIPER', 'S']);
+  let b = byName(['B', 'CW']);
+  if (!a || !w || !b) {
+    a = byNum('1') ?? part.pads[0];
+    w = byNum('2') ?? part.pads[1];
+    b = byNum('3') ?? part.pads[2];
+  }
+  if (part.pads.length !== 3 || !a?.node || !w?.node || !b?.node) return UNKNOWN_PINS;
+  if (value === null || value <= 0) return 'value not known';
+  const rawAlpha = part.fields?.Alpha ?? part.fields?.alpha;
+  const parsedAlpha = rawAlpha !== undefined ? Number(rawAlpha) : NaN;
+  const alpha = Number.isFinite(parsedAlpha) ? Math.min(1, Math.max(0, parsedAlpha)) : 0.5;
+  add('R', '_A', a.node, w.node, Math.max(Number((value * alpha).toPrecision(12)), 0.001));
+  add('R', '_B', w.node, b.node, Math.max(Number((value * (1 - alpha)).toPrecision(12)), 0.001));
+  return undefined;
+}
+
+function buildCrystal(part, add) {
+  add('*', `${part.ref} ${part.value} crystal (passive, open at DC)`);
+  return undefined;
+}
+
+function buildJumper(part, add) {
+  const text = `${part.value} ${part.footprint}`;
+  const isOpen = /(?:^|[^a-z])(?:OPEN|NO_?CONN|OFF)(?:$|[^a-z])/i.test(text);
+  const rClosed = 0.01;
+  const rOpen = 1e9;
+  const pads = part.pads.filter((p) => p.node);
+  if (pads.length === 2) {
+    add('R', '', pads[0].node, pads[1].node, isOpen ? rOpen : rClosed);
+    return undefined;
+  }
+  if (pads.length === 3) {
+    const byNum = (n) => pads.find((p) => p.number === n);
+    const p1 = byNum('1') ?? pads[0];
+    const p2 = byNum('2') ?? pads[1];
+    const p3 = byNum('3') ?? pads[2];
+    const pick23 = /2[-_]?3/.test(text);
+    add('R', '_12', p1.node, p2.node, isOpen || pick23 ? rOpen : rClosed);
+    add('R', '_23', p2.node, p3.node, !isOpen && pick23 ? rClosed : rOpen);
+    return undefined;
+  }
+  return UNKNOWN_PINS;
+}
+
+function buildResistorArray(part, add) {
+  const cleaned = part.value.replace(/^\s*\d+\s*x\s*/i, '');
+  const value = readValue(cleaned);
+  if (value === null || value < 0) return 'value not known';
+  const sorted = [...part.pads].sort((a, b) => Number(a.number) - Number(b.number) || a.number.localeCompare(b.number));
+  if (sorted.length < 4 || sorted.length % 2 !== 0 || sorted.some((p) => !p.node)) return UNKNOWN_PINS;
+  const half = sorted.length / 2;
+  for (let i = 0; i < half; i++) {
+    add('R', `_${i + 1}`, sorted[i].node, sorted[sorted.length - 1 - i].node, value || 0.001);
+  }
+  return undefined;
+}
+
+function buildCmc(part, add) {
+  const sorted = [...part.pads].sort((a, b) => Number(a.number) - Number(b.number) || a.number.localeCompare(b.number));
+  if (sorted.some((p) => !p.node)) return UNKNOWN_PINS;
+  if (sorted.length === 4) {
+    add('R', '_1', sorted[0].node, sorted[1].node, 0.2);
+    add('R', '_2', sorted[2].node, sorted[3].node, 0.2);
+    return undefined;
+  }
+  if (sorted.length === 2) {
+    add('R', '', sorted[0].node, sorted[1].node, 0.2);
+    return undefined;
+  }
+  return UNKNOWN_PINS;
+}
+
+function buildTvs(entry) {
+  const modelName = spiceModelName(entry.id);
+  const { model } = entry;
+  return (part, add, register) => {
+    if (model.type === 'tvs_uni') {
+      const pins = pinsOf(part, 'diode');
+      if (!pins) return UNKNOWN_PINS;
+      register(modelName, model.spice);
+      add('D', '', pins.a, pins.k, modelName);
+      return undefined;
+    }
+    if (model.type === 'tvs_bi') {
+      const nodes = between(part);
+      if (!nodes) return UNKNOWN_PINS;
+      const [a, k] = nodes.split(' ');
+      const mid = `${part.ref}_MID`;
+      register(modelName, model.spice);
+      add('D', '_1', a, mid, modelName);
+      add('D', '_2', k, mid, modelName);
+      return undefined;
+    }
+    if (model.type === 'tvs_dual_bi') {
+      const p = resolveEntryPins(part, entry);
+      if (!p) return UNKNOWN_PINS;
+      register(modelName, model.spice);
+      add('D', '_1A', p.io1, `${part.ref}_M1`, modelName);
+      add('D', '_1B', p.gnd, `${part.ref}_M1`, modelName);
+      add('D', '_2A', p.io2, `${part.ref}_M2`, modelName);
+      add('D', '_2B', p.gnd, `${part.ref}_M2`, modelName);
+      return undefined;
+    }
+    if (model.type === 'tvs_dual_asym') {
+      const p = resolveEntryPins(part, entry);
+      if (!p) return UNKNOWN_PINS;
+      const mLow = `${modelName}_7V`;
+      const mHigh = `${modelName}_12V`;
+      register(mLow, model.low);
+      register(mHigh, model.high);
+      add('D', '_1A', p.io1, `${part.ref}_M1`, mLow);
+      add('D', '_1B', p.gnd, `${part.ref}_M1`, mHigh);
+      add('D', '_2A', p.io2, `${part.ref}_M2`, mLow);
+      add('D', '_2B', p.gnd, `${part.ref}_M2`, mHigh);
+      return undefined;
+    }
+    if (model.type === 'esd_usb_array') {
+      const p = resolveEntryPins(part, entry);
+      if (!p) return UNKNOWN_PINS;
+      const mSteer = `${modelName}_STEER`;
+      const mClamp = `${modelName}_TVS`;
+      register(mSteer, model.steer);
+      register(mClamp, model.clamp);
+      add('D', '_G1', p.gnd, p.io1, mSteer);
+      add('D', '_V1', p.io1, p.vbus, mSteer);
+      add('D', '_G2', p.gnd, p.io2, mSteer);
+      add('D', '_V2', p.io2, p.vbus, mSteer);
+      add('D', '_TVS', p.gnd, p.vbus, mClamp);
+      return undefined;
+    }
+    return 'type of diode not known';
+  };
+}
+
+function buildCatalogRegulator(entry, partText) {
+  return (part, add, register) => {
+    if (/(?:^|[-_\s])ADJ\b/i.test(partText)) return 'output voltage not known';
+    const volts = parseRegulatorVoltage(partText, entry) ?? entry.model.vout_default;
+    if (volts === null) return 'output voltage not known';
+    const pins = resolveEntryPins(part, entry);
+    if (!pins) return UNKNOWN_PINS;
+    const spec = regulatorModelCard(entry, volts);
+    if (!spec) return 'output voltage not known';
+    if (spec.card) register(spec.modelName, spec.card);
+    add('X', '', pins.in, pins.out, pins.gnd, spec.modelName);
+    return undefined;
+  };
+}
+
+function buildCatalogSemiconductor(entry) {
+  const { model } = entry;
+  if (!model || model.type === 'limits_only' || !model.name) return null;
+  if (model.type === 'schottky') {
+    return withPins('diode', ({ a, k }, add, part, register) => {
+      if (!MODELS[model.name] && model.spice) register(model.name, model.spice);
+      add('D', '', a, k, model.name);
+    });
+  }
+  if (model.type === 'pmos') return pmosfet(model.name, model.spice);
+  if (model.type === 'nmos') return mosfet(model.name);
+  if (model.type === 'npn' || model.type === 'pnp') return bipolar(model.name);
+  if (model.type === 'diode') return diode(model.name);
+  return null;
+}
 
 // Datasheet ACS712-DS Rev. 22, typical at 25 degC: volts per ampere, and the noise at the output, in volts peak to peak,
 // with 47 nF on the FILTER pin, which gives 2 kHz.
@@ -146,7 +337,7 @@ const KNOWN = [
   })],
   [/1N4148/i, diode('D4148')],
   [/1N400[1-7]|^M7\b/i, diode('D4007')],
-  [/SS[13]4|B5819|1N5819/i, diode('SCHOTTKY')],
+  [/SS[13]4|B5819W?|1N5819/i, diode('SCHOTTKY')],
   [/MMBT3904|MMBT2222|S8050|BC8[14]7/i, bipolar('NPN_SMALL')],
   [/MMBT3906|S8550|BC8[05]7/i, bipolar('PNP_SMALL')],
   [/AO3400|SI2302/i, mosfet('AO3400')],
@@ -155,10 +346,19 @@ const KNOWN = [
 ];
 const LETTERS = {
   R: simple('R'),
+  RN: buildResistorArray,
   C: simple('C', 1e-18),
-  L: simple('L', 1e-18),
+  L: (part, add) => (part.pads.length === 4 || CMC_HINT.test(part.id) ? buildCmc(part, add) : simple('L', 1e-18)(part, add)),
+  CMC: buildCmc,
   FB: (part, add) => (between(part) ? void add('R', '', between(part), 0.1) : UNKNOWN_PINS),
   F: (part, add) => (between(part) ? void add('R', '', between(part), 0.05) : UNKNOWN_PINS),
+  Y: buildCrystal,
+  XTAL: buildCrystal,
+  SJ: buildJumper,
+  JP: (part, add) => (CONNECTOR_HINT.test(`${part.value} ${part.footprint}`) && !JUMPER_HINT.test(`${part.value} ${part.footprint}`)
+    ? 'connector: add what is plugged in here'
+    : buildJumper(part, add)),
+  POT: buildPotentiometer,
   LED: led,
   D: (part, add) => (isLed(part) ? led(part, add) : 'type of diode not known'),
   SW: (part, add) => {
@@ -166,7 +366,10 @@ const LETTERS = {
     if (nodes.length !== 2) return UNKNOWN_PINS;
     add('S', '', ...nodes, `press_${part.ref}`, 'ron=0.05', 'roff=1e9');
   },
-  RV: () => 'varistor: does nothing at normal voltage',
+  VT: () => 'type of transistor not known',
+  RV: (part, add) => (part.pads.length === 3 || POT_HINT.test(part.id)
+    ? buildPotentiometer(part, add)
+    : 'varistor: does nothing at normal voltage'),
   J: () => 'connector: add what is plugged in here',
 };
 Object.assign(LETTERS, { MOV: LETTERS.RV, P: LETTERS.J, CN: LETTERS.J });
@@ -186,7 +389,7 @@ function groundOf(nets) {
   }
   return undefined;
 }
-const NOT_A_PART = /^(TP|H|MH|FID|G|LOGO)\d*$/i;
+const NOT_A_PART = /^(TP|MH|MTG|FID|LOGO)([_-]?[\w]*)?$|^(H|G)\d*$/i;
 
 // ---- the chip ----
 const OTHER_CHIP = /ESP-?(01|07|12)|ESP8266|ESP32|STM32|CH32|GD32|RP2040|RP2350|NRF5|ATMEGA|ATTINY/i;
@@ -237,6 +440,10 @@ export function circuitFromBoard(board, { chip: wanted, refused } = {}) {
   const lines = [];
   const left = [];
   const models = new Set();
+  const dynamicModels = new Map();
+  const register = (name, card) => {
+    if (card && !MODELS[name]) dynamicModels.set(name, card);
+  };
   const made = new Map(chip ? [[chip.ref, ['Vlw_chip']]] : []); // see chipParts() in circuit.js
   const owners = {}; // the names that are taken, and by which part
   /** Why a part is not on this board at all */
@@ -249,11 +456,30 @@ export function circuitFromBoard(board, { chip: wanted, refused } = {}) {
     const fitsChip = fitChip === C3 ? /C3/i : fitChip === S3 ? /S3/i : /$^/;
     return chip && fits && OTHER_CHIP.test(fits) && !fitsChip.test(fits) ? `only for ${fits.replace(/ only$/i, '')}` : undefined;
   };
+  /** Picks a builder from existing KNOWN rules, parts-db catalogs, or reference letter */
+  const builderFor = (p, letters, partText) => {
+    const existing = KNOWN.find(([name]) => name.test(partText))?.[1];
+    if (existing) return existing;
+    const reg = findRegulator(partText);
+    if (reg) return buildCatalogRegulator(reg, partText);
+    const tvsEntry = findTvs(partText);
+    if (tvsEntry) return buildTvs(tvsEntry);
+    const semi = findSemiconductor(partText);
+    if (semi) {
+      const semiBuild = buildCatalogSemiconductor(semi);
+      if (semiBuild) return semiBuild;
+    }
+    if (letters === 'X' && CRYSTAL_HINT.test(partText)) return buildCrystal;
+    if (JUMPER_HINT.test(partText) && !CONNECTOR_HINT.test(`${p.value} ${p.footprint}`)) return buildJumper;
+    if (CMC_HINT.test(partText)) return buildCmc;
+    return LETTERS[letters];
+  };
   /** Adds the part to the circuit, or says why not */
   const simulate = (p) => {
     if (!chip && (chipIn(p) || (isChip(p) && OTHER_CHIP.test(p.id)))) return refused ?? 'a chip that cannot run programs here yet';
     const letters = reference(p);
-    const build = KNOWN.find(([name]) => name.test(`${p.value} ${p.fields.MPN ?? ''}`))?.[1] ?? LETTERS[letters];
+    const partText = `${p.value} ${p.fields.MPN ?? ''}`;
+    const build = builderFor(p, letters, partText);
     if (!build) return 'type of part not known';
     const add = (letter, suffix, ...rest) => {
       if (letter === '*') return void lines.push(`* ${suffix}`);
@@ -268,7 +494,7 @@ export function circuitFromBoard(board, { chip: wanted, refused } = {}) {
       made.set(p.ref, [...(made.get(p.ref) ?? []), name]);
       return name;
     };
-    return build(p, add);
+    return build(p, add, register);
   };
   for (const p of parts) {
     if (p === chip) continue;
@@ -278,7 +504,10 @@ export function circuitFromBoard(board, { chip: wanted, refused } = {}) {
   }
 
   // the last word may be a model, and a net may have the same name
-  const used = new Set(lines.filter((l) => !l.startsWith('*')).flatMap((l) => { const words = l.split(' ').slice(1); return MODELS[words.at(-1)] ? words.slice(0, -1) : words; }));
+  const used = new Set(lines.filter((l) => !l.startsWith('*')).flatMap((l) => {
+    const words = l.split(' ').slice(1);
+    return (MODELS[words.at(-1)] || dynamicModels.has(words.at(-1))) ? words.slice(0, -1) : words;
+  }));
   const pins = new Map();
   for (const pad of chip?.pads ?? []) {
     const pin = pad.net && !/^unconnected-/.test(pad.net) ? chipPin(chip, pad) : undefined;
@@ -305,6 +534,7 @@ export function circuitFromBoard(board, { chip: wanted, refused } = {}) {
       ...[...pins].map(([pin, node]) => `* pin ${pin} = ${node}`),
       ...lines,
       ...[...models].map((name) => `.model ${name} ${MODELS[name]}`),
+      ...[...dynamicModels].map(([name, card]) => `.model ${name} ${card}`),
       ...(example.length ? ['* Add what is plugged in from outside, without the star. For example:', ...example] : []),
       '.end',
     ].join('\n'),

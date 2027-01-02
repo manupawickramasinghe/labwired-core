@@ -22,6 +22,7 @@ import { Messages } from './messages.js';
 import { setUpMessages } from './messages-panel.js';
 import { Pace, paceText } from './pace.js';
 import { Oscilloscope, scopeElements } from './oscilloscope.js';
+import { OverridePanel, overrideElements } from './override-panel.js';
 import { PinNames } from './pin-names.js';
 import { Presses } from './presses.js';
 import { ProbePanel, probeElements } from './probe-panel.js';
@@ -45,6 +46,7 @@ const PIN_REACH = 1.3; // mm around the middle of a header pin
 
 let docks; // from start.js
 let complain; // shows an error, from start.js
+let applyOverrides; // from start.js
 let program = {};
 let model;
 let board;
@@ -77,6 +79,7 @@ const spiceEngine = {
   spice_parts: (netlist, node, freqOrDc) => callSpice('parts', netlist, node, freqOrDc).then((r) => { if (!r.ok) throw new Error(r.reason); return r.raw; }),
 };
 const spice = new SpicePanel(spiceElements($('spice-analysis')), spiceEngine);
+const overrides = new OverridePanel(overrideElements($('overrides-body')), { onApply: (next) => applyOverrides?.(next) });
 const onShow = () => scene.board === board; // the 3D model of another board may still be loading
 
 /** A program may start to drive pins before its 3D board is there */
@@ -130,6 +133,7 @@ function listContents() {
   if (!program.copper && onShow()) scene.model?.traverse((o) => o.isMesh && meshes.push(o.userData.name ?? o.name));
   contents = contentsOf({ program, model, gpios: board.gpios, meshes });
   explorer.open(contents, (gpio) => board.level(gpio));
+  overrides.open(program, contents);
   inspector.draw();
 }
 
@@ -577,6 +581,7 @@ function buildCircuit() {
     make('th', { scope: 'row', textContent: name }), make('td', { className: 'degrees number', textContent: '–' }), make('td', { className: 'watts number', textContent: '–' }))));
   if (circuit) instruments.open(circuit);
   spice.open(program);
+  overrides.open(program, contents);
   copper.open(program.copper);
   probe.open();
 }
@@ -677,9 +682,9 @@ export const bench = {
   /** For pageState() */
   get about() { return { serial: $('serial').textContent, seconds, pace: pace.times, supplyVolts, error: state === 'error' ? $('program-error').textContent : undefined, messages: messages.list }; },
 };
-/** docks: see docks.js. complain(place, text) shows an error */
+/** docks: see docks.js. complain(place, text) shows an error. applyOverrides(next) rebuilds the open project */
 export function setUp(from) {
-  ({ docks, complain } = from);
+  ({ docks, complain, applyOverrides } = from);
 }
 export function chooseById(id) {
   if (program.id !== id) choose(programs.find((p) => p.id === id));
