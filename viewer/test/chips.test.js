@@ -12,7 +12,7 @@ const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), '
 const chip = (id) => CHIPS.find((c) => c.id === id);
 
 test("every pin and ADC pin of the list is in LabWired's own file for that chip, and its clock is the same", () => {
-  for (const c of CHIPS.filter(({ id }) => id !== 'esp32c3' && id !== 'esp32s3' && id !== 'esp8266' && id !== 'nrf52840')) {
+  for (const c of CHIPS.filter(({ id }) => !['esp32c3', 'esp32s3', 'esp8266', 'nrf52840', 'attiny402', 'attiny816'].includes(id))) {
     const file = read(`configs/chips/${c.file}.yaml`);
     const [pins, analog] = [file.slice(file.search(/^pins:/m)), file.slice(file.search(/^analog_pins:/m))];
     for (const pin of c.pins) assert.match(pins, new RegExp(`^  ${pin}: `, 'm'), `${c.name} ${pin}`);
@@ -20,6 +20,16 @@ test("every pin and ADC pin of the list is in LabWired's own file for that chip,
     assert.equal(Number(/^cpu_hz: ([\d_]+)/m.exec(file)[1].replaceAll('_', '')), c.clockHz, c.name);
     const ram = /^ram:\s*(?:\n\s+(?:base:.*|#.*))*\n\s+size: "?(\d+) ?K/m.exec(file);
     assert.equal(Number(ram[1]) * 1024, c.mainRam ?? c.ram, c.name);
+  }
+  for (const id of ['attiny402', 'attiny816']) {
+    const t = chip(id);
+    const tFile = read(`configs/chips/${t.file}.yaml`);
+    const tPins = tFile.slice(tFile.search(/^pins:/m));
+    for (const pin of t.pins) assert.match(tPins, new RegExp(`^  ${pin}: `, 'm'), `${t.name} ${pin}`);
+    for (const pin of t.adc) assert.match(tPins, new RegExp(`^  ${pin}:.*type: adc`, 'm'), `${t.name} ADC ${pin}`);
+    assert.equal(Number(/^cpu_hz: ([\d_]+)/m.exec(tFile)[1].replaceAll('_', '')), t.clockHz, t.name);
+    const ram = /^ram:\s*(?:\n\s+(?:base:.*|#.*))*\n\s+size: "?(\d+) ?B/m.exec(tFile);
+    assert.equal(Number(ram[1]), t.ram, t.name);
   }
   const esp8266 = chip('esp8266');
   const espFile = read(`configs/chips/${esp8266.file}.yaml`);
@@ -77,7 +87,7 @@ test('without a "* chip" line it is an ESP32-C3, or the chip of the program', ()
 
 test('what is wrong is said in words', () => {
   const why = (text) => { try { connectCircuit(text); } catch (error) { return error.message; } return 'accepted'; };
-  assert.equal(why('R1 a 0 1k\n* chip STM32H743'), 'Line 2: "STM32H743" cannot be simulated here yet. These can: ESP32-C3, ESP32-S3, STM32F103C8, STM32F401CC, STM32F401CE, CH32V203C8, CH32V003F4, ESP8266, STM32F407VE, RP2040, nRF52840 and CH32V003J4.');
+  assert.equal(why('R1 a 0 1k\n* chip STM32H743'), 'Line 2: "STM32H743" cannot be simulated here yet. These can: ESP32-C3, ESP32-S3, STM32F103C8, STM32F401CC, STM32F401CE, CH32V203C8, CH32V003F4, ESP8266, STM32F407VE, RP2040, nRF52840, CH32V003J4, STM32F105RB, ATtiny402 and ATtiny816.');
   assert.match(why('* chip CH32V003F4\nR1 PA5 0 1k'), /^The CH32V003F4 has no pin PA5 for a circuit\. It has PA1, PA2, PC0/);
   assert.equal(why('* chip CH32V003F4\n* pin EN = a\nR1 a 0 1k'), 'Line 2: "EN" is not a pin. Use PA1 or 3V3.');
   assert.match(why('* chip STM32F103C8\n* device U2 = bme280 sda=GPIO6 scl=GPIO7\nR1 PA5 0 1k'), /^Sensors and displays work with the ESP32-C3 only for now/);

@@ -183,3 +183,55 @@ test('programFor handles CH32V003J4 and ESP8266 cleanly', () => {
   assert.deepEqual([programFor(espBin, ESP8266).chip.id, programFor(espBin, ESP8266).kind], ['esp8266', 'flash']);
   assert.throws(() => programFor(new Uint8Array([1, 2, 3, 4]), ESP8266), /not an ESP8266 program/);
 });
+
+test('Wave 3 MCU chips: STM32F105RB, ATtiny402, and ATtiny816 descriptors, recognition, and pads', () => {
+  for (const [id, expectedFile] of [
+    ['stm32f105rb', 'stm32f105rb'],
+    ['attiny402', 'attiny402'],
+    ['attiny816', 'attiny816'],
+  ]) {
+    const c = chip(id);
+    assert.ok(c, `missing chip ${id}`);
+    assert.equal(c.file, expectedFile);
+    assert.equal(existsSync(new URL(`../../configs/chips/${c.file}.yaml`, import.meta.url)), true, c.file);
+  }
+
+  for (const [label, id] of [
+    ['STM32F105RBT6', 'stm32f105rb'],
+    ['ATtiny402-SSNR', 'attiny402'],
+    ['ATTINY402', 'attiny402'],
+    ['ATtiny816-SNR', 'attiny816'],
+    ['ATtiny 816', 'attiny816'],
+  ]) {
+    assert.equal(chipCalled(label)?.id, id, label);
+    assert.equal(chipIn(board(part('U1', label, 'x', { 1: 'GND' })).parts[0])?.id, id, `chipIn ${label}`);
+  }
+  assert.equal(chipCalled('ATtiny4020'), undefined);
+  assert.equal(chipCalled('ATtiny8160'), undefined);
+
+  assert.equal(chip('stm32f105rb').ram, 64 * 1024);
+  assert.equal(chip('stm32f105rb').pins.length, 51);
+  assert.equal(chip('stm32f105rb').adc.length, 16);
+  assert.equal(chip('attiny402').ram, 256);
+  assert.equal(chip('attiny816').ram, 512);
+
+  const f105 = part('U1', 'STM32F105RBT6', 'LQFP-64', { 1: ['+3V3', 'VDD'], 2: ['GND', 'VSS'], 3: ['A', 'PA0'], 4: ['B', 'PB11'], 5: ['C', 'PC15'], 6: ['D', 'PD2'] });
+  assert.deepEqual(pinsOf(f105), { '3V3': '+3V3', PA0: 'A', PB11: 'B', PC15: 'C', PD2: 'D' });
+
+  const t402 = numbered('ATtiny402', 'SOIC-8', 8, [1], [8]);
+  assert.deepEqual(pinsOf(t402), { '3V3': '+3V3', PA6: 'P2', PA7: 'P3', PA1: 'P4', PA2: 'P5', PA0: 'P6', PA3: 'P7' });
+  assert.equal(pinCalled(chip('attiny402'), 'PA4'), undefined, 'not bonded on SOIC-8');
+  assert.equal(pinCalled(chip('attiny402'), 'PA5'), undefined, 'not bonded on SOIC-8');
+
+  const t816 = numbered('ATtiny816', 'SOIC-20', 20, [1], [20]);
+  const pins816 = pinsOf(t816);
+  assert.equal(pins816['3V3'], '+3V3');
+  assert.equal(pins816.PA4, 'P2');
+  assert.equal(pins816.PB5, 'P6');
+  assert.equal(pins816.PB0, 'P11');
+  assert.equal(pins816.PC0, 'P12');
+  assert.equal(pins816.PC3, 'P15');
+  assert.equal(pins816.PA0, 'P19');
+  assert.equal(pinCalled(chip('attiny816'), 'PC4'), undefined, 'not bonded on SOIC-20');
+  assert.deepEqual(wireOf('PB5'), { kind: 'gpio', peripheral: 'gpiob', pin: 5 });
+});

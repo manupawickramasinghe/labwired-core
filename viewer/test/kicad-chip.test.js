@@ -101,7 +101,7 @@ test('the value says which chip it is, not the footprint', () => {
   const chipOf = (...parts) => circuitFromBoard(board(...parts)).chip;
   const c6 = part('U1', 'ESP32-C6-MINI-1-N4', 'WIFIM-SMD_ESP32-C3-MINI-1', pads); // as on the RejsaCAN v6.0
   assert.equal(chipOf(c6), null);
-  assert.equal(whyNoChip(board(c6).parts), 'No chip that can run was found on this board: U1 is ESP32-C6-MINI-1-N4, although its footprint is named after the ESP32-C3. These chips can run here: ESP32-C3, ESP32-S3, STM32F103C8, STM32F401CC, STM32F401CE, CH32V203C8, CH32V003F4, ESP8266, STM32F407VE, RP2040, nRF52840 and CH32V003J4.');
+  assert.equal(whyNoChip(board(c6).parts), 'No chip that can run was found on this board: U1 is ESP32-C6-MINI-1-N4, although its footprint is named after the ESP32-C3. These chips can run here: ESP32-C3, ESP32-S3, STM32F103C8, STM32F401CC, STM32F401CE, CH32V203C8, CH32V003F4, ESP8266, STM32F407VE, RP2040, nRF52840, CH32V003J4, STM32F105RB, ATtiny402 and ATtiny816.');
   assert.equal(chipOf(part('U1', 'ESP32-38_pins', 'x', pads).replace('lib:x', 'XIAO_ESP32C3:MODULE_NODEMCU')), null); // only the library is called that
   assert.match(whyNoChip(board(part('U2', 'XIAO-RP2040-DIP', 'x', pads)).parts), /: U2 is XIAO-RP2040-DIP\. These chips/);
   assert.match(whyNoChip(board(part('R1', '1k', 'R', pads)).parts), /on this board\. These chips/);

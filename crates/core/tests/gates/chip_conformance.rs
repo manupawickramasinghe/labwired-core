@@ -659,6 +659,15 @@ const CHIPS: &[ChipConf] = &[
         reset_oracle: None,
         behavior_gate: None,
     },
+    // STM32F105RB connectivity line (LQFP64, 128 KB flash, 64 KB SRAM).
+    // SIM-DERIVED from RM0008 / DS6014; no silicon capture or full firmware
+    // fixture yet, so honest L0. Smoke-tested in `stm32::stm32f105rb`.
+    ChipConf {
+        name: "stm32f105rb",
+        yaml: "configs/chips/stm32f105rb.yaml",
+        reset_oracle: None,
+        behavior_gate: None,
+    },
     ChipConf {
         name: "stm32f401",
         yaml: "configs/chips/stm32f401.yaml",
@@ -1105,6 +1114,22 @@ const CHIPS: &[ChipConf] = &[
         behavior_gate: Some(
             "avr_nano_every_bme280::nano_every_wire_reads_compensated_bme280_values",
         ),
+    },
+    // ATtiny402 (tinyAVR 0-series, SOIC-8) and ATtiny816 (tinyAVR 1-series,
+    // SOIC-20). SIM-DERIVED from DS40002318 / DS40001934; no silicon capture
+    // or full firmware fixture yet, so honest L0. Smoke-tested in
+    // `avr::avr_tinyavr_01`.
+    ChipConf {
+        name: "attiny402",
+        yaml: "configs/chips/attiny402.yaml",
+        reset_oracle: None,
+        behavior_gate: None,
+    },
+    ChipConf {
+        name: "attiny816",
+        yaml: "configs/chips/attiny816.yaml",
+        reset_oracle: None,
+        behavior_gate: None,
     },
     // ATmega32U4 (Arduino Leonardo / Micro). SIM-DERIVED from DS7766: no
     // silicon capture. The USB device model is unit-tested in
