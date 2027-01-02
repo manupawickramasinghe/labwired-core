@@ -15,6 +15,7 @@ import { readSchematicTree, siblingSchematic } from './kicad-sch.js';
 import { menuBar, menuButton } from './menu.js';
 import { pageState } from './page-state.js';
 import { circuitOfBoard, isBoard, isCircuit, isKiCadOther, newCircuit, openProject, programs } from './programs.js';
+import { hasOverrides, isOverridesFile, loadOverrides, parseOverrides, saveOverrides } from './overrides.js';
 import { convertHint } from './eda-formats.js';
 import { CHOICES } from './result-kinds.js';
 import { setUpSearch } from './search.js';
@@ -91,7 +92,7 @@ async function show() {
   document.body.dataset.page = 'bench';
   if (!main) {
     const loaded = await import('./main.js');
-    if (!main) loaded.setUp({ docks, complain });
+    if (!main) loaded.setUp({ docks, complain, applyOverrides: applyLiveOverrides });
     main = loaded;
   }
   main.apply(settings);
@@ -116,6 +117,16 @@ const importer = setUpImport((files, source) => useOwn(files, Boolean(files.circ
 /** On the page of the visitor's own files, imported or not */
 const onOwn = () => Boolean(own) && ['#/own', own.address].includes(location.hash);
 
+function applyLiveOverrides(nextOverrides) {
+  if (!onOwn()) return;
+  const active = hasOverrides(nextOverrides) ? nextOverrides : undefined;
+  const prevCircuit = own.files?.circuit;
+  const circuit = prevCircuit?.rawText
+    ? circuitOfBoard(prevCircuit.from ?? prevCircuit.name, prevCircuit.rawText, undefined, active)
+    : prevCircuit;
+  useOwn({ ...own.files, circuit, overrides: active }, false, { address: own.address });
+}
+
 async function open(list) {
   if (!list.length) return;
   const place = onBench() ? $('program-error') : $('start-error');
@@ -128,21 +139,30 @@ async function open(list) {
     if (zip) return importFiles(openZip(zip));
     if (place === $('start-error')) files.circuit = await importer.board();
     fromBoard = Boolean(files.circuit?.from) && place === $('start-error');
-    const schematics = list.filter((f) => /\.kicad_sch$/i.test(f.name));
-    const hasBoard = list.some((f) => isBoard(f.name));
+    const overrideFiles = list.filter((f) => isOverridesFile(f.name));
+    for (const ovr of overrideFiles) {
+      name = ovr.name;
+      files.overrides = parseOverrides(await ovr.text());
+    }
+    const rest = list.filter((f) => !isOverridesFile(f.name));
+    const schematics = rest.filter((f) => /\.kicad_sch$/i.test(f.name));
+    const hasBoard = rest.some((f) => isBoard(f.name));
     const schByName = new Map(schematics.map((f) => [f.name.toLowerCase(), f]));
     const findUploadedSch = (path) => schByName.get(path.split('/').at(-1).toLowerCase());
-    for (const file of list) {
+    for (const file of rest) {
       name = file.name;
       if (isBoard(name)) {
         const expected = siblingSchematic(name);
-        const top = (expected && findUploadedSch(expected)) ?? (schematics.length === 1 && list.filter((f) => isBoard(f.name)).length === 1 ? schematics[0] : undefined);
+        const top = (expected && findUploadedSch(expected)) ?? (schematics.length === 1 && rest.filter((f) => isBoard(f.name)).length === 1 ? schematics[0] : undefined);
         const schematic = top ? await readSchematicTree(top.name, (p) => {
           const match = findUploadedSch(p);
           if (!match) throw new Error(`missing schematic ${p}`);
           return match.text();
         }) : undefined;
-        files.circuit = circuitOfBoard(name, await file.text(), schematic);
+        const boardOverrides = files.overrides ?? loadOverrides(name, store);
+        if (files.overrides) saveOverrides(name, files.overrides, store);
+        files.circuit = circuitOfBoard(name, await file.text(), schematic, boardOverrides ?? undefined);
+        if (boardOverrides) files.overrides = boardOverrides;
         fromBoard = true;
       } else if (isKiCadOther(name)) {
         if (hasBoard) continue;
@@ -155,6 +175,11 @@ async function open(list) {
         files.firmware = { name, bytes };
       }
       openProject(files); // so that the message names the right file
+    }
+    if (overrideFiles.length && !hasBoard && files.circuit?.rawText) {
+      const boardKey = files.circuit.from ?? files.circuit.name;
+      saveOverrides(boardKey, files.overrides, store);
+      files.circuit = circuitOfBoard(boardKey, files.circuit.rawText, undefined, files.overrides);
     }
     useOwn(files, fromBoard); // a board needs a look: what is not simulated, and what is plugged in
   } catch (error) {

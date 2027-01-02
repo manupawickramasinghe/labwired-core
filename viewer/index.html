@@ -97,7 +97,7 @@
       </section>
     </div>
   </main>
-  <input type="file" id="file" accept=".bin,.elf,.cir,.ckt,.net,.sp,.spi,.spice,.kicad_pcb,.kicad_sch,.kicad_pro,.zip" multiple hidden aria-label="Program or circuit file">
+  <input type="file" id="file" accept=".bin,.elf,.cir,.ckt,.net,.sp,.spi,.spice,.kicad_pcb,.kicad_sch,.kicad_pro,.zip,.labwired.json,.json" multiple hidden aria-label="Program or circuit file">
   <input type="file" id="folder" webkitdirectory hidden aria-label="Project folder">
 
   <div id="bench">
@@ -187,6 +187,10 @@
         <details open id="strips">
           <summary>LED strips <button type="button" class="explain" data-explain="strips"></button></summary>
           <div id="strip-list"></div>
+        </details>
+        <details id="overrides-panel" data-region="overrides">
+          <summary>Overrides</summary>
+          <div id="overrides-body"></div>
         </details>
       </div>
     </aside>
