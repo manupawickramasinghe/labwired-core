@@ -1,4 +1,4 @@
-# The 3D board viewer: logic, build, and the page in a real browser.
+# The viewer and boardscan: unit tests, the simulator with real programs, build, and the page in a real browser.
 name: fork-viewer
 
 on:
@@ -6,7 +6,6 @@ on:
 
 permissions:
   contents: read
-  actions: read # to fetch the engine built by fork-engine
 
 concurrency:
   group: fork-viewer-${{ github.event.pull_request.number || github.ref }}
@@ -14,39 +13,29 @@ concurrency:
 
 jobs:
   viewer:
-    name: 3D viewer
+    name: Viewer and boardscan
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: viewer
     steps:
       - uses: actions/checkout@v4
-        with:
-          sparse-checkout: |
-            viewer
-            models3d
-            examples/esp32c3-blinky
-            configs/chips
-            crates/core/roms/esp32c3
-            crates/wasm/tests/fixtures
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: viewer/package-lock.json
-      # Building the engine takes 9 minutes, so use the latest one that passed on main.
-      # The engine's own tests run in fork-engine, with the engine built from the
-      # same commit: here a change to the engine could never pass.
+      # The engine of the last release, so that no other run is needed first. After a change in Rust that is not released yet,
+      # the engine tests belong to fork-engine, which builds the engine of its own commit.
       - name: Fetch the simulator engine
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          id=$(gh run list -R "$GITHUB_REPOSITORY" -w fork-engine.yml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId')
-          test -n "$id" || { echo "::error::no engine built on main yet: run the fork-engine workflow"; exit 1; }
-          gh run download "$id" -R "$GITHUB_REPOSITORY" -n engine -D public/engine
+        run: npm run fetch-engine
       - run: npm ci
       - run: npm test
+      - name: Tests of boardscan
+        working-directory: scan
+        run: npm test
+      - run: npm run test:engine
       - run: npm run build
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run e2e

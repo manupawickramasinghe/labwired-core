@@ -63,6 +63,7 @@ pub mod supply;
 pub mod supply_domain;
 pub mod tca9548a;
 pub mod tiol112;
+pub mod xgzp6857d;
 pub mod ydlidar;
 
 pub use bg770a::QuectelBg770a;

@@ -56,7 +56,7 @@ Counted over all tested files, conversions included, and sorted by the number of
 
 ## Solving
 
-- [ ] **More than 128 unknowns.** lumenpnp mobo needs 150 and vontar-x3-pcb 170. With more parts modelled, others will follow: the laptop's motherboard is at 115 nodes. → F30
+- [ ] **More than 128 unknowns.** The viewer now asks for up to 512, with the same dense solver: a step of 512 takes about 25 times as long as one of 128. Islands and a sparse solver are still to come. lumenpnp mobo needs 150 and vontar-x3-pcb 170. With more parts modelled, others will follow: the laptop's motherboard is at 115 nodes. → F30
 - [ ] **Faster copper.** vontar-x3-pcb did not finish one net in 90 seconds; three more boards take 22 to 31 seconds. → F31
 
 ## Checks that commercial tools have and this one lacks

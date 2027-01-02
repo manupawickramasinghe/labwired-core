@@ -18,6 +18,7 @@ configs/devices/adxl345.yaml
 configs/devices/adxl345_spi.yaml
 configs/devices/aht20.yaml
 configs/devices/apa102.yaml
+configs/devices/apds9960.yaml
 configs/devices/as5600.yaml
 configs/devices/at24c256.yaml
 configs/devices/bh1750.yaml
@@ -51,6 +52,7 @@ configs/devices/hc595_7seg.yaml
 configs/devices/hc_sr04.yaml
 configs/devices/hd44780_pcf8574.yaml
 configs/devices/ht16k33.yaml
+configs/devices/hts221.yaml
 configs/devices/hx711.yaml
 configs/devices/icm20948.yaml
 configs/devices/icm42688.yaml
@@ -73,8 +75,11 @@ configs/devices/lipo_charger.yaml
 configs/devices/lm393_moisture.yaml
 configs/devices/logic_level_shifter_4ch.yaml
 configs/devices/lora_sx1278.yaml
+configs/devices/lps22hb.yaml
 configs/devices/lsm303agr_accel.yaml
 configs/devices/lsm303agr_mag.yaml
+configs/devices/lsm9ds1_ag.yaml
+configs/devices/lsm9ds1_m.yaml
 configs/devices/max31855.yaml
 configs/devices/max485.yaml
 configs/devices/max7219.yaml

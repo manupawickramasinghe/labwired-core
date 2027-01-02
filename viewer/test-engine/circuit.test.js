@@ -168,3 +168,11 @@ test('a supply that cannot carry the chip keeps it starting over', () => {
   assert.ok(c.machine.supply().brown_out_resets > 10);
   assert.doesNotMatch(c.text, /Hello/);
 });
+
+test('a circuit with more than 128 unknowns is calculated', () => {
+  // 299 equal resistors in a row from 3.3 V to ground: each node is one of 299 steps lower
+  const rows = Array.from({ length: 299 }, (_, i) => `R${i + 1} ${i ? `n${i}` : '3V3'} ${i === 298 ? '0' : `n${i + 1}`} 1k`);
+  const c = start(['V1 3V3 0 3.3', 'R0 3V3 GPIO8 10k', ...rows, '.end'].join('\n'));
+  c.run(1);
+  near(c.wave('v(n30)').at(-1), (3.3 * 269) / 299, 1e-4);
+});

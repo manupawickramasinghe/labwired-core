@@ -4372,6 +4372,53 @@ pub static LSM303AGR_MAG_KIT: LazyLock<DeclarativeI2cKit> = LazyLock::new(|| {
     .expect("lsm303agr_mag.yaml is a valid declarative i2c descriptor")
 });
 
+/// ST LSM9DS1 accelerometer and gyroscope half (declarative `lsm9ds1_ag.yaml`), on the
+/// Arduino Nano 33 BLE Sense.
+pub static LSM9DS1_AG_KIT: LazyLock<DeclarativeI2cKit> = LazyLock::new(|| {
+    DeclarativeI2cKit::from_yaml(
+        labwired_config::embedded_device_yaml("lsm9ds1_ag")
+            .expect("lsm9ds1_ag descriptor is embedded"),
+    )
+    .expect("lsm9ds1_ag.yaml is a valid declarative i2c descriptor")
+});
+
+/// ST LSM9DS1 magnetometer half (declarative `lsm9ds1_m.yaml`), on the
+/// Arduino Nano 33 BLE Sense.
+pub static LSM9DS1_M_KIT: LazyLock<DeclarativeI2cKit> = LazyLock::new(|| {
+    DeclarativeI2cKit::from_yaml(
+        labwired_config::embedded_device_yaml("lsm9ds1_m")
+            .expect("lsm9ds1_m descriptor is embedded"),
+    )
+    .expect("lsm9ds1_m.yaml is a valid declarative i2c descriptor")
+});
+
+/// ST HTS221 humidity and temperature (declarative `hts221.yaml`), on the
+/// Arduino Nano 33 BLE Sense.
+pub static HTS221_KIT: LazyLock<DeclarativeI2cKit> = LazyLock::new(|| {
+    DeclarativeI2cKit::from_yaml(
+        labwired_config::embedded_device_yaml("hts221").expect("hts221 descriptor is embedded"),
+    )
+    .expect("hts221.yaml is a valid declarative i2c descriptor")
+});
+
+/// ST LPS22HB barometer (declarative `lps22hb.yaml`), on the
+/// Arduino Nano 33 BLE Sense.
+pub static LPS22HB_KIT: LazyLock<DeclarativeI2cKit> = LazyLock::new(|| {
+    DeclarativeI2cKit::from_yaml(
+        labwired_config::embedded_device_yaml("lps22hb").expect("lps22hb descriptor is embedded"),
+    )
+    .expect("lps22hb.yaml is a valid declarative i2c descriptor")
+});
+
+/// Broadcom APDS-9960 light, colour and proximity (declarative `apds9960.yaml`), on the
+/// Arduino Nano 33 BLE Sense.
+pub static APDS9960_KIT: LazyLock<DeclarativeI2cKit> = LazyLock::new(|| {
+    DeclarativeI2cKit::from_yaml(
+        labwired_config::embedded_device_yaml("apds9960").expect("apds9960 descriptor is embedded"),
+    )
+    .expect("apds9960.yaml is a valid declarative i2c descriptor")
+});
+
 /// Melexis MLX90614 IR thermometer (declarative `mlx90614.yaml`) — the SMBus
 /// command device: a little-endian response word and a PEC over the whole
 /// addressed transaction. Migrated from a hand-written model that answered

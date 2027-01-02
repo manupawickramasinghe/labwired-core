@@ -90,6 +90,7 @@ test('the chip is a load on its supply, and only if the circuit feeds it', () =>
   // the simulator refuses to start if the two are not the same
   assert.ok(config.netlist_text.includes(`\nRlw_run lw_run 0 ${config.photoresistors.lw_amps.r_ref_ohms}\n`));
   assert.deepEqual(fed.circuit.wires[0], ['board.i(Vlw_chip)', 'The chip']);
+  assert.equal(config.max_unknowns, 512); // else the simulator refuses the larger boards
   assert.equal(fed.circuit.buttons.at(-1).signal, 'ui.lw_send.on');
   const other = connectCircuit('R1 GPIO3 0 1k\n');
   assert.ok(!other.system.includes('lw_chip'));

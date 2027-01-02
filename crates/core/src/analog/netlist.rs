@@ -1360,7 +1360,8 @@ pub enum RegulatorKind {
 ///   dropout:      D  a → hd,  hd = max(DMAX·(v(in) − v(ref)) − VDO, 0)
 ///                 (the max: 1 kΩ and a clamp to ground, buffered by an E)
 ///   current limit D  a → a + K·(ILIM − I(out)),  K = 100 V/A
-///   output:       E  oi = v(ref) + v(a),  then ROUT from oi to out
+///   output:       E  oi = v(ref) + v(a),  then ROUT from oi to out, open
+///                 while out is the higher one: it gives current, never takes it
 ///   input:        LDO/LDOADJ: F draws the output current from in into ref
 ///                 (a pass element: I(in) = I(out));
 ///                 BUCK: a power-balance sink draws
@@ -1380,8 +1381,8 @@ pub enum RegulatorKind {
 ///
 /// What it does not model: dropout that grows with load current, ripple and
 /// switching (the buck is averaged: no inductor current, no loop dynamics),
-/// the LM317's minimum load current, thermal shutdown, and reverse current
-/// from the output into the input.
+/// the LM317's minimum load current, thermal shutdown, and the body diode that
+/// lets current from the output into an input below it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RegulatorModel {
     /// Topology.
@@ -2526,6 +2527,21 @@ pub struct IgnoredModelParameter {
     pub parameter: String,
 }
 
+/// A regulator output that gives current and never takes any. The solver
+/// raises the output resistor to [`BLOCKED_OUTPUT_OHMS`] while the load side is
+/// the higher one.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OneWayOutput {
+    /// Index of the output resistor in [`Circuit::resistors`]; its first
+    /// terminal is the regulator's side.
+    pub resistor: usize,
+    /// Its resistance while current flows out, in ohms.
+    pub ohms: f64,
+}
+
+/// What a regulator output that would have to take current shows instead.
+pub const BLOCKED_OUTPUT_OHMS: f64 = 1e12;
+
 /// A parsed netlist: elements in file order plus the node table.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Circuit {
@@ -2555,6 +2571,8 @@ pub struct Circuit {
     pub current_sources: Vec<CurrentSource>,
     /// Switches, in netlist order.
     pub switches: Vec<Switch>,
+    /// Regulator outputs that cannot take current, one per regulator.
+    pub one_way_outputs: Vec<OneWayOutput>,
     /// Diodes, in netlist order.
     pub diodes: Vec<Diode>,
     /// Bipolar transistors, in netlist order.
@@ -5660,6 +5678,12 @@ fn lower_regulator(
     let oi = lower.node("oi");
     lower.vcvs("eo", oi, reference, a, None, 1.0);
     lower.resistor("ro", oi, out, model.rout);
+    // Its pass transistor or diode only lets current out.
+    let resistor = lower.circuit.resistors.len() - 1;
+    lower.circuit.one_way_outputs.push(OneWayOutput {
+        resistor,
+        ohms: model.rout,
+    });
     let eo = lower.name("eo");
 
     // Current limit: a ≤ a + K·(ILIM − I(out)), i.e. the clamp conducts once

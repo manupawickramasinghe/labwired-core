@@ -315,6 +315,51 @@ fn every_ch32_compiled_uart_hello_prints_on_usart1() {
     }
 }
 
+/// watchdog.c starts the IWDG (about 2 ms), feeds it for 1000 rounds, prints
+/// "fed" and hangs. Returns the USART1 text after `steps`.
+fn run_ch32v203_watchdog(chip: &ChipDescriptor, steps: u32) -> String {
+    let mut bus = SystemBus::from_config(chip, &SystemManifest::default())
+        .expect("CH32V203 peripherals and clock gates");
+    let sink = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    bus.attach_uart_tx_sink(sink.clone(), false);
+    let image = labwired_loader::load_elf(&root().join("tests/fixtures/ch32v203c8t6-watchdog.elf"))
+        .expect("CH32V203 watchdog ELF");
+    let cpu = configure_riscv(&mut bus);
+    let mut machine = Machine::new(cpu, bus);
+    machine.load_firmware(&image).expect("load watchdog ELF");
+    for _ in 0..steps {
+        machine.step().expect("CH32V203 watchdog instruction");
+    }
+    let out = String::from_utf8_lossy(&sink.lock().unwrap()).into_owned();
+    out
+}
+
+#[test]
+fn ch32v203_watchdog_restarts_a_hung_program_and_not_a_fed_one() {
+    let row = CHIPS
+        .iter()
+        .find(|row| row.name == "CH32V203")
+        .expect("CH32V203 row");
+    let chip = descriptor(row);
+    let out = run_ch32v203_watchdog(&chip, 3_000_000);
+    assert!(
+        out.starts_with("started\r\nfed\r\nstarted\r\n"),
+        "fed for 1000 rounds, then restarted: {out:?}"
+    );
+
+    // Negative control: without `reset_on_expiry` the watchdog is a register
+    // block and the hung program stays hung.
+    let mut chip = chip;
+    let iwdg = chip
+        .peripherals
+        .iter_mut()
+        .find(|p| p.id == "iwdg")
+        .expect("iwdg in the descriptor");
+    iwdg.config.remove("reset_on_expiry");
+    let out = run_ch32v203_watchdog(&chip, 3_000_000);
+    assert_eq!(out, "started\r\nfed\r\n");
+}
+
 /// Runs the CH32V203 USART1 RXNE fixture with bytes already waiting on USART1
 /// RX, returning the USART1 TX stream and the last QingKe trap cause.
 fn run_ch32v203_usart1_rx_irq(chip: &ChipDescriptor, bytes: &[u8]) -> (String, u32) {
