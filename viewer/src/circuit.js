@@ -6,7 +6,7 @@
 // "* chip none" is a circuit alone: its nodes are never pins, whatever they are called.
 import { externalDevices, readDevices, withoutPullUp } from './board-devices.js';
 import { externalStrips, readStrips } from './strips.js';
-import { C3, NO_CHIP, chipCalled, labelOf, listOf, names as chipNames, pinCalled, routeOf } from './chips.js';
+import { C3, NO_CHIP, S3, chipCalled, labelOf, listOf, names as chipNames, pinCalled, routeOf } from './chips.js';
 import { colourText } from './own-board.js';
 import { heatParts, wavesOf } from './own-heat.js';
 
@@ -100,7 +100,8 @@ export function chipOf(text) {
  */
 export function readCircuit(text, fallback = C3) {
   const chip = chipOf(text) ?? fallback;
-  const isSupply = (name) => SUPPLY.test(name) || (chip !== C3 && VDD.test(name));
+  const isEsp = chip === C3 || chip === S3;
+  const isSupply = (name) => SUPPLY.test(name) || (!isEsp && VDD.test(name));
   const lines = tidy(text);
   const nodes = new Map(); // in lower case -> as first written: SPICE does not mind capitals
   const wires = [];
@@ -131,10 +132,16 @@ export function readCircuit(text, fallback = C3) {
   const pins = new Map();
   let supply = null;
   let enable = null;
-  const looksLikePin = (name) => (chip === C3 ? /^(gpio|io)\d+$/i : /^p[a-i]\d+$/i).test(name);
+  const looksLikePin = (name) => (isEsp ? /^(gpio|io)\d+$/i : /^p[a-i]\d+$/i).test(name);
   const connect = (name, node) => {
     const pin = pinCalled(chip, name);
-    if (pin === undefined) throw new Error(chip === C3 ? `The ESP32-C3 has no GPIO${/\d+/.exec(name)} for a circuit. It has GPIO0 to 10 and 18 to 21.` : `The ${chip.name} has no pin ${name.toUpperCase()} for a circuit. It has ${listOf(chip.pins)}.`);
+    if (pin === undefined) {
+      throw new Error(
+        chip === C3 ? `The ESP32-C3 has no GPIO${/\d+/.exec(name)} for a circuit. It has GPIO0 to 10 and 18 to 21.`
+          : chip === S3 ? `The ESP32-S3 has no GPIO${/\d+/.exec(name)} for a circuit. It has GPIO0 to 21 and 33 to 48.`
+            : `The ${chip.name} has no pin ${name.toUpperCase()} for a circuit. It has ${listOf(chip.pins)}.`,
+      );
+    }
     if (pins.has(pin)) throw new Error(`${labelOf(pin)} is connected twice.`);
     pins.set(pin, node);
   };
@@ -144,12 +151,12 @@ export function readCircuit(text, fallback = C3) {
     if (!known) throw new Error(`Line ${line}: no part is connected to "${node}".`);
     if (looksLikePin(pin)) connect(pin, known);
     else if (isSupply(pin)) supply = known;
-    else if (chip === C3 && EN.test(pin)) enable = known;
-    else throw new Error(`Line ${line}: "${pin}" is not a pin. Use ${chip === C3 ? 'GPIO8, 3V3 or EN' : `${chip.pins[0]} or 3V3`}.`);
+    else if (isEsp && EN.test(pin)) enable = known;
+    else throw new Error(`Line ${line}: "${pin}" is not a pin. Use ${isEsp ? 'GPIO8, 3V3 or EN' : `${chip.pins[0]} or 3V3`}.`);
   }
   if (!said.length && chip !== NO_CHIP) {
     for (const node of nodes.values()) {
-      if (chip === C3 ? /^gpio\d+$/i.test(node) : looksLikePin(node)) connect(node, node);
+      if (isEsp ? /^gpio\d+$/i.test(node) : looksLikePin(node)) connect(node, node);
       else if (isSupply(node)) supply ??= node;
     }
   }

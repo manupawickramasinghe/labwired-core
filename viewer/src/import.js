@@ -117,7 +117,7 @@ export function setUpImport(use) {
     $('import-notes').replaceChildren(...[
       ...(hw && !boards.length ? ['No KiCad board (.kicad_pcb) was found.'] : []),
       ...(boards.length && !able.length ? ['None of these boards has a chip that can run programs here yet. You can still open any board to simulate its circuit.'] : []),
-      ...(good.length ? [] : ['No ready-built ESP32-C3 program was found.']),
+      ...(good.length ? [] : ['No ready-built ESP32-C3 or ESP32-S3 program was found.']),
       ...(unchecked ? [`Only the ${found.length - unchecked} likeliest of ${found.length} program files were checked. To see others, import a link to their folder.`] : []),
       ...(parts.some((s) => s.cut) ? ['GitHub did not list all files, because there are too many. Import a link to the right folder instead.'] : []),
     ].map((t) => make('p', { textContent: t })));
@@ -143,7 +143,7 @@ export function setUpImport(use) {
     const parts = [];
     if (ready.length) {
       parts.push(make('h3', { textContent: 'Files from the releases' }),
-        make('p', { textContent: 'If there is a program for the ESP32-C3 among these, download it, then open it below. GitHub does not let this page fetch it for you.' }),
+        make('p', { textContent: 'If there is a program for the ESP32-C3 or ESP32-S3 among these, download it, then open it below. GitHub does not let this page fetch it for you.' }),
         list(ready.slice(0, SHOWN).map((a) => link(a.url, a.name))));
       if (ready.length > SHOWN) parts.push(make('p', {}, link(`${pageOf({ ...place, commit: undefined })}/releases`, `All ${ready.length} files`)));
     }

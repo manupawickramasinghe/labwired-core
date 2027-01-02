@@ -103,6 +103,21 @@ impl WasmSimulator {
         }
     }
 
+    /// Drain USB-Serial-JTAG TX output bytes accumulated since the last call.
+    /// Populated separately from UART0 on undeclared dual-console ESP32-S3
+    /// runs so mirrored ROM banners and dual-console firmware prints never
+    /// collide or duplicate; empty when a single console is declared or absent.
+    #[wasm_bindgen]
+    pub fn drain_usb_output(&self) -> Result<Vec<u8>, JsValue> {
+        let mut buf = self
+            .usb_sink
+            .lock()
+            .map_err(|_| JsValue::from_str("drain_usb_output: usb console lock poisoned"))?;
+        let data = buf.clone();
+        buf.clear();
+        Ok(data)
+    }
+
     /// Drain SEGGER RTT output bytes accumulated since the last call. Empty for
     /// firmware that does not link the vendor RTT library (nothing is attached).
     ///

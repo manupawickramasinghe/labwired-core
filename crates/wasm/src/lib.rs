@@ -95,6 +95,12 @@ pub struct WasmSimulator {
     machine: Option<Machine<Box<dyn Cpu>>>,
     board_io: Vec<BoardIoBinding>,
     uart_sink: Arc<Mutex<Vec<u8>>>,
+    /// Dedicated USB-Serial-JTAG TX capture sink used when the manifest leaves
+    /// `debug_uart` undeclared on dual-console ESP32-S3 paths so UART0 and
+    /// USB-Serial-JTAG streams never collide or duplicate mirrored ROM lines.
+    /// Empty when `debug_uart` explicitly selects a single console (or on
+    /// single-console chips).
+    usb_sink: Arc<Mutex<Vec<u8>>>,
     /// Both of the board's consoles, one of them shown. `uart_sink` above IS
     /// this capture's heard sink — the console the board's USB socket is wired
     /// to. See [`labwired_core::console`]: the twin taps one console because a
@@ -409,6 +415,7 @@ impl WasmSimulator {
             machine: Some(machine),
             board_io: Vec::new(),
             uart_sink,
+            usb_sink: Arc::new(Mutex::new(Vec::new())),
             console,
             uart_rx_bufs,
             arch: MachineFamily::CortexM,
@@ -579,6 +586,7 @@ impl WasmSimulator {
                     machine: Some(Machine::new(cpu, bus)),
                     board_io: manifest.board_io.clone(),
                     uart_sink,
+                    usb_sink: Arc::new(Mutex::new(Vec::new())),
                     console,
                     uart_rx_bufs,
                     arch: MachineFamily::Xtensa,
@@ -687,6 +695,7 @@ impl WasmSimulator {
             machine: Some(machine),
             board_io,
             uart_sink,
+            usb_sink: Arc::new(Mutex::new(Vec::new())),
             console,
             uart_rx_bufs,
             arch: MachineFamily::CortexM,
@@ -738,6 +747,7 @@ impl WasmSimulator {
             machine: Some(machine),
             board_io,
             uart_sink,
+            usb_sink: Arc::new(Mutex::new(Vec::new())),
             console,
             uart_rx_bufs,
             arch: MachineFamily::Avr,
@@ -800,6 +810,7 @@ impl WasmSimulator {
             machine: Some(machine),
             board_io: manifest.board_io.clone(),
             uart_sink,
+            usb_sink: Arc::new(Mutex::new(Vec::new())),
             console,
             uart_rx_bufs,
             arch: MachineFamily::Pic24,
@@ -1003,6 +1014,7 @@ impl WasmSimulator {
             machine: Some(machine),
             board_io,
             uart_sink,
+            usb_sink: Arc::new(Mutex::new(Vec::new())),
             console,
             uart_rx_bufs,
             arch: MachineFamily::RiscV,
@@ -1193,6 +1205,7 @@ impl WasmSimulator {
             machine: Some(machine),
             board_io,
             uart_sink,
+            usb_sink: Arc::new(Mutex::new(Vec::new())),
             console,
             uart_rx_bufs,
             arch: MachineFamily::RiscV,
@@ -1284,6 +1297,7 @@ impl WasmSimulator {
             machine: Some(machine),
             board_io,
             uart_sink,
+            usb_sink: Arc::new(Mutex::new(Vec::new())),
             console,
             uart_rx_bufs,
             arch: MachineFamily::RiscV,
@@ -1369,6 +1383,7 @@ impl WasmSimulator {
             machine: Some(machine),
             board_io,
             uart_sink,
+            usb_sink: Arc::new(Mutex::new(Vec::new())),
             console,
             uart_rx_bufs,
             arch: MachineFamily::Xtensa,
@@ -1482,10 +1497,16 @@ impl WasmSimulator {
         // different peripherals of the same run.
         let console = ConsoleCapture::for_manifest(manifest);
         let uart_sink = console.heard_sink();
+        let usb_sink = Arc::new(Mutex::new(Vec::new()));
         match console.tapped() {
             HostConsole::Undeclared => {
-                bus.attach_usb_serial_jtag_sink(uart_sink.clone());
+                // Attach UARTs first, then override USB-Serial-JTAG with its own
+                // sink because `attach_uart_tx_sink` also walks `UsbSerialJtag`.
+                // Keeping UART0 and USB-Serial-JTAG separated prevents mirrored
+                // ROM banners and dual-console prints from interleaving or
+                // duplicating.
                 bus.attach_uart_tx_sink(uart_sink.clone(), false);
+                bus.attach_usb_serial_jtag_sink(usb_sink.clone());
             }
             tapped => {
                 // Record the console with no connector FIRST, then tap the one
@@ -1550,6 +1571,7 @@ impl WasmSimulator {
             machine: Some(machine),
             board_io: manifest.board_io.clone(),
             uart_sink,
+            usb_sink,
             console,
             uart_rx_bufs,
             arch: MachineFamily::Xtensa,
@@ -1598,18 +1620,21 @@ impl WasmSimulator {
         bus.attach_chip_analog_pins(chip);
         let mut cpu = wiring.cpu;
 
-        // S3 fast-boot runs no mask ROM, so nothing writes the same bytes to
-        // both consoles: an undeclared manifest keeps capturing both into one
-        // pane, exactly as before (esp-hal's `esp_println` targets
-        // USB_SERIAL_JTAG; an Arduino sketch may use UART0). A manifest that
-        // declares the board's console is authoritative and selects it — the
-        // same rule and the same parser as the C3 merged-flash paths.
+        // S3 fast-boot runs no mask ROM, and keeping UART0 and USB-Serial-JTAG
+        // on separate capture sinks lets the viewer drain each stream cleanly
+        // without interleaving or duplicating lines when firmware prints to
+        // both. A manifest that declares the board's console is still
+        // authoritative and selects it — the same rule and the same parser as
+        // the C3 merged-flash paths.
         let console = ConsoleCapture::for_manifest(manifest);
         let uart_sink = console.heard_sink();
+        let usb_sink = Arc::new(Mutex::new(Vec::new()));
         match console.tapped() {
             HostConsole::Undeclared => {
-                bus.attach_usb_serial_jtag_sink(uart_sink.clone());
+                // Attach UARTs first, then override USB-Serial-JTAG with its own
+                // sink because `attach_uart_tx_sink` also walks `UsbSerialJtag`.
                 bus.attach_uart_tx_sink(uart_sink.clone(), false);
+                bus.attach_usb_serial_jtag_sink(usb_sink.clone());
             }
             tapped => {
                 // Record the console with no connector FIRST, then tap the one
@@ -1665,6 +1690,7 @@ impl WasmSimulator {
             machine: Some(machine),
             board_io: manifest.board_io.clone(),
             uart_sink,
+            usb_sink,
             console,
             uart_rx_bufs,
             arch: MachineFamily::Xtensa,
@@ -2773,6 +2799,7 @@ mod machine_advance_tests {
             machine: Some(machine),
             board_io: Vec::new(),
             uart_sink,
+            usb_sink: Arc::new(Mutex::new(Vec::new())),
             console: ConsoleCapture::new(HostConsole::Undeclared, HostConsole::UsbSerialJtag),
             uart_rx_bufs,
             arch,
@@ -4420,10 +4447,11 @@ mod native_usb_console_tap_order_tests {
         assert_usb_byte_is_heard(&mut sim, "esp32s3 flash boot");
     }
 
-    /// The other half of #1020, which must not regress while fixing this one:
-    /// an UNDECLARED manifest (every native-CLI lab, and every Arduino sketch
-    /// compiled before the board compiler emitted a console) still hears the
-    /// USB-Serial-JTAG block.
+    /// The other half of #1020, updated for separated console streams: on an
+    /// UNDECLARED manifest, USB-Serial-JTAG bytes are still captured (into
+    /// `usb_sink`, drained via `drain_usb_output`), while UART0 bytes stay in
+    /// `uart_sink` (drained via `drain_uart_output`) so neither stream mixes or
+    /// doubles lines.
     #[test]
     fn s3_flash_undeclared_manifest_still_hears_the_usb_console() {
         let mut sim = WasmSimulator::new_from_config_xtensa_esp32s3_flash(
@@ -4432,12 +4460,85 @@ mod native_usb_console_tap_order_tests {
             &s3_blobs(),
         )
         .expect("construct S3 flash-boot WasmSimulator");
-        let (heard, _) = emit_on_usb_console(&mut sim, b'Z');
+        let (uart, unheard) = emit_on_usb_console(&mut sim, b'Z');
+        assert!(
+            uart.is_empty(),
+            "USB-Serial-JTAG leaked into uart_sink on undeclared S3 flash boot: {uart:?}"
+        );
+        assert!(
+            unheard.is_empty(),
+            "undeclared S3 flash boot filed USB-Serial-JTAG as unheard: {unheard:?}"
+        );
+        let usb = sim.drain_usb_output().expect("drain_usb_output");
         assert_eq!(
-            heard.as_slice(),
+            usb.as_slice(),
             b"Z",
             "an undeclared manifest lost the USB-Serial-JTAG tap #1020 added"
         );
+        assert!(
+            sim.drain_usb_output().expect("second drain").is_empty(),
+            "drain_usb_output did not clear usb_sink"
+        );
+    }
+
+    fn assert_s3_undeclared_streams_are_separated(sim: &mut WasmSimulator, path: &str) {
+        let (uart0_idx, uart0_base, usb_base) = {
+            let bus = &sim.machine.as_ref().expect("machine").bus;
+            let u = bus
+                .find_peripheral_index_by_name("uart0_s3")
+                .expect("this bus carries no uart0_s3 block");
+            let j = bus
+                .find_peripheral_index_by_name(labwired_core::console::USB_SERIAL_JTAG)
+                .expect("this bus carries no usb_serial_jtag block");
+            (u, bus.peripherals[u].base, bus.peripherals[j].base)
+        };
+        {
+            let bus = &mut sim.machine.as_mut().expect("machine").bus;
+            for &b in b"ROM\nUART_ONLY\n" {
+                bus.write_u32(uart0_base, b as u32).expect("UART0 FIFO write");
+            }
+            let _ = bus.peripherals[uart0_idx].dev.tick_elapsed(1_000_000);
+            for &b in b"ROM\nUSB_ONLY\n" {
+                bus.write_u32(usb_base + OFF_EP1, b as u32)
+                    .expect("EP1 write");
+                bus.write_u32(usb_base + OFF_EP1_CONF, EP1_CONF_WR_DONE)
+                    .expect("EP1_CONF WR_DONE");
+            }
+        }
+        let uart = sim.drain_uart_output();
+        let usb = sim.drain_usb_output().expect("drain_usb_output");
+        let unheard = sim.unheard_console_output();
+        assert_eq!(uart.as_slice(), b"ROM\nUART_ONLY\n", "{path}: uart stream");
+        assert_eq!(usb.as_slice(), b"ROM\nUSB_ONLY\n", "{path}: usb stream");
+        assert!(unheard.is_empty(), "{path}: unexpected unheard={unheard:?}");
+        assert!(sim.drain_uart_output().is_empty(), "{path}: uart not cleared");
+        assert!(
+            sim.drain_usb_output().expect("second drain").is_empty(),
+            "{path}: usb not cleared"
+        );
+    }
+
+    #[test]
+    fn s3_flash_undeclared_keeps_uart_and_usb_separated_without_duplication() {
+        let mut sim = WasmSimulator::new_from_config_xtensa_esp32s3_flash(
+            &chip("../../configs/chips/esp32s3.yaml"),
+            &manifest("../../configs/systems/esp32s3-zero.yaml", None),
+            &s3_blobs(),
+        )
+        .expect("construct S3 flash-boot WasmSimulator");
+        assert_s3_undeclared_streams_are_separated(&mut sim, "esp32s3 flash boot");
+    }
+
+    #[test]
+    fn s3_fast_boot_undeclared_keeps_uart_and_usb_separated_without_duplication() {
+        let mut sim = WasmSimulator::new_from_config_xtensa_esp32s3(
+            &chip("../../configs/chips/esp32s3.yaml"),
+            &manifest("../../configs/systems/esp32s3-zero.yaml", None),
+            &read_repo("../../fixtures/xtensa-asm/fibonacci.elf"),
+            &HashMap::new(),
+        )
+        .expect("construct S3 fast-boot WasmSimulator");
+        assert_s3_undeclared_streams_are_separated(&mut sim, "esp32s3 fast boot");
     }
 
     // ---- ESP32-S3, fast boot (OpenAI Deck, doomlike lab, S3 OLED) -----------

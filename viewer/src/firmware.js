@@ -1,10 +1,14 @@
 // What kind of program file is this, and can this board run it?
-import { C3 as ESP32C3, CHIPS, listOf, oneOf } from './chips.js';
+import { C3 as ESP32C3, CHIPS, S3 as ESP32S3, listOf, oneOf } from './chips.js';
 import { aboutElf, elfOf, readHex, startsLikeArm } from './image.js';
 
 const ESPRESSIF = { 0: 'ESP32', 2: 'ESP32-S2', 5: 'ESP32-C3', 9: 'ESP32-S3', 12: 'ESP32-C2', 13: 'ESP32-C6', 16: 'ESP32-H2', 18: 'ESP32-P4', 23: 'ESP32-C5' };
 const C3 = 5;
+const S3 = 9;
+const ESP_CHIPS = new Map([[C3, ESP32C3], [S3, ESP32S3]]);
+const ESP_IDS = new Map([[ESP32C3, C3], [ESP32S3, S3]]);
 const RISC_V = 243;
+const XTENSA = 94;
 const MAX_BYTES = 16 * 1024 * 1024;
 const PARTITIONS_AT = 0x8000;
 const APP_AT = 0x10000;
@@ -25,14 +29,25 @@ function find(bytes, mark) {
   return -1;
 }
 
-const isImage = (bytes) => bytes[0] === 0xe9 && (bytes[12] | (bytes[13] << 8)) === C3;
+const isImage = (bytes, id) => bytes[0] === 0xe9 && bytes.length > 13 && (id === undefined ? ESP_CHIPS.has(bytes[12] | (bytes[13] << 8)) : (bytes[12] | (bytes[13] << 8)) === id);
 
-/** An ESP32-C3 app without its bootloader and partition table */
-export const isAppOnly = (bytes) => isImage(bytes) && has(bytes, 0x20, APP_MARK) && !has(bytes, PARTITIONS_AT, [0xaa, 0x50]);
+/** An ESP32-C3 or ESP32-S3 app without its bootloader and partition table */
+export const isAppOnly = (bytes, chip) => isImage(bytes, chip ? ESP_IDS.get(chip) : undefined) && has(bytes, 0x20, APP_MARK) && !has(bytes, PARTITIONS_AT, [0xaa, 0x50]);
+
+/** Which supported Espressif chip (ESP32-C3 or ESP32-S3) this flash image or ELF targets, or undefined */
+export function espChipOf(bytes) {
+  if (has(bytes, 0, [0x7f, 0x45, 0x4c, 0x46]) && bytes.length > 20) {
+    return (bytes[18] | (bytes[19] << 8)) === XTENSA ? ESP32S3 : undefined;
+  }
+  if (bytes[0] === 0xe9 && bytes.length > 24) return ESP_CHIPS.get(bytes[12] | (bytes[13] << 8));
+  return undefined;
+}
 
 /** The three files that a build leaves, put where the chip expects them */
-export function merge(bootloader, table, app) {
-  if (!isImage(bootloader) || bootloader.length > PARTITIONS_AT || !has(table, 0, [0xaa, 0x50])) throw new Error('The bootloader or the partition table next to this program is not for an ESP32-C3.');
+export function merge(bootloader, table, app, chip) {
+  const target = chip ?? (isImage(app) ? ESP_CHIPS.get(app[12] | (app[13] << 8)) : undefined) ?? ESP32C3;
+  const targetId = ESP_IDS.get(target) ?? C3;
+  if (!isImage(bootloader, targetId) || bootloader.length > PARTITIONS_AT || !has(table, 0, [0xaa, 0x50])) throw new Error(`The bootloader or the partition table next to this program is not for an ${target.name}.`);
   let at = APP_AT;
   for (let i = 0; has(table, i, [0xaa, 0x50]); i += 32) {
     if (table[i + 2] !== 0) continue; // not a place for an app
@@ -48,23 +63,25 @@ export function merge(bootloader, table, app) {
 }
 
 /** -> 'flash' (a merged flash image) or 'elf' (a program without an operating system). Throws with what to do instead. */
-export function identify(bytes) {
-  if (bytes.length > MAX_BYTES) throw new Error('This file is larger than 16 MB, the most an ESP32-C3 can hold.');
+export function identify(bytes, expected = ESP32C3) {
+  const expectedId = ESP_IDS.get(expected) ?? C3;
+  const expectedMachine = expected === ESP32S3 ? XTENSA : RISC_V;
+  if (bytes.length > MAX_BYTES) throw new Error(`This file is larger than 16 MB, the most an ${expected.name} can hold.`);
   if (has(bytes, 0, [0x7f, 0x45, 0x4c, 0x46])) {
-    if ((bytes[18] | (bytes[19] << 8)) !== RISC_V) throw new Error('This program is for another kind of processor, not the ESP32-C3.');
+    if ((bytes[18] | (bytes[19] << 8)) !== expectedMachine) throw new Error(`This program is for another kind of processor, not the ${expected.name}.`);
     if (find(bytes, APP_MARK) !== -1) throw new Error(`This is an ESP-IDF or Arduino .elf file. ${MERGE}`);
     if ([SIMPLE_BOOT, ZEPHYR].some((mark) => find(bytes, mark) !== -1)) throw new Error('This is the .elf file of a Zephyr program, which cannot start by itself. Open zephyr.bin instead: it is in the folder build/zephyr, or was published under the same name as this file.');
     return 'elf';
   }
   if (bytes[0] === 0xe9 && bytes.length > 24) {
     const chip = bytes[12] | (bytes[13] << 8);
-    if (chip !== C3) throw new Error(`This program is for the ${ESPRESSIF[chip] ?? 'wrong chip'}, not the ESP32-C3.`);
+    if (chip !== expectedId) throw new Error(`This program is for the ${ESPRESSIF[chip] ?? 'wrong chip'}, not the ${expected.name}.`);
     if (find(bytes, SIMPLE_BOOT) !== -1) return 'flash';
     if (!has(bytes, PARTITIONS_AT, [0xaa, 0x50])) throw new Error(`This file holds only part of the program. ${MERGE}`);
     if (bytes[APP_AT] !== 0xe9 && bytes.length <= APP_AT) throw new Error(`The app is missing from this file. ${MERGE}`);
     return 'flash';
   }
-  throw new Error(`This is not an ESP32-C3 program. ${MERGE}`);
+  throw new Error(`This is not an ${expected.name} program. ${MERGE}`);
 }
 
 const FLASH = 0x08000000;
@@ -102,8 +119,9 @@ export function programFor(bytes, wanted) {
   // a WCH chip shows its flash memory at address 0 too, and many of its programs are built for that
   const isOther = about && (about.arm || (elf[18] === RISC_V && (about.first < 0x100000 || Math.floor(about.first / 0x1000000) === 8)));
   if (!isOther) {
-    if (wanted && wanted !== ESP32C3) throw new Error(`This is not a program for the ${wanted.name} of this circuit. Open its .elf, .hex or .bin file.`);
-    return { chip: ESP32C3, kind: identify(bytes), bytes };
+    if (wanted && wanted !== ESP32C3 && wanted !== ESP32S3) throw new Error(`This is not a program for the ${wanted.name} of this circuit. Open its .elf, .hex or .bin file.`);
+    const chip = wanted ?? espChipOf(bytes) ?? ESP32C3;
+    return { chip, kind: identify(bytes, chip), bytes };
   }
   const family = about.arm ? 'arm' : 'wch';
   if (wanted && wanted.family !== family) throw new Error(`This program is for ${about.arm ? 'an STM32 or another chip with an Arm processor' : 'a CH32V'}, but this circuit has ${oneOf(wanted)}.`);

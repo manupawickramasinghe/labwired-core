@@ -29,6 +29,7 @@ COPY configs/devices configs/devices
 COPY tests/fixtures/stm32f103-blinky.elf tests/fixtures/stm32f401-blinky.elf tests/fixtures/ch32v203c8t6-blink.elf tests/fixtures/ch32v003f4p6-blink.elf tests/fixtures/
 COPY examples/esp32c3-blinky examples/esp32c3-blinky
 COPY crates/core/roms/esp32c3 crates/core/roms/esp32c3
+COPY crates/core/roms/esp32s3 crates/core/roms/esp32s3
 COPY --from=engine /src/viewer/public viewer/public
 RUN cd viewer && npm ci --no-audit --no-fund && npm run build \
  && find dist -type f \( -name '*.wasm' -o -name '*.js' -o -name '*.css' -o -name '*.glb' -o -name '*.bin' \) -exec gzip -9k {} +

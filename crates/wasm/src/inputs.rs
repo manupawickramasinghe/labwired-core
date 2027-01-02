@@ -1076,6 +1076,7 @@ board_io:
             machine: Some(machine),
             board_io: manifest.board_io,
             uart_sink: Arc::new(Mutex::new(Vec::new())),
+            usb_sink: Arc::new(Mutex::new(Vec::new())),
             console: labwired_core::console::ConsoleCapture::new(
                 labwired_core::console::HostConsole::Undeclared,
                 labwired_core::console::HostConsole::UsbSerialJtag,
@@ -1105,6 +1106,7 @@ board_io:
             machine: Some(Machine::new(Box::new(wiring.cpu) as Box<dyn Cpu>, bus)),
             board_io: Vec::new(),
             uart_sink: Arc::new(Mutex::new(Vec::new())),
+            usb_sink: Arc::new(Mutex::new(Vec::new())),
             console: ConsoleCapture::new(HostConsole::Undeclared, HostConsole::Undeclared),
             uart_rx_bufs,
             arch: MachineFamily::Xtensa,

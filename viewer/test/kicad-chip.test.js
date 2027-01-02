@@ -101,10 +101,35 @@ test('the value says which chip it is, not the footprint', () => {
   const chipOf = (...parts) => circuitFromBoard(board(...parts)).chip;
   const c6 = part('U1', 'ESP32-C6-MINI-1-N4', 'WIFIM-SMD_ESP32-C3-MINI-1', pads); // as on the RejsaCAN v6.0
   assert.equal(chipOf(c6), null);
-  assert.equal(whyNoChip(board(c6).parts), 'No chip that can run was found on this board: U1 is ESP32-C6-MINI-1-N4, although its footprint is named after the ESP32-C3. These chips can run here: ESP32-C3, STM32F103C8, STM32F401CC, STM32F401CE, CH32V203C8 and CH32V003F4.');
+  assert.equal(whyNoChip(board(c6).parts), 'No chip that can run was found on this board: U1 is ESP32-C6-MINI-1-N4, although its footprint is named after the ESP32-C3. These chips can run here: ESP32-C3, ESP32-S3, STM32F103C8, STM32F401CC, STM32F401CE, CH32V203C8 and CH32V003F4.');
   assert.equal(chipOf(part('U1', 'ESP32-38_pins', 'x', pads).replace('lib:x', 'XIAO_ESP32C3:MODULE_NODEMCU')), null); // only the library is called that
   assert.match(whyNoChip(board(part('U2', 'XIAO-RP2040-DIP', 'x', pads)).parts), /: U2 is XIAO-RP2040-DIP\. These chips/);
   assert.match(whyNoChip(board(part('R1', '1k', 'R', pads)).parts), /on this board\. These chips/);
   assert.equal(chipOf(part('U1', 'XIAO-ESP32-C3-SMD', 'XIAO-ESP32-C6-DIP', pads)), 'U1');
   assert.equal(chipOf(part('U1', 'ESP32', 'ESP32-C3-MINI-1', pads)), 'U1'); // which ESP32 is not said
+});
+
+test('ESP32-S3 modules (WROOM-1, MINI-1) and bare chip resolve pads and names cleanly', () => {
+  const wroom = numbered('ESP32-S3-WROOM-1-N8', 'ESP32-S3-WROOM-1', 41, [2], [1, 40, 41]);
+  assert.deepEqual(
+    pinsOf(wroom),
+    {
+      ...gpios('0=27 1=39 2=38 3=15 4=4 5=5 6=6 7=7 8=12 9=17 10=18 11=19 12=20 13=21 14=22 15=8 16=9 17=10 18=11 19=13 20=14 21=23 35=28 36=29 37=30 38=31 39=32 40=33 41=34 42=35 43=37 44=36 45=26 46=16 47=24 48=25'),
+      '3V3': '+3V3',
+    },
+  );
+  const mini = numbered('ESP32-S3-MINI-1-N8', 'ESP32-S3-MINI-1', 65, [3], [1, 2, 42, 43, 46, 65]);
+  assert.deepEqual(
+    pinsOf(mini),
+    {
+      ...gpios('0=4 1=5 2=6 3=7 4=8 5=9 6=10 7=11 8=12 9=13 10=14 11=15 12=16 13=17 14=18 15=19 16=20 17=21 18=22 19=23 20=24 21=25 33=28 34=29 35=31 36=32 37=33 38=34 39=35 40=36 41=37 42=38 43=39 44=40 45=41 46=44 47=27 48=30'),
+      '3V3': '+3V3',
+    },
+  );
+  const named = part('U1', 'ESP32-S3', 'QFN-56', { 1: ['+3V3', 'VDD3P3'], 2: ['A', 'XTAL_32K_P'], 3: ['B', 'MTCK'], 4: ['C', 'U0TXD'], 5: ['D', 'U0RXD'], 6: ['E', 'IO26'], 7: ['F', 'GPIO48'], 8: ['G', 'USB_D-'], 9: ['H', 'USB_D+'] });
+  assert.deepEqual(pinsOf(named), { '3V3': '+3V3', GPIO15: 'A', GPIO39: 'B', GPIO43: 'C', GPIO44: 'D', GPIO48: 'F', GPIO19: 'G', GPIO20: 'H' });
+  // S3 value wins over borrowed C3 footprint, and S31 is still rejected
+  assert.equal(circuitFromBoard(board(part('U1', 'ESP32-S3-MINI-1', 'ESP32-C3-MINI-1', { 1: 'GND', 3: '+3V3' }))).kind.id, 'esp32s3');
+  assert.equal(circuitFromBoard(board(part('U1', 'ESP32-S31', 'ESP32-S3-MINI-1', { 1: 'GND', 3: '+3V3' }))).chip, null);
+  assert.match(whyNoChip(board(part('U1', 'ESP32-S31', 'ESP32-S3-MINI-1', { 1: 'GND', 3: '+3V3' })).parts), /although its footprint is named after the ESP32-S3/);
 });

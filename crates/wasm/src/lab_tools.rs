@@ -458,6 +458,9 @@ impl WasmSimulator {
         if let Ok(mut sink) = fresh.uart_sink.lock() {
             sink.clear();
         }
+        if let Ok(mut sink) = fresh.usb_sink.lock() {
+            sink.clear();
+        }
         *self = fresh;
         Ok(serde_json::json!({"id": point.id, "cycles": point.cycles}).to_string())
     }

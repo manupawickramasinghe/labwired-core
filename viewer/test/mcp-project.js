@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Session } from '../mcp/session.js';
 
-class NoEngine {
+export class NoEngine {
   static new_from_config(system) { return Object.assign(new NoEngine(), { waves: (JSON.parse(system).cosim_models?.[0]?.config.trace ?? []).map((name) => ({ name: `board.${name}` })) }); }
   watch_logic_signals(wires) { return wires.map(() => ({})); }
   analog_channels() { return this.waves; }

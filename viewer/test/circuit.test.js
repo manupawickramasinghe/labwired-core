@@ -139,3 +139,21 @@ test('a noise source reaches the simulator as it was written, and a switch calle
   assert.deepEqual(circuit.buttons[0], { label: 'Sensor noise', signal: 'ui.quiet.on', stays: true, inverse: true });
   assert.equal(circuit.hz, 500, 'noise has no frequency');
 });
+
+test('ESP32-S3 circuits wire GPIO, EN, 3V3, ADC1 and datasheet drive/pull values', () => {
+  const { chip, system, circuit } = connectCircuit('* chip ESP32-S3\nV1 3V3 0 3.3\nR1 GPIO1 0 1k\nR2 GPIO17 0 1k\nR3 GPIO19 0 1k\nR4 GPIO48 0 1k\n');
+  assert.equal(chip.id, 'esp32s3');
+  const { chip: id, cosim_models: [board] } = JSON.parse(system);
+  assert.equal(id, 'esp32s3');
+  assert.equal(board.inputs.lw_level48, 'board.gpio_pad.gpio48');
+  assert.equal(board.outputs.lw_adc1, 'board.analog.gpio1_volts');
+  assert.equal(board.outputs.lw_adc48, undefined, 'GPIO48 has no ADC1 channel');
+  assert.equal(board.outputs.lw_vdd, undefined, 'C3-only supply model is not applied to S3');
+  assert.deepEqual(circuit.limits, []);
+  assert.match(board.config.netlist_text, /^Slw_high17 3V3 lw_out17 lw_level17 ron=68 /m);
+  assert.match(board.config.netlist_text, /^Slw_high19 3V3 lw_out19 lw_level19 ron=17 /m);
+  assert.match(board.config.netlist_text, /^Slw_high48 3V3 lw_out48 lw_level48 ron=34 /m);
+  assert.match(board.config.netlist_text, /^Slw_up48 3V3 GPIO48 lw_pullup48 ron=45000 /m);
+  assert.equal(readCircuit('* chip ESP32-S3\n* pin EN = RST\nR1 3V3 RST 10k\n').enable, 'RST');
+  assert.throws(() => readCircuit('* chip ESP32-S3\nR1 GPIO26 0 1k\n'), /ESP32-S3 has no GPIO26.*GPIO0 to 21 and 33 to 48/);
+});

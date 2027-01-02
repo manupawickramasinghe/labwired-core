@@ -8,11 +8,26 @@ export class UsbText {
   #rest = '';
   #before = '';
   #done = 0;
+  #usbRest = '';
+  #pending = [];
 
   uart(text) {
     const lines = (this.#rest + text).split('\n');
     this.#rest = lines.pop();
     for (const line of lines) this.#onUart.set(line, (this.#onUart.get(line) ?? 0) + 1);
+  }
+
+  /** Delta variant for drained USB-Serial-JTAG streams: holds complete lines one poll so slower UART0 can match them first. */
+  push(text) {
+    const lines = (this.#usbRest + text).split('\n');
+    this.#usbRest = lines.pop();
+    const ready = this.#pending;
+    this.#pending = lines;
+    return ready.filter((line) => {
+      const count = this.#onUart.get(line) ?? 0;
+      if (count) this.#onUart.set(line, count - 1);
+      return !count;
+    }).map((line) => `${line}\n`).join('');
   }
 
   /** all: everything said on USB that UART0 did not say first. Call it now and then: a line counts once it was there the time before too, because UART0 is slower */

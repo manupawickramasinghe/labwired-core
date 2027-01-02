@@ -2,6 +2,8 @@
 import blinkElf from '../../examples/esp32c3-blinky/firmware/esp32c3_blinky.elf?url';
 import dromUrl from '../../crates/core/roms/esp32c3/esp32c3_drom.bin?url';
 import iromUrl from '../../crates/core/roms/esp32c3/esp32c3_rom.bin?url';
+import s3DromUrl from '../../crates/core/roms/esp32s3/esp32s3_drom.bin?url';
+import s3IromUrl from '../../crates/core/roms/esp32s3/esp32s3_rom.bin?url';
 import { heat as espurnaHeat } from '../projects/espurna-v2/heat.js';
 import espurnaBoard from '../projects/espurna-v2/board.cir?raw';
 import espurnaPicture from '../projects/espurna-v2/picture.jpg';
@@ -21,7 +23,7 @@ import stripFlash from '../projects/rgb-strip/firmware.bin?url';
 import c3 from '../../configs/chips/esp32c3.yaml?raw';
 import { isStripLed, stripsOf } from './strips.js';
 import { devicesOf, idOf, inputsOf, isDisplay, mayShow } from './board-devices.js';
-import { C3, NO_CHIP, listOf, oneOf } from './chips.js';
+import { C3, NO_CHIP, S3, listOf, oneOf } from './chips.js';
 import { EXAMPLE, NOTHING, chipOf, connectCircuit, noiseButton } from './circuit.js';
 import { programFor } from './firmware.js';
 import { circuitFromBoard, joinsOf } from './kicad-parts.js';
@@ -37,7 +39,7 @@ const sensors = import.meta.glob('../../configs/devices/{bme280,bmp280,bme680,sh
 const withInputs = (circuit) => ({ ...circuit, devices: circuit.devices.map((d) => ({ ...d, inputs: isDisplay(d.type) ? [] : inputsOf(sensors[`../../configs/devices/${d.type}.yaml`]) })) });
 
 /** LabWired's description of each chip, fetched when it is needed */
-const chipFiles = import.meta.glob('../../configs/chips/{stm32f103r8,stm32f401cc,stm32f401ce,ch32v203c8t6,ch32v003f4p6}.yaml', { query: '?raw', import: 'default' });
+const chipFiles = import.meta.glob('../../configs/chips/{esp32s3,stm32f103r8,stm32f401cc,stm32f401ce,ch32v203c8t6,ch32v003f4p6}.yaml', { query: '?raw', import: 'default' });
 /** The file of a chip other than the ESP32-C3, whose file is always here: see c3 */
 const fileOf = (chip) => chipFiles[`../../configs/chips/${chip.file}.yaml`]();
 /** What runs without a program of the visitor: it switches this pin */
@@ -49,10 +51,18 @@ async function get(url) {
   return new Uint8Array(await reply.arrayBuffer());
 }
 
+const ROMS = {
+  [C3.id]: { flash: 'esp32c3_flash', irom: 'esp32c3_irom', drom: 'esp32c3_drom', iromUrl, dromUrl },
+  [S3.id]: { flash: 'esp32s3_flash', irom: 'esp32s3_irom', drom: 'esp32s3_drom', iromUrl: s3IromUrl, dromUrl: s3DromUrl },
+};
+
 /** An ESP-IDF or Arduino program starts from the chip's own boot ROM */
-const fromFlash = async (flash) => ({
-  blobs: { esp32c3_flash: flash, esp32c3_irom: await get(iromUrl), esp32c3_drom: await get(dromUrl) },
-});
+export const fromFlash = async (flash, chip = C3) => {
+  const rom = ROMS[chip.id] ?? ROMS[C3.id];
+  return {
+    blobs: { [rom.flash]: flash, [rom.irom]: await get(rom.iromUrl), [rom.drom]: await get(rom.dromUrl) },
+  };
+};
 
 /** The page has no files for the simulator to open, so put the circuit into the description itself */
 const withCircuit = (system, file, circuit) => {
@@ -259,6 +269,12 @@ export function openProject({ firmware, circuit }, from) {
     parts: async () => {
       if (isNoChip) return idle(await fileOf(NO_CHIP));
       if (!firmware && !blink) throw new Error(`There is no example for the ${chip.name}. Open your program with "Open file".`);
+      if (chip === S3) {
+        const chipYaml = await fileOf(S3);
+        return program.kind === 'elf'
+          ? { chip: chipYaml, firmware: program.bytes }
+          : { chip: chipYaml, ...await fromFlash(program.bytes, S3) };
+      }
       if (chip !== C3) return { chip: await fileOf(chip), firmware: program?.bytes ?? await get(blink) };
       if (!firmware) return { firmware: await get(blinkElf) };
       return program.kind === 'elf' ? { firmware: program.bytes } : fromFlash(program.bytes);
