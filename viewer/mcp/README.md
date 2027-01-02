@@ -31,6 +31,7 @@ Then ask your agent to test a board. It starts best with the prompt *Test this b
 | `describe` | All about the open project in one answer: what is on each pin, LEDs, buttons, sensors, what is not simulated |
 | `find_problems` | [Looks for mistakes](#finding-problems) without running |
 | `scan_board` | The whole check of a KiCad board with [boardscan](../../scan/README.md): run it before a board is called finished. Needs `kicad-cli`, or `KICAD_CLI` with its path |
+| `check_creepage` | Straight-line air clearance and 2-layer surface creepage around Edge.Cuts milled slots/cutouts and board edges between mains and low-voltage copper |
 | `ac_sweep`, `part_sensitivity` | AC frequency sweep (with Bode -3 dB summary) and passive-part sensitivity via `labwired-spice`, or `LABWIRED_SPICE` with its path |
 | `list_parts`, `list_nets` | Parts and nets, all or those that fit a `filter` |
 | `run`, `restart` | Let the chip run, also until the program prints something |

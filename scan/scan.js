@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { circuitChecks } from './circuit.js';
+import { creepageChecks } from './creepage.js';
 import { emChecks } from './em.js';
 import { readBoard } from '../viewer/src/kicad.js';
 import { readShape } from '../viewer/src/kicad-shape.js';
@@ -79,6 +80,7 @@ export async function scan(board, { firmware, settings: file, report, folder, ki
   const circuit = await circuitChecks(board, firmware && resolve(firmware));
   const text = readFileSync(board, 'utf8');
   const protection = await attempt(['protection'], () => protectionOf(text, settings.mains));
+  const creepage = await attempt(['mains-spacing'], () => creepageChecks(text, { mains: settings.mains }));
   const loads = await attempt(['current', 'heat'], () => loadChecks(text, { ...settings, marks: markedPads(text) }));
   const limits = await attempt(['part-limits'], () => limitChecks(text, { ...settings, marks: markedPads(text) }));
   const program = await attempt(['firmware'], () => programChecks(board, text, { firmware: firmware && resolve(firmware), loads: settings.loads, marks: markedPads(text) }));
@@ -87,7 +89,7 @@ export async function scan(board, { firmware, settings: file, report, folder, ki
   [protection.findings, limits.findings] = [together(protection.findings, limits.findings), []];
   const files = [board, board.replace(/pcb$/, 'sch'), board.replace(/pcb$/, 'pro'), board.replace(/pcb$/, 'dru'), own, firmware].filter((f) => f && existsSync(f));
   const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url)));
-  const result = resultOf({ version, board: basename(board), files: files.map((f) => ({ name: basename(f), sha256: createHash('sha256').update(readFileSync(f)).digest('hex') })), kicad: kicad.version, settings, runs: [kicad, protection, loads, limits, program, tracks, em, circuit] });
+  const result = resultOf({ version, board: basename(board), files: files.map((f) => ({ name: basename(f), sha256: createHash('sha256').update(readFileSync(f)).digest('hex') })), kicad: kicad.version, settings, runs: [kicad, protection, creepage, loads, limits, program, tracks, em, circuit] });
   if (!report) for (const f of result.findings) f.image = null; // there is none
   if (report) {
     writeLines(report, new Map([...(tracks.files ?? []), ...(em.files ?? [])]));
