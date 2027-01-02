@@ -5,12 +5,51 @@ import { readYaml } from './yaml.js';
 /** What the plan has, and this version does not use yet */
 const LATER = {
   expect: 'the voltages are not measured yet',
-  matched: 'lengths of matched tracks are not compared yet',
 };
-const OWN = ['ignore', 'mains', 'loads', 'air_celsius'];
+const OWN = ['ignore', 'mains', 'loads', 'air_celsius', 'stackup', 'matched', 'radio'];
 const words = (value) => Array.isArray(value) && value.length > 0 && value.every((w) => typeof w === 'string' && w);
+const above = (v, least = 0) => typeof v === 'number' && v > least;
+const row = (value, least = 0) => Array.isArray(value) && value.length > 0 && value.every((v) => above(v, least));
+const only = (entry, keys, where) => { for (const key of Object.keys(entry)) if (!keys.includes(key)) throw new Error(`"${key}" is not known in ${where}. There are: ${keys.join(', ')}.`); };
 
-/** -> { ignore: [{ rule, reason, parts, nets }], mains: [net], loads: [{ from, to, volts_ac or volts_dc, amps, feed }], air: °C, later: [{ key, why }] }. Throws a sentence for the person who wrote the file */
+/** The layers that the board maker promised: { board, source, gaps_mm, er, loss } */
+function stackupIn(said) {
+  if (said === undefined || said === null) return null;
+  if (typeof said !== 'object' || Array.isArray(said)) throw new Error('"stackup" has to be a map, such as {source: "mail of the maker", gaps_mm: [0.21, 1.065, 0.21], er: [4.4, 4.6, 4.4]}.');
+  only(said, ['board', 'source', 'gaps_mm', 'er', 'loss'], '"stackup"');
+  if (typeof said.source !== 'string' || !said.source.trim()) throw new Error('"stackup" needs a "source": who says that the board is made this way. It is shown at the start of the report.');
+  if (!row(said.gaps_mm)) throw new Error('"gaps_mm" in "stackup" has to be a list with the distance between each two copper layers, from the front to the back.');
+  if (!row(said.er, 0.999) || said.er.length !== said.gaps_mm.length) throw new Error('"er" in "stackup" has to be a list with one number for each distance: the constant of the material, about 4 to 5 for FR-4.');
+  if (said.loss !== undefined && !(Array.isArray(said.loss) && said.loss.length === said.gaps_mm.length && said.loss.every((v) => typeof v === 'number' && v >= 0 && v < 1))) throw new Error('"loss" in "stackup" has to be a list with one number for each distance, about 0.02 for FR-4.');
+  return said;
+}
+/** Tracks that belong together: [{ nets, ohms, ghz, max_difference_mm }] */
+function matchedIn(said) {
+  if (!Array.isArray(said)) throw new Error('"matched" has to be a list, such as - {nets: [USB_DP, USB_DM], ohms: 90, max_difference_mm: 2}.');
+  for (const m of said) {
+    if (!words(m?.nets) || m.nets.length < 2 || new Set(m.nets).size < m.nets.length) throw new Error('Each entry of "matched" needs "nets", a list of two nets or more, such as [USB_DP, USB_DM].');
+    const where = `"matched" of ${m.nets.join(', ')}`;
+    only(m, ['nets', 'ohms', 'ghz', 'max_difference_mm'], where);
+    for (const key of ['ohms', 'ghz']) if (m[key] !== undefined && !above(m[key])) throw new Error(`"${key}" in ${where} has to be a number above 0.`);
+    if (m.max_difference_mm !== undefined && !(typeof m.max_difference_mm === 'number' && m.max_difference_mm >= 0)) throw new Error(`"max_difference_mm" in ${where} has to be a number.`);
+    if (m.ohms === undefined && m.max_difference_mm === undefined) throw new Error(`${where} needs "ohms", "max_difference_mm" or both.`);
+  }
+  return said;
+}
+/** Tracks and antennas of radios: [{ net, ohms, ghz: [from, to] }] and [{ antenna, ghz }] */
+function radioIn(said) {
+  if (!Array.isArray(said)) throw new Error('"radio" has to be a list, such as - {net: RF_ANT, ohms: 50, ghz: [2.4, 2.48]}.');
+  return said.map((r) => {
+    const name = r?.net ?? r?.antenna;
+    if (typeof name !== 'string' || (r.net !== undefined && r.antenna !== undefined)) throw new Error('Each entry of "radio" needs either "net", such as RF_ANT, or "antenna", such as AE1.');
+    only(r, r.net === undefined ? ['antenna', 'ghz', 'least_return_loss_db'] : ['net', 'ohms', 'ghz'], `"radio" of ${name}`);
+    if (!row(r.ghz) || r.ghz.length !== 2 || r.ghz[0] > r.ghz[1]) throw new Error(`"ghz" in "radio" of ${name} has to be the lowest and the highest frequency, such as [2.4, 2.48].`);
+    if (r.ohms !== undefined && !above(r.ohms)) throw new Error(`"ohms" in "radio" of ${name} has to be a number above 0.`);
+    return r.net === undefined ? r : { ...r, ohms: r.ohms ?? 50 };
+  });
+}
+
+/** -> { ignore: [{ rule, reason, parts, nets }], mains: [net], loads: [{ from, to, volts_ac or volts_dc, amps, feed }], air: °C, stackup, matched, radio, later: [{ key, why }] }. Throws a sentence for the person who wrote the file */
 export function readSettings(text) {
   const read = readYaml(text);
   for (const key of Object.keys(read)) if (!OWN.includes(key) && !Object.hasOwn(LATER, key)) throw new Error(`"${key}" is not known. There are: ${OWN.join(', ')}, ${Object.keys(LATER).join(', ')}.`);
@@ -38,5 +77,5 @@ export function readSettings(text) {
   const air = read.air_celsius ?? 25;
   if (!(typeof air === 'number' && air >= -40 && air <= 100)) throw new Error('"air_celsius" has to be a number from -40 to 100.');
   const later = Object.entries(LATER).filter(([key]) => read[key] !== undefined && read[key] !== null && !(Array.isArray(read[key]) && !read[key].length)).map(([key, why]) => ({ key, why }));
-  return { ignore, mains, loads, air, later };
+  return { ignore, mains, loads, air, stackup: stackupIn(read.stackup), matched: matchedIn(read.matched ?? []), radio: radioIn(read.radio ?? []), later };
 }
