@@ -327,6 +327,22 @@ For each chip, "in the viewer" means: an entry in `viewer/src/chips.js` with pin
 - **Done when:** a 50 ohm microstrip with a known answer is within 3 %. The USB pair of ESP32S3-DEVKIT-MINI and the memory groups of vontar-x3-pcb show their length differences, which agree with KiCad's own net inspector.
 - **Needs:** F02.
 
+**Radio and tracks, in eleven steps.** The plan for F44, for antennas and for radio range has steps of its own, R1 to R11. R1 to R5 are built, in `scan/` and `viewer/src/lines/`. (d), the colours on the 3D board, is R10 and open, so F44 is not done.
+
+| Step | What | State |
+|---|---|---|
+| R1 | Rules for radio modules: copper under the antenna, place on the board | In boardscan |
+| R2 | Layers, material and drawn copper from the board file | In boardscan |
+| R3 | Impedance of a cross-section from its field | In boardscan |
+| R4 | Impedance, length, pairs and plane along each fast net | In boardscan. The simple half of F46 is in it |
+| R5 | Lines and parts as a chain, Touchstone files | Lines in boardscan. Parts and reading of files are ready for R9 |
+| R6 | openEMS as a separate program (GPL-3.0), proved on a dipole and a patch | Open |
+| R7 | A piece cut out of a board, as a model for it | Open |
+| R8 | The first antenna on a real board. Uncertain: two calculations of it were 9 % apart | Open |
+| R9 | Values for the matching parts, from R8 or a measured `.s1p` | Open |
+| R10 | Impedance on the 3D board and in the MCP server | Open |
+| R11 | Loss of the antenna in the simulated radio link | Open |
+
 ### F45 Supply impedance over frequency (L)
 
 - **Why:** SIwave and Sigrity are bought for this. Small boards fail for the same reason: a missing or badly placed capacitor.

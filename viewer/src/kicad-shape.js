@@ -35,7 +35,7 @@ const box = ([x1, y1], [x2, y2]) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
 export const pointsIn = (item) => one(item, 'pts').slice(1).flatMap((p) => (p[0] === 'arc' ? arc(list(p, 'start'), list(p, 'mid'), list(p, 'end')) : [numbers(p)]));
 
 /** A line, arc, circle, box or polygon, wherever it stands -> { points, closed, fill, width }, or null for something else */
-function drawing(item) {
+export function drawing(item) {
   const kind = item[0].replace(/^(gr|fp)_/, '');
   const width = list(one(item, 'stroke'), 'width')[0] ?? list(item, 'width')[0] ?? 0;
   const fill = /yes|solid/.test(one(item, 'fill')[1] ?? '');
