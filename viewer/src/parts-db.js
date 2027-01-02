@@ -1,7 +1,8 @@
-// Declarative part catalog loader (F20, F21, F22, F23).
+// Declarative part catalog loader (F20, F21, F22, F23, F24).
 // Every catalog entry cites its datasheet, section/page, licence, and confidence level.
 
 import regulators from '../parts/regulators.json' with { type: 'json' };
+import powerSupplies from '../parts/power-supplies.json' with { type: 'json' };
 import tvs from '../parts/tvs.json' with { type: 'json' };
 import semiconductors from '../parts/semiconductors.json' with { type: 'json' };
 import passives from '../parts/passives.json' with { type: 'json' };
@@ -13,6 +14,7 @@ const compile = (list) => list.map((entry) => ({
 
 export const CATALOGS = {
   regulators: compile(regulators),
+  powerSupplies: compile(powerSupplies),
   tvs: compile(tvs),
   semiconductors: compile(semiconductors),
   passives: compile(passives),
@@ -20,6 +22,7 @@ export const CATALOGS = {
 
 export const PARTS_CATALOG = [
   ...CATALOGS.regulators,
+  ...CATALOGS.powerSupplies,
   ...CATALOGS.tvs,
   ...CATALOGS.semiconductors,
   ...CATALOGS.passives,
@@ -28,15 +31,17 @@ export const PARTS_CATALOG = [
 const matches = (entry, text) => entry.regexes.some((re) => re.test(text));
 
 export const findRegulator = (text) => CATALOGS.regulators.find((entry) => matches(entry, text)) ?? null;
+export const findPowerSupply = (text) => CATALOGS.powerSupplies.find((entry) => matches(entry, text)) ?? null;
 export const findTvs = (text) => CATALOGS.tvs.find((entry) => matches(entry, text)) ?? null;
 export const findSemiconductor = (text) => CATALOGS.semiconductors.find((entry) => matches(entry, text)) ?? null;
 export const findPassive = (text) => CATALOGS.passives.find((entry) => matches(entry, text)) ?? null;
 export const findPart = (text) => PARTS_CATALOG.find((entry) => matches(entry, text)) ?? null;
 
-/** Entries that carry datasheet limit figures, checked in catalog order */
+/** Entries that carry datasheet limit figures supported by part-limits.js, checked in catalog order */
 const LIMIT_ENTRIES = [
   ...CATALOGS.semiconductors,
   ...CATALOGS.regulators,
+  ...CATALOGS.powerSupplies.filter((entry) => entry.kind === 'regulator'),
   ...CATALOGS.tvs,
 ].filter((entry) => entry.limits && Object.keys(entry.limits).length > 0);
 
@@ -65,11 +70,18 @@ export function parseRegulatorVoltage(text, entry) {
     me6239: /ME6239[A-Z]*/i,
     xc6219: /(?:XC|ME)?6219[A-Z]?/i,
     rt9193: /RT9193/i,
+    lm2596: /LM2596[A-Z]*/i,
   };
   const root = entry ? familyRoots[entry.id] : undefined;
   const hit = root?.exec(text);
   const tail = (hit ? text.slice(hit.index + hit[0].length) : text).trim();
   if (/^[-_\s]*ADJ\b/i.test(tail)) return null;
+
+  if (entry?.id === 'lm2596') {
+    const fixed = /(?:^|[-_\s])(3\.3|5\.0|12|5)(?![.\d])/.exec(tail);
+    if (fixed) return Number(fixed[1]);
+    return null;
+  }
 
   const isReasonable = (v) => v >= 0.8 && v <= 15;
 
@@ -152,6 +164,25 @@ export function resolveEntryPins(part, entry) {
     }
   }
   return tryRoles(spec.roles, spec.package);
+}
+
+/**
+ * Resolve an optional pin role (such as `en`, `fb`, `cs`, `td`) from a catalog entry's
+ * `pins.optional` descriptor. Matches by pad name first, then by pad number if the
+ * footprint matches `pins.package`. Returns null when absent or unconnected.
+ */
+export function resolveOptionalPin(part, entry, role) {
+  const spec = entry?.pins;
+  const def = spec?.optional?.[role];
+  if (!def) return null;
+  const [number, ...names] = def;
+  const byName = part.pads.find((p) => p.name && names.includes(p.name.toUpperCase()));
+  if (byName?.node) return byName.node;
+  if (spec.package && new RegExp(spec.package, 'i').test(part.footprint)) {
+    const byNum = part.pads.find((p) => p.number === number);
+    if (byNum?.node) return byNum.node;
+  }
+  return null;
 }
 
 /** Validate a catalog entry has all required declarative metadata */

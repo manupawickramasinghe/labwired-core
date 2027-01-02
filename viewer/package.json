@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "fetch-engine": "node fetch-engine.js",
     "test": "node --test test/*.test.js",
+    "test:board": "node boards/test.js",
     "test:engine": "node --test test-engine/*.test.js",
     "e2e": "playwright test"
   },

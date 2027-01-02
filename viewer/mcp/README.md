@@ -46,6 +46,7 @@ Then ask your agent to test a board. It starts best with the prompt *Test this b
 | `result` | `temperature`, `heat-flow`, `parts-temperature`, `parts-heat`, `current-density`, `current-flow` or `voltage-drop`, as on the page, in numbers |
 | `picture` | The board from above or below as PNG or SVG, also in the colours of a result |
 | `check` | Runs [tests](#checks) and says *pass*, *fail* or *not checked* |
+| `run_board_test`, `export_board_test` | Run a recorded `<board>.test.json` firmware test (strict exit codes `0`/`1`/`2`) or export the open session as a reproducible test JSON |
 
 ![A picture of the example board, with its current](../docs/agent-picture.png)
 

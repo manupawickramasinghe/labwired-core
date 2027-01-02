@@ -70,7 +70,7 @@ mod analog {
 
     #[test]
     fn analog_capacity_explicit_379_512_667_and_1024_solve_complete_ladders() {
-        assert_eq!(HARD_MAX_UNKNOWNS, 1024);
+        assert_eq!(HARD_MAX_UNKNOWNS, 4096);
         for unknowns in [379, 512, 667, 1024] {
             let circuit = parse_netlist(&ladder(unknowns)).unwrap();
             assert_eq!(circuit.unknowns(), unknowns);
@@ -100,16 +100,16 @@ mod analog {
                 max: 512
             })
         ));
-        let oversized = parse_netlist(&ladder(1025)).unwrap();
-        assert_eq!(oversized.unknowns(), 1025);
+        let oversized = parse_netlist(&ladder(4097)).unwrap();
+        assert_eq!(oversized.unknowns(), 4097);
         assert!(matches!(
-            Solver::new_with_max_unknowns(oversized, Integration::BackwardEuler, 1024),
+            Solver::new_with_max_unknowns(oversized, Integration::BackwardEuler, 4096),
             Err(AnalogError::TooLarge {
-                unknowns: 1025,
-                max: 1024
+                unknowns: 4097,
+                max: 4096
             })
         ));
-        for max in [0, 1025, usize::MAX] {
+        for max in [0, 4097, usize::MAX] {
             // Invalid configured bounds fail before any solve/allocation path.
             assert!(matches!(
                 Solver::new_with_max_unknowns(circuit.clone(), Integration::BackwardEuler, max),
@@ -136,7 +136,7 @@ mod analog {
 
     #[test]
     fn analog_capacity_yaml_is_a_strict_bounded_integer() {
-        for valid in [1, 128, 379, 512, 513, 667, 1024] {
+        for valid in [1, 128, 379, 512, 513, 667, 1024, 4096] {
             let map = HashMap::from([("max_unknowns".into(), serde_yaml::Value::from(valid))]);
             assert_eq!(
                 AnalogConfig::from_yaml(&map).unwrap().max_unknowns,
@@ -146,7 +146,7 @@ mod analog {
         for raw in [
             "0",
             "-1",
-            "1025",
+            "4097",
             "1.5",
             "512.0",
             ".nan",
@@ -214,7 +214,7 @@ mod analog {
             (513, Some(512), false),
             (667, Some(667), true),
             (667, Some(512), false),
-            (1025, Some(1024), false),
+            (4097, Some(4096), false),
         ] {
             let model = model(unknowns, max.map(serde_yaml::Value::from));
             assert_eq!(
@@ -226,7 +226,7 @@ mod analog {
                 accept
             );
         }
-        for raw in ["0", "1025", "1.5", ".nan", ".inf", "null", "'512'"] {
+        for raw in ["0", "4097", "1.5", ".nan", ".inf", "null", "'512'"] {
             let model = model(3, Some(serde_yaml::from_str(raw).unwrap()));
             assert!(
                 !validate_analog_models(std::slice::from_ref(&model), Path::new(".")).is_empty(),
@@ -268,8 +268,8 @@ mod analog {
             let accepted = world(model(unknowns, Some(serde_yaml::Value::from(limit)))).unwrap();
             assert!(accepted.cosim_status().is_some());
         }
-        assert!(world(model(1025, Some(serde_yaml::Value::from(1024)))).is_err());
-        for raw in ["1025", "1.5", ".nan", "null"] {
+        assert!(world(model(4097, Some(serde_yaml::Value::from(4096)))).is_err());
+        for raw in ["4097", "1.5", ".nan", "null"] {
             assert!(
                 world(model(3, Some(serde_yaml::from_str(raw).unwrap()))).is_err(),
                 "{raw}"

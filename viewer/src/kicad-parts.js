@@ -4,13 +4,16 @@ import { C3, NO_CHIP, S3 } from './chips.js';
 import { voltsOfNet } from './net-names.js';
 import { chipIn, isNamedTwice, namesOf, pinByName, pinByNumber, pinOfOther } from './kicad-chip.js';
 import {
+  findPowerSupply,
   findRegulator,
   findSemiconductor,
   findTvs,
   parseRegulatorVoltage,
   regulatorModelCard,
   resolveEntryPins,
+  resolveOptionalPin,
   spiceModelName,
+  voltageKey,
 } from './parts-db.js';
 
 const SCALES = { f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, µ: 1e-6, μ: 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, G: 1e9 };
@@ -265,6 +268,192 @@ function buildCatalogRegulator(entry, partText) {
   };
 }
 
+/**
+ * Optionally gate `vin` through a voltage-controlled switch controlled by `en`.
+ * Active-low parts skip the switch when `en` is grounded (or for LM66100 when tied to `out` for auto-ORing).
+ * Active-high parts skip the switch when `en` is tied to `vin`.
+ */
+function gateEnablePin(part, entry, pins, add, register) {
+  const { model } = entry;
+  if (!model.en_active) return pins.in;
+  const en = resolveOptionalPin(part, entry, 'en');
+  if (!en) return pins.in;
+  const isLow = model.en_active === 'low';
+  if (isLow && (en === pins.gnd || (entry.id === 'lm66100' && en === pins.out))) return pins.in;
+  if (!isLow && en === pins.in) return pins.in;
+  const enNode = `${part.ref}_VIN`;
+  const vt = model.en_vt ?? 1.2;
+  const vh = model.en_vh ?? 0.2;
+  const swModel = `${spiceModelName(entry.id)}_${isLow ? 'ENN' : 'EN'}`;
+  const card = isLow
+    ? `SW(VT=${vt} VH=${vh} RON=1e9 ROFF=0.01)`
+    : `SW(VT=${vt} VH=${vh} RON=0.01 ROFF=1e9)`;
+  register(swModel, card);
+  add('S', '_EN', pins.in, enNode, en, pins.gnd, swModel);
+  add('R', '_VINK', enNode, pins.gnd, 1e9);
+  return enNode;
+}
+
+function buildPowerSupply(entry, partText) {
+  const { model } = entry;
+  const prefix = spiceModelName(entry.id);
+  return (part, add, register) => {
+    const pins = resolveEntryPins(part, entry);
+    if (!pins) return UNKNOWN_PINS;
+
+    if (model.type === 'buck') {
+      const p = model.params;
+      const fb = resolveOptionalPin(part, entry, 'fb');
+      const wantsAdj = Boolean(model.adjustable) || /(?:^|[-_\s])ADJ\b/i.test(partText);
+      const vin = gateEnablePin(part, entry, pins, add, register);
+      if (wantsAdj) {
+        if (!fb) return model.adjustable ? UNKNOWN_PINS : 'output voltage not known';
+        const builtin = model.builtin_adj;
+        const modelName = builtin ?? `${prefix}_ADJ`;
+        if (!builtin) {
+          register(modelName, `BUCK(VREF=${p.vref} VDO=${p.vdo} ILIM=${p.ilim} IQ=${p.iq} ROUT=${p.rout} EFF=${p.eff})`);
+        }
+        add('X', '', vin, pins.out, pins.gnd, fb, modelName);
+        return undefined;
+      }
+      const volts = parseRegulatorVoltage(partText, entry) ?? model.vout_default;
+      if (volts === null) return 'output voltage not known';
+      const key = voltageKey(volts);
+      const builtin = model.builtin?.[key];
+      const modelName = builtin ?? `${prefix}-${key}`;
+      if (!builtin) {
+        const eff = p.eff_by_vout?.[key] ?? p.eff;
+        register(modelName, `BUCK(VOUT=${volts} VDO=${p.vdo} ILIM=${p.ilim} IQ=${p.iq} ROUT=${p.rout} EFF=${eff})`);
+      }
+      add('X', '', vin, pins.out, pins.gnd, modelName);
+      return undefined;
+    }
+
+    if (model.type === 'boost') {
+      const p = model.params;
+      const fb = resolveOptionalPin(part, entry, 'fb');
+      const vin = gateEnablePin(part, entry, pins, add, register);
+      const inner = (s) => `${part.ref}_${s}`;
+      const isAdj = Boolean(fb && fb !== pins.out && fb !== pins.gnd);
+      const voutNom = model.vout_default ?? 5.0;
+      const a = inner('A');
+      add('R', '_RA', a, pins.gnd, 1e6);
+      if (isAdj) {
+        const gm = 0.01; // AOL=1e4 / Ra=1e6
+        add('I', '_IREF', pins.gnd, a, Number((gm * p.vref).toPrecision(12)));
+        add('G', '_GERR', a, pins.gnd, fb, pins.gnd, gm);
+      } else {
+        add('I', '_ISET', pins.gnd, a, Number((voutNom / 1e6).toPrecision(12)));
+      }
+      const clampModel = `${prefix}_CLAMP`;
+      register(clampModel, 'D(IS=1e-12 N=0.05)');
+      const limModel = `${prefix}_LIM`;
+      register(limModel, 'D(IS=1e-12 N=1)');
+      const uvloModel = `${prefix}_UVLO`;
+      register(uvloModel, `SW(VT=${p.vin_min} VH=0.1 RON=0.01 ROFF=1e9)`);
+
+      add('V', '_MAX', inner('MAX'), pins.gnd, p.vmax);
+      add('D', '_DMAX', a, inner('MAX'), clampModel);
+      add('D', '_DMIN', pins.gnd, a, clampModel);
+
+      const eo = add('E', '_VO', inner('OI'), pins.gnd, a, pins.gnd, 1);
+      add('S', '_UVLO', inner('OI'), inner('OL'), vin, pins.gnd, uvloModel);
+      add('R', '_OLK', inner('OL'), pins.gnd, 1e9);
+      add('R', '_RO', inner('OL'), pins.out, p.rout);
+
+      // Current limit clamp (mirrors core RegulatorModel lowering)
+      const kLim = 100;
+      add('H', '_HM', inner('M'), pins.gnd, eo, kLim);
+      add('E', '_EL', inner('L0'), inner('M'), a, pins.gnd, 1);
+      add('V', '_VL', inner('L1'), inner('L0'), kLim * p.ilim);
+      add('D', '_DL', a, inner('L1'), limModel);
+
+      // Approximate nominal power-balance input current and quiescent draw
+      const ratio = Number((-voutNom / (p.vin_nom * p.eff)).toPrecision(6));
+      add('F', '_PIN', vin, pins.gnd, eo, ratio);
+      if (p.iq > 0) add('R', '_IQ', vin, pins.gnd, Number((p.vin_nom / p.iq).toPrecision(6)));
+      add('*', `${part.ref} ${entry.id.toUpperCase()} averaged behavioral boost (no switching ripple or off-state Schottky bypass)`);
+      return undefined;
+    }
+
+    if (model.type === 'load_switch' || model.type === 'ideal_diode') {
+      const p = model.params;
+      const vin = gateEnablePin(part, entry, pins, add, register);
+      const modelName = `${prefix}_SW`;
+      register(modelName, `LDO(VOUT=${p.vclamp} VDO=0 ILIM=${p.ilim} IQ=${p.iq} ROUT=${p.ron} LINE=0)`);
+      add('X', '', vin, pins.out, pins.gnd, modelName);
+      return undefined;
+    }
+
+    if (model.type === 'charger') {
+      const p = model.params;
+      const vin = gateEnablePin(part, entry, pins, add, register);
+      const modelName = `${prefix}_CHG`;
+      register(modelName, `LDO(VOUT=${p.vout} VDO=${p.vdo} ILIM=${p.ilim} IQ=${p.iq} ROUT=${p.rout} LINE=${p.line})`);
+      add('X', '', vin, pins.out, pins.gnd, modelName);
+      return undefined;
+    }
+
+    if (model.type === 'battery_protection') {
+      const p = model.params;
+      const inner = (s) => `${part.ref}_${s}`;
+      const odHi = `${prefix}_OD`;
+      const odLo = `${prefix}_OD_N`;
+      const ocHi = `${prefix}_OC`;
+      const ocLo = `${prefix}_OC_N`;
+      register(odHi, `SW(VT=${p.uv_vt} VH=${p.uv_vh} RON=${p.r_drv} ROFF=1e9)`);
+      register(odLo, `SW(VT=${p.uv_vt} VH=${p.uv_vh} RON=1e9 ROFF=${p.r_drv})`);
+      register(ocHi, `SW(VT=${p.ov_vt} VH=${p.ov_vh} RON=1e9 ROFF=${p.r_drv})`);
+      register(ocLo, `SW(VT=${p.ov_vt} VH=${p.ov_vh} RON=${p.r_drv} ROFF=1e9)`);
+      add('S', '_ODH', pins.vcc, inner('OD'), pins.vcc, pins.gnd, odHi);
+      add('S', '_ODL', inner('OD'), pins.gnd, pins.vcc, pins.gnd, odLo);
+      add('R', '_OD', inner('OD'), pins.od, 1);
+      add('S', '_OCH', pins.vcc, inner('OC'), pins.vcc, pins.gnd, ocHi);
+      add('S', '_OCL', inner('OC'), pins.gnd, pins.vcc, pins.gnd, ocLo);
+      add('R', '_OC', inner('OC'), pins.oc, 1);
+      if (p.iq > 0) add('R', '_IQ', pins.vcc, pins.gnd, Number((3.7 / p.iq).toPrecision(6)));
+      return undefined;
+    }
+
+    if (model.type === 'dual_nmos_common_drain') {
+      register(model.name, model.spice);
+      add('M', '_1', pins.d, pins.g1, pins.s1, pins.s1, model.name);
+      add('D', '_1', pins.s1, pins.d, 'BODY');
+      add('M', '_2', pins.d, pins.g2, pins.s2, pins.s2, model.name);
+      add('D', '_2', pins.s2, pins.d, 'BODY');
+      return undefined;
+    }
+
+    if (model.type === 'battery_cell') {
+      const p = model.params;
+      add('V', '', `${part.ref}_CELL`, pins.minus, p.vnom);
+      add('R', '_INT', `${part.ref}_CELL`, pins.plus, p.rint);
+      return undefined;
+    }
+
+    if (model.type === 'isolated_acdc') {
+      const p = model.params;
+      add('*', `${part.ref} ${entry.id.toUpperCase()} averaged isolated AC-DC: always gives ${p.vout} V here`);
+      add('R', '_AC', pins.ac1, pins.ac2, p.r_ac);
+      add('V', '', `${part.ref}_VO`, pins.minus, p.vout);
+      add('R', '_VO', `${part.ref}_VO`, pins.plus, p.rout);
+      return undefined;
+    }
+
+    if (model.type === 'isolated_dcdc') {
+      const p = model.params;
+      const eo = add('E', '_VO', `${part.ref}_VO`, pins.minus, pins.in, pins.gnd, p.gain);
+      add('R', '_VO', `${part.ref}_VO`, pins.plus, p.rout);
+      add('F', '_PIN', pins.in, pins.gnd, eo, Number((-p.gain / p.eff).toPrecision(6)));
+      if (p.iq > 0) add('R', '_IQ', pins.in, pins.gnd, Number((p.vin_nom / p.iq).toPrecision(6)));
+      if (pins.gnd !== pins.minus) add('R', '_ISO', pins.gnd, pins.minus, p.r_iso);
+      return undefined;
+    }
+
+    return 'type of power supply not known';
+  };
+}
+
 function buildCatalogSemiconductor(entry) {
   const { model } = entry;
   if (!model || model.type === 'limits_only' || !model.name) return null;
@@ -462,6 +651,8 @@ export function circuitFromBoard(board, { chip: wanted, refused } = {}) {
     if (existing) return existing;
     const reg = findRegulator(partText);
     if (reg) return buildCatalogRegulator(reg, partText);
+    const pwr = findPowerSupply(partText);
+    if (pwr) return buildPowerSupply(pwr, partText);
     const tvsEntry = findTvs(partText);
     if (tvsEntry) return buildTvs(tvsEntry);
     const semi = findSemiconductor(partText);
