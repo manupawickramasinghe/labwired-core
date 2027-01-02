@@ -1,5 +1,5 @@
 // Which chip a KiCad board has, and which of its pins is behind a pad. A wrong pin is worse than one that is not connected.
-import { C3, CHIPS, S3, labelOf, listOf, names, pinCalled } from './chips.js';
+import { C3, CHIPS, ESP8266, S3, labelOf, listOf, names, pinCalled } from './chips.js';
 
 /** gpio: { pad: GPIO }. ground, supply: pads that say whether a board really numbers its pads this way */
 const column = (first, ...gpios) => Object.fromEntries(gpios.map((gpio, i) => [first + i, gpio]));
@@ -64,6 +64,38 @@ const S3_PACKAGES = [
 const FUNCTIONS = { XTAL_32K_P: 0, XTAL_32K_N: 1, MTMS: 4, MTDI: 5, MTCK: 6, MTDO: 7, U0RXD: 20, RXD0: 20, U0TXD: 21, TXD0: 21 };
 // Espressif, ESP32-S3 Series Datasheet v1.9, table 2-1
 const S3_FUNCTIONS = { XTAL_32K_P: 15, XTAL_32K_N: 16, 'USB_D-': 19, 'USB_D+': 20, MTCK: 39, MTDO: 40, MTDI: 41, MTMS: 42, U0TXD: 43, TXD0: 43, U0RXD: 44, RXD0: 44 };
+// Ai-Thinker ESP-12E/12F (22 pads) and ESP-07 (16 pads, without bottom flash pads 9-14).
+// Pad 2 is ADC (TOUT/A0, 0-1 V only), pad 3 is EN (CH_PD), pad 8 is VCC (3V3).
+// Boot straps: GPIO0 HIGH for flash boot (LOW for UART download), GPIO2 HIGH, GPIO15 LOW.
+export const ESP8266_BOOT_NOTES = { ...ESP8266.bootNotes };
+const ESP8266_PACKAGES = [
+  {
+    name: /ESP[-_ ]?12[EF]?(?![\dA-Z])/i,
+    gpio: {
+      4: 16, 5: 14, 6: 12, 7: 13, 9: 11, 10: 7, 11: 9, 12: 10, 13: 8, 14: 6,
+      16: 15, 17: 2, 18: 0, 19: 4, 20: 5, 21: 3, 22: 1,
+    },
+    extra: { 1: 'RST', 2: 'A0', 3: 'EN' },
+    supply: [8],
+    ground: [15],
+  },
+  {
+    name: /ESP[-_ ]?07(?![\dA-Z])/i,
+    gpio: {
+      4: 16, 5: 14, 6: 12, 7: 13,
+      10: 15, 11: 2, 12: 0, 13: 4, 14: 5, 15: 3, 16: 1,
+    },
+    extra: { 1: 'RST', 2: 'A0', 3: 'EN' },
+    supply: [8],
+    ground: [9],
+  },
+];
+// ESP8266EX Datasheet v7.0, table 2-1
+const ESP8266_FUNCTIONS = {
+  U0TXD: 1, TXD0: 1, TXD: 1, U0RXD: 3, RXD0: 3, RXD: 3,
+  SD_CLK: 6, SCLK: 6, SD_DATA0: 7, SD_DATA1: 8, SD_DATA2: 9, SD_DATA3: 10, SD_CMD: 11,
+  MTDI: 12, MTCK: 13, MTMS: 14, MTDO: 15, XPD_DCDC: 16,
+};
 const [XIAO] = PACKAGES;
 
 // No maker's document says how the pads of a SuperMini are numbered, and people do it in many ways.
@@ -171,14 +203,37 @@ function numbering(chip, kind = C3) {
 /** For pads without a name -> 'GPIO8', '3V3', 'GND', '5V' or undefined */
 export const pinByNumber = (chip, pad, kind = C3) => pinByPrint(chip, pad, kind) ?? numbering(chip, kind)?.[pad.number];
 
-/** 'PA5', '3V3', 'GND' or undefined, for a chip that is not an ESP32-C3: only from the name that KiCad gives the pad, never from its number */
+/** 'PA5', 'GP0', 'P0.02', 'GPIO4', 'A0', '3V3', 'GND' or undefined, for chips other than ESP32-C3/S3 */
 export function pinOfOther(chip, part, pad) {
+  if (chip === ESP8266) {
+    for (const said of namesOf(part, pad)) {
+      if (/^(A0|TOUT|ADC(_?0)?)$/i.test(said)) return 'A0';
+      if (/^(VCC|VDD|\+?3(V3|\.3V?))$/i.test(said)) return '3V3';
+      if (/^(GND|VSS)(_\d+)?$/i.test(said)) return 'GND';
+      if (/^(CH_?PD|CHIP_?EN|EN)$/i.test(said)) return 'EN';
+      const gpio = /(?:^|[^A-Z\d])(?:GPIO|IO)_?(\d+)(?!\d)/i.exec(said);
+      const num = gpio ? Number(gpio[1]) : ESP8266_FUNCTIONS[said.toUpperCase()];
+      if (num !== undefined && chip.pins.includes(num)) return labelOf(num);
+    }
+    const called = (text) => ESP8266_PACKAGES.find((p) => p.name.test(text));
+    const known = called(part.footprint) ?? called(part.value);
+    if (!known) return undefined;
+    const map = {
+      ...Object.fromEntries(known.supply.map((n) => [n, '3V3'])),
+      ...Object.fromEntries(known.ground.map((n) => [n, 'GND'])),
+      ...known.extra,
+      ...Object.fromEntries(Object.entries(known.gpio).map(([n, g]) => [n, `GPIO${g}`])),
+    };
+    const fits = part.pads.some((p) => map[Number(p.number)] === 'GND' && isGround(p.net))
+      && !part.pads.some((p) => map[Number(p.number)] === '3V3' && isGround(p.net));
+    return fits ? map[Number(pad.number)] : undefined;
+  }
   // on the symbols of small boards, such as the Blue Pill, the pins are called as printed: A5, and G or 3.3
   const printed = !part.pads.some((p) => /^P[A-I]\d/i.test(p.name ?? ''));
   for (const said of namesOf(part, pad)) {
     const pin = pinCalled(chip, printed && /^[A-D]\d{1,2}$/.test(pad.name ?? '') ? `P${pad.name}` : said);
     if (pin !== undefined) return labelOf(pin);
-    if (/^(VDD(A|IO|_\d+)?|VIO(_\d+)?|VCC|\+?3(V3|\.3V?))$/i.test(said)) return '3V3';
+    if (/^(VDD(A|IO|_\d+)?|VIO(_\d+)?|VCC|IOVDD|\+?3(V3|\.3V?))$/i.test(said)) return '3V3';
     if (/^(VSS(A|_\d+)?|GND(_\d+)?|G)$/i.test(said)) return 'GND';
   }
   return undefined;

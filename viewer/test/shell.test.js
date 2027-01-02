@@ -104,7 +104,7 @@ test('results: the same names, titles and units on the page and in the MCP serve
   const said = (all) => Object.entries(all).map(([name, { title, unit }]) => [name, title, unit]);
   assert.deepEqual(said(RESULTS).map(([name, title]) => [name, title]), said(SERVED).map(([name, title]) => [name, title]));
   for (const [name, , unit] of said(SERVED)) if (name !== 'current-flow') assert.equal(unit, RESULTS[name].unit, name); // the server gives the current of each net
-  assert.deepEqual(CHOICES.map((c) => c.name), ['none', 'temperature', 'heat-flow', 'parts-temperature', 'parts-heat', 'current-density', 'current-flow', 'voltage-drop']);
+  assert.deepEqual(CHOICES.map((c) => c.name), ['none', 'temperature', 'heat-flow', 'parts-temperature', 'parts-heat', 'current-density', 'current-flow', 'voltage-drop', 'impedance']);
   for (const name of ['temperature', 'heat-flow', 'parts-temperature']) assert.match(RESULTS[name].about, /can differ by tens of degrees/, name);
 });
 
@@ -119,7 +119,7 @@ test('the table has every command of DESIGN.md, with an icon that exists', () =>
   const { commands, app } = table();
   const names = commands.list().map((c) => c.id);
   const wanted = {
-    file: ['open', 'import', 'edit-circuit', 'start-page'], sim: ['run', 'restart', 'speed'], result: ['none', 'temperature', 'heat-flow', 'parts-temperature', 'parts-heat', 'current-density', 'current-flow', 'voltage-drop'],
+    file: ['open', 'import', 'edit-circuit', 'start-page'], sim: ['run', 'restart', 'speed'], result: ['none', 'temperature', 'heat-flow', 'parts-temperature', 'parts-heat', 'current-density', 'current-flow', 'voltage-drop', 'impedance'],
     measure: ['probe', 'voltmeter', 'ammeter', 'scope-channel', 'clear'], view: ['fit', 'top', 'bottom', 'three-quarter', 'turn-over', 'pin-names', 'explorer', 'inspector', 'console', 'theme'], select: ['part', 'net', 'pin', 'nothing'], app: ['search', 'settings', 'keys', 'help'],
   };
   for (const [group, ids] of Object.entries(wanted)) for (const id of ids) assert.ok(names.includes(`${group}.${id}`), `${group}.${id}`);

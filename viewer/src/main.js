@@ -1,4 +1,5 @@
 // The workbench: one board, its circuit and its program. start.js opens projects here, and actions.js holds the commands for it.
+import * as THREE from 'three';
 import catalog from '../../models3d/models.json';
 import { Board, pinPosition } from './board.js';
 import { checksOf } from './check-circuit.js';
@@ -25,6 +26,7 @@ import { PinNames } from './pin-names.js';
 import { Presses } from './presses.js';
 import { ProbePanel, probeElements } from './probe-panel.js';
 import { programs } from './programs.js';
+import { buildImpedanceGroup, computeImpedanceOverlay } from './lines/impedance-overlay.js';
 import { Results } from './results.js';
 import { BoardScene } from './scene.js';
 import { Selection } from './selection.js';
@@ -256,8 +258,24 @@ function addTrace(from) {
   docks.show('scope');
 }
 const copper = new CopperPanel({ ...copperElements($('copper-list')), section: $('copper') });
+let impedanceGroup = null;
+let impedanceCache = null; // { file, overlay }
+function showImpedance(file) {
+  if (impedanceGroup) {
+    impedanceGroup.parent?.remove(impedanceGroup);
+    impedanceGroup.userData.dispose?.();
+    impedanceGroup = null;
+  }
+  if (!file || !onShow() || !program?.ownBoard) return null;
+  if (impedanceCache?.file !== file) impedanceCache = { file, overlay: computeImpedanceOverlay(file) };
+  const { model: { board_mm: [, , thickness] }, middle } = program.ownBoard;
+  impedanceGroup = buildImpedanceGroup(impedanceCache.overlay, { thickness, middle, THREE });
+  scene.scene?.add(impedanceGroup);
+  return impedanceCache.overlay;
+}
 const results = new Results($('stage'), {
   canvas: $('view'), copper, scene: () => (onShow() ? scene : null), program: () => program, waves: () => instruments.waves, level: (gpio) => board.level(gpio),
+  impedance: showImpedance,
   changed: () => {
     if (document.activeElement !== $('air')) $('air').value = results.air.value; // it can be set at the legend too
     commands.changed();

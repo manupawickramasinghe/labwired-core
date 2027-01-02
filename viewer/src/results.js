@@ -80,6 +80,7 @@ export class Results {
     if (name === 'none') return true;
     if (!RESULTS[name]) return `There is no result "${name}".`;
     const { circuit, copper, ownBoard } = this.bench.program();
+    if (name === 'impedance') return copper && ownBoard ? true : NO_COPPER;
     if (!circuit) return 'This project has no circuit, so there is nothing to work out.';
     if (PARTS.includes(name) && !circuit.heat?.length) return 'The power of no part of this project can be worked out.';
     if (name === 'parts-temperature') return circuit.heat.some((part) => part.perWatt) || 'For no part of this project there is a datasheet figure for its temperature.';
@@ -101,7 +102,10 @@ export class Results {
       this.about.textContent = result.about;
       this.#say();
       this.legend.extra.replaceChildren(...(BOARD.includes(name) ? [this.airField, this.draughtField] : name === 'parts-temperature' ? [this.airField] : []));
-      if (BOARD.includes(name)) {
+      if (name === 'impedance') {
+        this.#painted = 'impedance';
+        this.#impedance();
+      } else if (BOARD.includes(name)) {
         this.#paint('map', {}, EMPTY);
         this.heat.look((found) => this.#warm(found));
       } else if (COPPER[name]) {
@@ -360,6 +364,21 @@ export class Results {
     else scene.showCopper(what, full);
   }
 
+  #impedance() {
+    const info = this.bench.impedance?.(this.bench.program().copper?.file ?? null);
+    if (!info) return;
+    const { stats, stackupName, assumedStackup, target, diffTarget } = info;
+    this.#shown = {
+      range: { low: stats.minOhms ?? 0, high: stats.maxOhms ?? target, unit: 'Ω', by: 1, scale: 'amount' },
+      highest: null,
+      lowest: null,
+      sub: `${target} Ω SE / ${diffTarget} Ω diff · ${stackupName}${assumedStackup ? ' (assumed)' : ''}`,
+      note: `${stats.computed}/${stats.total} tracks · ${stats.inSpec} in spec`,
+      read: () => null,
+    };
+    this.#say();
+  }
+
   #clean() {
     const scene = this.bench.scene();
     this.heat.look(null);
@@ -372,6 +391,7 @@ export class Results {
     if (scene) {
       if (this.#painted === 'parts') scene.setHeat(null);
       if (this.#painted === 'map') scene.showBoardHeat(null);
+      if (this.#painted === 'impedance') this.bench.impedance?.(null);
       if (this.#painted === 'copper') {
         scene.showCopper(null);
         scene.showFlow(null);

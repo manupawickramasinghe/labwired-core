@@ -42,18 +42,19 @@ export function readHex(text) {
 }
 
 /** Does this flash image start like one for a Cortex-M: the end of the stack in RAM, and a first instruction in flash? */
-export function startsLikeArm(bytes) {
+export function startsLikeArm(bytes, flashBase = FLASH) {
   const [stack, first] = [word(bytes, 0), word(bytes, 4)];
-  return bytes.length >= 8 && stack > 0x20000000 && stack <= 0x20100000 && stack % 4 === 0 && first % 2 === 1 && ((first >= FLASH && first < FLASH + MOST) || first < MOST);
+  return bytes.length >= 8 && stack > 0x20000000 && stack <= 0x20100000 && stack % 4 === 0 && first % 2 === 1 && ((first >= flashBase && first < flashBase + MOST) || first < MOST);
 }
 
-/** pieces: from readHex(), or one for a .bin -> the bytes of an .elf file. arm: or else RISC-V */
-export function elfOf(pieces, arm) {
+/** pieces: from readHex()/readUf2(), or one for a .bin -> the bytes of an .elf file. arm: or else RISC-V */
+export function elfOf(pieces, arm, flashBase = FLASH) {
   // programs may be written for address 0, where the chip shows its flash memory too
-  const placed = pieces.map(({ at, bytes }) => ({ at: at < MOST ? at + FLASH : at, bytes }));
-  const first = placed.find(({ at, bytes }) => at <= FLASH && at + bytes.length >= FLASH + 8);
-  if (!first) throw new Error('This program has nothing at the start of the flash memory, 0x08000000, where the chip begins.');
-  const entry = arm ? word(first.bytes, FLASH - first.at + 4) : FLASH;
+  const placed = pieces.map(({ at, bytes }) => ({ at: flashBase !== 0 && at < MOST ? at + flashBase : at, bytes }));
+  const first = placed.find(({ at, bytes }) => at <= flashBase && at + bytes.length >= flashBase + 8);
+  if (!first) throw new Error(`This program has nothing at the start of the flash memory, 0x${flashBase.toString(16).padStart(8, '0')}, where the chip begins.`);
+  const vecOffset = flashBase === 0x10000000 && first.bytes.length >= 0x108 && flashBase - first.at + 0x108 <= first.bytes.length ? 0x100 : 0;
+  const entry = arm ? word(first.bytes, flashBase - first.at + vecOffset + 4) : flashBase;
   const HEAD = 52 + 32 * placed.length;
   const file = new Uint8Array(HEAD + placed.reduce((sum, p) => sum + p.bytes.length, 0));
   const view = new DataView(file.buffer);

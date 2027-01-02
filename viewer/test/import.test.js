@@ -121,7 +121,7 @@ test('boards: copies are left out, and library folders only count if there is no
 
 test('boards with the chip that can run come first, and only so many are looked into', async () => {
   const text = (value) => `(kicad_pcb (footprint "x" (property "Reference" "U1") (property "Value" "${value}") (pad "1" smd rect (net "GND"))))`;
-  const contents = { 'a.kicad_pcb': text('ESP-12F'), 'b.kicad_pcb': 'damaged', 'd/c.kicad_pcb': text('ESP32-C3-MINI-1') };
+  const contents = { 'a.kicad_pcb': text('ESP32-S2'), 'b.kicad_pcb': 'damaged', 'd/c.kicad_pcb': text('ESP32-C3-MINI-1') };
   const read = [];
   const source = { read: async (path) => { read.push(path); return new TextEncoder().encode(contents[path] ?? text('LM358')); } };
   assert.deepEqual((await withC3First(source, files(...Object.keys(contents)))).map((f) => [f.path, f.c3]), [['d/c.kicad_pcb', true], ['b.kicad_pcb', undefined], ['a.kicad_pcb', false]]);

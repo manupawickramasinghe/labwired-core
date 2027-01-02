@@ -284,7 +284,7 @@ export function circuitFromBoard(board, { chip: wanted, refused } = {}) {
     const pin = pad.net && !/^unconnected-/.test(pad.net) ? chipPin(chip, pad) : undefined;
     // without a resistor that pulls it up, EN would hold the chip in reset, and that may be a part that is left out
     const pulled = pin !== 'EN' || lines.some((l) => /^R/.test(l) && l.split(' ').slice(1, 3).includes(pad.node));
-    if (/^(GPIO|3V3|EN|P[A-I]\d)/.test(pin) && used.has(pad.node) && pulled) pins.set(pin, pad.node);
+    if (/^(GPIO|GP\d|3V3|EN|P[A-I]\d|P[01]\.\d|A0$)/.test(pin) && used.has(pad.node) && pulled) pins.set(pin, pad.node);
   }
   const rail = pins.get('3V3');
   const kind = chip ? chipIn(chip) : NO_CHIP;
