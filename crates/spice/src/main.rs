@@ -5,19 +5,27 @@
 //! `labwired-spice`: checks one circuit file from the command line. Plain
 //! text, one value per line, so that a script or an agent can read it.
 
-use labwired_spice::{parse_netlist, Circuit, Integration, NodeRef, Solver, TransferOutput};
+use labwired_spice::{
+    parse_netlist, AcSweep, AcSweepKind, Circuit, Integration, NodeRef, Solver, TransferOutput,
+};
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-labwired-spice op    <circuit.cir>
+labwired-spice [--json] op    <circuit.cir>
     the voltage of every node at rest
-labwired-spice ac    <circuit.cir> <node> <hertz>...
+labwired-spice [--json] ac    <circuit.cir> <node> <hertz>...
+labwired-spice [--json] ac    <circuit.cir> <node> --sweep dec|oct|lin <start_hz> <stop_hz> <points>
     size and phase of a node at each frequency (sources with an AC value drive it)
-labwired-spice parts <circuit.cir> <node> <dc|hertz>
+labwired-spice [--json] parts <circuit.cir> <node> <dc|hertz>
     how far one per cent more of each resistor, capacitor and inductor moves the node
-labwired-spice run   <circuit.cir> <step> <stop> <node>...
+labwired-spice [--json] run   <circuit.cir> <step> <stop> <node>...
     the lowest, highest and last voltage of each node over time (seconds). It
     stops at every edge of a source, and halves the step until the answer holds";
+
+const MAX_SWEEP_POINTS: usize = 10_000;
+const MAX_SWEEP_FREQS: usize = 100_000;
 
 type Outcome = Result<String, String>;
 
@@ -36,19 +44,120 @@ fn main() -> ExitCode {
 }
 
 fn run(args: &[String]) -> Outcome {
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    match args.as_slice() {
-        ["op", deck] => operating_point(load_settled(deck)?),
-        ["ac", deck, node, hertz @ ..] if !hertz.is_empty() => {
-            let hertz = hertz.iter().map(|f| number(f)).collect::<Result<_, _>>()?;
-            response(load_settled(deck)?, node, hertz)
+    let mut json = false;
+    let mut rest: Vec<&str> = Vec::with_capacity(args.len());
+    for arg in args {
+        if arg == "--json" {
+            json = true;
+        } else {
+            rest.push(arg.as_str());
         }
-        ["parts", deck, node, "dc"] => parts(load_settled(deck)?, node, None),
-        ["parts", deck, node, hertz] => parts(load_settled(deck)?, node, Some(number(hertz)?)),
+    }
+    match rest.as_slice() {
+        ["op", deck] => operating_point(load_settled(deck)?, json),
+        ["ac", deck, node, "--sweep", kind, start, stop, points] => {
+            let hertz = parse_sweep(kind, start, stop, points)?;
+            response(load_settled(deck)?, node, hertz, json)
+        }
+        ["ac", deck, node, hertz @ ..] if !hertz.is_empty() && hertz[0] != "--sweep" => {
+            let hertz = hertz.iter().map(|f| number(f)).collect::<Result<_, _>>()?;
+            response(load_settled(deck)?, node, hertz, json)
+        }
+        ["parts", deck, node, "dc"] => parts(load_settled(deck)?, node, None, json),
+        ["parts", deck, node, hertz] => parts(load_settled(deck)?, node, Some(number(hertz)?), json),
         ["run", deck, step, stop, nodes @ ..] if !nodes.is_empty() => {
-            over_time(load(deck)?, number(step)?, number(stop)?, nodes)
+            over_time(load(deck)?, number(step)?, number(stop)?, nodes, json)
         }
         _ => Err(USAGE.into()),
+    }
+}
+
+fn parse_sweep(
+    kind_text: &str,
+    start_text: &str,
+    stop_text: &str,
+    points_text: &str,
+) -> Result<Vec<f64>, String> {
+    let kind = match kind_text.to_ascii_lowercase().as_str() {
+        "dec" => AcSweepKind::Decade,
+        "oct" => AcSweepKind::Octave,
+        "lin" => AcSweepKind::Linear,
+        _ => {
+            return Err(format!(
+                "'{kind_text}' is not a sweep kind (use dec, oct or lin)"
+            ))
+        }
+    };
+    let start_hz = number(start_text)?;
+    let stop_hz = number(stop_text)?;
+    if stop_hz < start_hz {
+        return Err(format!(
+            "sweep stop {stop_text} is below start {start_text}"
+        ));
+    }
+    let points: usize = points_text
+        .parse()
+        .ok()
+        .filter(|&n| (1..=MAX_SWEEP_POINTS).contains(&n))
+        .ok_or_else(|| {
+            format!("'{points_text}' is not a whole number from 1 to {MAX_SWEEP_POINTS}")
+        })?;
+    let estimated = match kind {
+        AcSweepKind::Linear => points as f64,
+        AcSweepKind::Decade => (stop_hz / start_hz).log10() * points as f64 + 1.0,
+        AcSweepKind::Octave => (stop_hz / start_hz).log2() * points as f64 + 1.0,
+    };
+    if !estimated.is_finite() || estimated > MAX_SWEEP_FREQS as f64 + 2.0 {
+        return Err(format!("sweep exceeds {MAX_SWEEP_FREQS} frequencies"));
+    }
+    let freqs = AcSweep {
+        kind,
+        points,
+        start_hz,
+        stop_hz,
+    }
+    .frequencies();
+    if freqs.is_empty() {
+        return Err("sweep produced no frequencies".into());
+    }
+    if freqs.len() > MAX_SWEEP_FREQS {
+        return Err(format!(
+            "sweep produces {} frequencies (limit is {MAX_SWEEP_FREQS})",
+            freqs.len()
+        ));
+    }
+    Ok(freqs)
+}
+
+fn json_str(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('"');
+    for ch in text.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\u{08}' => out.push_str("\\b"),
+            '\u{0C}' => out.push_str("\\f"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(out, "\\u{:04x}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn json_num(v: f64) -> String {
+    if !v.is_finite() {
+        "null".into()
+    } else if v == 0.0 {
+        "0".into()
+    } else {
+        format!("{v}")
     }
 }
 
@@ -91,12 +200,26 @@ fn at_rest(circuit: Circuit) -> Result<Solver, String> {
     Ok(solver)
 }
 
-fn operating_point(circuit: Circuit) -> Outcome {
+fn operating_point(circuit: Circuit, json: bool) -> Outcome {
     let names: Vec<String> = (0..circuit.node_count())
         .map(|i| circuit.node_name(i).to_string())
         .filter(|name| !name.contains('#')) // inside a part's model
         .collect();
     let solver = at_rest(circuit)?;
+    if json {
+        let mut nodes = BTreeMap::new();
+        for name in &names {
+            if let Some(at) = solver.circuit().node(name) {
+                nodes.insert(name.as_str(), solver.node_voltage(at));
+            }
+        }
+        let body = nodes
+            .iter()
+            .map(|(name, v)| format!("{}:{}", json_str(name), json_num(*v)))
+            .collect::<Vec<_>>()
+            .join(",");
+        return Ok(format!("{{\"command\":\"op\",\"nodes\":{{{body}}}}}\n"));
+    }
     Ok(names
         .iter()
         .filter_map(|name| Some((name, solver.circuit().node(name)?)))
@@ -104,11 +227,32 @@ fn operating_point(circuit: Circuit) -> Outcome {
         .collect())
 }
 
-fn response(circuit: Circuit, name: &str, hertz: Vec<f64>) -> Outcome {
+fn response(circuit: Circuit, name: &str, hertz: Vec<f64>, json: bool) -> Outcome {
     let at = node(&circuit, name)?;
     let ac = at_rest(circuit)?
         .ac_analysis(&hertz)
         .map_err(|e| e.to_string())?;
+    if json {
+        let points = hertz
+            .iter()
+            .enumerate()
+            .map(|(point, f)| {
+                let v = ac.node_voltage(point, at);
+                format!(
+                    "{{\"hz\":{},\"mag\":{},\"db\":{},\"phase_deg\":{}}}",
+                    json_num(*f),
+                    json_num(v.magnitude()),
+                    json_num(v.db()),
+                    json_num(v.phase_degrees())
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        return Ok(format!(
+            "{{\"command\":\"ac\",\"node\":{},\"points\":[{points}]}}\n",
+            json_str(name)
+        ));
+    }
     Ok(hertz
         .iter()
         .enumerate()
@@ -123,7 +267,7 @@ fn response(circuit: Circuit, name: &str, hertz: Vec<f64>) -> Outcome {
         .collect())
 }
 
-fn parts(circuit: Circuit, name: &str, hertz: Option<f64>) -> Outcome {
+fn parts(circuit: Circuit, name: &str, hertz: Option<f64>, json: bool) -> Outcome {
     let at = node(&circuit, name)?;
     let values: Vec<(String, f64)> = circuit
         .resistors
@@ -186,6 +330,28 @@ fn parts(circuit: Circuit, name: &str, hertz: Option<f64>) -> Outcome {
         })
         .collect();
     rows.sort_by(|a, b| b.0.abs().total_cmp(&a.0.abs()));
+    if json {
+        let freq = match hertz {
+            None => "\"dc\"".to_string(),
+            Some(f) => json_num(f),
+        };
+        let items = rows
+            .iter()
+            .map(|(share, part)| {
+                format!(
+                    "{{\"part\":{},\"delta_pct\":{}}}",
+                    json_str(part),
+                    json_num(*share)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        return Ok(format!(
+            "{{\"command\":\"parts\",\"node\":{},\"frequency\":{freq},\"base_value\":{},\"sensitivities\":[{items}]}}\n",
+            json_str(name),
+            json_num(value)
+        ));
+    }
     let mut text = format!("{name} {value:.6} V\n");
     for (share, part) in rows {
         text += &format!("{part} +1% moves it {share:+.4}%\n");
@@ -286,7 +452,7 @@ fn pass(
     }
 }
 
-fn over_time(circuit: Circuit, step: f64, stop: f64, names: &[&str]) -> Outcome {
+fn over_time(circuit: Circuit, step: f64, stop: f64, names: &[&str], json: bool) -> Outcome {
     let steps = (stop / step).round();
     if !(1.0..=MAX_STEPS as f64).contains(&steps) {
         return Err(format!("{stop} s in steps of {step} s is {steps} steps"));
@@ -319,12 +485,7 @@ fn over_time(circuit: Circuit, step: f64, stop: f64, names: &[&str]) -> Outcome 
         seen = finer;
     }
 
-    let mut text = String::new();
-    for ((name, [low, high, last]), share) in names.iter().zip(&seen).zip(&moved) {
-        text += &format!(
-            "{name} lowest {:.6} V at {:.6e} s, highest {:.6} V at {:.6e} s, last {:.6} V\n",
-            low.0, low.1, high.0, high.1, last.0
-        );
+    for (name, share) in names.iter().zip(&moved) {
         if share.is_infinite() {
             eprintln!("note: {name} was not checked with a shorter step: ask for a shorter time");
         } else if *share > SETTLED {
@@ -334,6 +495,37 @@ fn over_time(circuit: Circuit, step: f64, stop: f64, names: &[&str]) -> Outcome 
                 share * 100.0
             );
         }
+    }
+    if json {
+        let mut nodes = BTreeMap::new();
+        for (name, [low, high, last]) in names.iter().zip(&seen) {
+            nodes.insert(*name, (low.0, high.0, last.0));
+        }
+        let body = nodes
+            .iter()
+            .map(|(name, (low, high, last))| {
+                format!(
+                    "{}:{{\"min\":{},\"max\":{},\"last\":{}}}",
+                    json_str(name),
+                    json_num(*low),
+                    json_num(*high),
+                    json_num(*last)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        return Ok(format!(
+            "{{\"command\":\"run\",\"step\":{},\"stop\":{},\"nodes\":{{{body}}}}}\n",
+            json_num(step),
+            json_num(stop)
+        ));
+    }
+    let mut text = String::new();
+    for (name, [low, high, last]) in names.iter().zip(&seen) {
+        text += &format!(
+            "{name} lowest {:.6} V at {:.6e} s, highest {:.6} V at {:.6e} s, last {:.6} V\n",
+            low.0, low.1, high.0, high.1, last.0
+        );
     }
     Ok(text)
 }
