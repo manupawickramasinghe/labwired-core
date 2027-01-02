@@ -33,6 +33,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-pip \
     python3-scipy \
     python3-setuptools \
+    python3-setuptools-scm \
     python3-venv \
     && rm -rf /var/lib/apt/lists/*
 
@@ -45,7 +46,7 @@ RUN git init openEMS-Project \
     && git fetch --depth 1 origin "${OPENEMS_COMMIT}" \
     && git checkout --detach FETCH_HEAD \
     && git submodule update --init --recursive --depth 1 \
-    && ./update_openEMS.sh "${INSTALL_DIR}" --njobs=2 --python --python-venv-mode site --disable-GUI
+    && ./update_openEMS.sh "${INSTALL_DIR}" --njobs=3 --python --python-venv-mode site --disable-GUI
 
 FROM ubuntu:24.04
 
