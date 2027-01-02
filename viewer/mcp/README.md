@@ -32,6 +32,7 @@ Then ask your agent to test a board. It starts best with the prompt *Test this b
 | `find_problems` | [Looks for mistakes](#finding-problems) without running |
 | `scan_board` | The whole check of a KiCad board with [boardscan](../../scan/README.md): run it before a board is called finished. Needs `kicad-cli`, or `KICAD_CLI` with its path |
 | `ac_sweep`, `part_sensitivity` | AC frequency sweep (with Bode -3 dB summary) and passive-part sensitivity via `labwired-spice`, or `LABWIRED_SPICE` with its path |
+| `compare_boards`, `supply_tree`, `export_circuit` | Diff two KiCad boards (and findings), trace power rails from sources through regulators to loads, and export `.cir` / CSV / VCD / copper resistance CSV |
 | `list_parts`, `list_nets` | Parts and nets, all or those that fit a `filter` |
 | `run`, `restart` | Let the chip run, also until the program prints something |
 | `press`, `set_control`, `set_sensor` | Hold a button, turn a switch, set what a sensor measures |
