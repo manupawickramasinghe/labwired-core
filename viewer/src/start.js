@@ -15,6 +15,7 @@ import { readSchematicTree, siblingSchematic } from './kicad-sch.js';
 import { menuBar, menuButton } from './menu.js';
 import { pageState } from './page-state.js';
 import { circuitOfBoard, isBoard, isCircuit, isKiCadOther, newCircuit, openProject, programs } from './programs.js';
+import { convertHint } from './eda-formats.js';
 import { CHOICES } from './result-kinds.js';
 import { setUpSearch } from './search.js';
 import { defaults, readSettings, saveSettings, withRecent } from './settings.js';
@@ -147,7 +148,12 @@ async function open(list) {
         if (hasBoard) continue;
         throw new Error(/\.kicad_sch$/i.test(name) ? 'This is a KiCad schematic. Open the board file (.kicad_pcb) instead, because it says which pins are connected.' : 'Open the .kicad_pcb file of the project.');
       } else if (isCircuit(name)) files.circuit = { name, text: await file.text() };
-      else files.firmware = { name, bytes: new Uint8Array(await file.arrayBuffer()) };
+      else {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const hint = convertHint(name, bytes.subarray(0, 65536));
+        if (hint) throw new Error(hint);
+        files.firmware = { name, bytes };
+      }
       openProject(files); // so that the message names the right file
     }
     useOwn(files, fromBoard); // a board needs a look: what is not simulated, and what is plugged in

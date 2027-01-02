@@ -6,6 +6,7 @@
 //! expected numbers come from ngspice 42 on the same circuits, except where a
 //! test works the answer out itself.
 
+use serde_json::Value;
 use std::process::Command;
 
 fn board(name: &str) -> String {
@@ -252,4 +253,119 @@ fn a_wrong_question_fails_in_plain_words() {
     );
     assert!(tool(&["dance"]).1.starts_with("labwired-spice op "));
     assert!(!tool(&["op", "no-such-file.cir"]).0);
+}
+
+fn tool_json(args: &[&str]) -> Value {
+    let (ok, text) = tool(args);
+    assert!(ok, "{text}");
+    serde_json::from_str(&text).unwrap_or_else(|e| panic!("bad JSON ({e}):\n{text}"))
+}
+
+#[test]
+fn json_op_matches_mains_sensor_and_sorts_keys() {
+    let deck = board("mains-sensor");
+    let before = tool_json(&["--json", "op", &deck]);
+    let after = tool_json(&["op", &deck, "--json"]);
+    assert_eq!(before, after);
+    assert_eq!(before["command"], "op");
+    let nodes = before["nodes"].as_object().expect("nodes object");
+    close(nodes["AD"].as_f64().unwrap(), 0.485_289_2, 1e-5);
+    assert!(nodes.keys().all(|k| !k.contains('#')));
+    let keys: Vec<&str> = nodes.keys().map(String::as_str).collect();
+    let mut sorted = keys.clone();
+    sorted.sort();
+    assert_eq!(keys, sorted);
+}
+
+#[test]
+fn json_ac_rc_filter_corner_and_sweep() {
+    let deck = Deck::new("rc", "V1 in 0 AC 1\nR1 in out 1k\nC1 out 0 1u\n");
+    let fc = 1.0 / (2.0 * std::f64::consts::PI * 1000.0 * 1e-6);
+    let fc_text = format!("{fc}");
+
+    let exact = tool_json(&["--json", "ac", deck.path(), "out", &fc_text]);
+    assert_eq!(exact["command"], "ac");
+    assert_eq!(exact["node"], "out");
+    let p = &exact["points"][0];
+    close(p["hz"].as_f64().unwrap(), fc, 1e-9);
+    close(p["mag"].as_f64().unwrap(), std::f64::consts::FRAC_1_SQRT_2, 1e-3);
+    close(p["db"].as_f64().unwrap(), -3.010_299_956_639_812, 1e-3);
+    close(p["phase_deg"].as_f64().unwrap(), -45.0, 1e-3);
+
+    // Leading and trailing --json produce identical output on sweeps too.
+    let dec = tool_json(&[
+        "ac",
+        deck.path(),
+        "out",
+        "--sweep",
+        "dec",
+        "10",
+        "10k",
+        "100",
+        "--json",
+    ]);
+    let pts = dec["points"].as_array().expect("points array");
+    assert_eq!(pts.len(), 301);
+    let target_db = -3.010_299_956_639_812;
+    let pair = pts
+        .windows(2)
+        .find(|w| w[0]["db"].as_f64().unwrap() >= target_db && w[1]["db"].as_f64().unwrap() <= target_db)
+        .expect("-3 dB crossing");
+    let (f0, d0) = (pair[0]["hz"].as_f64().unwrap(), pair[0]["db"].as_f64().unwrap());
+    let (f1, d1) = (pair[1]["hz"].as_f64().unwrap(), pair[1]["db"].as_f64().unwrap());
+    let t = (target_db - d0) / (d1 - d0);
+    let crossed = f0 * (f1 / f0).powf(t);
+    close(crossed, fc, 1e-3);
+
+    let lin = tool_json(&["--json", "ac", deck.path(), "out", "--sweep", "lin", "10", "100", "10"]);
+    let lin_pts = lin["points"].as_array().expect("lin points");
+    assert_eq!(lin_pts.len(), 10);
+    close(lin_pts[0]["hz"].as_f64().unwrap(), 10.0, 1e-9);
+    close(lin_pts[9]["hz"].as_f64().unwrap(), 100.0, 1e-9);
+
+    assert!(!tool(&["ac", deck.path(), "out", "--sweep", "bogus", "10", "100", "5"]).0);
+    assert!(!tool(&["ac", deck.path(), "out", "--sweep", "dec", "100", "10", "5"]).0);
+    assert!(!tool(&["ac", deck.path(), "out", "--sweep", "dec", "10", "100", "0"]).0);
+}
+
+#[test]
+fn json_parts_mains_sensor_order_and_dc() {
+    let deck = board("mains-sensor");
+    let ac = tool_json(&["--json", "parts", &deck, "AD", "50"]);
+    assert_eq!(ac["command"], "parts");
+    assert_eq!(ac["node"], "AD");
+    close(ac["frequency"].as_f64().unwrap(), 50.0, 1e-9);
+    close(ac["base_value"].as_f64().unwrap(), 0.354_115_6, 1e-5);
+    let sens = ac["sensitivities"].as_array().expect("sensitivities array");
+    let first: Vec<&str> = sens.iter().take(4).map(|s| s["part"].as_str().unwrap()).collect();
+    assert_eq!(first, ["CA", "C2A", "RF", "RFB"]);
+
+    let (ok, plain) = tool(&["parts", &deck, "AD", "50"]);
+    assert!(ok, "{plain}");
+    for row in sens.iter().take(4) {
+        let part = row["part"].as_str().unwrap();
+        close(row["delta_pct"].as_f64().unwrap(), value(&plain, part, "moves it "), 5e-3);
+    }
+
+    let dc_deck = Deck::new("div", "V1 in 0 5\nR1 in out 1k\nR2 out 0 1k\n");
+    let dc = tool_json(&["parts", dc_deck.path(), "out", "dc", "--json"]);
+    assert_eq!(dc["frequency"], "dc");
+    close(dc["base_value"].as_f64().unwrap(), 2.5, 1e-6);
+    assert_eq!(dc["sensitivities"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn json_run_reports_min_max_last() {
+    let deck = Deck::new(
+        "pulse-json",
+        "V1 in 0 PULSE(0 5 1u 1n 1n 2u 10u)\nR1 in out 1k\nR2 out 0 1k\n",
+    );
+    let data = tool_json(&["--json", "run", deck.path(), "100n", "10u", "out"]);
+    assert_eq!(data["command"], "run");
+    close(data["step"].as_f64().unwrap(), 100e-9, 1e-9);
+    close(data["stop"].as_f64().unwrap(), 10e-6, 1e-9);
+    let out = &data["nodes"]["out"];
+    assert_eq!(out["min"].as_f64().unwrap(), 0.0);
+    close(out["max"].as_f64().unwrap(), 2.5, 1e-9);
+    assert_eq!(out["last"].as_f64().unwrap(), 0.0);
 }

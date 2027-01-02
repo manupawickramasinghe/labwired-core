@@ -36,7 +36,8 @@ const MODELS = {
   AO3400: 'NMOS(VTO=1.05 KP=20)',
   N7002: 'NMOS(VTO=2.0 KP=0.3)',
   BSS138: 'NMOS(VTO=1.2 KP=0.6)',
-  MCP6001: 'OPAMP(AOL=4e5 GBW=1e6 ROUT=300)',
+  // Microchip MCP6001 datasheet DS20001733L (Rev L, supersedes DS21733J), page 3: VDD operating range 1.8 V to 6.0 V
+  MCP6001: 'OPAMP(AOL=4e5 GBW=1e6 ROUT=300 VMIN=1.8 VMAX=6)',
   // the coil pulls in at 75 % of 5 V and lets go at 10 %, as the SRD relay's datasheet says
   MAKE: 'SW(VT=2.125 VH=1.625 RON=0.05 ROFF=1e9)',
   BREAK: 'SW(VT=2.125 VH=1.625 RON=1e9 ROFF=0.05)',

@@ -1,5 +1,6 @@
 // What kind of program file is this, and can this board run it?
 import { C3 as ESP32C3, CHIPS, S3 as ESP32S3, listOf, oneOf } from './chips.js';
+import { convertHint } from './eda-formats.js';
 import { aboutElf, elfOf, readHex, startsLikeArm } from './image.js';
 
 const ESPRESSIF = { 0: 'ESP32', 2: 'ESP32-S2', 5: 'ESP32-C3', 9: 'ESP32-S3', 12: 'ESP32-C2', 13: 'ESP32-C6', 16: 'ESP32-H2', 18: 'ESP32-P4', 23: 'ESP32-C5' };
@@ -62,8 +63,14 @@ export function merge(bootloader, table, app, chip) {
   return flash;
 }
 
+const EDA_HEAD_BYTES = 65536;
+const hintFor = (bytes, name) => (has(bytes, 0, [0x7f, 0x45, 0x4c, 0x46]) || bytes[0] === 0xe9 ? null : convertHint(name, bytes.subarray(0, EDA_HEAD_BYTES)));
+
 /** -> 'flash' (a merged flash image) or 'elf' (a program without an operating system). Throws with what to do instead. */
-export function identify(bytes, expected = ESP32C3) {
+export function identify(bytes, expected = ESP32C3, name) {
+  if (typeof expected === 'string') { name = expected; expected = ESP32C3; }
+  const hint = hintFor(bytes, name);
+  if (hint) throw new Error(hint);
   const expectedId = ESP_IDS.get(expected) ?? C3;
   const expectedMachine = expected === ESP32S3 ? XTENSA : RISC_V;
   if (bytes.length > MAX_BYTES) throw new Error(`This file is larger than 16 MB, the most an ${expected.name} can hold.`);
@@ -100,8 +107,10 @@ function chipFor({ arm, small, stack }) {
  * wanted: the chip of the board or circuit, if there is one. -> { chip: see chips.js, kind: 'flash' or 'elf', bytes: for the simulator }
  * Throws with what to do instead.
  */
-export function programFor(bytes, wanted) {
+export function programFor(bytes, wanted, name) {
   if (!bytes.length) throw new Error('This file is empty.');
+  const hint = hintFor(bytes, name);
+  if (hint) throw new Error(hint);
   if (bytes.length > MAX_BYTES * 3) throw new Error('This file is too large for a program.');
   let elf = has(bytes, 0, [0x7f, 0x45, 0x4c, 0x46]) && bytes.length > 52 ? bytes : null;
   let told = true; // does the file say for which chip it is?
@@ -121,7 +130,7 @@ export function programFor(bytes, wanted) {
   if (!isOther) {
     if (wanted && wanted !== ESP32C3 && wanted !== ESP32S3) throw new Error(`This is not a program for the ${wanted.name} of this circuit. Open its .elf, .hex or .bin file.`);
     const chip = wanted ?? espChipOf(bytes) ?? ESP32C3;
-    return { chip, kind: identify(bytes, chip), bytes };
+    return { chip, kind: identify(bytes, chip, name), bytes };
   }
   const family = about.arm ? 'arm' : 'wch';
   if (wanted && wanted.family !== family) throw new Error(`This program is for ${about.arm ? 'an STM32 or another chip with an Arm processor' : 'a CH32V'}, but this circuit has ${oneOf(wanted)}.`);
