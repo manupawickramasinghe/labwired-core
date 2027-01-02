@@ -12,19 +12,28 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     ca-certificates \
     cmake \
+    cython3 \
     git \
-    libboost-all-dev \
+    libboost-chrono-dev \
+    libboost-date-time-dev \
+    libboost-dev \
+    libboost-filesystem-dev \
+    libboost-program-options-dev \
+    libboost-serialization-dev \
+    libboost-system-dev \
+    libboost-thread-dev \
     libcgal-dev \
     libhdf5-dev \
     libtinyxml-dev \
     libvtk9-dev \
     pkg-config \
-    python3-cython \
     python3-dev \
+    python3-h5py \
     python3-numpy \
     python3-pip \
     python3-scipy \
     python3-setuptools \
+    python3-venv \
     && rm -rf /var/lib/apt/lists/*
 
 # Pin official openEMS-Project commit for reproducible builds.
@@ -36,15 +45,14 @@ RUN git init openEMS-Project \
     && git fetch --depth 1 origin "${OPENEMS_COMMIT}" \
     && git checkout --detach FETCH_HEAD \
     && git submodule update --init --recursive --depth 1 \
-    && ./update_openEMS.sh "${INSTALL_DIR}" --njobs=2 --python --disable-GUI
+    && ./update_openEMS.sh "${INSTALL_DIR}" --njobs=2 --python --python-venv-mode site --disable-GUI
 
 FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV INSTALL_DIR=/opt/openems
-ENV PATH="${INSTALL_DIR}/bin:${PATH}"
+ENV PATH="${INSTALL_DIR}/venv/bin:${INSTALL_DIR}/bin:${PATH}"
 ENV LD_LIBRARY_PATH="${INSTALL_DIR}/lib"
-ENV PYTHONPATH="${INSTALL_DIR}/lib/python3/dist-packages:${INSTALL_DIR}/share/openEMS/python"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libboost-chrono1.83.0 \
@@ -58,8 +66,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libtinyxml2.6.2v5 \
     libvtk9.1t64 \
     python3 \
+    python3-h5py \
     python3-numpy \
     python3-scipy \
+    python3-venv \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /opt/openems /opt/openems
