@@ -180,7 +180,7 @@ export function loadChecks(text, { loads = [], air = 25, marks } = {}) {
     const figure = figureOf(part);
     const peak = amps * (routes.some((r) => r.load.volts_ac) ? Math.SQRT2 : 1);
     if (figure.amps && amps > figure.amps) add('fail', 'high', 'current/part-rating', [part.ref], [], `${round(amps)} A runs through ${part.ref}, ${part.value}.`, `${figure.amps} A`, 'It gets too hot, and a contact can weld shut.', 'Use a part for more current, or lower the rated load.', figure.basis, null);
-    if (figure.peak && peak > figure.peak) add('fail', 'high', 'current/measuring-range', [part.ref], [], `${part.ref}, ${part.value}, sees up to ${round(peak)} A.`, `${figure.peak} A`, 'Above its range it shows too little, so the program does not notice an overload.', 'Use a type with a larger range, or lower the rated load.', figure.basis, null);
+    if (figure.peak && peak > figure.peak) add('fail', 'medium', 'current/measuring-range', [part.ref], [], `${part.ref}, ${part.value}, sees up to ${round(peak)} A.`, `${figure.peak} A`, 'Above its range it shows too little, so the program does not notice an overload.', 'Use a type with a larger range, or lower the rated load.', figure.basis, null);
     const own = [(figure.watts ?? 0) + (figure.coil ?? 0), (part.kind === 'resistor' ? part.value : figure.ohms ?? 0) * amps ** 2];
     if (own[0] + own[1]) heats.set(part.ref, own);
     if (HEATED.includes(part.kind) || (part.kind === 'relay' && !figure.coil)) warm.push(part.ref);

@@ -18,6 +18,10 @@ const nameOfEntry = (e) => [e.rule, ...(e.parts ?? []), ...(e.nets ?? [])].join(
 /** Stays the same from run to run, so that a fault can be followed */
 const idOf = (f) => createHash('sha256').update(JSON.stringify([f.rule, f.parts, f.nets])).digest('hex').slice(0, 12);
 
+/** The wave that goes furthest beyond its limit */
+const waveIn = (list) => { const [most] = list.filter((f) => f.wave).sort((a, b) => over(b.wave) - over(a.wave)); return most ? { wave: most.wave } : {}; };
+const over = ({ v, limit }) => Math.max(...v.map((x) => x / limit));
+
 /**
  * A part beyond its limits is what a missing protection does: then it is said there, as one fault. runs: findings of protection.js and limits.js
  * -> the findings, with the voltages and currents that were seen in the ones that explain them
@@ -30,7 +34,7 @@ export function together(protection, limits) {
     return !cause;
   });
   const shown = (f) => `${f.found.replace(/\.$/, '')}, and may have ${f.limit}.`;
-  return [...protection.map((p) => (seen.has(p) ? { ...p, why: `${p.why} In the simulation ${seen.get(p).filter((f) => f.result === 'fail').map(shown).join(' ')}`.trim(), basis: `${p.basis}. ${[...new Set(seen.get(p).map((f) => f.basis))].join('. ')}` } : p)), ...rest];
+  return [...protection.map((p) => (seen.has(p) ? { ...p, why: `${p.why} In the simulation ${seen.get(p).filter((f) => f.result === 'fail').map(shown).join(' ')}`.trim(), basis: `${p.basis}. ${[...new Set(seen.get(p).map((f) => f.basis))].join('. ')}`, ...waveIn(seen.get(p)) } : p)), ...rest];
 }
 
 /** runs: answers of kicadChecks() and circuitChecks(). settings: from readSettings() */

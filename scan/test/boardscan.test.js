@@ -40,7 +40,7 @@ const gap = (json, check) => json.not_checked.find((n) => n.check === check);
 
 test('a fault: exit code 1, with part, net, place and what to do', async () => {
   const short = found('shorting_items', 'error', [item('Pad 5 [+3.3V] of U7 on F.Cu'), item('Track [+3V3] on F.Cu, length 0.6 mm')]);
-  const { code, json, sarif, text } = await scan({ kicad: { erc: erc(), drc: drc(short, short) } });
+  const { code, json, sarif, text, folder } = await scan({ kicad: { erc: erc(), drc: drc(short, short) } });
   assert.equal(code, 1);
   assert.equal(json.verdict, 'faults found');
   assert.equal(json.exit_code, 1);
@@ -50,6 +50,8 @@ test('a fault: exit code 1, with part, net, place and what to do', async () => {
   assert.ok(f.fix && f.why && f.id);
   assert.match(text, /FAULTS FOUND/);
   assert.match(text, /U7/);
+  const html = readFileSync(join(folder, 'out/report.html'), 'utf8');
+  assert.match(html, /<strong>\d faults? found<\/strong>/);
   const [r] = sarif.runs[0].results;
   assert.deepEqual([sarif.version, r.ruleId, r.level], ['2.1.0', 'kicad/drc/shorting_items', 'error']);
   assert.equal(r.locations[0].physicalLocation.artifactLocation.uri, 'lamp.kicad_pcb');

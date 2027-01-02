@@ -145,7 +145,7 @@ export async function limitChecks(text, { loads = [], marks } = {}) {
     const watch = (ref, load) => {
       const reads = readerOf(load, place, currents);
       if (!reads) { lacks(ref, `${load.what} cannot be read from this run`); return; }
-      stress.watch({ ...load, ref, read: reads, period: PERIOD, margin: 1e-3 * Math.max(load.high ?? 0, 0.1) });
+      stress.watch({ ...load, ref, read: reads, keep: !load.mean, period: PERIOD, margin: 1e-3 * Math.max(load.high ?? 0, 0.1) });
     };
     const chips = new Set(b.of('chip').map((c) => c.ref));
     for (const part of read.parts) {
@@ -175,6 +175,7 @@ export async function limitChecks(text, { loads = [], marks } = {}) {
     if (stress.missing) gap(`${stress.missing} steps of the run are missing`);
 
     // ---- the answers ----
+    stress.settle();
     const moment = (t) => {
       const i = driven.findIndex((_, k) => t >= at(k) - 1e-4 && t < at(k) + 2 * ON - 1e-4);
       if (i === -1) return '';
@@ -184,7 +185,7 @@ export async function limitChecks(text, { loads = [], marks } = {}) {
     const checked = [];
     const said = new Set();
     for (const track of stress.tracks) {
-      const { ref, what, unit, source, derate, line } = track;
+      const { ref, what, unit, source, derate } = track;
       const part = read.parts.find((p) => p.ref === ref);
       const coil = (track.across ?? []).map((node) => coils.get(key(node))).find(Boolean);
       const sides = track.mean ? [{ limit: track.high.limit, value: track.mean.value, at: track.mean.at, verdict: track.mean.value > track.high.limit * 1.001 ? 'over' : 'within' }]
@@ -198,11 +199,11 @@ export async function limitChecks(text, { loads = [], marks } = {}) {
         const add = (result, severity, rule, why, fix) => {
           if (said.has(`${rule} ${ref} ${what}`)) return;
           said.add(`${rule} ${ref} ${what}`);
-          findings.push({ rule, result, severity, parts: [ref], nets, found: `${words}.`, limit: withUnit(limit, unit), why, fix, basis: `${source}. Simulated without a program`, image: null, count: 1, line, places: [{ x_mm: part.at[0], y_mm: part.at[1], what: `${ref} ${part.value}`, ref }] });
+          findings.push({ rule, result, severity, parts: [ref], nets, found: `${words}.`, limit: withUnit(limit, unit).replace(/\.0+(?= )/, ''), why, fix, basis: `${source}. Simulated without a program`, image: null, count: 1, ...(result === 'fail' && track.shape ? { wave: { ref, what, unit, limit, t: track.shape.map(([t]) => Number(t.toPrecision(7))), v: track.shape.map(([, v]) => Number(v.toPrecision(5))) } } : {}), places: [{ x_mm: part.at[0], y_mm: part.at[1], what: `${ref} ${part.value}`, ref }] });
         };
         if (verdict === 'over') {
           add('fail', 'high', `limits/${KIND[unit]}`, coil ? 'The coil next to it drives the voltage up when its current is cut off.' : `More than its maker allows can break it, at once or after some time.`, coil ? 'Give the current of the coil a way, such as a diode across it.' : FIX[unit]);
-        } else if (verdict === 'unsure') gap(`${words} for one or two steps of the calculation only. The limit is ${withUnit(limit, unit)}. That may be a rounding or real`);
+        } else if (verdict === 'unsure') gap(`${words} for one or two steps of the calculation only. The limit is ${withUnit(limit, unit).replace(/\.0+(?= )/, '')}. That may be a rounding or real`);
         else if (derate && limit > 0 && value > derate * limit) add('warning', 'low', 'limits/margin', `That is ${percent} % of its limit. Usual practice is ${derate * 100} % at most.`, FIX[unit]);
       }
     }
