@@ -96,6 +96,30 @@ const ESP8266_FUNCTIONS = {
   SD_CLK: 6, SCLK: 6, SD_DATA0: 7, SD_DATA1: 8, SD_DATA2: 9, SD_DATA3: 10, SD_CMD: 11,
   MTDI: 12, MTCK: 13, MTMS: 14, MTDO: 15, XPD_DCDC: 16,
 };
+// tinyAVR 0/1-series numbered package pinouts (only applied when pads are unnamed and GND/VDD match)
+const ATTINY_PACKAGES = [
+  {
+    // Microchip DS40002318: ATtiny402 SOIC-8
+    chipId: 'attiny402',
+    name: /SOIC[-_ ]?8|SOP[-_ ]?8|SSOP[-_ ]?8/i,
+    pins: { 1: '3V3', 2: 'PA6', 3: 'PA7', 4: 'PA1', 5: 'PA2', 6: 'PA0', 7: 'PA3', 8: 'GND' },
+    supply: [1],
+    ground: [8],
+  },
+  {
+    // Microchip DS40001934: ATtiny816 SOIC-20
+    chipId: 'attiny816',
+    name: /SOIC[-_ ]?20|SOP[-_ ]?20|SSOP[-_ ]?20/i,
+    pins: {
+      1: '3V3', 2: 'PA4', 3: 'PA5', 4: 'PA6', 5: 'PA7',
+      6: 'PB5', 7: 'PB4', 8: 'PB3', 9: 'PB2', 10: 'PB1',
+      11: 'PB0', 12: 'PC0', 13: 'PC1', 14: 'PC2', 15: 'PC3',
+      16: 'PA3', 17: 'PA2', 18: 'PA1', 19: 'PA0', 20: 'GND',
+    },
+    supply: [1],
+    ground: [20],
+  },
+];
 const [XIAO] = PACKAGES;
 
 // No maker's document says how the pads of a SuperMini are numbered, and people do it in many ways.
@@ -235,6 +259,12 @@ export function pinOfOther(chip, part, pad) {
     if (pin !== undefined) return labelOf(pin);
     if (/^(VDD(A|IO|_\d+)?|VIO(_\d+)?|VCC|IOVDD|\+?3(V3|\.3V?))$/i.test(said)) return '3V3';
     if (/^(VSS(A|_\d+)?|GND(_\d+)?|G)$/i.test(said)) return 'GND';
+  }
+  const tiny = ATTINY_PACKAGES.find((p) => p.chipId === chip?.id && (p.name.test(part.footprint) || p.name.test(part.value)));
+  if (tiny) {
+    const fits = part.pads.some((p) => tiny.ground.includes(Number(p.number)) && isGround(p.net))
+      && !part.pads.some((p) => tiny.supply.includes(Number(p.number)) && isGround(p.net));
+    return fits ? tiny.pins[Number(pad.number)] : undefined;
   }
   return undefined;
 }

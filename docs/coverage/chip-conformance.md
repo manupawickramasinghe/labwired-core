@@ -72,6 +72,7 @@ This page covers the public models. For every chip we model — public and priva
 | stm32f103r8 | **L0** | ✓ | 31 | — | — | — |
 | stm32f103t4 | **L0** | ✓ | 31 | — | — | — |
 | stm32f103t6 | **L0** | ✓ | 31 | — | — | — |
+| stm32f105rb | **L0** | ✓ | 41 | — | — | — |
 | stm32f401 | **L1** | ✓ | 24 | — | — | firmware_survival::test_stm32f401_blinky_survival |
 | stm32f401cb | **L0** | ✓ | 24 | — | — | — |
 | stm32f401cc | **L0** | ✓ | 24 | — | — | — |
@@ -126,6 +127,8 @@ This page covers the public models. For every chip we model — public and priva
 | atmega2560 | **L1** | ✓ | 18 | — | — | avr_mega2560_io::each_led_lands_on_its_mega_port_pin |
 | atmega2561 | **L1** | ✓ | 11 | — | — | avr_atmega2561::atmega2561_boots_and_prints |
 | atmega4809 | **L1** | ✓ | 21 | — | — | avr_nano_every_bme280::nano_every_wire_reads_compensated_bme280_values |
+| attiny402 | **L0** | ✓ | 11 | — | — | — |
+| attiny816 | **L0** | ✓ | 13 | — | — | — |
 | atmega32u4 | **L0** | ✓ | 8 | — | — | — |
 | mimxrt1062-teensy41 | **L0** | ✓ | 54 | — | — | — |
 | atmega1284p | **L1** | ✓ | 9 | — | — | avr_atmega1284p::atmega1284p_firmware_echoes_usart1_after_three_timer3_compares |
@@ -162,7 +165,7 @@ This page covers the public models. For every chip we model — public and priva
 | ch32v003a4m6 | **L1** | ✓ | 15 | — | — | ch32v003_compiled_firmware::ch32v003_package_variants_toggle_a_bonded_gpioc_pin |
 | at32f421g8u7 | **L1** | ✓ | 22 | — | — | at32f421_contract::vendor_sdk_smoke_runs_flash_dma_and_timer_irq_paths |
 | ch32v003j4m6 | **L1** | ✓ | 15 | — | — | ch32v003_compiled_firmware::ch32v003_package_variants_toggle_a_bonded_gpioc_pin |
-| esp32h2 | **L0** | ✓ | 4 | — | — | — |
+| esp32h2 | **L0** | ✓ | 13 | — | — | — |
 | esp32c5 | **L0** | ✓ | 5 | — | — | — |
 | esp32c61 | **L0** | ✓ | 6 | — | — | — |
 | esp32s31 | **L0** | ✓ | 42 | — | — | — |

@@ -1,0 +1,125 @@
+# Microchip ATtiny402 (tinyAVR 0-series, 8-pin SOIC).
+#
+# SOURCE OF TRUTH: Microchip DS40002318 "ATtiny202/204/402/404/406 Data Sheet":
+#   - 4 KB Flash, 256 B SRAM at 0x3F00..=0x3FFF (AVRxt data-space map)
+#   - Up to 20 MHz internal oscillator (CLK_PER taken as cpu_hz)
+#   - 8-pin SOIC package: VDD(1), PA6(2), PA7(3), PA1(4), PA2(5), PA0(6), PA3(7), GND(8)
+#   - 6 GPIOs: PA0, PA1, PA2, PA3, PA6, PA7 (PA4 and PA5 are not bonded)
+#   - ADC0 inputs: AIN0=PA0, AIN1=PA1, AIN2=PA2, AIN3=PA3, AIN6=PA6, AIN7=PA7
+#   - Peripheral base addresses (data-space address A maps to bus 0x10000 + A):
+#       RSTCTRL 0x0040, SLPCTRL 0x0050, CLKCTRL 0x0060, BOD 0x0080, VREF 0x00A0,
+#       PORTA 0x0400, ADC0 0x0600, USART0 0x0800, TWI0 0x0810, SPI0 0x0820,
+#       TCA0 0x0A00.
+#   - Interrupt vectors (tinyAVR 0-series / iotn402.h):
+#       TCB0_INT=13, TWI0_TWIM=20, SPI0_INT=21, USART0_RXC=22, DRE=23, TXC=24.
+#
+# KNOWN LIMITATIONS (SIM-DERIVED, no silicon capture):
+#   - `megaavr_tc` places TCB0 at offset 0x80 (0x0A80, ATmega4809 map), whereas
+#     tinyAVR 0-series places TCB0 at 0x0A40. The `timers` window is therefore
+#     clamped to `size: "64"` (TCA0 at 0x0A00..=0x0A3F only) so TCB0 is not
+#     falsely aliased onto 0x0A80.
+#   - PORTMUX (0x0200 on tinyAVR vs 0x05E0 on ATmega4809) and SIGROW (DEVICEID
+#     1E 92 27) are omitted rather than reusing mismatched ATmega4809 tables.
+#   - Declarative register banks for RSTCTRL/SLPCTRL/CLKCTRL/BOD/VREF reuse the
+#     shared AVRxt register layouts from `configs/peripherals/atmega4809/`.
+#   - `porta` sets `pin_count: 8` so bits 6 and 7 (PA6/PA7) are not masked out.
+
+name: "attiny402"
+arch: "avr"
+core: "avr8"
+registers_count: 32
+cpu_hz: 20000000
+io_voltage_v: 5.0
+# DS40002318 Table 31-10, I/O pin characteristics.
+gpio_input_thresholds: { vil: 0.3, vih: 0.7 }
+
+package: "SOIC-8"
+pin_count: 8
+gpio_pin_count: 6
+
+flash:
+  base: 0x00000000
+  size: "4KB"
+ram:
+  # DS40002318 data-space map, SRAM section: 0x3F00..=0x3FFF (256 B).
+  base: 0x00003F00
+  size: "256B"
+
+pins:
+  PA0: { gpio: "porta", bit: 0, functions: [{ type: adc, peripheral: "adc0", channel: 0 }] }
+  PA1: { gpio: "porta", bit: 1, functions: [{ type: adc, peripheral: "adc0", channel: 1 }] }
+  PA2: { gpio: "porta", bit: 2, functions: [{ type: adc, peripheral: "adc0", channel: 2 }] }
+  PA3: { gpio: "porta", bit: 3, functions: [{ type: adc, peripheral: "adc0", channel: 3 }] }
+  PA6: { gpio: "porta", bit: 6, functions: [{ type: adc, peripheral: "adc0", channel: 6 }] }
+  PA7: { gpio: "porta", bit: 7, functions: [{ type: adc, peripheral: "adc0", channel: 7 }] }
+
+peripherals:
+  # pin_count: 8 keeps bits 6 and 7 (PA6/PA7) writable; PA4/PA5 are unbonded.
+  - id: "porta"
+    type: "avr_gpio"
+    base_address: 0x00010400
+    size: "32"
+    config:
+      layout: "megaavr_port"
+      pin_count: 8
+  - id: "usart0"
+    type: "megaavr_usart"
+    base_address: 0x00010800
+    size: "15"
+    config:
+      irqs: [22, 23, 24]
+  - id: "twi0"
+    type: "megaavr_twi"
+    base_address: 0x00010810
+    size: "15"
+    config:
+      irq: 20
+  - id: "spi0"
+    type: "megaavr_spi"
+    base_address: 0x00010820
+    size: "5"
+    config:
+      irq: 21
+  # TCA0 only (0x0A00..=0x0A3F). TCB0 sits at 0x0A40 on tinyAVR 0-series and is
+  # omitted because `megaavr_tc` maps TCB0 at offset 0x80 (0x0A80).
+  - id: "timers"
+    type: "megaavr_tc"
+    base_address: 0x00010A00
+    size: "64"
+    config:
+      tcb_irqs: [13, 0, 0, 0]
+  - id: "rstctrl"
+    type: "declarative"
+    base_address: 0x00010040
+    size: "2"
+    config:
+      path: "../peripherals/atmega4809/rstctrl.yaml"
+  - id: "slpctrl"
+    type: "declarative"
+    base_address: 0x00010050
+    size: "1"
+    config:
+      path: "../peripherals/atmega4809/slpctrl.yaml"
+  - id: "clkctrl"
+    type: "declarative"
+    base_address: 0x00010060
+    size: "32"
+    config:
+      path: "../peripherals/atmega4809/clkctrl.yaml"
+  - id: "bod"
+    type: "declarative"
+    base_address: 0x00010080
+    size: "12"
+    config:
+      path: "../peripherals/atmega4809/bod.yaml"
+  # VREF at 0x00A0 is read by `megaavr_adc` for internal reference selection.
+  - id: "vref"
+    type: "declarative"
+    base_address: 0x000100A0
+    size: "2"
+    config:
+      path: "../peripherals/atmega4809/vref.yaml"
+  - id: "adc0"
+    type: "megaavr_adc"
+    base_address: 0x00010600
+    size: "24"

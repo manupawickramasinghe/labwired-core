@@ -1013,6 +1013,7 @@ pub(crate) fn run_test(
         || args.capture_app_entry.is_some()
         || args.resume_snapshot.is_some()
         || flash_env_present("LABWIRED_ESP32C3_FLASH")
+        || flash_env_present("LABWIRED_ESP32S2_FLASH")
         || flash_env_present("LABWIRED_ESP32S3_FLASH");
     // An Arduino-ESP32 fast boot spends tens of millions of steps in
     // initArduino + FreeRTOS bring-up before the sketch's setup() runs, and a
@@ -1390,7 +1391,11 @@ pub(crate) fn run_test(
                 // map. It must not fall through to the classic dual-core LX6
                 // peripheral bank below.
                 if args.rom_boot {
-                    let msg = "ESP32-S2 ROM boot is not modelled; this profile supports direct ELF fast boot only".to_string();
+                    let flash_env = resolved_xtensa_chip
+                        .as_ref()
+                        .and_then(crate::esp32_rom_boot_flash_env)
+                        .unwrap_or("LABWIRED_ESP32S2_FLASH");
+                    let msg = crate::esp32s2_rom_boot_error(flash_env_present(flash_env));
                     error!("{}", msg);
                     write_config_error_outputs(
                         &args,

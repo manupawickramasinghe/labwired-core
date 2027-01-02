@@ -31,7 +31,9 @@
 //! * [`netlist`] — the accepted SPICE subset and its errors.
 //! * [`device`] — the device equations, their limiters and their constants.
 //! * [`mna`] — modified nodal analysis with companion models, Newton
-//!   iteration, backward Euler or trapezoidal, dense LU.
+//!   iteration, backward Euler or trapezoidal, electrical island decomposition,
+//!   dense LU for small islands and sparse LU above [`SPARSE_THRESHOLD`].
+//! * [`sparse`] — deterministic pure-Rust left-looking sparse LU solver.
 //! * [`adapter`] — manifest config, routed inputs, probes, step semantics.
 //! * [`trace`] — the bounded sample ring the oscilloscope reads.
 
@@ -40,6 +42,7 @@ mod clocked;
 pub mod device;
 pub mod mna;
 pub mod netlist;
+pub mod sparse;
 pub mod trace;
 
 pub use adapter::{
@@ -48,6 +51,7 @@ pub use adapter::{
 };
 pub use clocked::ClockedSeries;
 pub use mna::{Integration, Solver, HARD_MAX_UNKNOWNS, MAX_STEP_CUTS, MAX_UNKNOWNS};
+pub use sparse::SPARSE_THRESHOLD;
 pub use netlist::{
     parse_netlist, parse_spice_value, AnalogError, Bjt, BjtModel, Capacitor, Cccs, Ccvs, Circuit,
     ComparatorModel, ComparatorOutput, CurrentSource, Diode, DiodeModel, Inductor, ModelCard,

@@ -568,32 +568,7 @@ pub fn install_arduino_esp32_profile<C: Cpu>(
     }
 
     // Fake esp_image_header_t (24 bytes) at 0x3F40_0000, entry = ELF entry.
-    let header: [u8; 24] = [
-        0xE9,
-        0x01,
-        0x00,
-        0x00,
-        (entry & 0xFF) as u8,
-        ((entry >> 8) & 0xFF) as u8,
-        ((entry >> 16) & 0xFF) as u8,
-        ((entry >> 24) & 0xFF) as u8,
-        0xEE,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-    ];
+    let header = super::esp32::classic_esp32_image_header(entry, 1);
     for (i, &b) in header.iter().enumerate() {
         let _ = machine.bus.write_u8(0x3F40_0000 + i as u64, b);
     }

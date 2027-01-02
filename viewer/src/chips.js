@@ -83,6 +83,30 @@ export const CHIPS = [
     adc: ['PA1', 'PA2', 'PC4', 'PD4', 'PD5', 'PD6'],
     pull: 45_000, drive: usual,
   },
+  // STM32F105RB connectivity line (DS6014): 72 MHz Cortex-M3, 128 KB flash, 64 KB SRAM, LQFP64 (51 GPIOs, 16 ADC channels)
+  {
+    id: 'stm32f105rb', name: 'STM32F105RB', file: 'stm32f105rb', family: 'arm',
+    part: /STM32F105RB/i, ram: 64 * 1024, clockHz: 72_000_000,
+    pins: [...port('A', ...range(0, 15)), ...port('B', ...range(0, 15)), ...port('C', ...range(0, 15)), 'PD0', 'PD1', 'PD2'],
+    adc: [...port('A', ...range(0, 7)), 'PB0', 'PB1', ...port('C', ...range(0, 5))],
+    pull: 40_000, drive: weakPortC,
+  },
+  // ATtiny402 (DS40002318): 20 MHz AVRxt tinyAVR 0-series, 4 KB flash, 256 B SRAM, SOIC-8 (PA0-3, PA6-7)
+  {
+    id: 'attiny402', name: 'ATtiny402', file: 'attiny402', family: 'avr',
+    part: /AT[-_ ]?TINY[-_ ]?402(?![\dA-Z])/i, ram: 256, clockHz: 20_000_000,
+    pins: ['PA0', 'PA1', 'PA2', 'PA3', 'PA6', 'PA7'],
+    adc: ['PA0', 'PA1', 'PA2', 'PA3', 'PA6', 'PA7'],
+    pull: 35_000, drive: () => 33,
+  },
+  // ATtiny816 (DS40001934): 20 MHz AVRxt tinyAVR 1-series, 8 KB flash, 512 B SRAM, SOIC-20 (18 GPIOs, 12 ADC channels)
+  {
+    id: 'attiny816', name: 'ATtiny816', file: 'attiny816', family: 'avr',
+    part: /AT[-_ ]?TINY[-_ ]?816(?![\dA-Z])/i, ram: 512, clockHz: 20_000_000,
+    pins: [...port('A', ...range(0, 7)), ...port('B', ...range(0, 5)), ...port('C', ...range(0, 3))],
+    adc: [...port('A', ...range(0, 7)), 'PB0', 'PB1', 'PB4', 'PB5'],
+    pull: 35_000, drive: () => 33,
+  },
 ];
 export const C3 = CHIPS[0];
 export const S3 = CHIPS[1];

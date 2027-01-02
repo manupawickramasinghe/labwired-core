@@ -50,6 +50,7 @@ mod avr_pwm_pin_read;
 mod avr_servo;
 mod avr_spi_dc_inspect;
 mod avr_supply_supervisor;
+mod avr_tinyavr_01;
 mod avr_tone;
 mod avr_uno_io;
 mod avr_uno_machine_run;
