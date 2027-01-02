@@ -71,6 +71,7 @@ use super::netlist::{
     AnalogError, BjtModel, Circuit, Diode, DiodeModel, MosChannelChargeModel, Mosfet, NodeRef,
     BLOCKED_OUTPUT_OHMS, MACRO_GAIN_RESISTANCE, POWER_SINK_VMIN,
 };
+use super::opamp_power::{OpAmpPowerState, Primitive as OpAmpPrimitive};
 
 /// Default limit for `N` nodes + `M` branch currents. Existing callers retain
 /// this bound unless they explicitly select a larger bounded limit.
@@ -303,6 +304,7 @@ pub struct Solver {
     voltage_source_values: Vec<f64>,
     current_source_values: Vec<f64>,
     switch_closed: Vec<bool>,
+    opamp_power: OpAmpPowerState,
 
     node_v: Vec<f64>,
     branch_i: Vec<f64>,
@@ -524,6 +526,7 @@ impl Solver {
         let nodes = circuit.node_count();
         let branches = circuit.branch_count();
         let voltage_source_values = circuit.voltage_sources.iter().map(|s| s.dc).collect();
+        let opamp_power = OpAmpPowerState::new(&circuit);
         let current_source_values = circuit.current_sources.iter().map(|s| s.dc).collect();
         // A voltage switch's `ON` keyword seeds the operating point, where
         // ngspice's inclusive hysteresis hold rule rechecks that seed.
@@ -562,6 +565,7 @@ impl Solver {
             voltage_source_values,
             current_source_values,
             switch_closed,
+            opamp_power,
             node_v: vec![0.0; nodes],
             branch_i: vec![0.0; branches],
             cap_v: vec![0.0; capacitors],
@@ -973,6 +977,12 @@ impl Solver {
     /// voltage-limited linearisation state. This includes reverse breakdown
     /// when configured and the same `GMIN` current used in the solve.
     pub fn diode_current(&self, index: usize) -> f64 {
+        if !self
+            .opamp_power
+            .active_at(OpAmpPrimitive::Diode, index, &self.circuit, &self.node_v)
+        {
+            return 0.0;
+        }
         let diode = &self.circuit.diodes[index];
         let vj = self.node_voltage(diode.junction_anode) - self.node_voltage(diode.cathode);
         diode_operating_point(diode, vj).id
@@ -1165,7 +1175,7 @@ impl Solver {
         }
         let outer_index = self.step_index;
         self.save_linearisation();
-        match self.step(h) {
+        let result = match self.step(h) {
             Err(AnalogError::NoConvergence { .. }) => {
                 self.restore_linearisation();
                 let result = self.step_cut(h, 1);
@@ -1187,7 +1197,14 @@ impl Solver {
                 })
             }
             other => other,
+        };
+        if result.is_err() {
+            // A terminal failure leaves public voltages at their last accepted
+            // point (which may be an accepted substep). Do not let a rejected
+            // off trial leave the next solve with an artificially open output.
+            self.opamp_power.update(&self.circuit, &self.node_v);
         }
+        result
     }
 
     /// Two half steps of `h`, each cut again on failure, `depth` cuts deep.
@@ -1210,6 +1227,7 @@ impl Solver {
     /// converge can be retried from where it started rather than from wherever
     /// the failed iteration left it.
     fn save_linearisation(&mut self) {
+        self.opamp_power.save();
         self.saved_diode_vj.copy_from_slice(&self.diode_vj);
         self.saved_bjt_vbe.copy_from_slice(&self.bjt_vbe);
         self.saved_bjt_vbc.copy_from_slice(&self.bjt_vbc);
@@ -1228,6 +1246,7 @@ impl Solver {
     }
 
     fn restore_linearisation(&mut self) {
+        self.opamp_power.restore();
         self.diode_vj.copy_from_slice(&self.saved_diode_vj);
         self.bjt_vbe.copy_from_slice(&self.saved_bjt_vbe);
         self.bjt_vbc.copy_from_slice(&self.saved_bjt_vbc);
@@ -1645,7 +1664,10 @@ impl Solver {
         self.matrix.iter_mut().for_each(|cell| *cell = 0.0);
         self.rhs.iter_mut().for_each(|cell| *cell = 0.0);
 
-        for resistor in &self.circuit.resistors {
+        for (index, resistor) in self.circuit.resistors.iter().enumerate() {
+            if !self.opamp_power.active(OpAmpPrimitive::Resistor, index) {
+                continue;
+            }
             conductance(
                 &mut self.matrix,
                 dim,
@@ -1732,6 +1754,9 @@ impl Solver {
             conductance(&mut self.matrix, dim, switch.a, switch.b, 1.0 / ohms);
         }
         for (index, source) in self.circuit.current_sources.iter().enumerate() {
+            if !self.opamp_power.active(OpAmpPrimitive::Current, index) {
+                continue;
+            }
             // SPICE: positive current flows from n+ through the source to n-,
             // so n+ is a sink and n- a supply.
             let amps = self.current_source_values[index];
@@ -1908,7 +1933,10 @@ impl Solver {
             add(matrix, dim, source.n, row, -1.0);
         }
         // G: gm·(v(nc+) − v(nc−)) leaves n+ and enters n−.
-        for source in &circuit.vccs {
+        for (index, source) in circuit.vccs.iter().enumerate() {
+            if !self.opamp_power.active(OpAmpPrimitive::Vccs, index) {
+                continue;
+            }
             add(matrix, dim, source.p, source.cp, source.gm);
             add(matrix, dim, source.p, source.cn, -source.gm);
             add(matrix, dim, source.n, source.cp, -source.gm);
@@ -1949,7 +1977,10 @@ impl Solver {
         let resist = |rhs: &mut [f64], a: NodeRef, b: NodeRef, ohms: f64| {
             current(rhs, a, b, node_diff(origin, a, b) / ohms);
         };
-        for r in &circuit.resistors {
+        for (index, r) in circuit.resistors.iter().enumerate() {
+            if !self.opamp_power.active(OpAmpPrimitive::Resistor, index) {
+                continue;
+            }
             resist(rhs, r.a, r.b, r.resistance_ohms());
         }
         for b in &circuit.bjts {
@@ -1988,6 +2019,9 @@ impl Solver {
             );
         }
         for (i, s) in circuit.current_sources.iter().enumerate() {
+            if !self.opamp_power.active(OpAmpPrimitive::Current, i) {
+                continue;
+            }
             current(rhs, s.p, s.n, self.current_source_values[i]);
         }
         for (i, s) in circuit.voltage_sources.iter().enumerate() {
@@ -2038,7 +2072,10 @@ impl Solver {
             current(rhs, s.p, s.n, origin[row]);
             rhs[row] = s.gain * node_diff(origin, s.cp, s.cn) - node_diff(origin, s.p, s.n);
         }
-        for s in &circuit.vccs {
+        for (index, s) in circuit.vccs.iter().enumerate() {
+            if !self.opamp_power.active(OpAmpPrimitive::Vccs, index) {
+                continue;
+            }
             current(rhs, s.p, s.n, s.gm * node_diff(origin, s.cp, s.cn));
         }
         for s in &circuit.cccs {
@@ -2065,6 +2102,9 @@ impl Solver {
     fn build_rhs(&mut self, stamp: Stamp) {
         self.rhs.fill(0.0);
         for (index, source) in self.circuit.current_sources.iter().enumerate() {
+            if !self.opamp_power.active(OpAmpPrimitive::Current, index) {
+                continue;
+            }
             let amps = self.current_source_values[index];
             inject(&mut self.rhs, source.p, -amps);
             inject(&mut self.rhs, source.n, amps);
@@ -2311,6 +2351,8 @@ impl Solver {
                 self.solution[index] += self.newton_origin[index];
             }
             if self.newton_converged() {
+                self.opamp_power
+                    .validate(&self.circuit, &self.solution[..self.nodes])?;
                 return Ok(());
             }
             // Preserve the previous iterate for the failure diagnostic. There
@@ -2343,6 +2385,12 @@ impl Solver {
     }
 
     fn newton_converged(&self) -> bool {
+        if !self
+            .opamp_power
+            .consistent(&self.circuit, &self.solution[..self.nodes])
+        {
+            return false;
+        }
         if self.limiter_clamped {
             return false;
         }
@@ -2389,9 +2437,14 @@ impl Solver {
     /// Move every device's linearisation point to the solution just found,
     /// damped by the SPICE limiters.
     fn relinearise(&mut self) {
-        self.limiter_clamped = false;
+        self.limiter_clamped = self
+            .opamp_power
+            .update(&self.circuit, &self.solution[..self.nodes]);
 
         for index in 0..self.circuit.diodes.len() {
+            if !self.opamp_power.active(OpAmpPrimitive::Diode, index) {
+                continue;
+            }
             let diode = &self.circuit.diodes[index];
             let raw = node_diff(
                 &self.solution[..self.nodes],
@@ -2582,6 +2635,9 @@ impl Solver {
         };
 
         for (index, diode) in self.circuit.diodes.iter().enumerate() {
+            if !self.opamp_power.active(OpAmpPrimitive::Diode, index) {
+                continue;
+            }
             if diode.model.rs > 0.0 && !self.diode_series_reduced[index] {
                 conductance_centered(
                     center,
@@ -3300,6 +3356,9 @@ impl Solver {
         // derivative is zero, so the output settles to the load's voltage at
         // the limited current instead of asking the gain node to supply more.
         for (index, limit) in self.circuit.output_current_limits.iter().enumerate() {
+            if !self.opamp_power.active(OpAmpPrimitive::OutputLimit, index) {
+                continue;
+            }
             let delta = self.output_limit_point[index];
             let unconstrained = delta / limit.rout;
             let current = unconstrained.clamp(-limit.ilim, limit.ilim);
@@ -3316,6 +3375,9 @@ impl Solver {
         // current is excluded so the settled open-loop gain remains AOL. The
         // same input error carries offset and CMRR through the limiter.
         for (index, source) in self.circuit.slew_limited_vccs.iter().enumerate() {
+            if !self.opamp_power.active(OpAmpPrimitive::SlewLimit, index) {
+                continue;
+            }
             let error = self.slew_limit_point[index];
             let nodes = &self.solution[..self.nodes];
             let gain_voltage = node_diff(nodes, source.n, source.p);
