@@ -387,8 +387,8 @@ Each `external_devices:` entry:
 |---|---|
 | `id` | Instance name. `board_io` and stimulus channels address the device by it, and mux children name it as their `connection`. |
 | `type` | The device model — see the catalog below. An unknown type is a hard load error; nothing is silently skipped. |
-| `connection` | What the device hangs off: normally a controller peripheral id (`"i2c1"`, `"spi1"`, `"uart2"`), or a GPIO peripheral id for pin-timing parts. It may also name ANOTHER external device's `id` — that is how a slave is placed behind a TCA9548A bus switch. |
-| `channel` | Downstream channel on a bus switch (`0..=7`; absent behind a switch means 0). Meaningless and ignored when `connection` names a controller. |
+| `connection` | What the device hangs off: normally a controller peripheral id (`"i2c1"`, `"spi1"`, `"uart2"`), or a GPIO peripheral id for pin-timing parts. It may also name ANOTHER external device's `id` — that is how a slave is placed behind a TCA9548A or PCA9545A bus switch. |
+| `channel` | Downstream channel on a bus switch (`0..=7`, or `0..=3` for the PCA9545A; absent behind a switch means 0). Meaningless and ignored when `connection` names a controller. |
 | `route` | Optional signal→pad route: `sda`/`scl`, `mosi`/`miso`/`sck`, `tx`/`rx`. Required by controllers whose pads are runtime-routed — an ESP32-C3 I²C rejects a missing route because its GPIO matrix makes the wiring runtime-configurable. |
 | `config` | Per-device knobs (`i2c_address`, pin labels, seeds, …); the model's metadata lists the keys it reads. |
 
@@ -424,6 +424,7 @@ canonical `type:`; the table below is rendered from that file by
 | `ads1115` | I²C | 4-channel 16-bit I²C ADC (TI ADS1115) |
 | `adxl345` | I²C | 3-axis ±2/4/8/16 g digital accelerometer over I2C |
 | `aht20` | I²C | Aosong AHT20 I²C temperature and humidity sensor |
+| `apds9960` | I²C | APDS-9960 light, colour and proximity sensor over I2C (address 0x39) |
 | `as5600` | I²C | 12-bit contactless magnetic rotary position sensor over I²C |
 | `at24c256` | I²C | I²C serial EEPROM with a 16-bit address pointer and 64-byte pages |
 | `atecc608a` | I²C | I²C secure element: P-256 sign/verify, RNG, key slots (HSM/TPM role) |
@@ -444,6 +445,7 @@ canonical `type:`; the table below is rendered from that file by
 | `fxos8700` | I²C | NXP FXOS8700 6-axis accelerometer + magnetometer over I2C |
 | `hd44780_pcf8574` | I²C | 16x2 character LCD: HD44780 controller in 4-bit mode behind a PCF8574 I2C backpack |
 | `ht16k33` | I²C | 16×8 LED matrix / 7-segment I²C controller (display RAM, setup commands) |
+| `hts221` | I²C | ST HTS221 humidity and temperature sensor over I2C (address 0x5F) |
 | `icm20948` | I²C | TDK InvenSense ICM-20948 motion sensor (accel + gyro + temperature; magnetometer not modelled) over I²C |
 | `icm42688` | I²C | TDK InvenSense ICM-42688-P 6-axis IMU (accel + gyro + temperature) over I²C |
 | `ina219` | I²C | High-side current and bus voltage sensor over I²C |
@@ -451,6 +453,9 @@ canonical `type:`; the table below is rendered from that file by
 | `ina260` | I²C | TI INA260 current / voltage / power monitor with an integrated 2 mΩ shunt over I²C (36 V, 15 A) |
 | `ina3221` | I²C | TI INA3221 three-channel shunt and bus voltage monitor over I²C (26 V) |
 | `lcd1602` | I²C | 16×2 HD44780 character LCD behind a PCF8574 I2C backpack |
+| `lps22hb` | I²C | ST LPS22HB pressure and temperature sensor over I2C (address 0x5C) |
+| `lsm9ds1_ag` | I²C | ST LSM9DS1 accelerometer and gyroscope half over I2C (address 0x6B) |
+| `lsm9ds1_m` | I²C | ST LSM9DS1 magnetometer half over I2C (address 0x1E) |
 | `lsm303agr_accel` | I²C | ST LSM303AGR accelerometer half over I2C (address 0x19) |
 | `lsm303agr_mag` | I²C | ST LSM303AGR magnetometer half over I2C (address 0x1E) |
 | `max30102` | I²C | Maxim MAX30102 pulse-oximetry / heart-rate front-end over I2C |
@@ -487,6 +492,7 @@ canonical `type:`; the table below is rendered from that file by
 | `veml7700` | I²C | Ambient-light sensor (lux) over I2C |
 | `vl53l0x` | I²C | Laser time-of-flight distance sensor over I²C (ST VL53L0X) |
 | `vl53l1x` | I²C | Laser time-of-flight distance sensor over I2C |
+| `xgzp6857d` | I²C | XGZP6857D200KPGPN33 gauge pressure and temperature over I²C |
 | `74hc595` | SPI | 8-bit serial-in / parallel-out shift register over SPI |
 | `ads1256` | SPI | 8-channel 24-bit delta-sigma SPI ADC (RREG/WREG/RDATA, PGA, DRDY) |
 | `adxl345_spi` | SPI | 3-axis ±16 g accelerometer over SPI (full-resolution, 256 LSB/g) |
@@ -599,12 +605,14 @@ Legacy and alternate spellings resolve to the same canonical models:
 `ssd1680_tricolor_290`; `tm1637_7seg` = `tm1637-7seg`; `epd-2in9-uc8151d` =
 `uc8151d_tricolor_290`; `stepper-28byj48` = `uln2003`.
 
-Two I²C types are attached by the I²C factory rather than the kit registry and
+Three I²C types are attached by the I²C factory rather than the kit registry and
 so are absent from the generated catalog: `tca9548a` (aliases `pca9548a`,
 `tca9548`) — the 8-channel bus switch whose `channel:` places children behind
-it; and `shm_i2c` — a shared-memory I²C bridge for host-injected traffic.
+it; `pca9545a` — the 4-channel switch with interrupt status, whose channel
+opens at STOP; and `shm_i2c` — a shared-memory I²C bridge for host-injected
+traffic.
 
-Beyond the catalog and those two, any `type:` is valid if the manifest's own
+Beyond the catalog and those three, any `type:` is valid if the manifest's own
 `parts:` defines it — see [Part packs](part-packs.md) for the
 `labwired.part/v1` contract and the `behavior:` primitive reference.
 

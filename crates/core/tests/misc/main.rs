@@ -24,6 +24,7 @@ mod bmi270_spi_protocol;
 mod dfplayer_mini;
 mod everyday_sensor_set;
 mod mlx90640_clock;
+mod nano33_sense_sensors;
 mod rs485_modbus;
 mod sd_card_spi;
 mod tmp102_config_writable;

@@ -88,6 +88,18 @@ struct Case {
     edge_level: Option<f64>,
 }
 
+/// The samples in which the regulator of a supply sweep gives current. Outside
+/// them the ngspice deck does what the built-in regulator does not, its output
+/// takes current: with almost no input it is pulled a few millivolts below
+/// zero, and at the end the input falls faster than the load can empty the
+/// capacitor. `regulator_one_way.rs` checks a rail without input against its
+/// discharge formula.
+const GIVES_CURRENT: &[(&str, std::ops::Range<usize>)] = &[
+    ("regulator_ldo_dropout_ams1117", 20..210),
+    ("regulator_lm317_divider", 12..232),
+    ("regulator_buck_lm2596_fixed", 10..226),
+];
+
 // ---------------------------------------------------------------------------
 // The macros, as ngspice subcircuits written from their documentation
 // ---------------------------------------------------------------------------
@@ -1188,8 +1200,12 @@ fn reference_freshness_detects_trace_changes() {
 fn macros_match_ngspice() {
     let mut report = String::new();
     for case in cases() {
-        let ours = in_core_trace(&case);
-        let (_, theirs) = read_golden(&case);
+        let mut ours = in_core_trace(&case);
+        let (_, mut theirs) = read_golden(&case);
+        if let Some((_, range)) = GIVES_CURRENT.iter().find(|c| c.0 == case.name) {
+            ours.samples = ours.samples[range.clone()].to_vec();
+            theirs.samples = theirs.samples[range.clone()].to_vec();
+        }
         let s = swing(&ours.samples);
         assert!(
             s >= case.minimum_swing,

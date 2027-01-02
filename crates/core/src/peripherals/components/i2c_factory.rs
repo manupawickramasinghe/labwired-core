@@ -61,7 +61,7 @@ pub fn build_external_i2c_device(
 pub fn is_i2c_mux_type(type_str: &str) -> bool {
     matches!(
         type_str.to_ascii_lowercase().as_str(),
-        "tca9548a" | "pca9548a" | "tca9548"
+        "tca9548a" | "pca9548a" | "tca9548" | "pca9545a"
     )
 }
 
@@ -155,26 +155,28 @@ pub fn validate_i2c_mux_topology(
             // (`bus/analog_mux.rs`), not the I²C tree.
             continue;
         }
-        let parent_is_mux = resolve_i2c_leaf(manifest, parent)?
-            .is_some_and(|device| is_mux_device(device.as_ref()));
-        if !parent_is_mux {
+        let parent_device = resolve_i2c_leaf(manifest, parent)?;
+        let Some(channels) = parent_device
+            .as_deref()
+            .and_then(|device| device.i2c_mux_channels())
+        else {
             anyhow::bail!(
                 "external device '{}' hangs off '{}', but '{}' is a '{}' — only an I²C bus \
-                 switch (tca9548a) can carry downstream devices",
+                 switch (tca9548a, pca9545a) can carry downstream devices",
                 ext.id,
                 parent.id,
                 parent.id,
                 parent.r#type
             );
-        }
+        };
         let channel = ext.channel.unwrap_or(0);
-        if channel as usize >= crate::peripherals::components::tca9548a::TCA9548A_CHANNELS {
+        if channel as usize >= channels {
             anyhow::bail!(
                 "external device '{}' asks for channel {} of switch '{}', which has channels 0..={}",
                 ext.id,
                 channel,
                 parent.id,
-                crate::peripherals::components::tca9548a::TCA9548A_CHANNELS - 1
+                channels - 1
             );
         }
         if resolve_i2c_leaf(manifest, ext)?.is_none() {
@@ -276,9 +278,7 @@ pub fn build_i2c_tree(
 }
 
 fn is_mux_device(device: &dyn I2cDevice) -> bool {
-    device
-        .as_any()
-        .is_some_and(|a| a.is::<crate::peripherals::components::tca9548a::Tca9548a>())
+    device.i2c_mux_channels().is_some()
 }
 
 /// Resolve a single leaf for BOTH topology preflight and actual construction.
@@ -504,6 +504,36 @@ fn build_i2c_device_named(
                         | (u8::from(strap("a2")) << 2)
                 });
             Some(Box::new(Tca9548a::new(address)))
+        }
+        // Four channels, two straps, and a mask that takes effect at STOP.
+        "pca9545a" => {
+            use crate::peripherals::components::tca9548a::{Tca9548a, TCA9548A_BASE_ADDR};
+            let strap = |k: &str| config.get(k).and_then(|v| v.as_bool()).unwrap_or(false);
+            let address = config
+                .get("i2c_address")
+                .and_then(|v| v.as_u64())
+                .unwrap_or_else(|| {
+                    u64::from(TCA9548A_BASE_ADDR)
+                        | u64::from(strap("a0"))
+                        | (u64::from(strap("a1")) << 1)
+                });
+            if !(0x70..=0x73).contains(&address) {
+                tracing::error!("pca9545a: address 0x{address:02x} is outside 0x70..=0x73");
+                return None;
+            }
+            Some(Box::new(Tca9548a::pca9545a(address as u8)))
+        }
+        "xgzp6857d" => {
+            use crate::peripherals::components::xgzp6857d::{Xgzp6857d, XGZP6857D_ADDRESS};
+            let address = config
+                .get("i2c_address")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(u64::from(XGZP6857D_ADDRESS));
+            if address != u64::from(XGZP6857D_ADDRESS) {
+                tracing::error!("xgzp6857d: its address is fixed at 0x6d, not 0x{address:02x}");
+                return None;
+            }
+            Some(Box::new(Xgzp6857d::new()))
         }
         "shm_i2c" => {
             let address = config

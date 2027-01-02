@@ -26,6 +26,9 @@ const RESET_VOLTS = 2.51; // supply_monitor in configs/chips/esp32c3.yaml
 const SEND_SECONDS = 0.001; // about one short frame at 1 Mbit/s
 const DEFAULT_STEP = 1e-5;
 const MOST_WAVES = 64;
+// Nodes, plus the currents of sources and coils. The simulator refuses more than 128 if nobody says otherwise, and takes 1024 at most. Its time grows
+// with nearly the third power of the size: a step of 512 took 5 ms here, so more would look like a page that hangs
+const MOST_UNKNOWNS = 512;
 const NODES = { R: 2, C: 2, L: 2, V: 2, I: 2, D: 2, K: 0, F: 2, H: 2, W: 2, Q: 3, J: 3, M: 4, E: 4, G: 4 };
 const SCALES = { meg: 1e6, t: 1e12, g: 1e9, k: 1e3, m: 1e-3, u: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 };
 
@@ -265,7 +268,7 @@ export function connectCircuit(text, { leds = [], warm = [], fallback } = {}) {
     step_ns: Math.round(Math.min(Math.max(step, 1e-6), 1e-4) * 1e9),
     inputs,
     outputs,
-    config: { netlist_text: [...lines, ...parts, '.end'].join('\n'), vdd: 3.3, substeps: 1, ...(fed ? { photoresistors: FOLLOW } : {}), probes, trace },
+    config: { netlist_text: [...lines, ...parts, '.end'].join('\n'), vdd: 3.3, substeps: 1, max_unknowns: MOST_UNKNOWNS, ...(fed ? { photoresistors: FOLLOW } : {}), probes, trace },
   };
   // without a chip, a supply is the best thing to look at first
   const source = chip === NO_CHIP ? [...elements.values()].find(([name, node]) => /^V/i.test(name) && listed.includes(node))?.[1] : undefined;

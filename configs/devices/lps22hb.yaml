@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: MIT
+# ST LPS22HB barometer (I²C), declarative.
+# On the Arduino Nano 33 BLE Sense it sits on Wire1 at 0x5C (SA0 low; 0x5D
+# when high).
+#
+# Ported from `feat/agent-session-2026-08-14` (826fd0d4b7). In that version
+# ONE_SHOT never cleared itself, so Arduino's library, which waits for that,
+# would never have returned.
+#
+# Source: ST LPS22HB datasheet.
+#   * Register map and defaults: WHO_AM_I 0xB1, CTRL_REG2 0x10 (IF_ADD_INC).
+#   * 4096 counts for 1 hPa, 24 bits. 100 counts for 1 °C, 16 bits.
+#   * CTRL_REG1 (10h) ODR[6:4]: 0 = power-down and one-shot.
+#   * CTRL_REG2 (11h): ONE_SHOT (bit 0), SWRESET (bit 2) and BOOT (bit 7)
+#     clear themselves.
+#   * STATUS (27h): P_DA = bit 0, T_DA = bit 1.
+#
+# Stated approximations:
+#   * New data every 13 ms (75 Hz) at any rate, and after a one-shot. ONE_SHOT
+#     reads back 0 at once, not after the conversion.
+#   * Reading the pressure or the temperature clears its own flag.
+#   * Output registers show the live value, also before the first conversion.
+#   * Not modelled: FIFO, interrupts, reference pressure, offsets, filters.
+type: lps22hb
+
+behavior:
+  primitive: i2c_device
+  i2c:
+    default_address: 0x5C
+    auto_increment: true
+    unmapped_byte: 0x00
+    registers:
+      - { name: INTERRUPT_CFG, addr: 0x0B, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: THS_P,         addr: 0x0C, width: 2, endian: le, access: rw, reset: 0x0000 }
+      - { name: WHO_AM_I,      addr: 0x0F, width: 1, endian: le, access: r,  reset: 0xB1 }
+      - { name: CTRL_REG1,     addr: 0x10, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: CTRL_REG2,     addr: 0x11, width: 1, endian: le, access: rw, reset: 0x10, self_clearing: 0x85 }
+      - { name: CTRL_REG3,     addr: 0x12, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: FIFO_CTRL,     addr: 0x14, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: REF_P,         addr: 0x15, width: 3, endian: le, access: rw, reset: 0x000000 }
+      - { name: RPDS,          addr: 0x18, width: 2, endian: le, access: rw, reset: 0x0000 }
+      - { name: RES_CONF,      addr: 0x1A, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: INT_SOURCE,    addr: 0x25, width: 1, endian: le, access: r,  reset: 0x00 }
+      - { name: FIFO_STATUS,   addr: 0x26, width: 1, endian: le, access: r,  reset: 0x00 }
+      - { name: STATUS,        addr: 0x27, width: 1, endian: le, access: r,  reset: 0x00 }
+      - { name: PRESS_OUT,     addr: 0x28, width: 3, endian: le, access: r, signed: true, source: pressure, encode: { scale: 4096.0 } }
+      - { name: TEMP_OUT,      addr: 0x2B, width: 2, endian: le, access: r, signed: true, source: temperature, encode: { scale: 100.0 } }
+
+    data_ready:
+      - { name: pressure,         start_register: CTRL_REG1, start_mask: 0x70, ready_register: STATUS, ready_mask: 0x01, conversion_us: 13333, clear_on_read: [PRESS_OUT] }
+      - { name: temperature,      start_register: CTRL_REG1, start_mask: 0x70, ready_register: STATUS, ready_mask: 0x02, conversion_us: 13333, clear_on_read: [TEMP_OUT] }
+      - { name: pressure_once,    start_register: CTRL_REG2, start_mask: 0x01, ready_register: STATUS, ready_mask: 0x01, conversion_us: 13333, clear_on_read: [PRESS_OUT] }
+      - { name: temperature_once, start_register: CTRL_REG2, start_mask: 0x01, ready_register: STATUS, ready_mask: 0x02, conversion_us: 13333, clear_on_read: [TEMP_OUT] }
+
+  rules:
+    - on: { write: CTRL_REG2 }
+      when: "written & 0x04"
+      do:
+        - { write: { register: CTRL_REG1, value: "0" } }
+        - { write: { register: CTRL_REG2, value: "0x10" } }
+        - { write: { register: CTRL_REG3, value: "0" } }
+
+metadata:
+  label: "LPS22HB barometer"
+  summary: "ST LPS22HB pressure and temperature sensor over I2C (address 0x5C)."
+  detail: "On the Arduino Nano 33 BLE Sense. Pressure in hPa (24 bits, 4096 counts per hPa) and temperature in °C. New data at a fixed 75 Hz while running, and after a one-shot. FIFO, interrupts and offsets are not modelled."
+  category: i2c
+  config_keys:
+    - name: i2c_address
+      ty: int
+      doc: "7-bit address: 0x5C, or 0x5D with SA0 high. Defaults to 0x5C."
+  inputs:
+    - { key: pressure, label: "Pressure", unit: "hPa", min: 260.0, max: 1260.0, default: 1013.25 }
+    - { key: temperature, label: "Temperature", unit: "°C", min: -40.0, max: 85.0, default: 22.0 }
