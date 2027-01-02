@@ -12,7 +12,10 @@ export class Machine {
   #cursor = 0;
   #waveCursor = 0;
   #decoder = new TextDecoder();
+  #usbDecoder = new TextDecoder();
   #usb = new UsbText();
+  #usbBuf = '';
+  #hasUsbStream = false;
   #usbAt = 0;
   cycles = 0;
 
@@ -87,8 +90,20 @@ export class Machine {
   #text() {
     const text = this.#decoder.decode(this.#sim.drain_uart_output(), { stream: true });
     this.#usb.uart(text);
+    if (typeof this.#sim.drain_usb_output === 'function') {
+      const usb = this.#usbDecoder.decode(this.#sim.drain_usb_output(), { stream: true });
+      if (usb) {
+        this.#hasUsbStream = true;
+        this.#usbBuf += usb;
+      }
+    }
     if (this.cycles - this.#usbAt < USB_CYCLES) return text;
     this.#usbAt = this.cycles;
+    if (this.#hasUsbStream) {
+      const out = this.#usb.push(this.#usbBuf);
+      this.#usbBuf = '';
+      return text + out;
+    }
     return text + this.#usb.read(new TextDecoder().decode(this.#sim.unheard_console_output()));
   }
 

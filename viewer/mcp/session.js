@@ -3,7 +3,7 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { devicesOf, idOf, inputsOf, isDisplay } from '../src/board-devices.js';
-import { C3, NO_CHIP, labelOf, listOf, oneOf, pinCalled } from '../src/chips.js';
+import { C3, NO_CHIP, S3, labelOf, listOf, oneOf, pinCalled } from '../src/chips.js';
 import { NOTHING, chipOf, circuitError, connectCircuit, readCircuit } from '../src/circuit.js';
 import { CopperCircuit } from '../src/copper-circuit.js';
 import { NetCopper } from '../src/copper-loss.js';
@@ -131,12 +131,17 @@ export class Session {
     const { system, circuit: around } = connectCircuit(text, { leds: next.leds, warm: next.warm, fallback: chip });
     const read = readCircuit(text, chip);
     const chipYaml = readFileSync(ours(`configs/chips/${chip.file}.yaml`), 'utf8');
+    const roms = {
+      [C3.id]: ['esp32c3_flash', 'esp32c3_irom', 'crates/core/roms/esp32c3/esp32c3_rom.bin', 'esp32c3_drom', 'crates/core/roms/esp32c3/esp32c3_drom.bin'],
+      [S3.id]: ['esp32s3_flash', 'esp32s3_irom', 'crates/core/roms/esp32s3/esp32s3_rom.bin', 'esp32s3_drom', 'crates/core/roms/esp32s3/esp32s3_drom.bin'],
+    };
+    const rom = roms[chip.id];
     next.program = {
       system,
       ...(chip === NO_CHIP ? idle(chipYaml) : {
         chip: chipYaml,
         ...(found?.kind !== 'flash' ? { firmware: found?.bytes ?? readFileSync(ours('examples/esp32c3-blinky/firmware/esp32c3_blinky.elf')) }
-          : { blobs: { esp32c3_flash: found.bytes, esp32c3_irom: readFileSync(ours('crates/core/roms/esp32c3/esp32c3_rom.bin')), esp32c3_drom: readFileSync(ours('crates/core/roms/esp32c3/esp32c3_drom.bin')) } }),
+          : { blobs: { [rom[0]]: found.bytes, [rom[1]]: readFileSync(ours(rom[2])), [rom[3]]: readFileSync(ours(rom[4])) } }),
       }),
     };
     next.sensors = around.devices.map(({ id, type }) => ({ id, type, inputs: isDisplay(type) ? [] : inputsOf(readFileSync(ours(`configs/devices/${type}.yaml`), 'utf8')) }));

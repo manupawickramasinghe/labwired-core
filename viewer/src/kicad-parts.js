@@ -1,6 +1,6 @@
 // Turns the parts of a KiCad board into a SPICE circuit. A part that is not known for certain is left out and listed.
 
-import { C3, NO_CHIP } from './chips.js';
+import { C3, NO_CHIP, S3 } from './chips.js';
 import { voltsOfNet } from './net-names.js';
 import { chipIn, isNamedTwice, namesOf, pinByName, pinByNumber, pinOfOther } from './kicad-chip.js';
 
@@ -194,15 +194,15 @@ const OTHER_CHIP = /ESP-?(01|07|12)|ESP8266|ESP32|STM32|CH32|GD32|RP2040|RP2350|
 /** 'GPIO10' or 'PA5', '3V3', 'EN', 'GND' or undefined: from the pin's name, else the name KiCad gives an unused pin, else the number of the pad */
 function chipPin(chip, pad) {
   const kind = chipIn(chip);
-  if (kind !== C3) return pinOfOther(kind, chip, pad);
+  if (kind !== C3 && kind !== S3) return pinOfOther(kind, chip, pad);
   for (const said of namesOf(chip, pad)) {
-    const pin = pinByName(chip, said);
-    if (pin) return isNamedTwice(chip, pad, pin) ? undefined : pin;
+    const pin = pinByName(chip, said, kind);
+    if (pin) return isNamedTwice(chip, pad, pin, kind) ? undefined : pin;
     if (/^\+?3(V3|\.3V)$|^VDD3P3/i.test(said)) return '3V3';
     if (/^(CHIP_)?(EN|PU)$/i.test(said)) return 'EN';
     if (/^GND$/i.test(said)) return 'GND';
   }
-  return pinByNumber(chip, pad);
+  return pinByNumber(chip, pad, kind);
 }
 
 /**
@@ -245,7 +245,9 @@ export function circuitFromBoard(board, { chip: wanted, refused } = {}) {
     if (chipIn(p) || (isChip(p) && OTHER_CHIP.test(p.id))) return 'another chip, not used here';
     if (p.dnp) return 'not fitted (DNP)';
     const fits = p.fields['Fit with'];
-    return chip && fits && OTHER_CHIP.test(fits) && !/C3/i.test(fits) ? `only for ${fits.replace(/ only$/i, '')}` : undefined;
+    const fitChip = chip && chipIn(chip);
+    const fitsChip = fitChip === C3 ? /C3/i : fitChip === S3 ? /S3/i : /$^/;
+    return chip && fits && OTHER_CHIP.test(fits) && !fitsChip.test(fits) ? `only for ${fits.replace(/ only$/i, '')}` : undefined;
   };
   /** Adds the part to the circuit, or says why not */
   const simulate = (p) => {

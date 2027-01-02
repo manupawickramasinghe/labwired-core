@@ -4,7 +4,9 @@ import { mkdtempSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { readInside } from '../mcp/session.js';
+import { readFileSync } from 'node:fs';
+import { Session, readInside } from '../mcp/session.js';
+import { NoEngine } from './mcp-project.js';
 import { toolsFor, verdict } from '../mcp/tools.js';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'labwired-mcp-')));
@@ -130,4 +132,18 @@ test('a part without supply: its output is not checked, and the whole does not p
 
 test('a short peak on the chip is not a pass', async () => {
   assert.equal((await check(pretend({ unsure: ['GPIO3: 9.00 V at 3.00 ms'] }), { type: 'serial_contains', text: 'hello' })).result, 'not checked');
+});
+
+test('Session opens an ESP32-S3 merged flash image with esp32s3_* ROM blobs and chip YAML', () => {
+  const s3Dir = join(base, 's3');
+  mkdirSync(s3Dir, { recursive: true });
+  writeFileSync(join(s3Dir, 'board.cir'), '* chip ESP32-S3\nV1 3V3 0 3.3\nR1 GPIO48 0 1k\n');
+  const flash = readFileSync(new URL('../../tests/fixtures/source-debug/esp32s3-arduino-flash.bin', import.meta.url));
+  writeFileSync(join(s3Dir, 's3.bin'), flash);
+  const session = new Session(NoEngine, s3Dir);
+  session.open({ circuit: 'board.cir', firmware: 's3.bin' });
+  assert.equal(session.project.read.chip.id, 'esp32s3');
+  assert.match(session.project.program.chip, /^name: "esp32s3"/m);
+  assert.deepEqual(Object.keys(session.project.program.blobs).sort(), ['esp32s3_drom', 'esp32s3_flash', 'esp32s3_irom']);
+  assert.deepEqual(session.project.program.blobs.esp32s3_flash, new Uint8Array(flash));
 });

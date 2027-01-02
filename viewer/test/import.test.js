@@ -164,6 +164,22 @@ test('a program in three parts, as a build leaves it, is put together, and never
   const s3 = Uint8Array.from(bootloader);
   s3[12] = 9;
   await assert.rejects(readProgram({ path: 'app.bin', read: from({ 'app.bin': app, 'bootloader.bin': s3, 'partitions.bin': table }).read }), /not for an ESP32-C3/);
+
+  const s3Flash = read('tests/fixtures/source-debug/esp32s3-arduino-flash.bin');
+  const [s3Boot, s3Table, s3App] = [s3Flash.subarray(0, 0x7000), s3Flash.subarray(0x8000, 0x8c00), s3Flash.subarray(0x10000)];
+  const s3Source = from({ 'fw/s3-app.bin': s3App, 'fw/bootloader.bin': s3Boot, 'fw/partitions.bin': s3Table, 'fw/s3-merged.bin': s3Flash, 'fw/esp32-s2.bin': s3Flash, 'fw/esp32-s31.bin': s3Flash });
+  const ranked = firmwareIn(s3Source.files);
+  assert.ok(ranked.find((f) => f.path === 'fw/s3-merged.bin').score > ranked.find((f) => f.path === 'fw/esp32-s2.bin').score);
+  assert.ok(ranked.find((f) => f.path === 'fw/s3-merged.bin').score > ranked.find((f) => f.path === 'fw/esp32-s31.bin').score);
+  assert.equal(ranked.find((f) => f.path === 'fw/s3-merged.bin').score, 3);
+  const s3Checked = await checkFirmware(s3Source, ranked.filter((f) => !f.path.includes('s2') && !f.path.includes('s31')));
+  assert.deepEqual(paths(s3Checked.good).sort(), ['fw/s3-app.bin', 'fw/s3-merged.bin']);
+  const s3Joined = await readProgram({ path: 'fw/s3-app.bin', read: s3Source.read });
+  assert.equal(s3Joined.merged, true);
+  // esp32s3-arduino-flash.bin also includes boot_app0 at 0xe000; compare the three merged regions directly
+  assert.ok(Buffer.from(s3Joined.bytes.subarray(0, s3Boot.length)).equals(s3Boot));
+  assert.ok(Buffer.from(s3Joined.bytes.subarray(0x8000, 0x8000 + s3Table.length)).equals(s3Table));
+  assert.ok(Buffer.from(s3Joined.bytes.subarray(0x10000)).equals(s3App));
 });
 
 test('source code: what kind of project it is, and where', () => {

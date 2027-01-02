@@ -176,6 +176,7 @@ mod tests {
             machine: Some(machine),
             board_io: Vec::new(),
             uart_sink,
+            usb_sink: Arc::new(Mutex::new(Vec::new())),
             console: ConsoleCapture::new(HostConsole::Undeclared, HostConsole::UsbSerialJtag),
             uart_rx_bufs,
             arch: MachineFamily::CortexM,

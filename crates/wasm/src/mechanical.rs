@@ -275,6 +275,7 @@ motor_models:
             machine: Some(Machine::new(cpu, bus)),
             board_io: Vec::new(),
             uart_sink: Arc::new(Mutex::new(Vec::new())),
+            usb_sink: Arc::new(Mutex::new(Vec::new())),
             console: ConsoleCapture::new(HostConsole::Undeclared, HostConsole::Undeclared),
             uart_rx_bufs: Vec::new(),
             arch,

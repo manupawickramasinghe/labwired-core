@@ -1,6 +1,6 @@
 // Which files of a project can be opened here: boards, ready-built programs, and the source code of programs.
 import { C3, NO_CHIP } from './chips.js';
-import { identify, isAppOnly, merge } from './firmware.js';
+import { espChipOf, identify, isAppOnly, merge } from './firmware.js';
 import { circuitFromBoard } from './kicad-parts.js';
 import { readBoard } from './kicad.js';
 
@@ -36,7 +36,7 @@ const [LOOKED, LOOKED_BYTES] = [8, 12 * 1024 * 1024]; // boards to look into, be
 export async function withC3First(source, boards) {
   let bytes = 0;
   // the likelier ones first, in case there are too many
-  const order = [...boards].sort((a, b) => /c3/i.test(b.path) - /c3/i.test(a.path)).filter((f) => {
+  const order = [...boards].sort((a, b) => /c3|s3(?!\d)/i.test(b.path) - /c3|s3(?!\d)/i.test(a.path)).filter((f) => {
     const fits = bytes + f.size <= LOOKED_BYTES;
     if (fits) bytes += f.size;
     return fits;
@@ -66,8 +66,8 @@ const PART = /(^|\/)(bootloader|partitions?|partition-table|boot_app0|ota_data_i
 export function firmwareIn(files, path, boards = []) {
   const known = words(boards.map((b) => b.path).join(' '));
   const score = ({ path: p }) => 3 * [...words(p)].filter((w) => known.has(w)).length
-    + (/c3/i.test(p) ? 2 : 0) + (/merged|factory|flash/i.test(p) ? 1 : 0)
-    - (/esp8266|esp32-?(s\d|c[25-9]|h\d|p\d)|stm32|rp2040|nrf5|avr/i.test(p) ? 4 : 0) - (/(^|\/)(tests?|fixtures)\//i.test(p) ? 1 : 0);
+    + (/c3|s3(?!\d)/i.test(p) ? 2 : 0) + (/merged|factory|flash/i.test(p) ? 1 : 0)
+    - (/esp8266|esp32-?(s[0-24-9]|s3\d|c[25-9]|h\d|p\d)|stm32|rp2040|nrf5|avr/i.test(p) ? 4 : 0) - (/(^|\/)(tests?|fixtures)\//i.test(p) ? 1 : 0);
   return near(files, path, (f) => /\.(bin|elf)$/i.test(f.path) && !PART.test(f.path)).map((f) => ({ ...f, score: score(f) })).sort((a, b) => b.score - a.score || byPath(a, b));
 }
 
@@ -86,7 +86,7 @@ export async function readProgram({ path, read }) {
       if (parts) return { bytes: merge(...parts, bytes), merged: true };
     }
   }
-  identify(bytes); // refuses what cannot run
+  identify(bytes, espChipOf(bytes) ?? C3); // refuses what cannot run
   return { bytes, merged: false };
 }
 
@@ -96,10 +96,11 @@ export async function checkFirmware(source, list) {
   const has = new Set(source.files.map((f) => f.path));
   const results = await Promise.all(some.map(async (f) => {
     try {
-      if (f.size > FIRMWARE_MOST) throw new Error('This file is larger than 16 MB, the most an ESP32-C3 can hold.');
+      if (f.size > FIRMWARE_MOST) throw new Error('This file is larger than 16 MB, the most an ESP32-C3 or ESP32-S3 can hold.');
       const start = await source.read(f.path, { only: START });
       if (isAppOnly(start) && besides(f.path).some((names) => names.every((n) => has.has(n)))) return f;
-      if (identify(start) === 'elf') identify(await source.read(f.path, { only: START_ELF }));
+      const chip = espChipOf(start) ?? C3;
+      if (identify(start, chip) === 'elf') identify(await source.read(f.path, { only: START_ELF }), chip);
       return f;
     } catch (error) {
       return { ...f, why: error.message };
@@ -125,8 +126,8 @@ export function sourcesIn(files, path) {
   // the parts of a PlatformIO or ESP-IDF project are not projects of their own
   const within = (folder) => [...found.values()].some((p) => p.kind !== 'Arduino' && folder.startsWith(p.folder));
   all.filter((f) => /\.ino$/i.test(f.path)).forEach((f) => !within(folderOf(f.path)) && add('Arduino', folderOf(f.path)));
-  const c3 = (p) => (/c3/i.test(p.folder) ? 0 : 1);
-  return [...found.values()].sort((a, b) => c3(a) - c3(b) || depth(a.folder) - depth(b.folder) || a.folder.localeCompare(b.folder));
+  const supported = (p) => (/c3|s3(?!\d)/i.test(p.folder) ? 0 : 1);
+  return [...found.values()].sort((a, b) => supported(a) - supported(b) || depth(a.folder) - depth(b.folder) || a.folder.localeCompare(b.folder));
 }
 
 const YAMLS = 12; // to look into, because .yaml files are used for many other things
@@ -134,11 +135,11 @@ const YAML_MOST = 200_000;
 
 /** ESPHome projects: a .yaml that says esphome: and names an ESP32. In the same form as above, with the text of the file */
 export async function esphomeIn(source, path) {
-  const c3 = (text) => (/c3/i.test(text) ? 0 : 1);
+  const supported = (text) => (/c3|s3(?!\d)/i.test(text) ? 0 : 1);
   const list = near(source.files, path, (f) => /\.ya?ml$/i.test(f.path) && f.size < YAML_MOST && !/(^|\/)\.|secrets\.|compose|kibot|mkdocs/i.test(f.path))
-    .sort((a, b) => c3(a.path) - c3(b.path) || byPath(a, b)).slice(0, YAMLS);
+    .sort((a, b) => supported(a.path) - supported(b.path) || byPath(a, b)).slice(0, YAMLS);
   const found = await Promise.all(list.map(async (f) => ({ kind: 'ESPHome', folder: folderOf(f.path), about: f.path, text: await source.read(f.path, { most: YAML_MOST }).then((b) => new TextDecoder().decode(b)).catch(() => '') })));
-  return found.filter(({ text }) => /^esphome:/m.test(text) && /^esp32:|^\s+platform:\s*ESP32\b/im.test(text)).sort((a, b) => c3(a.text) - c3(b.text));
+  return found.filter(({ text }) => /^esphome:/m.test(text) && /^esp32:|^\s+platform:\s*ESP32\b/im.test(text)).sort((a, b) => supported(a.text) - supported(b.text));
 }
 
 /** Names from a repository end up in commands that people paste into a terminal */
