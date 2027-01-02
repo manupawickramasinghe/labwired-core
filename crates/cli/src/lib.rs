@@ -3556,6 +3556,7 @@ mod time_mode_cli {
 
     #[test]
     fn esp32_rom_boot_flash_env_names_matching_chip_family() {
+        use crate::{esp32_rom_boot_flash_env, esp32s2_rom_boot_error};
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         let s2 = labwired_config::ChipDescriptor::from_file(root.join("configs/chips/esp32s2.yaml"))
             .expect("load esp32s2.yaml");
