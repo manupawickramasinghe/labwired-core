@@ -44,6 +44,8 @@
       <button type="button" data-command="view.pin-names" data-show="icon"></button>
     </div>
     <div class="group end" role="group" aria-label="Panels">
+      <button type="button" id="schematic-toggle" aria-pressed="false" aria-controls="schematic-pane" title="Toggle linked KiCad schematic view">Schematic</button>
+      <button type="button" id="save-test-json" title="Save recorded session as .test.json">Save test JSON</button>
       <button type="button" data-command="view.explorer" data-show="icon" aria-controls="explorer"></button>
       <button type="button" data-command="view.console" data-show="icon" aria-controls="bottom"></button>
       <button type="button" data-command="view.inspector" data-show="icon" aria-controls="inspector"></button>
@@ -98,6 +100,7 @@
     </div>
   </main>
   <input type="file" id="file" accept=".bin,.elf,.cir,.ckt,.net,.sp,.spi,.spice,.kicad_pcb,.kicad_sch,.kicad_pro,.zip,.labwired.json,.json" multiple hidden aria-label="Program or circuit file">
+  <input type="file" id="sch-file" accept=".kicad_sch" multiple hidden aria-label="KiCad schematic files">
   <input type="file" id="folder" webkitdirectory hidden aria-label="Project folder">
 
   <div id="bench">
@@ -116,12 +119,30 @@
         <strong id="danger-title" role="alert"></strong>
         <button type="button" data-command="view.messages" data-show="text"></button>
       </section>
-      <div id="stage" data-region="viewport">
-        <canvas id="view" aria-label="3D view of the board. Drag to turn, scroll to zoom, click to select, press and hold a button of the board."></canvas>
-        <div id="presses"></div>
-        <div id="labels" hidden></div>
-        <p id="status" role="status">Loading the board…</p>
-        <output id="part" hidden></output>
+      <div id="stage-split">
+        <div id="stage" data-region="viewport">
+          <canvas id="view" aria-label="3D view of the board. Drag to turn, scroll to zoom, click to select, press and hold a button of the board."></canvas>
+          <div id="presses"></div>
+          <div id="labels" hidden></div>
+          <p id="status" role="status">Loading the board…</p>
+          <output id="part" hidden></output>
+        </div>
+        <section id="schematic-pane" aria-label="Linked schematic" data-region="schematic" hidden>
+          <header class="sch-head">
+            <h2>Schematic</h2>
+            <select class="sch-sheet-select" aria-label="Schematic sheet" hidden></select>
+            <span class="gap"></span>
+            <button type="button" class="sch-open" title="Open .kicad_sch files">Open</button>
+            <button type="button" class="sch-zoom-in" title="Zoom in">+</button>
+            <button type="button" class="sch-zoom-out" title="Zoom out">-</button>
+            <button type="button" class="sch-fit" title="Fit sheet">Fit</button>
+            <button type="button" class="sch-close" aria-label="Close schematic" title="Close schematic">×</button>
+          </header>
+          <div class="sch-body">
+            <div class="sch-canvas"></div>
+            <p class="sch-empty">No schematic loaded. Click Open to load one or more .kicad_sch files.</p>
+          </div>
+        </section>
       </div>
       <div class="sash" data-sash="bottom" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Height of the console" aria-controls="bottom"></div>
       <section id="bottom" class="dock" aria-label="Console, oscilloscope, tables and messages" data-region="bottom">
