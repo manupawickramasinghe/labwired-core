@@ -229,3 +229,351 @@ fn the_two_families_disagree_and_the_table_says_how() {
         assert_eq!(flavour.op_for_index(0), None);
     }
 }
+
+#[test]
+fn series2_nonsecure_clock_aliases_share_the_mapped_cmu() {
+    for chip in ["efr32mg24", "efr32mg26"] {
+        let mut bus = bus_for(chip);
+        let ns = CMU_CLKEN0 + 0x1000_0000;
+        bus.write_u32(ns + SET, CLKEN0_GPIO).unwrap();
+        assert_ne!(bus.read_u32(CMU_CLKEN0).unwrap() & CLKEN0_GPIO, 0);
+        bus.write_u32(CMU_CLKEN0 + CLR, CLKEN0_GPIO).unwrap();
+        assert_eq!(bus.read_u32(ns).unwrap() & CLKEN0_GPIO, 0);
+        assert_eq!(
+            bus.read_u32(0x5000_8280).unwrap(),
+            bus.read_u32(0x4000_8280).unwrap()
+        );
+    }
+}
+
+#[test]
+fn series2_radio_enables_are_independent_and_mask_reserved_bits() {
+    for chip in ["efr32mg22", "efr32mg24", "efr32mg26"] {
+        let mut bus = bus_for(chip);
+        let (radio, synth, protimer, bufc) = if chip == "efr32mg22" {
+            (1, 1, 1, 1)
+        } else {
+            (3, 2, 2, 4)
+        };
+        for (base, version) in [
+            (0xa800_4000, radio),
+            (0xa800_c000, radio),
+            (0xa801_0000, 0),
+            (0xa801_4000, radio),
+            (0xa801_8000, synth),
+            (0xa801_c000, protimer),
+            (0xa802_0000, radio),
+            (0xaa00_0000, bufc),
+        ] {
+            let ns = base + 0x1000_0000;
+            bus.write_u32(ns, !0).unwrap();
+            assert_eq!(bus.read_u32(base).unwrap(), version);
+            assert_eq!(bus.read_u32(base + 4).unwrap(), 0);
+            bus.write_u32(ns + SET + 4, !0).unwrap();
+            assert_eq!(bus.read_u32(base + 4).unwrap(), 1);
+            bus.write_u32(base + CLR + 4, 1).unwrap();
+            assert_eq!(bus.read_u32(ns + 4).unwrap(), 0);
+            bus.write_u32(ns + TGL + 4, 1).unwrap();
+            assert_eq!(bus.read_u32(base + 4).unwrap(), 1);
+        }
+    }
+}
+
+#[test]
+fn series2_sequencer_storage_and_revision_have_separate_masks() {
+    for (chip, sr, rev) in [
+        ("efr32mg22", 0xa802_0040, 0x4007_c014),
+        ("efr32mg24", 0xa802_0044, 0x4007_c018),
+        ("efr32mg26", 0xa802_0044, 0x4008_0018),
+    ] {
+        let mut bus = bus_for(chip);
+        for i in 0..4 {
+            assert_eq!(bus.read_u32(sr + 4 * i).unwrap(), 0);
+            bus.write_u32(sr + 4 * i + 0x1000_0000, 0xfedc_ba90 + i as u32)
+                .unwrap();
+        }
+        bus.write_u32(sr + 12 + TGL, 0xff).unwrap();
+        assert_eq!(bus.read_u32(sr).unwrap(), 0xfedc_ba90);
+        assert_eq!(bus.read_u32(sr + 12).unwrap(), 0xfedc_ba6c);
+        assert_eq!(bus.read_u32(rev).unwrap(), 0);
+        bus.write_u32(rev + SET, !0).unwrap();
+        assert_eq!(bus.read_u32(rev + 0x1000_0000).unwrap(), 0x000f_ffff);
+        assert!(bus.read_u32(sr + 16).is_err());
+    }
+}
+
+#[test]
+fn series2_synth_vcorange_and_rac_ctrl_mask_writes_across_aliases() {
+    for part in ["efr32mg22", "efr32mg24", "efr32mg26"] {
+        let mut bus = bus_for(part);
+        bus.write_u32(0xb802_0014, !0).unwrap();
+        assert_eq!(bus.read_u32(0xa802_0014).unwrap(), 0x1e01_07ef);
+        let vco = 0xa801_8054;
+        let ns = 0xb801_8054;
+        assert_eq!(bus.read_u32(ns).unwrap(), 0);
+        bus.write_u32(ns, 0xc8).unwrap();
+        assert_eq!(bus.read_u32(vco).unwrap(), 0xc8);
+        bus.write_u32(vco + SET, !0).unwrap();
+        assert_eq!(bus.read_u32(ns).unwrap(), 0x000f_ffff);
+        bus.write_u32(ns + CLR, 0xff).unwrap();
+        bus.write_u32(vco + TGL, 0xc8).unwrap();
+        assert_eq!(bus.read_u32(ns).unwrap(), 0x000f_ffc8);
+        assert!(bus.read_u32(ns + 4).is_err());
+    }
+}
+
+#[test]
+fn series2_devinfo_requires_a_matching_read_only_image() {
+    let manifest =
+        SystemManifest::from_yaml("name: test\nchip: chip.yaml\nexternal_devices: []").unwrap();
+    for part in ["efr32mg22", "efr32mg24", "efr32mg26"] {
+        let chip = ChipDescriptor::from_file(root(&format!("configs/chips/{part}.yaml"))).unwrap();
+        let build = |name: &str, data: Vec<u8>| {
+            let images = std::collections::HashMap::from([(name.to_owned(), data)]);
+            SystemBus::from_config_with_region_images(&chip, &manifest, &[], &images)
+        };
+        let id = format!("{part}_devinfo");
+        let addr = 0x0fe0_8260;
+        assert!(build("other", vec![1; 932])
+            .unwrap()
+            .read_u32(addr)
+            .is_err());
+        for len in [0, 931, 933] {
+            assert!(build(&id, vec![0; len]).is_err());
+        }
+        let mut bytes = vec![0; 932];
+        bytes[0x260..0x264].copy_from_slice(&0x1234_abcd_u32.to_le_bytes());
+        let mut bus = build(&id, bytes).unwrap();
+        assert_eq!(bus.read_u32(addr).unwrap(), 0x1234_abcd);
+        assert!(bus.write_u32(addr, 0).is_err());
+        assert_eq!(bus.read_u32(addr).unwrap(), 0x1234_abcd);
+        assert!(bus.read_u8(0x0fe0_83a4).is_err());
+    }
+}
+
+#[test]
+fn rac_scratch_and_trim_keep_reset_values_and_reserved_bits_across_aliases() {
+    for (chip, addr, reset, mask) in [
+        ("efr32mg22", 0xa802_03f8, 0, u32::MAX),
+        ("efr32mg24", 0xa802_03f8, 0, u32::MAX),
+        ("efr32mg26", 0xa802_03f8, 0, u32::MAX),
+        ("efr32mg24", 0xa802_0178, 0x1fe0_0410, 0xfffc_0fff),
+        ("efr32mg26", 0xa802_0178, 0x1fe0_0410, 0xfffc_0fff),
+    ] {
+        let mut bus = bus_for(chip);
+        let ns = addr + 0x1000_0000;
+        assert_eq!(bus.read_u32(ns).unwrap(), reset);
+        bus.write_u32(addr + SET, !0).unwrap();
+        assert_eq!(bus.read_u32(ns).unwrap(), mask);
+        bus.write_u32(ns + CLR, !0).unwrap();
+        assert_eq!(bus.read_u32(addr).unwrap(), 0);
+        bus.write_u32(ns, !0).unwrap();
+        assert_eq!(bus.read_u32(addr).unwrap(), mask);
+        if addr == 0xa802_03f8 {
+            assert_eq!(bus.read_u32(ns + 4).unwrap(), 0);
+            bus.write_u32(ns + 4, 123).unwrap();
+            assert_eq!(bus.read_u32(addr + 4).unwrap(), 123);
+            assert!(bus.read_u32(addr + 8).is_err());
+        } else {
+            assert!(bus.read_u32(addr + 4).is_err());
+        }
+    }
+}
+
+#[test]
+fn series2_radio_configuration_preserves_read_only_bits() {
+    for part in ["efr32mg24", "efr32mg26"] {
+        let mut bus = bus_for(part);
+        for (addr, reset, mask) in [
+            (0xa802_0168, 0x20, 0x703bf),
+            (0xa802_016c, 0, 0xffff_f7ef),
+            (0xa802_0170, 0x20, 0x177),
+            (0xa802_0174, 0x018f_f169, 0x0fff_ffff),
+        ] {
+            assert_eq!(bus.read_u32(addr).unwrap(), reset);
+            bus.write_u32(addr + SET, !0).unwrap();
+            assert_eq!(bus.read_u32(addr + 0x1000_0000).unwrap(), mask);
+        }
+    }
+
+    for (chip, addr, reset, writable) in [
+        ("efr32mg22", 0xa801_40e0, 0x30, 0x1ff),
+        ("efr32mg24", 0xa802_07f8, 0x8000_0000, 0x7fef_03ff),
+    ] {
+        let mut bus = bus_for(chip);
+        let ns = addr + 0x1000_0000;
+        assert_eq!(bus.read_u32(ns).unwrap(), reset);
+        bus.write_u32(addr + SET, !0).unwrap();
+        assert_eq!(bus.read_u32(ns).unwrap(), reset | writable);
+        bus.write_u32(ns + CLR, !0).unwrap();
+        assert_eq!(bus.read_u32(addr).unwrap(), reset & !writable);
+        assert!(bus.read_u32(addr + 4).is_err());
+    }
+}
+
+#[test]
+fn dcdc_lock_gates_configuration_in_both_views() {
+    for (part, base) in [("efr32mg24", 0x4009_4000), ("efr32mg26", 0x4009_8000)] {
+        let mut bus = bus_for(part);
+        let ns = base + 0x1000_0000;
+        assert_eq!(bus.read_u32(ns + 0x44).unwrap(), 0);
+        bus.write_u32(ns + 0x40, !0xabcd).unwrap();
+        bus.write_u32(base + 0x44, 0).unwrap();
+        assert_eq!(bus.read_u32(base + 0x44).unwrap(), 1);
+        bus.write_u32(base + 8 + SET, !0).unwrap();
+        assert_eq!(bus.read_u32(ns + 8).unwrap(), 0x109);
+        bus.write_u32(base + 0x40, 0xabcd).unwrap();
+        bus.write_u32(ns + 8 + SET, !0).unwrap();
+        assert_eq!(bus.read_u32(base + 8).unwrap(), 0x30f);
+        assert_eq!(bus.read_u32(ns + 0x34).unwrap(), 0);
+        assert!(bus.read_u32(base + 0xc).is_err());
+    }
+}
+
+#[test]
+fn series2_host_mailbox_routes_only_enabled_flags() {
+    for (part, base) in [
+        ("efr32mg22", 0xa802_8000),
+        ("efr32mg24", 0x4009_8000),
+        ("efr32mg26", 0x4009_c000),
+    ] {
+        let mut bus = bus_for(part);
+        let ns = base + 0x1000_0000;
+        for i in 0..4 {
+            bus.write_u32(ns + 4 * i, 0x2000_0000 + i as u32).unwrap();
+            assert_eq!(bus.read_u32(base + 4 * i).unwrap(), 0x2000_0000 + i as u32);
+        }
+        let idx = bus.find_peripheral_index_by_name("hostmailbox").unwrap();
+        let irq = |b: &SystemBus| b.peripherals[idx].dev.irq_line_level().unwrap();
+        bus.write_u32(ns + SET + 0x40, 0xffff_fff5).unwrap();
+        assert_eq!(bus.read_u32(base + 0x40).unwrap(), 5);
+        assert!(!irq(&bus));
+        bus.write_u32(base + 0x44, 4).unwrap();
+        assert!(irq(&bus));
+        bus.write_u32(ns + CLR + 0x40, 4).unwrap();
+        assert!(!irq(&bus));
+        assert_eq!(bus.read_u32(base + 0x40).unwrap(), 1);
+        assert!(bus.read_u32(ns + 0x10).is_err());
+    }
+}
+
+#[test]
+fn series2_ircal_masks_commands_and_keeps_coefficient_ports_separate() {
+    for (part, ctrl, port) in [
+        ("efr32mg22", 0xa801_4228, 0xa801_4288),
+        ("efr32mg24", 0xa801_4270, 0xa801_4278),
+        ("efr32mg26", 0xa801_4270, 0xa801_4278),
+    ] {
+        let mut bus = bus_for(part);
+        bus.write_u32(ctrl + SET, !0).unwrap();
+        assert_eq!(bus.read_u32(ctrl + 0x1000_0000).unwrap(), 0xbfbf);
+        bus.write_u32(port, 0x8123_8456).unwrap();
+        bus.write_u32(port + 4, 0xfedc_ba98).unwrap();
+        assert_eq!(bus.read_u32(port + 0x1000_0000).unwrap(), 0x8123_8456);
+        assert_eq!(bus.read_u32(port + 4).unwrap(), 0xfedc_ba98);
+        assert!(bus.read_u32(ctrl + 4).is_err());
+    }
+}
+
+#[test]
+fn series2_bufc_reset_and_threshold_are_local_to_each_buffer() {
+    for chip in ["efr32mg22", "efr32mg24", "efr32mg26"] {
+        let mut bus = bus_for(chip);
+        for i in 0..4 {
+            let base = 0xaa00_000c + 0x40 * i;
+            assert_eq!(bus.read_u32(base + 4).unwrap(), 0x2000_0000);
+            bus.write_u32(base + 4, 0x2000_1237).unwrap();
+            assert_eq!(bus.read_u32(base + 4).unwrap(), 0x2000_1234);
+            bus.write_u32(base + 8, 3).unwrap();
+            bus.write_u32(base + 12, 126).unwrap();
+            bus.write_u32(base + 36, 4).unwrap();
+            assert_eq!(bus.read_u32(base + 32).unwrap(), 0x10_0005);
+            bus.write_u32(base + 0x1000_0000 + 40, 1).unwrap();
+            assert_eq!(bus.read_u32(base + 32).unwrap(), 0);
+            assert_eq!(bus.read_u32(base + 36).unwrap(), 4);
+            assert_eq!(bus.read_u32(base + 4).unwrap(), 0x2000_1234);
+            assert!(bus.read_u32(base + 20).is_err());
+        }
+    }
+}
+
+#[test]
+fn series2_radio_ram_aliases_and_fractional_protocol_clock() {
+    for (part, ratio) in [("efr32mg22", 1), ("efr32mg24", 2), ("efr32mg26", 2)] {
+        let mut bus = bus_for(part);
+        for i in [0, 0x1000, 0x3ffc, 0x4000, 0x4ffc] {
+            bus.write_u32(0xb000_0000 + i, 0x1234_0000 + i as u32)
+                .unwrap();
+        }
+        for i in [0, 0x1000, 0x3ffc, 0x4000, 0x4ffc] {
+            assert_eq!(
+                bus.read_u32(0xa000_0000 + i).unwrap(),
+                0x1234_0000 + i as u32
+            );
+        }
+        assert!(bus.read_u32(0xb000_5000).is_err());
+        let t = 0xa801_c000;
+        bus.write_u32(t + 4, 1).unwrap();
+        // Two base ticks per three HFXO cycles on average, three base ticks per wrap.
+        bus.write_u32(t + 0x30, 0x80).unwrap();
+        bus.write_u32(t + 0x34, 2).unwrap();
+        bus.write_u32(t + 0x38, 1).unwrap();
+        bus.write_u32(t + 0xc, 1).unwrap();
+        bus.set_current_cycle(6 * ratio);
+        assert_eq!(bus.read_u32(t + 0x1c).unwrap(), 1);
+        assert_eq!(bus.read_u32(t + 0x20).unwrap(), 1);
+        bus.write_u32(t + 0xc, 4).unwrap();
+        bus.set_current_cycle(12 * ratio);
+        assert_eq!(bus.read_u32(t + 0x20).unwrap(), 1);
+        bus.write_u32(t + 0xc, 1).unwrap();
+        bus.set_current_cycle(15 * ratio);
+        assert_eq!(bus.read_u32(t + 0x20).unwrap(), 0);
+        assert_eq!(bus.read_u32(t + 0x1c).unwrap(), 0);
+    }
+}
+
+#[test]
+fn series2_capture_channels_and_frame_controls_are_independent() {
+    for (part, route) in [
+        ("efr32mg22", 0x4003_c47c),
+        ("efr32mg24", 0x4003_c4d4),
+        ("efr32mg26", 0x4003_c514),
+    ] {
+        let mut bus = bus_for(part);
+        let mg22 = part == "efr32mg22";
+        let t = 0xa801_c000;
+        for i in 0..8 {
+            let cc = t + 0x100 + i * 16;
+            for (off, mask) in [(0, 0x07e0_7f7f), (4, 0xffff), (8, 0xffff), (12, u32::MAX)] {
+                assert_eq!(bus.read_u32(cc + off).unwrap(), 0);
+                bus.write_u32(cc + off, u32::MAX - i as u32).unwrap();
+                assert_eq!(
+                    bus.read_u32(cc + off + 0x1000_0000).unwrap(),
+                    mask & !(i as u32)
+                );
+            }
+        }
+        assert_eq!(bus.read_u32(t + 0x100).unwrap(), 0x07e0_7f7f);
+        assert!(bus.read_u32(t + 0x64).is_err());
+        assert!(bus.read_u32(t + 0x180).is_err());
+        assert_eq!(bus.read_u32(0xa800_4084).unwrap(), 0x7fc);
+        assert_eq!(
+            bus.read_u32(0xa800_c020).unwrap(),
+            if mg22 { 0x2002_727f } else { 0x2132_727f }
+        );
+        for (addr, mask) in [
+            (route, 7),
+            (t + 0x60, 0xffff),
+            (0xa800_404c, if mg22 { 0x7ff } else { 0xfff }),
+            (0xa800_4054, 0x3f),
+            (0xa800_40b8, if mg22 { 0x7f7f_ffff } else { u32::MAX }),
+            (if mg22 { 0xa800_40cc } else { 0xa800_40d0 }, 0x0103_ffff),
+            (if mg22 { 0xa801_4024 } else { 0xa801_4050 }, 0xffff_dfff),
+        ] {
+            bus.write_u32(addr, u32::MAX).unwrap();
+            assert_eq!(bus.read_u32(addr).unwrap(), mask);
+        }
+        assert_eq!(bus.read_u32(0xa800_40b4).unwrap(), 0);
+        assert!(bus.read_u32(0xa800_4058).is_err());
+    }
+}

@@ -116,8 +116,8 @@
     "source_rev": "c65d24890e75fdee8df5c2a4ec578878e09a279c"
   },
   "rp2040.elf": {
-    "sha256": "49d78cdb462dd0d64013cd4648af142eb960e5f19b0b421c5ae6cf82c8b70b28",
-    "source_rev": "baebff833d0a4312fcf49434dc4b532ff7f00e52"
+    "sha256": "84a2ccf3407d322165cf80d4c9d40e088c64b8e03a10d919d47687de1f6c4891",
+    "source_rev": "d8167172ee0ba0fa75be9cea11d3f8ba67f39afa"
   },
   "seeed-xiao-esp32c3-bme280.elf": {
     "sha256": "7d877c363ea6395666ba06b63773ea5e2801527c4e342b046ba31cc77b71bba1",

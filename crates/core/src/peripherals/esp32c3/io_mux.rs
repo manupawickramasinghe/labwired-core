@@ -20,25 +20,11 @@ const DATE: u64 = 0xfc;
 /// GPIO25 exist in the separate 26-bit GPIO block but have no IO_MUX pad word.
 const PAD_COUNT: usize = 22;
 const PIN_CTRL_RESET: u32 = 0x07ff;
-/// The descriptor's reset word, without its pull-up: the SVD gives every pad
-/// the same 0x0b00, but the datasheet does not (see [`PULLED_UP_AT_RESET`]).
-const PAD_RESET: u32 = 0x0000_0a00;
-/// Pads whose weak pull-up is on after a reset, ESP32-C3 datasheet v2.5,
-/// table 2-1 "Pin Overview": GPIO6 (MTCK, with the default eFuses), GPIO9,
-/// the flash pads GPIO12-17, and the UART pads GPIO20 and GPIO21.
-const PULLED_UP_AT_RESET: u32 = 1 << 6 | 1 << 9 | 0b11_1111 << 12 | 0b11 << 20;
 const DATE_RESET: u32 = 0x0200_6050;
 pub(crate) const FUN_WPD: u32 = 1 << 7;
 pub(crate) const FUN_WPU: u32 = 1 << 8;
 /// `FUN_IE` — the pad's input buffer enable, bit 9.
 pub(crate) const FUN_IE: u32 = 1 << 9;
-
-fn pads_at_reset() -> [u32; PAD_COUNT] {
-    std::array::from_fn(|pin| {
-        let pulled_up = PULLED_UP_AT_RESET >> pin & 1 != 0;
-        PAD_RESET | if pulled_up { FUN_WPU } else { 0 }
-    })
-}
 
 /// The behavioral model replaces the declarative peripheral, but debugger and
 /// inspect clients still need its original register contract. Keep the schema
@@ -68,10 +54,12 @@ impl Esp32c3IoMux {
     pub fn new() -> Self {
         Self {
             pin_ctrl: PIN_CTRL_RESET,
-            // The raw reset state is observable: some pads have FUN_WPU set
-            // already, and GPIO's electrical input view sees that bit directly
-            // rather than a simulator-only "written" activation convention.
-            pads: Arc::new(RwLock::new(pads_at_reset())),
+            // ESP32-C3 datasheet v2.5, table 2-1, after reset. MTCK assumes
+            // the default eFuses. USB D+ bias is separate from FUN_WPU.
+            pads: Arc::new(RwLock::new(std::array::from_fn(|pin| match pin {
+                6 | 9 | 12..=17 | 20 | 21 => 0x0b00,
+                _ => 0x0a00,
+            }))),
             date: DATE_RESET,
         }
     }

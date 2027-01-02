@@ -852,6 +852,7 @@ fn every_shipped_descriptor_is_ratcheted() {
         // stm32l432kc above.
         "stm32l031k6",
         "stm32h750zbt6", // Bare-chip USART2 example only, no catalog board.
+        "stm32h755zit6", // Bare-chip USART2 example only, no catalog board.
         "stm32l052r8h6", // Bare-chip USART2 example only, no catalog board.
         "stm32l475vet6", // Bare-chip USART2 example only, no catalog board.
         "stm32g474re",   // G4 peripheral models in progress, not shipped
@@ -896,6 +897,14 @@ fn every_shipped_descriptor_is_ratcheted() {
         // silicon register oracle, CMU/TIMER0 are stubs. Promote when an
         // executing-fidelity differential exists.
         "efr32mg26",
+        // Series 2 radio startup only. No radio sequencer, calibrated receiver or committed UART smoke ELF.
+        "efr32mg22",
+        // M55 TCM and selected Ethos-U55 operations. No general board peripherals or accelerator timing.
+        "mps3-an547",
+        // M85 TCM and selected Ethos-U85 operations. No general board peripherals or accelerator timing.
+        "mps4-corstone320",
+        // FSBL SRAM layout, HSI startup and limited direct NPU streaming. No boot ROM or epoch controller.
+        "stm32n657x0",
         "efr32mg24",
         "sixg301",
         // The five maker-five descriptors (#1124). All five carry a UART/LED
