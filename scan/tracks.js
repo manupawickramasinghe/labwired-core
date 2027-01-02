@@ -22,7 +22,11 @@ export function trackChecks(text, settings = {}) {
 /** Puts the Touchstone files of a run into the folder `lines` of a report, and takes away those of an earlier run. Files from elsewhere stay */
 export function writeLines(report, files = new Map()) {
   const folder = join(report, 'lines');
-  if (existsSync(folder)) for (const name of readdirSync(folder).filter((f) => f.endsWith('.s2p'))) if (/^! .*calculated by boardscan/.test(readFileSync(join(folder, name), 'utf8'))) rmSync(join(folder, name));
+  if (existsSync(folder)) {
+    for (const name of readdirSync(folder).filter((f) => /\.(s1p|s2p)$/i.test(f))) {
+      if (/^! .*(calculated by boardscan|openEMS full-wave)/i.test(readFileSync(join(folder, name), 'utf8'))) rmSync(join(folder, name));
+    }
+  }
   if (files.size) mkdirSync(folder, { recursive: true });
   for (const [name, text] of files) writeFileSync(join(folder, name), text);
 }

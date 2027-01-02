@@ -55,6 +55,26 @@ export function waveOf(wave) {
   }<line class="limit" x1="${left}" x2="${w - right}" y1="${y(limit)}" y2="${y(limit)}"/><text class="said bad" x="${w - right}" y="${y(limit) - 5}" text-anchor="end">Limit ${safe(short(limit, unit))}</text><polyline class="wave" points="${t.map((s, i) => `${x(s)},${y(v[i])}`).join(' ')}"/></svg>`;
 }
 
+/** curve: { antenna, label, ghz: [], s11_db: [], least_return_loss_db, min_return_loss_db, resonant_ghz } -> inline SVG of |S11| in dB vs GHz, or '' */
+export function rfChartOf(curve) {
+  if (!curve || !Array.isArray(curve.ghz) || !Array.isArray(curve.s11_db) || curve.ghz.length < 2 || curve.ghz.length !== curve.s11_db.length) return '';
+  const { ghz, s11_db: s11, least_return_loss_db: leastRl, antenna, label, resonant_ghz: resGhz, min_return_loss_db: minRl } = curve;
+  const [w, h, left, right, top, foot] = [560, 220, 62, 16, 16, 30];
+  const [f0, f1] = [ghz[0], ghz.at(-1)];
+  const limitDb = typeof leastRl === 'number' && Number.isFinite(leastRl) && leastRl > 0 ? -leastRl : null;
+  const low = Math.min(-25, limitDb === null ? 0 : limitDb - 5, ...s11) - 2;
+  const high = Math.max(0, ...s11);
+  const x = (f) => fixed(left + ((f - f0) / (f1 - f0 || 1)) * (w - left - right));
+  const y = (db) => fixed(top + ((high - db) / (high - low || 1)) * (h - top - foot));
+  const about = `${label || antenna || 'Antenna'} S11 return loss from ${f0} to ${f1} GHz${minRl == null ? '' : `, minimum return loss ${fixed(minRl)} dB`}${resGhz == null ? '' : `, dip at ${fixed(resGhz)} GHz`}`;
+  const ticks = [f0, (f0 + f1) / 2, f1];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${safe(about)}">${
+    marks(low, high).map((db) => `<line class="axis" x1="${left}" x2="${w - right}" y1="${y(db)}" y2="${y(db)}"/><text class="said" x="${left - 6}" y="${y(db) + 4}" text-anchor="end">${safe(`${Number(db.toFixed(1))} dB`)}</text>`).join('')}${
+    ticks.map((f, i) => `<text class="said" x="${x(f)}" y="${h - 8}" text-anchor="${['start', 'middle', 'end'][i]}">${safe(`${Number(f.toFixed(2))} GHz`)}</text>`).join('')}${
+    limitDb === null ? '' : `<line class="limit" x1="${left}" x2="${w - right}" y1="${y(limitDb)}" y2="${y(limitDb)}"/><text class="said bad" x="${w - right}" y="${y(limitDb) - 5}" text-anchor="end">Limit ${safe(`${Number(limitDb.toFixed(1))} dB`)}</text>`
+  }<polyline class="wave" points="${ghz.map((f, i) => `${x(f)},${y(s11[i])}`).join(' ')}"/></svg>`;
+}
+
 /** shape: from readShape(), or null. refs: parts to mark -> an SVG of the side with most of them, or '' if none is on the board */
 export function whereOf(shape, refs) {
   const found = shape?.parts.filter((p) => refs.includes(p.ref)) ?? [];
@@ -110,6 +130,7 @@ export function reportOf(r, { title = '', shape = null, pictures = new Map(), da
       rows.map(([head, text]) => (head === 'Picture' ? (name && name !== 'heat' && pictures.has(name) ? `<dt>Picture</dt><dd><a href="#picture-${name}">Where the current runs</a></dd>` : '') : head === 'Rule' ? `<dt>Rule</dt><dd><code>${safe(f.rule)}</code></dd>` : text ? `<dt>${head}</dt><dd>${safe(text)}</dd>` : '')).join('')}</dl>${seen ? `<div class="pictures">${seen}</div>` : ''}</article>`;
   };
   const gaps = (rows) => list(rows.map((n) => { const [first, rest] = cut(start(n.why)); return `${safe(first)}${rest ? ` ${safe(rest)}` : ''} <code>${safe(n.check)}</code>`; }));
+  const rfViews = (r.rf_curves ?? []).map((c) => figure(rfChartOf(c), `${c.label || c.antenna}: openEMS full-wave |S11| (not measured)${c.resonant_ghz == null ? '' : `, dip at ${Number(c.resonant_ghz.toFixed(3))} GHz`}${c.min_return_loss_db == null ? '' : `, worst return loss ${Number(c.min_return_loss_db.toFixed(2))} dB`}.`, true)).filter(Boolean);
   const views = [['3d', 'The board in 3D, drawn by KiCad'], ['heat', 'How warm the board gets with its loads. An estimate'], ['current', 'Where the current of the loads runs, from above'], ['current-bottom', 'The same from below']]
     .map(([name, about]) => figure(image(name, about), about, true, `picture-${name}`)).filter(Boolean);
   const loads = r.part_loads ?? [];
@@ -127,6 +148,7 @@ ${r.assumptions.length ? `<div class="card"><h3><span class="tag open">Assumed</
 ${others.length ? `<details class="card"><summary>${many(others.length, 'more thing')} not checked</summary>${gaps(others)}</details>` : ''}</section>
 ${faults.length ? `<section><h2>Faults</h2>${faults.map(card).join('')}</section>` : ''}
 ${warnings.length ? `<section><h2>Warnings</h2>${warnings.map(card).join('')}</section>` : ''}
+${rfViews.length ? `<section><h2>Antenna return loss</h2><div class="pictures">${rfViews.join('')}</div></section>` : ''}
 ${views.length ? `<section><h2>Pictures</h2><div class="pictures">${views.join('')}</div></section>` : ''}
 ${used.length ? `<section><h2>How much of its limit each part uses</h2><p class="less">The highest value in a simulated run without a program. ${loads.length > used.length ? `${loads.length} limits were looked at.` : ''}</p>${table(used.slice(0, 10))}${used.length > 10 ? `<details><summary>${used.length - 10} more</summary>${table(used.slice(10))}</details>` : ''}</section>` : ''}
 <footer><h2>About this report</h2><p>${safe(r.note)}</p><details><summary>The files that were checked</summary>${list(r.files.map((f) => `${safe(f.name)}<br><code>SHA-256 ${safe(f.sha256)}</code>`))}</details></footer>

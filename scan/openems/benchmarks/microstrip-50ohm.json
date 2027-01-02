@@ -1,0 +1,138 @@
+{
+  "schema": "labwired.openems.spec/v1",
+  "name": "microstrip-50ohm",
+  "description": "Straight 50 ohm microstrip line over FR-4 ground plane (0.2-6 GHz)",
+  "units": "mm",
+  "reference_ohms": 50.0,
+  "frequency": {
+    "f_start_hz": 200000000.0,
+    "f_stop_hz": 6000000000.0,
+    "points": 201
+  },
+  "boundary": [
+    "PML_8",
+    "PML_8",
+    "PML_8",
+    "PML_8",
+    "PEC",
+    "PML_8"
+  ],
+  "stackup": {
+    "layers": [
+      {
+        "name": "F.Cu",
+        "z_mm": 0.8,
+        "thickness_mm": 0.035
+      },
+      {
+        "name": "B.Cu",
+        "z_mm": 0.0,
+        "thickness_mm": 0.035
+      }
+    ],
+    "dielectrics": [
+      {
+        "name": "FR4",
+        "z_min_mm": 0.0,
+        "z_max_mm": 0.8,
+        "er": 4.4,
+        "loss_tangent": 0.02,
+        "xy_bounds_mm": [
+          -20.0,
+          -10.0,
+          20.0,
+          10.0
+        ]
+      }
+    ]
+  },
+  "copper": [
+    {
+      "kind": "box",
+      "name": "gnd_plane",
+      "layer": "B.Cu",
+      "net": "GND",
+      "bounds_mm": [
+        -20.0,
+        -10.0,
+        20.0,
+        10.0
+      ],
+      "z_min_mm": 0.0,
+      "z_max_mm": 0.0,
+      "priority": 10
+    },
+    {
+      "kind": "trace",
+      "name": "msl_50ohm",
+      "layer": "F.Cu",
+      "net": "RF",
+      "start_mm": [
+        -20.0,
+        0.0
+      ],
+      "end_mm": [
+        20.0,
+        0.0
+      ],
+      "width_mm": 1.54,
+      "z_mm": 0.8,
+      "thickness_mm": 0.0,
+      "priority": 10
+    }
+  ],
+  "ports": [
+    {
+      "number": 1,
+      "kind": "msl",
+      "ohms": 50.0,
+      "start_mm": [
+        -20.0,
+        -0.77,
+        0.8
+      ],
+      "stop_mm": [
+        -14.0,
+        0.77,
+        0.0
+      ],
+      "prop_dir": "x",
+      "exc_dir": "z",
+      "excite": 1.0,
+      "meas_plane_shift_mm": 4.0
+    },
+    {
+      "number": 2,
+      "kind": "msl",
+      "ohms": 50.0,
+      "start_mm": [
+        20.0,
+        -0.77,
+        0.8
+      ],
+      "stop_mm": [
+        14.0,
+        0.77,
+        0.0
+      ],
+      "prop_dir": "x",
+      "exc_dir": "z",
+      "excite": 0.0,
+      "meas_plane_shift_mm": 4.0
+    }
+  ],
+  "mesh": {
+    "max_cell_mm": 1.2,
+    "edge_cell_mm": 0.3,
+    "ratio": 1.35,
+    "max_cells": 300000,
+    "air_margin_mm": 8.0
+  },
+  "simulation": {
+    "max_timesteps": 60000,
+    "end_criteria": 0.0001
+  },
+  "expected": {
+    "max_s11_db": -15.0
+  }
+}

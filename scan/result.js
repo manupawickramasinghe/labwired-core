@@ -53,7 +53,7 @@ export function resultOf({ version, board, files, kicad, settings, runs }) {
     tool: 'boardscan', version, verdict, exit_code: CODES[verdict], board, files, kicad,
     ignored,
     assumptions: [...runs.flatMap((r) => r.assumptions), ...settings.ignore.filter((e) => !used.has(e)).map((e) => `The settings ignore ${nameOfEntry(e)} ("${e.reason}"), but there is nothing like that.`)],
-    not_checked: notChecked, findings, loads: runs.flatMap((r) => r.loads ?? []), part_loads: runs.flatMap((r) => r.checked ?? []), lines: runs.flatMap((r) => r.lines ?? []), note: NOTE,
+    not_checked: notChecked, findings, loads: runs.flatMap((r) => r.loads ?? []), part_loads: runs.flatMap((r) => r.checked ?? []), lines: runs.flatMap((r) => r.lines ?? []), rf_curves: runs.flatMap((r) => r.rfCurves ?? []), note: NOTE,
   };
 }
 
