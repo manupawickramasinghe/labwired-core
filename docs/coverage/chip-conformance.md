@@ -114,8 +114,12 @@ This page covers the public models. For every chip we model — public and priva
 | stm32wb55 | **L1** | ✓ | 22 | — | — | firmware_survival::test_stm32wb55_zephyr_survival |
 | stm32wba52 | **L1** | ✓ | 22 | — | — | firmware_survival::test_stm32wba52_zephyr_survival |
 | mkw41z4 | **L1** | ✓ | 21 | — | — | firmware_survival::test_kw41z_smoke_survival |
-| efr32mg26 | **L2** | ✓ | 34 | 243/243 (100%) | 1 | efr32_deck_behavior::the_deck_firmware_drives_every_part |
-| efr32mg24 | **L0** | ✓ | 14 | — | — | — |
+| efr32mg26 | **L2** | ✓ | 72 | 243/243 (100%) | 1 | efr32_deck_behavior::the_deck_firmware_drives_every_part |
+| efr32mg22 | **L0** | ✓ | 33 | — | — | — |
+| mps3-an547 | **L0** | ✓ | 2 | — | — | — |
+| mps4-corstone320 | **L0** | ✓ | 2 | — | — | — |
+| stm32n657x0 | **L0** | ✓ | 6 | — | — | — |
+| efr32mg24 | **L0** | ✓ | 52 | — | — | — |
 | sixg301 | **L0** | ✓ | 7 | — | — | — |
 | atmega328p | **L1** | ✓ | 7 | — | — | avr_nano_golden_survival::arduino_nano_golden_prints_and_blinks |
 | atmega328pb | **L1** | ✓ | 11 | — | — | avr_atmega328pb_usart1::atmega328pb_firmware_uses_usart1_and_drives_pb5 |
@@ -172,6 +176,7 @@ This page covers the public models. For every chip we model — public and priva
 | rp2350-feather | **L0** | ✓ | 29 | — | — | — |
 | stm32h723zg | **L0** | ✓ | 43 | — | — | — |
 | stm32h750zbt6 | **L0** | ✓ | 4 | — | — | — |
+| stm32h755zit6 | **L0** | ✓ | 4 | — | — | — |
 | stm32h753zi | **L0** | ✓ | 45 | — | — | — |
 | esp32c6fh4 | **L0** | ✓ | 69 | — | — | — |
 

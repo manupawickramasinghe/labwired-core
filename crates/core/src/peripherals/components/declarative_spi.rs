@@ -35,6 +35,7 @@ pub struct GenericSpiDevice {
     /// Daisy-chain position: 0 = closest to MOSI (first DIN). Higher = farther.
     chain_index: u32,
     framing: SpiFraming,
+    reset_command: Option<labwired_config::SpiResetCommand>,
     registers: Vec<RegisterSpec>,
     /// Declared `timers:` and `register_file:`, kept so a power-on reset can
     /// rebuild the chip's initial state through [`ChipState::initial`], the same
@@ -211,6 +212,15 @@ pub(crate) fn validate_descriptor(descriptor: &DeviceDescriptor) -> Result<()> {
         .context("declarative spi device is missing behavior.spi")?;
     if let Some(power) = &descriptor.behavior.power {
         power.validate()?;
+    }
+    if let Some(cmd) = &spec.reset_command {
+        if !spec.registers.iter().any(|r| {
+            r.name == cmd.register
+                && r.access == RegisterAccess::Rw
+                && 32 - cmd.value.leading_zeros() <= 8 * u32::from(r.width)
+        }) {
+            bail!("SPI reset_command requires a writable register and a value that fits");
+        }
     }
     if spec.registers.is_empty() && spec.register_file.is_none() {
         // ⚠️ ONE exception, and it is a shape rather than a loophole: a part
@@ -434,6 +444,7 @@ impl GenericSpiDevice {
             cs_pin,
             chain_index: 0,
             framing: spec.framing.clone(),
+            reset_command: spec.reset_command.clone(),
             registers: spec.registers.clone(),
             timer_specs: descriptor.behavior.timers.clone(),
             file_spec: spec.register_file.clone(),
@@ -961,7 +972,9 @@ impl GenericSpiDevice {
         self.read_ends.clear();
         self.read_idx = 0;
         self.latched = false;
-        self.cs_held = false;
+        // The external CSB level can span power-up or reset. Only devices
+        // using that level for bus selection need it before they can answer.
+        self.cs_held &= self.framing.activate_on_first_cs_release;
         self.write_acc.clear();
         self.frame_bytes = 0;
         self.frame_buf.clear();
@@ -1138,7 +1151,7 @@ impl SpiDevice for GenericSpiDevice {
         self.powered = powered;
         if powered {
             self.power_on_reset();
-        } else {
+        } else if !self.framing.activate_on_first_cs_release {
             self.cs_held = false;
         }
     }
@@ -1154,6 +1167,7 @@ impl SpiDevice for GenericSpiDevice {
         // readback at report time. Same argument, same placement as the
         // hand-written MAX7219's gate in `transfer`.
         if !self.answering() {
+            self.cs_held = self.framing.activate_on_first_cs_release;
             return;
         }
         // Transaction-framed devices start fresh on CS↓. A continuous shift
@@ -1187,15 +1201,15 @@ impl SpiDevice for GenericSpiDevice {
     }
 
     fn cs_release(&mut self) {
+        let rising = std::mem::take(&mut self.cs_held);
         if !self.answering() {
             return;
         }
-        // A shift register latches on a real LOAD rising edge only. Repeated
-        // synchronization of an already-high pin must not publish new data.
-        if self.clocks_when_deselected() && !self.cs_held {
+        // Synchronizing an already-high pin cannot latch a shift register
+        // or switch a part from I2C to SPI.
+        if !rising && (self.clocks_when_deselected() || !self.spi_activated) {
             return;
         }
-        self.cs_held = false;
         self.write_acc.clear();
         // BMA400 powers up in I2C mode. The first CS rising edge selects SPI.
         self.spi_activated = true;
@@ -1395,6 +1409,14 @@ impl GenericSpiDevice {
                         && self.write_acc.len() == reg.width as usize =>
                 {
                     let written = unpack(&self.write_acc, reg.endian);
+                    if self
+                        .reset_command
+                        .as_ref()
+                        .is_some_and(|cmd| cmd.register == reg.name && cmd.value == written)
+                    {
+                        self.power_on_reset();
+                        return 0;
+                    }
                     // `write_mask` (shared with the I²C engine) keeps the bits
                     // silicon owns; absent ⇒ the whole word is replaced. What
                     // the writable bits then DO is `on_write` — a plain store

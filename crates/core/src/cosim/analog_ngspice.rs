@@ -906,13 +906,17 @@ fn regulator_subckt(name: &str, model: &RegulatorModel) -> Result<String, String
         }
     }
     // Dropout: lw_hd = max(DMAX·(v(in) − v(ref)) − VDO, 0), clamped to ground.
+    // Start the regulator clamps `off` so ngspice-42's MODEINITJCT does not
+    // seed Dlw_d in hard conduction; with Rlw_ra = 1 MΩ and N = 0.02, Newton
+    // step 1 otherwise stalls below vntol at v(lw_a) ≈ v(lw_hd) (previously
+    // masked by bidirectional Rlw_o discharging Cout, now exposed by Blw_o).
     text += &format!(
         "Elw_h lw_h0 0 in {reference} {:.17e}\n\
          Vlw_h lw_h0 lw_h1 {:.17e}\n\
          Rlw_h lw_h1 lw_hf 1e3\n\
-         Dlw_hz 0 lw_hf lw_clamp\n\
+         Dlw_hz 0 lw_hf lw_clamp off\n\
          Elw_hd lw_hd 0 lw_hf 0 1\n\
-         Dlw_d lw_a lw_hd lw_clamp\n",
+         Dlw_d lw_a lw_hd lw_clamp off\n",
         model.dmax, model.vdo
     );
     // Output: v(oi) = v(ref) + v(a), behind ROUT, which only lets current out.
@@ -929,7 +933,7 @@ fn regulator_subckt(name: &str, model: &RegulatorModel) -> Result<String, String
         "Hlw_m lw_m 0 Elw_o {k:.17e}\n\
          Elw_l lw_l0 lw_m lw_a 0 1\n\
          Vlw_l lw_l1 lw_l0 {:.17e}\n\
-         Dlw_l lw_a lw_l1 lw_limit_clamp\n",
+         Dlw_l lw_a lw_l1 lw_limit_clamp off\n",
         k * model.ilim
     );
     // Input current: a linear part passes the output current back; a buck

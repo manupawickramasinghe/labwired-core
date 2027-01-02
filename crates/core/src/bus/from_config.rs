@@ -14,6 +14,41 @@ use labwired_config::{ChipDescriptor, SystemManifest};
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
+/// Immutable calibration or identity bytes supplied by the caller.
+/// Keep device-specific contents out of debug output.
+struct FactoryImage(Vec<u8>);
+
+impl std::fmt::Debug for FactoryImage {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.debug_struct("FactoryImage")
+            .field("size", &self.0.len())
+            .finish()
+    }
+}
+
+impl Peripheral for FactoryImage {
+    fn read(&self, offset: u64) -> crate::SimResult<u8> {
+        self.peek(offset)
+            .ok_or(crate::SimulationError::MemoryViolation(offset))
+    }
+
+    fn peek(&self, offset: u64) -> Option<u8> {
+        self.0.get(usize::try_from(offset).ok()?).copied()
+    }
+
+    fn write(&mut self, offset: u64, _: u8) -> crate::SimResult<()> {
+        Err(crate::SimulationError::MemoryViolation(offset))
+    }
+
+    fn needs_legacy_walk(&self) -> bool {
+        false
+    }
+
+    fn has_zero_tick_cycle_cost(&self) -> bool {
+        true
+    }
+}
+
 /// Mask ROMs compiled into the binary. Used when `image_env` is unset so a
 /// process with no repo checkout (the browser, a lab worker whose cwd is not
 /// the workspace) still maps the window. An explicit env path still wins;
@@ -134,19 +169,17 @@ pub fn merged_peripheral_configs(
     merged
 }
 
-/// The board's `memory_overrides:`. One key is read: `reset_vector_offset`,
-/// the offset from the flash base of the vector table reset enters, for a
-/// board whose resident bootloader hands over to an application image (the
-/// Arduino Nano 33 BLE's sits at 0x10000). It replaces
-/// [`ChipDescriptor::reset_vector_offset`]. Any other key is ignored with a
-/// warning, as before this key existed: manifests in the field carry keys
-/// such as `flash` that the engine never read.
+/// A resident bootloader can shift the application's vector table.
+/// ESP32-S3 memory sizes are handled separately by Esp32s3Opts.
 fn manifest_reset_vector_offset(manifest: &SystemManifest) -> anyhow::Result<Option<u64>> {
     let mut offset = None;
     for (key, value) in &manifest.memory_overrides {
+        if matches!(key.as_str(), "flash_size" | "psram_size") {
+            continue;
+        }
         if key != "reset_vector_offset" {
             tracing::warn!(
-                "memory_overrides: key `{key}` is not read by the engine (known: reset_vector_offset)"
+                "memory_overrides: key `{key}` is not read by the engine (known: reset_vector_offset, flash_size, psram_size)"
             );
             continue;
         }
@@ -344,9 +377,9 @@ impl SystemBus {
     /// This is how a runtime with no filesystem fills a ROM window. The RP2040
     /// mask ROM is also embedded, so an unset `LABWIRED_RP2040_BOOTROM` still
     /// maps it when the caller passes no `bootrom` bytes; a supplied image
-    /// wins over that default. Only `image_env` regions are filled — the ones
-    /// a chip declares as waiting for an image — so an unrelated name in the
-    /// map cannot overwrite RAM.
+    /// wins over that default. A `factory_image` peripheral accepts an exact-size
+    /// image keyed by peripheral ID. Without one its window stays unmapped.
+    /// No other windows accept caller images.
     pub fn from_config_with_region_images(
         chip: &ChipDescriptor,
         manifest: &SystemManifest,
@@ -526,6 +559,7 @@ impl SystemBus {
             armv8m_baseline: Self::chip_is_armv8m_baseline(chip),
             reset_vector_offset: manifest_reset_vector_offset(manifest)?
                 .unwrap_or(chip.reset_vector_offset),
+            c6_flash_size: crate::boot::esp32c6_rom::flash_size_override(chip, manifest)?,
             flash_boot_alias: chip.flash_boot_alias,
             atomic_register_aliases: chip.atomic_register_aliases,
             rp2350_dcp: chip
@@ -535,7 +569,8 @@ impl SystemBus {
             rp2350_gpioc: chip
                 .coprocessors
                 .contains(&labwired_config::CortexMCoprocessor::Rp2350Gpioc),
-            ns_alias_offset: chip.ns_alias_offset,
+            // The bus adds offsets with wrapping_add, including negative NS translations.
+            ns_alias_offset: chip.ns_alias_offset.map(|offset| offset as u64),
             mem_aliases,
             pending_cpu_irqs: [0; 2],
             dport_idx: None,
@@ -1416,6 +1451,24 @@ impl SystemBus {
                 // Wiring via this type string gives C3 (RISC-V, from_config path)
                 // the same live counter that the Xtensa chips get via their
                 // hard-wired system builders.
+                "factory_image" => {
+                    let Some(bytes) = region_images.get(&p_cfg.id) else {
+                        continue;
+                    };
+                    let size = parse_size(
+                        p_cfg
+                            .size
+                            .as_deref()
+                            .context("factory_image requires size")?,
+                    )?;
+                    anyhow::ensure!(
+                        size > 0 && bytes.len() as u64 == size,
+                        "{} requires {size} factory bytes, got {}",
+                        p_cfg.id,
+                        bytes.len()
+                    );
+                    Box::new(FactoryImage(bytes.clone()))
+                }
                 "declarative" => {
                     let descriptor_path = p_cfg
                         .config

@@ -23,7 +23,7 @@ jobs:
       matrix:
         include:
           - name: Rust unit tests
-            test: cargo test --locked --lib
+            test: cargo test --locked --lib && cargo test --locked -p labwired-spice
           - name: Rust linter # upstream's fast-gate, which is switched off in this fork
             test: rustup component add clippy && cargo clippy --locked -- -D warnings
           # and programs for the chips of the viewer, with the event scheduler as in the browser

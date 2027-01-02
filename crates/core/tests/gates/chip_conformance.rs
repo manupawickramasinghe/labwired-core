@@ -9,7 +9,7 @@
 //! mechanisms rather than replacing them:
 //!
 //!   * **Estate** (all modeled chips, always): the chip descriptor loads and every wired
-//!     peripheral window is reachable (a read at its base faults nowhere).
+//!     peripheral window is reachable (a supported register responds).
 //!   * **Registers vs silicon** (chips with a committed capture): the fraction of
 //!     a real-silicon reset capture (`reg_oracle.json`) the sim reproduces. The
 //!     deep per-register gate stays in `*_reset_conformance` / `register_coverage`;
@@ -32,7 +32,8 @@
 use crate::common;
 use common::root;
 use labwired_config::{ChipDescriptor, SystemManifest};
-use labwired_core::bus::SystemBus;
+#[path = "../common/estate.rs"]
+mod estate;
 use labwired_core::Bus;
 use std::path::PathBuf;
 
@@ -1019,6 +1020,30 @@ const CHIPS: &[ChipConf] = &[
         behavior_gate: Some("efr32_deck_behavior::the_deck_firmware_drives_every_part"),
     },
     ChipConf {
+        name: "efr32mg22",
+        yaml: "configs/chips/efr32mg22.yaml",
+        reset_oracle: None,
+        behavior_gate: None,
+    },
+    ChipConf {
+        name: "mps3-an547",
+        yaml: "configs/chips/mps3-an547.yaml",
+        reset_oracle: None,
+        behavior_gate: None,
+    },
+    ChipConf {
+        name: "mps4-corstone320",
+        yaml: "configs/chips/mps4-corstone320.yaml",
+        reset_oracle: None,
+        behavior_gate: None,
+    },
+    ChipConf {
+        name: "stm32n657x0",
+        yaml: "configs/chips/stm32n657x0.yaml",
+        reset_oracle: None,
+        behavior_gate: None,
+    },
+    ChipConf {
         name: "efr32mg24",
         yaml: "configs/chips/efr32mg24.yaml",
         reset_oracle: None,
@@ -1511,6 +1536,12 @@ const CHIPS: &[ChipConf] = &[
     ChipConf {
         name: "stm32h750zbt6",
         yaml: "configs/chips/stm32h750zbt6.yaml",
+        reset_oracle: None,
+        behavior_gate: None,
+    },
+    ChipConf {
+        name: "stm32h755zit6",
+        yaml: "configs/chips/stm32h755zit6.yaml",
         reset_oracle: None,
         behavior_gate: None,
     },
@@ -2365,14 +2396,14 @@ fn measure(c: &ChipConf) -> Record {
     let chip =
         ChipDescriptor::from_file(&abs).unwrap_or_else(|e| panic!("{}: load chip: {e}", c.name));
     let peripherals = chip.peripherals.len();
-    let bus = SystemBus::from_config(&chip, &dummy_manifest(&abs_str))
+    let bus = estate::probe_bus(&chip, &dummy_manifest(&abs_str))
         .unwrap_or_else(|e| panic!("{}: build bus: {e}", c.name));
 
-    // Estate: every wired peripheral's base reads without a bus fault.
+    // Estate: probe every peripheral, including sparse and image-backed regions.
     let estate_ok = chip
         .peripherals
         .iter()
-        .all(|p| bus.read_u32(p.base_address).is_ok());
+        .all(|p| estate::probe(&bus, p).is_ok());
 
     // Registers vs silicon: how much of the deterministic cold-reset state the
     // sim reproduces. Registers a cold model physically can't reproduce from a

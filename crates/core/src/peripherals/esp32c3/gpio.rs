@@ -1769,13 +1769,14 @@ chip: "../chips/esp32c3.yaml"
                 .as_any_mut()
                 .and_then(|any| any.downcast_mut::<Esp32c3Gpio>())
                 .expect("C3 GPIO model");
+            assert_eq!(gpio.read_gpio_input(4), Some(false), "GPIO4 has no pull");
+            assert_eq!(gpio.read_gpio_pad(4), Some(false));
             assert_eq!(
                 gpio.read_gpio_input(9),
                 Some(true),
                 "the cold IO_MUX FUN_WPU bit releases a floating GPIO9"
             );
             assert_eq!(gpio.read_gpio_pad(9), Some(true));
-            assert_eq!(gpio.read_gpio_input(4), Some(false), "GPIO4 has no pull");
         }
 
         assert_eq!(bus.read_u32(IO_MUX_GPIO4).unwrap(), 0x0000_0a00);
