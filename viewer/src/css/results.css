@@ -176,6 +176,22 @@
 .spread-bar.pos { background: var(--accent-fill); }
 .spread-bar.neg { background: var(--warning); }
 
+/* ---- Board overrides (<board>.labwired.json): see override-panel.js, overrides.js ---- */
+.override-panel { padding: var(--gap-2) 0; }
+.override-form { display: grid; gap: var(--gap-2); font: var(--size-s)/1.4 var(--font); color: var(--text-1); }
+.override-field { display: grid; gap: 2px; color: var(--text-2); font-size: var(--size-xs); }
+.override-field :is(input, select) { min-width: 0; width: 100%; font: var(--size-s) var(--mono); color: var(--text-1); }
+.override-part-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-2); }
+.override-flags-row { display: flex; flex-wrap: wrap; align-items: end; gap: var(--gap-2); }
+.override-flags-row .override-field { flex: 1; min-width: 84px; }
+.override-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--gap-1); }
+.override-item { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2); padding: 2px 6px; border: 1px solid var(--rule); border-radius: var(--radius); font: var(--size-xs) var(--mono); }
+.override-remove { background: none; border: 0; color: var(--text-2); cursor: pointer; font-size: var(--size-m); line-height: 1; padding: 0 2px; }
+.override-remove:hover { color: var(--bad-text); }
+.override-actions { display: flex; flex-wrap: wrap; gap: var(--gap-2); }
+.override-hint { margin: 0; font-size: var(--size-xs); color: var(--warning); }
+.override-error { margin: 0; font-size: var(--size-xs); color: var(--bad-text); }
+
 /* ---- a phone: the legend must leave room for the board ---- */
 @media (max-width: 560px) {
   .legend { min-width: 0; height: min(250px, calc(100% - 2 * var(--gap-2))); right: var(--gap-2); padding: var(--gap-1) var(--gap-1) var(--gap-1) var(--gap-2); }
