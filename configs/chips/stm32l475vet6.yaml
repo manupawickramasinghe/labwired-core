@@ -40,6 +40,7 @@ peripherals:
   - id: systick
     type: systick
     base_address: 0xE000E010
+    size: 16B
   - id: rcc
     type: rcc
     base_address: 0x40021000

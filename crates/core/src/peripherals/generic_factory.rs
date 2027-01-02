@@ -60,6 +60,7 @@ pub const MODEL_TYPES: &[&str] = &[
     "adc",
     "pio",
     "declarative",
+    "factory_image",
     "strict_ir",
     "strict_ir_internal",
     "pwr",
@@ -460,6 +461,44 @@ pub const MODEL_TYPES: &[&str] = &[
     "nrf54l_rramc",
     "nrf54l_wdt",
     "efr32s2_busalloc",
+    "efr32mg22_modem_dccomp",
+    "efr32mg24_rac_rflock0",
+    "efr32s2_frc_route",
+    "efr32s2_frc_sniff",
+    "efr32s2_frc_seq",
+    "efr32mg22_frc_seq",
+    "efr32s2_frc_pktbuf",
+    "efr32s2_modem_sqi",
+    "efr32s2_modem_ctrl",
+    "efr32s2_modem_timing",
+    "efr32s2_modem_viterbi",
+    "efr32s2_agc_ctrl0",
+    "efr32mg22_agc_ctrl0",
+    "efr32s2_protimer",
+    "efr32s2_rac_idle",
+    "efr32s2_rac_seqctrl",
+    "efr32mg22_rac_seqctrl",
+    "efr32s2_bufc_buffers",
+    "efr32s2_rac_seqif",
+    "efr32mg22_frc_ctrl",
+    "efr32s2_hostmailbox",
+    "efr32s2_modem_ircal",
+    "efr32s2_modem_ircalcoefwr",
+    "efr32s2_rac_vcoctrl",
+    "efr32s2_rac_rflock0",
+    "efr32s2_modem_spare",
+    "efr32s2_modem_dccomp",
+    "efr32s2_frc_ctrl",
+    "efr32s2_dcdc",
+    "efr32s2_rac_rx",
+    "efr32s2_rac_sr",
+    "efr32s2_rac_scratch6",
+    "efr32s2_rac_sytrim1",
+    "efr32s2_chiprev",
+    "efr32mg22_vcorange",
+    "efr32s2_vcorange",
+    "efr32s2_rac_ctrl",
+    "efr32s2_radio_enable",
     "efr32s2_cmu",
     "efr32s2_gpio_head",
     "efr32s2_smu",
@@ -549,10 +588,18 @@ pub const MODEL_TYPES: &[&str] = &[
     // NXP i.MX RT CCM / IOMUXC.
     "imx_ccm",
     "imx_iomuxc",
+    "ethos_u55",
+    "stm32n6_sau_registers",
+    "stm32n6_npu",
+    "stm32n6_rcc",
+    "stm32n6_pwr",
+    "stm32n6_syscfg",
+    "ethos_u85",
     // NXP i.MX RT10xx first-class models (peripherals/imxrt).
     "imxrt_ccm",
     "imxrt_anadig",
     "imxrt_dcdc",
+    "imxrt1176_dcdc",
     "imxrt_adc",
     "imxrt_lpuart",
     "imxrt_lpi2c",
@@ -598,6 +645,7 @@ pub const MODEL_TYPES: &[&str] = &[
     "sam4s_rstc",
     "sam4s_eefc",
     // Cortex-M7 L1 cache maintenance window + the SCB cache-ID geometry.
+    "stm32h747_art",
     "cortex_m7_cache",
     // Cortex-M FP extension: FPCCR/FPCAR/FPDSCR/MVFR + FP context stacking.
     "cortex_m_fpu",
@@ -1517,6 +1565,119 @@ pub fn try_build(
         // radio register anywhere gets a declared simulator device instead of
         // an invented register map that would read as silicon in an inspector.
         "virtual_ble" => Box::new(crate::peripherals::virtual_ble::VirtualBle::new_default()),
+        "efr32s2_rac_rx" => Box::new(crate::peripherals::efr32::Storage::bank([
+            (0x20, 0x0007_03bf),        // RX
+            (0, 0xffff_f7ef),           // TX
+            (0x20, 0x177),              // SYDEBUG
+            (0x018f_f169, 0x0fff_ffff), // SYTRIM0
+        ])),
+        "efr32s2_rac_sr" | "efr32s2_rac_scratch6" => {
+            Box::new(crate::peripherals::efr32::Storage::new(u32::MAX))
+        }
+        // Simplicity SDK v2025.6.3 MODEM_NS and RAC_NS. RFLOCK0.UNLOCKED
+        // is read-only. The RF lock sequence itself is outside this model.
+        "efr32mg22_modem_dccomp" => Box::new(crate::peripherals::efr32::Storage::word(0x30, 0x1ff)),
+        // Simplicity SDK v2025.6.3 FRC_NS, AGC_NS, MODEM_NS and GPIO.
+        // Store configuration only. PKTBUFCTRL.STOP is a write-only pulse.
+        "efr32s2_frc_route" => Box::new(crate::peripherals::efr32::Storage::new(7)),
+        "efr32s2_frc_sniff" => Box::new(crate::peripherals::efr32::Storage::word(0x7fc, 0x3ffff)),
+        "efr32s2_frc_seq" => Box::new(crate::peripherals::efr32::Storage::new(u32::MAX)),
+        "efr32mg22_frc_seq" => Box::new(crate::peripherals::efr32::Storage::new(0x7f7f_ffff)),
+        "efr32s2_frc_pktbuf" => Box::new(crate::peripherals::efr32::Storage::new(0x0103_ffff)),
+        "efr32s2_modem_sqi" => Box::new(crate::peripherals::efr32::Storage::new(0xff0001)),
+        "efr32s2_modem_ctrl" => Box::new(crate::peripherals::efr32::Storage::bank([
+            (0, u32::MAX),
+            (0, 0xffff_dfff),
+            (0, 0),
+            (0, 0),
+        ])),
+        "efr32s2_modem_timing" => Box::new(crate::peripherals::efr32::Storage::new(u32::MAX)),
+        "efr32s2_modem_viterbi" => Box::new(crate::peripherals::efr32::Storage::word(
+            0x0020_6100,
+            u32::MAX,
+        )),
+        "efr32s2_agc_ctrl0" => Box::new(crate::peripherals::efr32::Storage::word(
+            0x2132_727f,
+            u32::MAX,
+        )),
+        "efr32mg22_agc_ctrl0" => Box::new(crate::peripherals::efr32::Storage::word(
+            0x2002_727f,
+            0xfecf_ffff,
+        )),
+        "efr32s2_protimer" => {
+            // Nominal HFXO values in system_efr32mg{22,24,26}.c for these targets.
+            let (version, hz) = match efr32_ipversion(p_cfg)? {
+                Some(1) => (1, 38_400_000),
+                Some(2) => (2, 39_000_000),
+                _ => anyhow::bail!("{} needs PROTIMER ipversion 1 or 2", p_cfg.id),
+            };
+            Box::new(crate::peripherals::efr32::protimer::ProTimer::new(
+                version, hz,
+            ))
+        }
+        "efr32s2_rac_idle" => Box::new(crate::peripherals::efr32::Storage::new(0)),
+        "efr32s2_rac_seqctrl" | "efr32mg22_rac_seqctrl" => {
+            let mask = if p_cfg.r#type == "efr32mg22_rac_seqctrl" {
+                0x1f00_007f
+            } else {
+                0x0300_007f
+            };
+            Box::new(crate::peripherals::efr32::Storage::bank([
+                (0, mask),
+                (7, 0x7f),
+                (0, 0),
+                (0, 0),
+            ]))
+        }
+        "efr32s2_bufc_buffers" => {
+            let mask = match efr32_ipversion(p_cfg)? {
+                Some(1) => 0x2fff,
+                Some(4) => 0x3fff,
+                _ => anyhow::bail!("{} needs BUFC ipversion 1 or 4", p_cfg.id),
+            };
+            Box::new(crate::peripherals::efr32::RadioBuffers::new(mask))
+        }
+        "efr32s2_rac_seqif" => Box::new(crate::peripherals::efr32::Storage::new(0x3fff_000f)),
+        "efr32mg22_frc_ctrl" => Box::new(crate::peripherals::efr32::Storage::bank([
+            (0x700, 0x001f_3ff7),
+            (0, 0x7ff),
+            (0, 0x007f_ffff),
+            (0, 0x3f),
+        ])),
+        "efr32s2_hostmailbox" => Box::new(crate::peripherals::efr32::HostMailbox::default()),
+        // SDK v2025.6.3 MODEM_NS. Bit 14 is a write-only reset pulse.
+        // The two write ports hold configuration. No analog result is synthesized.
+        "efr32s2_modem_ircal" => Box::new(crate::peripherals::efr32::Storage::new(0xbfbf)),
+        "efr32s2_modem_ircalcoefwr" => Box::new(crate::peripherals::efr32::Storage::new(u32::MAX)),
+        "efr32s2_modem_spare" => Box::new(crate::peripherals::efr32::Storage::new(0xff)),
+        "efr32s2_modem_dccomp" => {
+            Box::new(crate::peripherals::efr32::Storage::word(0x30, 0x001f_ffff))
+        }
+        "efr32s2_frc_ctrl" => Box::new(crate::peripherals::efr32::Storage::bank([
+            (0x0300_0700, 0x071f_7ff7),
+            (0, 0xfff),
+            (0, 0x00ff_ffff),
+            (0, 0x3f),
+        ])),
+        "efr32s2_rac_vcoctrl" => Box::new(crate::peripherals::efr32::Storage::word(0x44c, 0xfff)),
+        "efr32mg24_rac_rflock0" | "efr32s2_rac_rflock0" => Box::new(
+            crate::peripherals::efr32::Storage::word(0x8000_0000, 0x7fef_03ff),
+        ),
+        "efr32s2_dcdc" => Box::new(crate::peripherals::efr32::Dcdc::default()),
+        "efr32s2_rac_sytrim1" => Box::new(crate::peripherals::efr32::Storage::word(
+            0x1fe0_0410,
+            0xfffc_0fff,
+        )),
+        // CTRL.SEQRESET (bit 24) is a write-only pulse, never latched.
+        "efr32s2_rac_ctrl" => Box::new(crate::peripherals::efr32::Storage::new(0x1e01_07ef)),
+        "efr32s2_chiprev" | "efr32mg22_vcorange" | "efr32s2_vcorange" => {
+            Box::new(crate::peripherals::efr32::Storage::new(0x000f_ffff))
+        }
+        "efr32s2_radio_enable" => Box::new(crate::peripherals::efr32::RadioEnable {
+            version: efr32_ipversion(p_cfg)?
+                .ok_or_else(|| anyhow::anyhow!("{} needs ipversion", p_cfg.id))?,
+            enabled: false,
+        }),
         // Silicon Labs Series-2 CMU — its own model, NOT an `RccRegisterLayout`
         // variant. `rcc.rs` is one struct per STM32 family by design, and this
         // silicon shares no register with any of them.
@@ -2812,6 +2973,9 @@ pub fn try_build(
         // I/O compensation cell the H7 HAL enables + polls during rcc.freeze:
         // CCCSR @ 0x20, READY = bit 8. Seed it so the poll exits (EN is a
         // read-modify-write the stub drops, but the READY read returns the seed).
+        "syscfg" if p_cfg.config.get("profile").and_then(|v| v.as_str()) == Some("stm32h747") => {
+            Box::new(crate::peripherals::syscfg::H747Syscfg::default())
+        }
         "syscfg" => {
             let mut s = crate::peripherals::stub::StubPeripheral::new(0x00);
             s.values.insert(0x20, 0x0000_0100);
@@ -3569,6 +3733,7 @@ pub fn try_build(
         "imx_iomuxc" => Box::new(crate::peripherals::imx_iomuxc::ImxIomuxc::new()),
         "imxrt_ccm" => Box::new(crate::peripherals::imxrt::ccm::ImxrtCcm::new()),
         "imxrt_anadig" => Box::new(crate::peripherals::imxrt::anadig::ImxrtAnadig::new()),
+        "imxrt1176_dcdc" => Box::new(crate::peripherals::imxrt::dcdc::ImxrtDcdc::rt1176()),
         "imxrt_dcdc" => Box::new(crate::peripherals::imxrt::dcdc::ImxrtDcdc::new()),
         "imxrt_adc" => {
             let mut adc = crate::peripherals::imxrt::adc::ImxrtAdc::new();
@@ -3663,6 +3828,13 @@ pub fn try_build(
                 get("xip_size", 16 << 20) as usize,
             ))
         }
+        "ethos_u55" => Box::new(crate::peripherals::ethos_u55::EthosU55::default()),
+        "stm32n6_sau_registers" => Box::new(crate::peripherals::stm32n6::SauRegisters::default()),
+        "stm32n6_npu" => Box::<crate::peripherals::stm32n6::stream::Npu>::default(),
+        "stm32n6_rcc" => Box::new(crate::peripherals::stm32n6::Control::Rcc([0; 128])),
+        "stm32n6_pwr" => Box::new(crate::peripherals::stm32n6::Control::Pwr([0; 12])),
+        "stm32n6_syscfg" => Box::new(crate::peripherals::stm32n6::Control::Syscfg([0; 104])),
+        "ethos_u85" => Box::new(crate::peripherals::ethos_u55::EthosU85::default()),
         "imxrt_lpuart" => {
             // LPUART functional clock (after CCM UART_CLK_SEL/PODF).
             let clk = p_cfg
@@ -3776,6 +3948,7 @@ pub fn try_build(
                 gpnvm_bits as u32,
             ))
         }
+        "stm32h747_art" => Box::new(crate::system::stm32h747::ArtControl::default()),
         "cortex_m7_cache" => {
             let kb = |key: &str| -> anyhow::Result<u32> {
                 p_cfg

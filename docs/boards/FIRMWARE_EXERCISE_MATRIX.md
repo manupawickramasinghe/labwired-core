@@ -329,6 +329,10 @@ _Two firmware paths drive this die. The NUCLEO-H723ZG Rust smoke (core-onboardin
 
 _Bare STM32H750ZBT6. The local examples/stm32h750zbt6-smoke/io-smoke.yaml checks ITCM, DTCM, AXI SRAM, SRAM1–4, RCC enables, PA5 output latch, PA2 AF7 and a USART2 banner. No CI firmware lane or silicon comparison._
 
+### `stm32h755zit6`
+
+_Bare STM32H755ZIT6 Cortex-M7 only. The local examples/stm32h755zit6-smoke/io-smoke.yaml checks a bank 2 banner, ITCM, DTCM, AXI SRAM, SRAM1–4, RCC enables, PA5 output latch, PA2 AF7 and a USART2 banner. No CI firmware lane or silicon comparison._
+
 ### `stm32h753zi`
 
 _The stock stm32duino NUCLEO_H753ZI row in the Arduino matrix (core-arduino-matrix-smoke, nightly + push to main; evidence validation/arduino-matrix/evidence/nucleo-h753zi) drives PWR LDO supply and VOS0 bring-up, the PLL clock tree (480 MHz), CRS (HAL_RCCEx_CRSConfig), USART3, GPIO, I2C1 (INA219 exact registers), SPI1 (MAX31855 exact frame), ADC1 plus the ADC12 common CCR (analogRead of A0 = PA3 held at 1651 mV reads exactly 512), TIM2 PWM on PA0 (1.000 kHz, 50.2 % duty on the pad) and SysTick (micros). FDCAN1/2, CRC, RNG, IWDG, WWDG, DBGMCU, USART1/2/6, UART4, LPUART1, I2C2/3, SPI2/3, TIM1/3/4/8 and ADC2 are declared but no H753 firmware drives them. CRYP, HASH, Ethernet, USB OTG, QUADSPI, FMC, ADC3 and DMA are not modelled; the FDCAN message RAM is not mapped, so the L8 CAN cell is a declared skip._
@@ -828,6 +832,22 @@ _L2 on the conformance board (silicon reset oracle, 243/243 registers — docs/c
 **Shims** (hardcoded stubs or engine-less declarative register files — not real fidelity):
 - `gpio_busalloc` (configs/chips/efr32mg26.yaml:265-269 (type efr32s2_busalloc; crates/core/src/peripherals/efr32/busalloc.rs:46-52)) — CLOSABLE: the three analog-bus words store and read back and adc0_owns() decodes them (6 unit tests), but IADC0 is not gated on the model — a firmware that never allocates still converts the pad, which reads 0 on silicon. Neither gated in-tree firmware allocates (the deck's fader converts without one; firmware-mg26-adc also skips it and its examples/brd2709a/adc-smoke.yaml is wired into no workflow); the external silabs-arduino analogRead is the one that writes it. Port path: gate IADC0 on adc0_owns, as RouteGate did for the USART/I2C routing.
 - `smu` (configs/chips/efr32mg26.yaml:529-534 (type efr32s2_smu; crates/core/src/peripherals/efr32/smu.rs:29-49)) — CLOSABLE: register file with header reset values and read-only members (4 unit tests, including SystemInit's exact sequence) but NO protection enforced — PPUFS never latches and the non-secure alias move is not modelled. Declared so a Simplicity-SDK SystemInit (CLKEN1_SET + PPUSATD*_CLR, three instructions in) cannot bus-fault; no in-tree gated firmware drives or polls it.
+
+### `efr32mg22`
+
+_Series 2 radio startup only. No radio sequencer, calibrated receiver or committed UART smoke ELF. No beyond-rubric firmware claim._
+
+### `mps3-an547`
+
+_M55 TCM and selected Ethos-U55 operations. No general board peripherals or accelerator timing. No beyond-rubric firmware claim._
+
+### `mps4-corstone320`
+
+_M85 TCM and selected Ethos-U85 operations. No general board peripherals or accelerator timing. No beyond-rubric firmware claim._
+
+### `stm32n657x0`
+
+_FSBL SRAM layout, HSI startup and limited direct NPU streaming. No boot ROM or epoch controller. No beyond-rubric firmware claim._
 
 ### `efr32mg24`
 
