@@ -1790,7 +1790,7 @@ fn analog_capacity_browser_constructor_uses_the_same_explicit_bound() {
         .attach_cosim_with_ngspice(&capacity_model(379, Some("512")), None)
         .unwrap();
     assert!(explicit.cosim.is_some());
-    for raw in ["1025", "1.5", ".nan", ".inf", "null", "'512'"] {
+    for raw in ["4097", "1.5", ".nan", ".inf", "null", "'512'"] {
         let mut invalid = build(PLAIN_SYSTEM);
         let error = invalid
             .attach_cosim_with_ngspice(&capacity_model(3, Some(raw)), None)

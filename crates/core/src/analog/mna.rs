@@ -3352,7 +3352,7 @@ enum IslandBackend {
         factors: Vec<f64>,
         pivots: Vec<usize>,
     },
-    Sparse(SparseLu),
+    Sparse(Box<SparseLu>),
 }
 
 #[derive(Debug, Clone)]
@@ -3375,7 +3375,7 @@ impl IslandSystem {
                 pivots: vec![0; dim],
             }
         } else {
-            IslandBackend::Sparse(SparseLu::new(dim))
+            IslandBackend::Sparse(Box::new(SparseLu::new(dim)))
         };
         Self {
             global_indices,
