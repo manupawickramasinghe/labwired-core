@@ -1,0 +1,316 @@
+[
+  {
+    "id": "usblc6-2",
+    "names": ["USBLC6-?2(?:SC6|P6)?"],
+    "kind": "tvs_array",
+    "pins": {
+      "scheme": "usblc6",
+      "package": "SOT-?23-?6|SC-?88|SOT-?666",
+      "roles": {
+        "io1": ["1", "I/O1", "IO1"],
+        "gnd": ["2", "GND", "VSS"],
+        "io2": ["3", "I/O2", "IO2"],
+        "io2b": ["4", "I/O2", "IO2"],
+        "vbus": ["5", "VBUS", "VDD", "VCC"],
+        "io1b": ["6", "I/O1", "IO1"]
+      }
+    },
+    "model": {
+      "type": "esd_usb_array",
+      "steer": "D(IS=1e-12 N=1.2 RS=0.5 CJO=1.2e-12)",
+      "clamp": "D(IS=1e-12 N=1.5 RS=1.2 CJO=2.5e-12 BV=6.0 IBV=1e-3)",
+      "params": {
+        "vrwm": 5.25,
+        "vbr": 6.0,
+        "vc": 17,
+        "ipp": 5,
+        "r_dyn": 1.2,
+        "cj": 2.5e-12
+      }
+    },
+    "limits": {
+      "reverse": 5.25,
+      "vrwm": 5.25,
+      "vbr": 6.0,
+      "vc": 17,
+      "ipp": 5,
+      "r_dyn": 1.2,
+      "cj": 2.5e-12
+    },
+    "source": "STMicroelectronics USBLC6-2SC6 datasheet DS4270 Rev. 8, Table 2 Electrical Characteristics, pages 2-3",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "nup2105l",
+    "names": ["NUP2105L(?:T1G)?"],
+    "kind": "tvs_array",
+    "pins": {
+      "scheme": "tvs_dual",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": {
+        "io1": ["1", "A1", "IO1", "CANH"],
+        "io2": ["2", "A2", "IO2", "CANL"],
+        "gnd": ["3", "C", "K", "GND", "VSS"]
+      }
+    },
+    "model": {
+      "type": "tvs_dual_bi",
+      "spice": "D(IS=1e-12 N=1.5 RS=2.18 CJO=30e-12 BV=29.1 IBV=1e-3)",
+      "params": {
+        "vrwm": 24,
+        "vbr": 29.1,
+        "vc": 40,
+        "ipp": 5,
+        "r_dyn": 2.18,
+        "cj": 30e-12
+      }
+    },
+    "limits": {
+      "reverse": 24,
+      "vrwm": 24,
+      "vbr": 29.1,
+      "vc": 40,
+      "ipp": 5,
+      "r_dyn": 2.18,
+      "cj": 30e-12
+    },
+    "source": "onsemi NUP2105L datasheet Rev. 8, Electrical Characteristics (25 °C), page 2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "sm712",
+    "names": ["SM712(?:-02HTG|-7)?"],
+    "kind": "tvs_array",
+    "pins": {
+      "scheme": "tvs_dual",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": {
+        "io1": ["1", "A1", "IO1"],
+        "io2": ["2", "A2", "IO2"],
+        "gnd": ["3", "C", "K", "GND", "VSS"]
+      }
+    },
+    "model": {
+      "type": "tvs_dual_asym",
+      "high": "D(IS=1e-12 N=1.5 RS=1.34 CJO=75e-12 BV=13.3 IBV=1e-3)",
+      "low": "D(IS=1e-12 N=1.5 RS=1.30 CJO=75e-12 BV=7.5 IBV=1e-3)",
+      "params": {
+        "vrwm": 12,
+        "vrwm_neg": 7,
+        "vbr": 13.3,
+        "vbr_neg": 7.5,
+        "vc": 20,
+        "vc_neg": 14,
+        "ipp": 5,
+        "r_dyn": 1.34,
+        "cj": 75e-12
+      }
+    },
+    "limits": {
+      "reverse": 12,
+      "vrwm": 12,
+      "vrwm_neg": 7,
+      "vbr": 13.3,
+      "vbr_neg": 7.5,
+      "vc": 20,
+      "vc_neg": 14,
+      "ipp": 5,
+      "r_dyn": 1.34,
+      "cj": 75e-12
+    },
+    "source": "Littelfuse SM712 datasheet Rev. 06/2020, Electrical Characteristics (asymmetrical +12 V / -7 V), page 2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "sm6t18ca",
+    "names": ["SM6T18CA"],
+    "kind": "tvs",
+    "pins": {
+      "scheme": "two_pin",
+      "package": ".",
+      "roles": {
+        "a": ["2", "A", "ANODE"],
+        "k": ["1", "K", "CATHODE"]
+      }
+    },
+    "model": {
+      "type": "tvs_bi",
+      "spice": "D(IS=1e-12 N=1.5 RS=0.771 CJO=1600e-12 BV=18.0 IBV=1e-3)",
+      "params": {
+        "vrwm": 15.3,
+        "vbr": 18.0,
+        "vc": 32.5,
+        "ipp": 18.8,
+        "r_dyn": 0.771,
+        "cj": 1600e-12
+      }
+    },
+    "limits": {
+      "reverse": 15.3,
+      "vrwm": 15.3,
+      "vbr": 18.0,
+      "vc": 32.5,
+      "ipp": 18.8,
+      "r_dyn": 0.771,
+      "cj": 1600e-12,
+      "watts": 600
+    },
+    "source": "STMicroelectronics SM6T series datasheet DS0684 Rev. 12, Table 4 (SM6T18CA, 10/1000 us), page 4",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "smaj12a",
+    "names": ["SMAJ12A"],
+    "kind": "tvs",
+    "pins": {
+      "scheme": "diode",
+      "package": ".",
+      "roles": {
+        "a": ["2", "A", "ANODE"],
+        "k": ["1", "K", "CATHODE"]
+      }
+    },
+    "model": {
+      "type": "tvs_uni",
+      "spice": "D(IS=1e-12 N=1.5 RS=0.294 CJO=700e-12 BV=14.0 IBV=1e-3)",
+      "params": {
+        "vrwm": 12.0,
+        "vbr": 14.0,
+        "vc": 19.9,
+        "ipp": 20.1,
+        "r_dyn": 0.294,
+        "cj": 700e-12
+      }
+    },
+    "limits": {
+      "reverse": 12.0,
+      "vrwm": 12.0,
+      "vbr": 14.0,
+      "vc": 19.9,
+      "ipp": 20.1,
+      "r_dyn": 0.294,
+      "cj": 700e-12,
+      "watts": 400
+    },
+    "source": "Littelfuse SMAJ series datasheet, Electrical Characteristics (SMAJ12A, 10/1000 us), page 2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "smf30a",
+    "names": ["SMF30A"],
+    "kind": "tvs",
+    "pins": {
+      "scheme": "diode",
+      "package": ".",
+      "roles": {
+        "a": ["2", "A", "ANODE"],
+        "k": ["1", "K", "CATHODE"]
+      }
+    },
+    "model": {
+      "type": "tvs_uni",
+      "spice": "D(IS=1e-12 N=1.5 RS=3.27 CJO=100e-12 BV=35.0 IBV=1e-3)",
+      "params": {
+        "vrwm": 30.0,
+        "vbr": 35.0,
+        "vc": 48.4,
+        "ipp": 4.1,
+        "r_dyn": 3.27,
+        "cj": 100e-12
+      }
+    },
+    "limits": {
+      "reverse": 30.0,
+      "vrwm": 30.0,
+      "vbr": 35.0,
+      "vc": 48.4,
+      "ipp": 4.1,
+      "r_dyn": 3.27,
+      "cj": 100e-12,
+      "watts": 200
+    },
+    "source": "Littelfuse SMF series datasheet, Electrical Characteristics (SMF30A, 10/1000 us), page 2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "smf43a",
+    "names": ["SMF43A"],
+    "kind": "tvs",
+    "pins": {
+      "scheme": "diode",
+      "package": ".",
+      "roles": {
+        "a": ["2", "A", "ANODE"],
+        "k": ["1", "K", "CATHODE"]
+      }
+    },
+    "model": {
+      "type": "tvs_uni",
+      "spice": "D(IS=1e-12 N=1.5 RS=6.59 CJO=80e-12 BV=50.3 IBV=1e-3)",
+      "params": {
+        "vrwm": 43.0,
+        "vbr": 50.3,
+        "vc": 69.4,
+        "ipp": 2.9,
+        "r_dyn": 6.59,
+        "cj": 80e-12
+      }
+    },
+    "limits": {
+      "reverse": 43.0,
+      "vrwm": 43.0,
+      "vbr": 50.3,
+      "vc": 69.4,
+      "ipp": 2.9,
+      "r_dyn": 6.59,
+      "cj": 80e-12,
+      "watts": 200
+    },
+    "source": "Littelfuse SMF series datasheet, Electrical Characteristics (SMF43A, 10/1000 us), page 2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "lesd5d5",
+    "names": ["LESD5D5(?:\\.0)?(?:CT1G|T1G)?"],
+    "kind": "tvs",
+    "pins": {
+      "scheme": "two_pin",
+      "package": ".",
+      "roles": {
+        "a": ["2", "A", "ANODE"],
+        "k": ["1", "K", "CATHODE"]
+      }
+    },
+    "model": {
+      "type": "tvs_bi",
+      "spice": "D(IS=1e-12 N=1.5 RS=1.18 CJO=15e-12 BV=5.6 IBV=1e-3)",
+      "params": {
+        "vrwm": 5.0,
+        "vbr": 5.6,
+        "vc": 15.0,
+        "ipp": 8.0,
+        "r_dyn": 1.18,
+        "cj": 15e-12
+      }
+    },
+    "limits": {
+      "reverse": 5.0,
+      "vrwm": 5.0,
+      "vbr": 5.6,
+      "vc": 15.0,
+      "ipp": 8.0,
+      "r_dyn": 1.18,
+      "cj": 15e-12
+    },
+    "source": "Leshan Radio Company LESD5D5.0CT1G datasheet, Electrical Characteristics (25 °C, 8/20 us), page 2",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  }
+]

@@ -1,0 +1,393 @@
+[
+  {
+    "id": "ams1117",
+    "names": ["AMS1117(?:[A-Z]{0,3})?(?:-[A-Z0-9.]+)?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "ldo3_gnd_out_in",
+      "package": "SOT-?223|TO-?252|DPAK",
+      "roles": {
+        "gnd": ["1", "GND", "VSS", "ADJ"],
+        "out": ["2", "VO", "OUT", "VOUT"],
+        "in": ["3", "VI", "IN", "VIN"]
+      }
+    },
+    "model": {
+      "type": "ldo",
+      "builtin": {
+        "3.3": "AMS1117-3.3",
+        "5.0": "AMS1117-5.0"
+      },
+      "vout_default": null,
+      "params": {
+        "vdo": 1.1,
+        "ilim": 1.1,
+        "iq": 0.005,
+        "rout": 0.00125,
+        "line": 0.000138
+      }
+    },
+    "limits": {
+      "input": 15,
+      "watts": {
+        "SOT-?223": 1.2
+      },
+      "vdo": 1.1,
+      "ilim": 1.1,
+      "iq": 0.005
+    },
+    "source": "Advanced Monolithic Systems AMS1117 datasheet, Electrical Characteristics & Absolute Maximum Ratings, pages 1-3 (1.2 W in SOT-223: note 2)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "mcp1700",
+    "names": ["MCP1700(?:[A-Z])?(?:-[A-Z0-9.]+)?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "ldo3_gnd_out_in",
+      "package": "SOT-?23(-3)?(?![-\\d])",
+      "roles": {
+        "gnd": ["1", "GND", "VSS"],
+        "out": ["2", "VO", "OUT", "VOUT"],
+        "in": ["3", "VI", "IN", "VIN"]
+      }
+    },
+    "model": {
+      "type": "ldo",
+      "builtin": {
+        "3.3": "MCP1700-3.3"
+      },
+      "vout_default": null,
+      "params": {
+        "vdo": 0.178,
+        "ilim": 0.408,
+        "iq": 1.6e-6,
+        "rout": 0.0528,
+        "line": 0.00165
+      }
+    },
+    "limits": {
+      "input": 6.5,
+      "vdo": 0.178,
+      "ilim": 0.408,
+      "iq": 1.6e-6
+    },
+    "source": "Microchip MCP1700 datasheet DS20001826F, Electrical Characteristics & Absolute Maximum Ratings, page 3",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "ap2112k",
+    "names": ["AP2112K?(?:-[A-Z0-9.]+)?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "ldo5_vin_gnd_en_nc_vout",
+      "package": "SOT-?23-?5|SOT-?25",
+      "roles": {
+        "in": ["1", "VIN", "VI", "IN"],
+        "gnd": ["2", "GND", "VSS"],
+        "en": ["3", "EN", "CE"],
+        "nc": ["4", "NC"],
+        "out": ["5", "VOUT", "VO", "OUT"]
+      }
+    },
+    "model": {
+      "type": "ldo",
+      "vout_default": 3.3,
+      "params": {
+        "vdo": 0.25,
+        "ilim": 0.6,
+        "iq": 55e-6,
+        "rout": 0.02,
+        "line": 0.0005
+      }
+    },
+    "limits": {
+      "input": 6.5,
+      "least": 2.5,
+      "vdo": 0.25,
+      "ilim": 0.6,
+      "iq": 55e-6
+    },
+    "source": "Diodes Incorporated AP2112 datasheet DS39724 Rev. 2, Pin Descriptions & Electrical Characteristics, pages 2-4",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "spx3819",
+    "names": ["SPX3819(?:[A-Z0-9.-]+)?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "ldo5_vin_gnd_en_byp_vout",
+      "package": "SOT-?23-?5|SOT-?25",
+      "roles": {
+        "in": ["1", "VIN", "VI", "IN"],
+        "gnd": ["2", "GND", "VSS"],
+        "en": ["3", "EN", "CE"],
+        "byp": ["4", "BYP", "BP", "NC", "ADJ"],
+        "out": ["5", "VOUT", "VO", "OUT"]
+      }
+    },
+    "model": {
+      "type": "ldo",
+      "vout_default": 3.3,
+      "params": {
+        "vdo": 0.34,
+        "ilim": 0.5,
+        "iq": 90e-6,
+        "rout": 0.02,
+        "line": 0.0005
+      }
+    },
+    "limits": {
+      "input": 16,
+      "least": 2.5,
+      "vdo": 0.34,
+      "ilim": 0.5,
+      "iq": 90e-6
+    },
+    "source": "MaxLinear SPX3819 datasheet, Electrical Characteristics & Pin Configuration, pages 2-3",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "ncp1117",
+    "names": ["NCP1117(?:[A-Z0-9.-]+)?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "ldo3_gnd_out_in",
+      "package": "SOT-?223|TO-?252|DPAK",
+      "roles": {
+        "gnd": ["1", "GND", "VSS", "ADJ"],
+        "out": ["2", "VO", "OUT", "VOUT"],
+        "in": ["3", "VI", "IN", "VIN"]
+      }
+    },
+    "model": {
+      "type": "ldo",
+      "vout_default": 3.3,
+      "params": {
+        "vdo": 1.07,
+        "ilim": 1.5,
+        "iq": 0.005,
+        "rout": 0.0025,
+        "line": 0.0002
+      }
+    },
+    "limits": {
+      "input": 20,
+      "vdo": 1.07,
+      "ilim": 1.5,
+      "iq": 0.005
+    },
+    "source": "onsemi NCP1117 datasheet Rev. 25, Maximum Ratings & Electrical Characteristics, pages 2-4",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "lm1117",
+    "names": ["LM1117(?:[A-Z0-9.-]+)?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "ldo3_gnd_out_in",
+      "package": "SOT-?223|TO-?252|DPAK",
+      "roles": {
+        "gnd": ["1", "GND", "VSS", "ADJ"],
+        "out": ["2", "VO", "OUT", "VOUT"],
+        "in": ["3", "VI", "IN", "VIN"]
+      }
+    },
+    "model": {
+      "type": "ldo",
+      "vout_default": 3.3,
+      "params": {
+        "vdo": 1.2,
+        "ilim": 1.2,
+        "iq": 0.005,
+        "rout": 0.0025,
+        "line": 0.0002
+      }
+    },
+    "limits": {
+      "input": 20,
+      "vdo": 1.2,
+      "ilim": 1.2,
+      "iq": 0.005
+    },
+    "source": "Texas Instruments LM1117 datasheet SNOS412Q, Absolute Maximum Ratings & Electrical Characteristics, pages 4-6",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "me2807",
+    "names": ["ME2807(?:[A-Z0-9.-]+)?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "ldo3_gnd_out_in",
+      "package": "SOT-?23(-3)?|SOT-?89|TO-?92",
+      "roles": {
+        "gnd": ["1", "GND", "VSS"],
+        "out": ["2", "VO", "OUT", "VOUT"],
+        "in": ["3", "VI", "IN", "VIN"]
+      }
+    },
+    "model": {
+      "type": "ldo",
+      "vout_default": 3.3,
+      "params": {
+        "vdo": 0.3,
+        "ilim": 0.3,
+        "iq": 1.8e-6,
+        "rout": 0.05,
+        "line": 0.001
+      }
+    },
+    "limits": {
+      "input": 18,
+      "least": 1.5,
+      "vdo": 0.3,
+      "ilim": 0.3,
+      "iq": 1.8e-6
+    },
+    "source": "MicrOne ME2807 datasheet V1.0, pages 1-3 (caveat: published ME2807 is a 3-pin CMOS voltage detector with Iq 1.8 uA typ, Vin max 18 V; modeled as 3-pin LDO per F21 board list)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "me6239",
+    "names": ["ME6239(?:[A-Z0-9.-]+)?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "ldo3_gnd_out_in",
+      "package": "SOT-?23(-3)?|SOT-?89",
+      "alt_packages": [
+        {
+          "package": "SOT-?89",
+          "roles": {
+            "gnd": ["1", "GND", "VSS"],
+            "in": ["2", "VI", "IN", "VIN"],
+            "out": ["3", "VO", "OUT", "VOUT"]
+          }
+        }
+      ],
+      "roles": {
+        "gnd": ["1", "GND", "VSS"],
+        "out": ["2", "VO", "OUT", "VOUT"],
+        "in": ["3", "VI", "IN", "VIN"]
+      }
+    },
+    "model": {
+      "type": "ldo",
+      "vout_default": 3.3,
+      "params": {
+        "vdo": 0.34,
+        "ilim": 0.25,
+        "iq": 1.5e-6,
+        "rout": 0.05,
+        "line": 0.001
+      }
+    },
+    "limits": {
+      "input": 30,
+      "vdo": 0.34,
+      "ilim": 0.25,
+      "iq": 1.5e-6
+    },
+    "source": "MicrOne ME6239 datasheet, Electrical Characteristics (Vdif 340 mV typ @ 100 mA, Iq 1.5 uA typ, Iout 250 mA, Vin max 30 V), pages 1-4",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "xc6219",
+    "names": ["(?:XC|ME)?6219(?:[A-Z])?\\d{2}[A-Z0-9]*", "(?:XC|ME)6219(?:-[A-Z0-9.]+)?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "ldo5_vin_gnd_en_nc_vout",
+      "package": "SOT-?23-?5|SOT-?25|SOT-?89-?5",
+      "alt_packages": [
+        {
+          "package": "SOT-?23(-3)?(?![-\\d])",
+          "roles": {
+            "gnd": ["1", "GND", "VSS"],
+            "out": ["2", "VO", "OUT", "VOUT"],
+            "in": ["3", "VI", "IN", "VIN"]
+          }
+        },
+        {
+          "package": "SOT-?89(-3)?(?![-\\d])",
+          "roles": {
+            "gnd": ["1", "GND", "VSS"],
+            "in": ["2", "VI", "IN", "VIN"],
+            "out": ["3", "VO", "OUT", "VOUT"]
+          }
+        }
+      ],
+      "roles": {
+        "in": ["1", "VIN", "VI", "IN"],
+        "gnd": ["2", "GND", "VSS"],
+        "en": ["3", "EN", "CE"],
+        "nc": ["4", "NC"],
+        "out": ["5", "VOUT", "VO", "OUT"]
+      }
+    },
+    "model": {
+      "type": "ldo",
+      "vout_default": 3.3,
+      "params": {
+        "vdo": 0.2,
+        "ilim": 0.3,
+        "iq": 25e-6,
+        "rout": 0.03,
+        "line": 0.001
+      }
+    },
+    "limits": {
+      "input": 6.0,
+      "least": 2.0,
+      "vdo": 0.2,
+      "ilim": 0.3,
+      "iq": 25e-6
+    },
+    "source": "Torex XC6219 / ME6219 datasheet, Electrical Characteristics (Vdif 200 mV typ @ 100 mA, Iq 25 uA typ, Iout 300 mA, Vin max 6 V), pages 2-4",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "rt9193",
+    "names": ["RT9193(?:-[A-Z0-9.]+)?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "ldo5_vin_gnd_en_byp_vout",
+      "package": "SOT-?23-?5|TSOT-?23-?5|SC-?70-?5",
+      "roles": {
+        "in": ["1", "VIN", "VI", "IN"],
+        "gnd": ["2", "GND", "VSS"],
+        "en": ["3", "EN", "CE"],
+        "byp": ["4", "BP", "BYP", "NC"],
+        "out": ["5", "VOUT", "VO", "OUT"]
+      }
+    },
+    "model": {
+      "type": "ldo",
+      "vout_default": 3.3,
+      "params": {
+        "vdo": 0.22,
+        "ilim": 0.4,
+        "iq": 90e-6,
+        "rout": 0.02,
+        "line": 0.0005
+      }
+    },
+    "limits": {
+      "input": 5.5,
+      "least": 2.5,
+      "vdo": 0.22,
+      "ilim": 0.4,
+      "iq": 90e-6
+    },
+    "source": "Richtek RT9193 datasheet DS9193-15, Electrical Characteristics & Pin Configuration, pages 2-4",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  }
+]

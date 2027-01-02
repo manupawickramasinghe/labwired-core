@@ -3,23 +3,10 @@
 // Every figure has its source. A part that is not here, or a limit that its datasheet does not give, is "not checked":
 // it is never guessed. All of these are absolute maximum ratings at 25 °C unless the source says otherwise.
 import { HIGHEST, LOWEST } from './limits.js';
+import { findLimit } from './parts-db.js';
 
 /** How much of a limit a design should use at most, before there is a warning. Usual practice, and not from a datasheet */
 export const DERATING = { volts: 0.8, watts: 0.5 };
-
-const LIMITS = [
-  { name: /AO3400A/i, kind: 'mosfet', vds: 30, vgs: 12, amps: 5.7, watts: 1.4, source: 'Alpha & Omega AO3400A datasheet, Rev 3.1, July 2023' },
-  { name: /SI2302CDS/i, kind: 'mosfet', vds: 20, vgs: 8, amps: 2.6, source: 'Vishay Si2302CDS datasheet 68645, Rev D' },
-  { name: /MMBT3904/i, kind: 'bipolar', vceo: 40, vcbo: 60, vebo: 6, amps: 0.2, source: 'Diodes Incorporated MMBT3904 datasheet DS30036, Rev 27' },
-  { name: /MMBT2222A/i, kind: 'bipolar', vceo: 40, vcbo: 75, vebo: 6, amps: 0.6, source: 'Diodes Incorporated MMBT2222A datasheet DS30041, Rev 18' },
-  { name: /1N4148W(?!S|T)/i, kind: 'diode', reverse: 100, amps: 0.3, source: 'Diodes Incorporated 1N4148W datasheet DS30086, Rev 32' },
-  { name: /BAV199DW/i, kind: 'diode', reverse: 85, amps: 0.16, source: 'Diodes Incorporated BAV199DW datasheet DS30417, Rev 11, page 2' },
-  { name: /BAV199(?!DW)/i, kind: 'diode', reverse: 85, amps: 0.16, source: 'Diodes Incorporated BAV199 datasheet DS30232, Rev 12' },
-  { name: /MCP6001/i, kind: 'amplifier', supply: 7, least: 1.8, source: 'Microchip MCP6001 datasheet DS20001733L, page 3' },
-  { name: /ACS712/i, kind: 'acs712', supply: 8, below: -0.1, source: 'Allegro ACS712 datasheet, absolute maximum ratings' },
-  { name: /AMS1117/i, kind: 'regulator', input: 15, watts: { 'SOT-?223': 1.2 }, source: 'Advanced Monolithic Systems AMS1117 datasheet, page 3 (1.2 W in SOT-223: note 2)' },
-  { name: /MCP1700/i, kind: 'regulator', input: 6.5, source: 'Microchip MCP1700 datasheet DS20001826F, page 3' },
-];
 
 // Vishay D/CRCW e3 datasheet 20035 of 14-Apr-2026: rated dissipation at 70 °C and the highest working voltage (RMS or DC),
 // in standard operation where the datasheet has two figures (page 2), else from page 1.
@@ -58,6 +45,8 @@ const KINDS = {
     volts('collector to emitter', c, e, l.vceo), volts('collector to base', c, b, l.vcbo), volts('emitter to base', e, b, l.vebo), amps('collector current', name, c, 2, l.amps),
   ],
   diode: (l, [name, a, k]) => [volts('reverse voltage', k, a, l.reverse), amps('forward current', name, a, 1, l.amps)],
+  tvs: (l, [, a, k]) => [volts('reverse standoff voltage', k, a, l.vrwm ?? l.reverse)],
+  tvs_array: (l, [, a, k]) => [volts('reverse standoff voltage', k, a, l.vrwm ?? l.reverse)],
   amplifier: (l, [, , , high, low]) => [volts('supply', high, low, l.supply)],
   regulator: (l, [, input, , ground], { footprint }) => {
     const [, most] = Object.entries(l.watts ?? {}).find(([size]) => new RegExp(size, 'i').test(footprint)) ?? [];
@@ -65,9 +54,9 @@ const KINDS = {
   },
   acs712: (l, [, , , supply, ground]) => [volts('supply', supply, ground, l.supply, { low: l.below })],
 };
-const LETTER = { mosfet: 'M', bipolar: 'Q', diode: 'D', amplifier: 'X', regulator: 'X', acs712: 'E' };
+const LETTER = { mosfet: 'M', bipolar: 'Q', diode: 'D', tvs: 'D', tvs_array: 'D', amplifier: 'X', regulator: 'X', acs712: 'E' };
 /** What a datasheet limits as well, and nobody looked up here */
-const MISSING = { bipolar: ['power'], diode: ['power'], amplifier: ['output current', 'input voltage'], acs712: ['voltage at its output'] };
+const MISSING = { bipolar: ['power'], diode: ['power'], tvs: ['pulse power'], tvs_array: ['pulse power'], amplifier: ['output current', 'input voltage'], acs712: ['voltage at its output'] };
 
 const not = (why) => ({ loads: [], why, partly: [] });
 
@@ -79,8 +68,9 @@ const not = (why) => ({ loads: [], why, partly: [] });
 export function loadsOf({ ref, value, footprint = '', id = value }, lines, number) {
   if (!lines.length) return not('it is not simulated');
   const from = (source, loads, partly = []) => ({ loads: loads.map((load) => ({ source, line: lines[0][0], ...load })), partly });
-  const known = LIMITS.find(({ name }) => name.test(id));
-  if (known) {
+  const entry = findLimit(id);
+  if (entry) {
+    const known = { ...entry.limits, kind: entry.kind, source: entry.source };
     const own = lines.filter(([name]) => name[0].toUpperCase() === LETTER[known.kind]);
     if (!own.length) return not('its model has not the lines that are needed');
     const used = known.kind === 'acs712' ? own.slice(0, 1) : own;
@@ -110,4 +100,4 @@ export function loadsOf({ ref, value, footprint = '', id = value }, lines, numbe
 export const pinLoads = (pins) => pins.map(([node, what]) => ({ ...volts(what, node, '0', HIGHEST, { low: LOWEST, derate: null }), source: PIN_SOURCE }));
 
 /** The least supply that a part works with, from its datasheet, or null */
-export const leastSupply = (id) => LIMITS.find(({ name }) => name.test(id))?.least ?? null;
+export const leastSupply = (id) => findLimit(id)?.limits?.least ?? null;
