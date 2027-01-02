@@ -13,7 +13,8 @@
 //!
 //! `N` node voltages (ground is not an unknown) followed by `M` branch
 //! currents: one per voltage source in netlist order, then one per inductor in
-//! netlist order. `N + M` is capped at [`MAX_UNKNOWNS`]; the matrix is dense
+//! netlist order. `N + M` defaults to [`MAX_UNKNOWNS`] and can be explicitly
+//! bounded up to [`HARD_MAX_UNKNOWNS`]; the matrix is dense
 //! and the browser is the target, so a circuit that wants more wants ngspice.
 //!
 //! ## Companion models
@@ -68,13 +69,11 @@
 use super::device;
 use super::netlist::{
     AnalogError, BjtModel, Circuit, Diode, DiodeModel, MosChannelChargeModel, Mosfet, NodeRef,
-    MACRO_GAIN_RESISTANCE, POWER_SINK_VMIN,
+    BLOCKED_OUTPUT_OHMS, MACRO_GAIN_RESISTANCE, POWER_SINK_VMIN,
 };
 
-/// Largest MNA system the in-core engine solves: `N` nodes + `M` branch
-/// currents. The bound accommodates routed-PCB resistor terminals while keeping
-/// dense LU's `O(n³)` factorization and two `O(n²)` matrix buffers bounded.
-/// Larger circuits belong on the ngspice adapter.
+/// Default limit for `N` nodes + `M` branch currents. Existing callers retain
+/// this bound unless they explicitly select a larger bounded limit.
 pub const MAX_UNKNOWNS: usize = 128;
 
 /// A conductance into one node above this, siemens, is no part's: 1 fΩ. Only a
@@ -85,6 +84,14 @@ const RUNAWAY_SIEMENS: f64 = 1e15;
 /// Smallest `pivot · g` that a lost pivot of about `1/g` gives. A floating
 /// node's pivot is zero or rounding and stays far under this.
 const RUNAWAY_PIVOT_PRODUCT: f64 = 1e-3;
+/// Absolute limit for an explicitly configured MNA system. Two dense matrix
+/// buffers use at most 16 MiB; LU factorization remains `O(n³)`. Larger circuits
+/// belong on the ngspice adapter. Checked before any dense allocation.
+pub const HARD_MAX_UNKNOWNS: usize = 1024;
+
+/// How often one step is solved again because a regulator output changed
+/// between giving current and being blocked.
+const MAX_OUTPUT_FLIPS: usize = 4;
 
 /// Integration rule for the reactive companion models.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -477,6 +484,21 @@ impl Solver {
     /// switches start open (`roff`) until their input arrives; ngspice `SW`
     /// voltage switches seed from their `ON` / `OFF` initial-state keyword.
     pub fn new(circuit: Circuit, integration: Integration) -> Result<Self, AnalogError> {
+        Self::new_with_max_unknowns(circuit, integration, MAX_UNKNOWNS)
+    }
+
+    /// Build with an explicit resource bound in `1..=HARD_MAX_UNKNOWNS`.
+    /// The bound changes admission only; stamping and solve order are unchanged.
+    pub fn new_with_max_unknowns(
+        circuit: Circuit,
+        integration: Integration,
+        max_unknowns: usize,
+    ) -> Result<Self, AnalogError> {
+        if !(1..=HARD_MAX_UNKNOWNS).contains(&max_unknowns) {
+            return Err(AnalogError::Config(format!(
+                "max_unknowns must be an integer in 1..={HARD_MAX_UNKNOWNS}"
+            )));
+        }
         for resistor in &circuit.resistors {
             let resistance = resistor.resistance_ohms();
             if !resistance.is_finite() || resistance == 0.0 || !resistance.recip().is_finite() {
@@ -487,10 +509,10 @@ impl Solver {
             }
         }
         let unknowns = circuit.unknowns();
-        if unknowns > MAX_UNKNOWNS {
+        if unknowns > max_unknowns {
             return Err(AnalogError::TooLarge {
                 unknowns,
-                max: MAX_UNKNOWNS,
+                max: max_unknowns,
             });
         }
         if unknowns == 0 {
@@ -907,6 +929,29 @@ impl Solver {
         changed
     }
 
+    /// Block every regulator output that takes current in the latest solution,
+    /// and open every blocked one whose regulator is above its load again.
+    /// Returns true when any of them changed.
+    fn update_one_way_outputs(&mut self) -> bool {
+        let mut changed = false;
+        for output in &self.circuit.one_way_outputs {
+            let resistor = &mut self.circuit.resistors[output.resistor];
+            let above = node_diff(&self.solution[..self.nodes], resistor.a, resistor.b);
+            let ohms = if above < 0.0 {
+                BLOCKED_OUTPUT_OHMS
+            } else if above > 0.0 {
+                output.ohms
+            } else {
+                resistor.ohms
+            };
+            if resistor.ohms != ohms {
+                resistor.ohms = ohms;
+                changed = true;
+            }
+        }
+        changed
+    }
+
     /// Voltage at a node (`None` is ground, which is always 0 V).
     pub fn node_voltage(&self, node: NodeRef) -> f64 {
         match node {
@@ -967,7 +1012,8 @@ impl Solver {
             }
             self.node_v.copy_from_slice(&self.solution[..self.nodes]);
             self.branch_i.copy_from_slice(&self.solution[self.nodes..]);
-            if !self.update_voltage_switches() {
+            let outputs_changed = self.update_one_way_outputs();
+            if !self.update_voltage_switches() && !outputs_changed {
                 break;
             }
         }
@@ -1232,12 +1278,12 @@ impl Solver {
         self.apply_waveforms(time);
         // Backward Euler for the first step after a discontinuity; see the
         // module docs. A no-op distinction when the rule already is BE.
-        let rule = if self.restart {
+        let mut rule = if self.restart {
             Integration::BackwardEuler
         } else {
             self.integration
         };
-        let stamp = Stamp::Transient(h, rule);
+        let mut stamp = Stamp::Transient(h, rule);
         let mut moved = false;
         if self.nonlinear {
             if self.settled && !self.restart && self.settled_stamp == Some(stamp) {
@@ -1248,6 +1294,18 @@ impl Solver {
             // Every device stamp moves with the solution, so there is nothing
             // to cache between iterations, let alone between steps.
             self.newton(stamp, Some(self.step_index), time)?;
+            // A regulator output that began or stopped to conduct is a corner
+            // inside the step: solve the step again with it as it is now, and
+            // without the charging current of before.
+            for _ in 0..MAX_OUTPUT_FLIPS {
+                if !self.update_one_way_outputs() {
+                    break;
+                }
+                self.restore_linearisation();
+                rule = Integration::BackwardEuler;
+                stamp = Stamp::Transient(h, rule);
+                self.newton(stamp, Some(self.step_index), time)?;
+            }
             self.settled_stamp = Some(stamp);
             moved = self.newton_moved();
         } else if self.cached_stamp == Some(stamp) {
@@ -2049,7 +2107,7 @@ impl Solver {
     }
 
     /// Dense LU with partial pivoting, in place over the scratch matrix. Own
-    /// implementation on purpose: the systems are at most 128×128, and a linear
+    /// implementation on purpose: the systems are at most 512×512, and a linear
     /// algebra dependency would have to compile to WASM and stay deterministic
     /// across hosts to buy nothing at this size.
     fn factorize(&mut self) -> Result<(), AnalogError> {

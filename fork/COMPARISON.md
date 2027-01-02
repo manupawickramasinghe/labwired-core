@@ -15,7 +15,7 @@ So the aim is not to copy a layout program. KiCad draws the board. This fork sho
 | Area | Altium Designer | Ansys | Cadence | This fork now | Planned |
 |---|---|---|---|---|---|
 | Firmware with the circuit | - | - | PSpice with Simulink, for models of a controller | **Works** for six chips | F10 to F18 |
-| Circuit over time | Mixed analogue and digital simulation, SPICE 3f5 | - | PSpice | Works, up to 128 unknowns | F30 |
+| Circuit over time | Mixed analogue and digital simulation, SPICE 3f5 | - | PSpice | Works, up to 512 unknowns | F30 |
 | Frequency response | AC sweep, impedance, noise | Yes, for the board | PSpice | Missing | F32 |
 | Spread, worst case, sensitivity | Monte Carlo, parameter and temperature sweep | - | PSpice: Monte Carlo, sensitivity, optimiser | Missing | F33, without the optimiser |
 | Stress on parts | - | - | PSpice: Smoke. Allegro X: overload and lifetime | Voltage limits of the ESP32-C3's pins | F34, without lifetime |

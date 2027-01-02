@@ -154,7 +154,7 @@ export class CopperPanel {
       this.#say(`No net has lost ${LEAST_VOLTS * 1000} mV yet. Run the program with everything switched on, and then press Restart.`);
       return null;
     }
-    this.#say(`In the circuit now: ${included.join(', ')}.${full.length ? ` No room for ${full.join(', ')}: the simulator solves at most 128 unknowns.` : ''}`);
+    this.#say(`In the circuit now: ${included.join(', ')}.${full.length ? ` No room for ${full.join(', ')}: with more than 128 unknowns the simulation would get slow.` : ''}`);
     return connectCircuit(text, this.source).system;
   }
 

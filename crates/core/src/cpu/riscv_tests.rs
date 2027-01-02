@@ -2302,3 +2302,52 @@ fn idle_wfi_mtip_matches_stepping_without_retiring_the_resume_pc() {
     assert_eq!(run(true), run(false));
     assert_eq!(run(true), (0x40, 4, 0, 32));
 }
+
+/// A parked hart passes a whole batch in one go. It must end in the state
+/// that one cycle at a time gives, whatever wakes it or doesn't.
+#[test]
+fn a_parked_batch_matches_single_cycles() {
+    let run = |mtimecmp: u64, mie: u32, mstatus: u32, batch: u32| {
+        let mut bus = SystemBus::empty();
+        bus.flash.data = vec![0; 0x100];
+        bus.write_u32(0, 0x1050_0073).unwrap(); // wfi
+        bus.write_u32(4, 0x0010_8093).unwrap(); // addi x1, x1, 1
+        bus.write_u32(8, 0xFFDF_F06F).unwrap(); // jal x0, -4
+        bus.write_u32(0x40, 0x0000_006F).unwrap(); // jal x0, 0
+        let mut cpu = RiscV::new();
+        (cpu.mtimecmp, cpu.mie, cpu.mstatus, cpu.mtvec) = (mtimecmp, mie, mstatus, 0x40);
+        let mut m = Machine::new(cpu, bus);
+        m.set_peripheral_tick_interval(64);
+        for _ in 0..600 / batch {
+            m.run(Some(batch)).unwrap();
+        }
+        let c = &m.cpu;
+        (
+            (
+                c.pc,
+                c.mepc,
+                c.x[1],
+                c.mip,
+                c.mstatus,
+                c.waiting_for_interrupt,
+            ),
+            (c.mtime, c.waited_cycles, m.total_cycles),
+            m.step_profile().cpu_instructions,
+        )
+    };
+    const MTIE: u32 = 1 << 7;
+    const MIE: u32 = 1 << 3;
+    for mtimecmp in [2, 3, 64, 65, 299, u64::MAX] {
+        for (mie, mstatus) in [(MTIE, MIE), (MTIE, 0), (0, MIE)] {
+            let single = run(mtimecmp, mie, mstatus, 1);
+            assert_eq!(single.1 .2, 600);
+            for batch in [5, 100, 600] {
+                assert_eq!(
+                    run(mtimecmp, mie, mstatus, batch),
+                    single,
+                    "mtimecmp {mtimecmp}, mie {mie:#x}, mstatus {mstatus:#x}, batch {batch}"
+                );
+            }
+        }
+    }
+}

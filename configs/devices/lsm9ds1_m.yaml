@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: MIT
+# ST LSM9DS1, magnetometer half (I²C), declarative.
+# The accelerometer and gyroscope half is `lsm9ds1_ag.yaml`.
+#
+# On the Arduino Nano 33 BLE Sense it sits on Wire1 at 0x1E (SDO_M high gives
+# that address; 0x1C when low).
+#
+# Ported from `feat/agent-session-2026-08-14` (826fd0d4b7). That version used
+# 6842 counts per gauss, which is the LIS3MDL's figure, not this part's.
+#
+# Source: ST LSM9DS1 datasheet.
+#   * Table 3, sensitivity: 0.14 / 0.29 / 0.43 / 0.58 mgauss per count at
+#     ±4 / ±8 / ±12 / ±16 gauss.
+#   * CTRL_REG2_M (21h) FS[6:5]: 00 = ±4, 01 = ±8, 10 = ±12, 11 = ±16 gauss.
+#   * CTRL_REG3_M (22h) MD[1:0]: 00 continuous, 01 single, 10 and 11
+#     power-down. The default is 11, so a program must start it.
+#   * Bit 7 of the sub-address asks for auto-increment.
+#
+# Stated approximations:
+#   * New data every 50 ms (20 Hz) while not powered down. DO is not decoded.
+#   * Without bit 7 a burst still walks on; silicon reads one register again.
+#   * Not modelled: offsets, temperature compensation, interrupts, self-test,
+#     and the return to power-down after a single conversion.
+type: lsm9ds1_m
+
+behavior:
+  primitive: i2c_device
+  i2c:
+    default_address: 0x1E
+    auto_increment: true
+    pointer_mask: 0x7F
+    unmapped_byte: 0x00
+    registers:
+      - { name: WHO_AM_I_M,   addr: 0x0F, width: 1, endian: le, access: r,  reset: 0x3D }
+      - { name: CTRL_REG1_M,  addr: 0x20, width: 1, endian: le, access: rw, reset: 0x10 }
+      # REBOOT (bit 3) and SOFT_RST (bit 2) clear themselves.
+      - { name: CTRL_REG2_M,  addr: 0x21, width: 1, endian: le, access: rw, reset: 0x00, self_clearing: 0x0C }
+      - { name: CTRL_REG3_M,  addr: 0x22, width: 1, endian: le, access: rw, reset: 0x03 }
+      - { name: CTRL_REG4_M,  addr: 0x23, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: CTRL_REG5_M,  addr: 0x24, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: STATUS_REG_M, addr: 0x27, width: 1, endian: le, access: r,  reset: 0x00 }
+      - { name: OUT_X_M, addr: 0x28, width: 2, endian: le, access: r, signed: true, source: mx, scale_from: { register: CTRL_REG2_M, mask: 0x03, shift: 5, map: { 0: 7142.85714, 1: 3448.27586, 2: 2325.5814, 3: 1724.13793 } } }
+      - { name: OUT_Y_M, addr: 0x2A, width: 2, endian: le, access: r, signed: true, source: my, scale_from: { register: CTRL_REG2_M, mask: 0x03, shift: 5, map: { 0: 7142.85714, 1: 3448.27586, 2: 2325.5814, 3: 1724.13793 } } }
+      - { name: OUT_Z_M, addr: 0x2C, width: 2, endian: le, access: r, signed: true, source: mz, scale_from: { register: CTRL_REG2_M, mask: 0x03, shift: 5, map: { 0: 7142.85714, 1: 3448.27586, 2: 2325.5814, 3: 1724.13793 } } }
+
+    data_ready:
+      # ZYXDA and the three axis flags.
+      - { name: field, start_register: CTRL_REG3_M, start_mask: 0x02, start_value: 0x00, ready_register: STATUS_REG_M, ready_mask: 0x0F, conversion_us: 50000, clear_on_read: [OUT_X_M, OUT_Y_M, OUT_Z_M] }
+
+  rules:
+    - on: { write: CTRL_REG2_M }
+      when: "written & 0x04"
+      do:
+        - { write: { register: CTRL_REG1_M, value: "0x10" } }
+        - { write: { register: CTRL_REG2_M, value: "0" } }
+        - { write: { register: CTRL_REG3_M, value: "3" } }
+
+metadata:
+  label: "LSM9DS1 magnetometer"
+  summary: "ST LSM9DS1 magnetometer half over I2C (address 0x1E)."
+  detail: "Compass of the Arduino Nano 33 BLE Sense. Field in gauss, scaled by the range the firmware selects. New data at a fixed 20 Hz while not powered down. Offsets, interrupts and self-test are not modelled."
+  category: i2c
+  config_keys:
+    - name: i2c_address
+      ty: int
+      doc: "7-bit address: 0x1E, or 0x1C with SDO_M low. Defaults to 0x1E."
+  inputs:
+    - { key: mx, label: "Field X", unit: "gauss", min: -16.0, max: 16.0, default: 0.2 }
+    - { key: my, label: "Field Y", unit: "gauss", min: -16.0, max: 16.0, default: 0.0 }
+    - { key: mz, label: "Field Z", unit: "gauss", min: -16.0, max: 16.0, default: 0.4 }

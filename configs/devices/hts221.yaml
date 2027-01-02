@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: MIT
+# ST HTS221 humidity and temperature sensor (I²C), declarative.
+# On the Arduino Nano 33 BLE Sense it sits on Wire1 at 0x5F, its only address.
+#
+# Ported from `feat/agent-session-2026-08-14` (826fd0d4b7). That version had
+# no calibration registers, so every driver divided by zero, and its humidity
+# scale overflowed 16 bits above 64 %.
+#
+# Source: ST HTS221 datasheet.
+#   * Table 15, register map and defaults. Table 19, calibration registers.
+#   * A driver turns counts into units by a straight line through two factory
+#     points: rH = H0 + (H_OUT - H0_T0_OUT) * (H1 - H0) / (H1_T0_OUT - H0_T0_OUT),
+#     and the same for temperature. H0 and H1 are stored times 2, T0 and T1
+#     times 8, with the two top bits of T0 and T1 in register 35h.
+#   * CTRL_REG1 (20h): PD (bit 7) 0 = power-down, ODR[1:0] 0 = one-shot.
+#   * CTRL_REG2 (21h): ONE_SHOT (bit 0) and BOOT (bit 7) clear themselves.
+#   * STATUS_REG (27h): H_DA = bit 1, T_DA = bit 0, cleared by reading the
+#     high byte of each output.
+#   * Bit 7 of the sub-address asks for auto-increment.
+#
+# This model's calibration. Real parts each have their own; these make round
+# numbers, 256 counts for 1 % and 64 counts for 1 °C:
+#   20 % at 5120, 80 % at 20480, 10 °C at 640, 40 °C at 2560.
+#
+# Stated approximations:
+#   * New data every 80 ms (12.5 Hz) at any rate, and after a one-shot.
+#   * Without bit 7 a burst still walks on.
+#   * Not modelled: averaging noise, heater, DRDY pin, block data update.
+type: hts221
+
+behavior:
+  primitive: i2c_device
+  i2c:
+    default_address: 0x5F
+    auto_increment: true
+    pointer_mask: 0x7F
+    unmapped_byte: 0x00
+    registers:
+      - { name: WHO_AM_I,     addr: 0x0F, width: 1, endian: le, access: r,  reset: 0xBC }
+      - { name: AV_CONF,      addr: 0x10, width: 1, endian: le, access: rw, reset: 0x1B }
+      - { name: CTRL_REG1,    addr: 0x20, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: CTRL_REG2,    addr: 0x21, width: 1, endian: le, access: rw, reset: 0x00, self_clearing: 0x81 }
+      - { name: CTRL_REG3,    addr: 0x22, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: STATUS_REG,   addr: 0x27, width: 1, endian: le, access: r,  reset: 0x00 }
+      - { name: HUMIDITY_OUT, addr: 0x28, width: 2, endian: le, access: r, signed: true, source: humidity, encode: { scale: 256.0 }, zero_unless: { register: CTRL_REG1, mask: 0x80 } }
+      - { name: TEMP_OUT,     addr: 0x2A, width: 2, endian: le, access: r, signed: true, source: temperature, encode: { scale: 64.0 }, zero_unless: { register: CTRL_REG1, mask: 0x80 } }
+      - { name: H0_RH_X2,     addr: 0x30, width: 1, endian: le, access: r,  reset: 40 }
+      - { name: H1_RH_X2,     addr: 0x31, width: 1, endian: le, access: r,  reset: 160 }
+      - { name: T0_DEGC_X8,   addr: 0x32, width: 1, endian: le, access: r,  reset: 80 }
+      - { name: T1_DEGC_X8,   addr: 0x33, width: 1, endian: le, access: r,  reset: 0x40 }   # 320 = 0x140
+      - { name: T1_T0_MSB,    addr: 0x35, width: 1, endian: le, access: r,  reset: 0x04 }   # T1 bit 8
+      - { name: H0_T0_OUT,    addr: 0x36, width: 2, endian: le, access: r,  reset: 5120 }
+      - { name: H1_T0_OUT,    addr: 0x3A, width: 2, endian: le, access: r,  reset: 20480 }
+      - { name: T0_OUT,       addr: 0x3C, width: 2, endian: le, access: r,  reset: 640 }
+      - { name: T1_OUT,       addr: 0x3E, width: 2, endian: le, access: r,  reset: 2560 }
+
+    data_ready:
+      - { name: humidity,          start_register: CTRL_REG1, start_mask: 0x03, ready_register: STATUS_REG, ready_mask: 0x02, conversion_us: 80000, clear_on_read: [HUMIDITY_OUT] }
+      - { name: temperature,       start_register: CTRL_REG1, start_mask: 0x03, ready_register: STATUS_REG, ready_mask: 0x01, conversion_us: 80000, clear_on_read: [TEMP_OUT] }
+      - { name: humidity_once,     start_register: CTRL_REG2, start_mask: 0x01, ready_register: STATUS_REG, ready_mask: 0x02, conversion_us: 80000, clear_on_read: [HUMIDITY_OUT] }
+      - { name: temperature_once,  start_register: CTRL_REG2, start_mask: 0x01, ready_register: STATUS_REG, ready_mask: 0x01, conversion_us: 80000, clear_on_read: [TEMP_OUT] }
+
+metadata:
+  label: "HTS221 humidity and temperature"
+  summary: "ST HTS221 humidity and temperature sensor over I2C (address 0x5F)."
+  detail: "On the Arduino Nano 33 BLE Sense. Relative humidity in % and temperature in °C, with calibration registers that a driver interpolates between. New data at a fixed 12.5 Hz while running, and after a one-shot. Heater, averaging and the DRDY pin are not modelled."
+  category: i2c
+  config_keys:
+    - name: i2c_address
+      ty: int
+      doc: "7-bit address. The part has only 0x5F."
+  inputs:
+    - { key: humidity, label: "Relative humidity", unit: "%", min: 0.0, max: 100.0, default: 45.0 }
+    - { key: temperature, label: "Temperature", unit: "°C", min: -40.0, max: 120.0, default: 22.0 }

@@ -960,7 +960,7 @@ pub fn visit_i2c_device(
         return;
     };
     let mux_address = crate::peripherals::i2c::I2cDevice::address(mux);
-    for ch in 0..crate::peripherals::components::tca9548a::TCA9548A_CHANNELS as u8 {
+    for ch in 0..mux.channel_count() as u8 {
         for child in mux.channel_devices(ch) {
             let evidence = I2cEvidence(&**child);
             f(AttachedDeviceRef {

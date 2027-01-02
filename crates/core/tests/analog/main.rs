@@ -20,6 +20,7 @@ mod common;
 
 mod analog_adapter;
 mod analog_beta_thermistor;
+mod analog_capacity;
 mod analog_coil_series;
 mod analog_copper_capacity;
 mod analog_devices;
@@ -103,6 +104,7 @@ mod ne555_astable;
 mod noise_model;
 mod power_routing;
 mod rain_sensor_analog;
+mod regulator_one_way;
 mod shared_supply_domains;
 mod sound_sensor_analog;
 mod supply_chip_current;

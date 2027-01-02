@@ -393,6 +393,10 @@ impl I2cDevice for TracingI2cDevice {
         self.inner.is_i2c_mux()
     }
 
+    fn i2c_mux_channels(&self) -> Option<usize> {
+        self.inner.i2c_mux_channels()
+    }
+
     fn transaction_generation(&self) -> Option<u64> {
         self.inner.transaction_generation()
     }

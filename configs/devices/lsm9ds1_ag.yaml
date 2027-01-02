@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: MIT
+# ST LSM9DS1, accelerometer and gyroscope half (I²C), declarative.
+# The magnetometer half answers at its own address: `lsm9ds1_m.yaml`.
+#
+# On the Arduino Nano 33 BLE Sense it sits on Wire1 at 0x6B (SDO_A/G high;
+# 0x6A when low).
+#
+# Ported from `feat/agent-session-2026-08-14` (826fd0d4b7). That version used
+# one fixed scale per sensor; here the scale follows the range the firmware
+# selects.
+#
+# Source: ST LSM9DS1 datasheet.
+#   * Table 3, sensitivity: 0.061 / 0.122 / 0.244 / 0.732 mg per count at
+#     ±2 / ±4 / ±8 / ±16 g. The ±16 g step is not twice the ±8 g step; ST
+#     confirms 0.732. 8.75 / 17.50 / 70 mdps per count at ±245 / ±500 /
+#     ±2000 dps.
+#   * CTRL_REG6_XL (20h) FS_XL[4:3]: 00 = ±2 g, 01 = ±16 g, 10 = ±4 g,
+#     11 = ±8 g. CTRL_REG1_G (10h) FS_G[4:3]: 00 = 245, 01 = 500, 11 = 2000 dps.
+#   * Table 21, register map and defaults. CTRL_REG8 (22h) starts at 0x04,
+#     which is IF_ADD_INC: a burst read walks through the registers.
+#
+# Stated approximations:
+#   * New data arrives at 119 Hz while a sensor's ODR field is not zero. The
+#     rate itself is not decoded.
+#   * The gyroscope reads 0 while ODR_G is zero (power-down). The accelerometer
+#     is not blanked, because setting ODR_G alone starts it too.
+#   * Not modelled: temperature (reads 0, which is 25 °C), FIFO, interrupts,
+#     filters, block data update, self-test.
+type: lsm9ds1_ag
+
+behavior:
+  primitive: i2c_device
+  i2c:
+    default_address: 0x6B
+    auto_increment: true
+    unmapped_byte: 0x00
+    registers:
+      - { name: WHO_AM_I,     addr: 0x0F, width: 1, endian: le, access: r,  reset: 0x68 }
+      - { name: CTRL_REG1_G,  addr: 0x10, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: CTRL_REG2_G,  addr: 0x11, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: CTRL_REG3_G,  addr: 0x12, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: ORIENT_CFG_G, addr: 0x13, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: OUT_TEMP,     addr: 0x15, width: 2, endian: le, access: r,  reset: 0x0000 }
+      - { name: STATUS_REG,   addr: 0x17, width: 1, endian: le, access: r,  reset: 0x00 }
+      - { name: OUT_X_G, addr: 0x18, width: 2, endian: le, access: r, signed: true, source: gx, zero_unless: { register: CTRL_REG1_G, mask: 0xE0 }, scale_from: { register: CTRL_REG1_G, mask: 0x03, shift: 3, map: { 0: 114.285714, 1: 57.142857, 3: 14.285714 } } }
+      - { name: OUT_Y_G, addr: 0x1A, width: 2, endian: le, access: r, signed: true, source: gy, zero_unless: { register: CTRL_REG1_G, mask: 0xE0 }, scale_from: { register: CTRL_REG1_G, mask: 0x03, shift: 3, map: { 0: 114.285714, 1: 57.142857, 3: 14.285714 } } }
+      - { name: OUT_Z_G, addr: 0x1C, width: 2, endian: le, access: r, signed: true, source: gz, zero_unless: { register: CTRL_REG1_G, mask: 0xE0 }, scale_from: { register: CTRL_REG1_G, mask: 0x03, shift: 3, map: { 0: 114.285714, 1: 57.142857, 3: 14.285714 } } }
+      - { name: CTRL_REG4,    addr: 0x1E, width: 1, endian: le, access: rw, reset: 0x38 }
+      - { name: CTRL_REG5_XL, addr: 0x1F, width: 1, endian: le, access: rw, reset: 0x38 }
+      - { name: CTRL_REG6_XL, addr: 0x20, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: CTRL_REG7_XL, addr: 0x21, width: 1, endian: le, access: rw, reset: 0x00 }
+      # SW_RESET (bit 0) and BOOT (bit 7) clear themselves.
+      - { name: CTRL_REG8,    addr: 0x22, width: 1, endian: le, access: rw, reset: 0x04, self_clearing: 0x81 }
+      - { name: CTRL_REG9,    addr: 0x23, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: CTRL_REG10,   addr: 0x24, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: STATUS_REG_2, addr: 0x27, width: 1, endian: le, access: r,  reset: 0x00 }
+      - { name: OUT_X_XL, addr: 0x28, width: 2, endian: le, access: r, signed: true, source: ax, scale_from: { register: CTRL_REG6_XL, mask: 0x03, shift: 3, map: { 0: 16393.4426, 1: 1366.12022, 2: 8196.72131, 3: 4098.36066 } } }
+      - { name: OUT_Y_XL, addr: 0x2A, width: 2, endian: le, access: r, signed: true, source: ay, scale_from: { register: CTRL_REG6_XL, mask: 0x03, shift: 3, map: { 0: 16393.4426, 1: 1366.12022, 2: 8196.72131, 3: 4098.36066 } } }
+      - { name: OUT_Z_XL, addr: 0x2C, width: 2, endian: le, access: r, signed: true, source: az, scale_from: { register: CTRL_REG6_XL, mask: 0x03, shift: 3, map: { 0: 16393.4426, 1: 1366.12022, 2: 8196.72131, 3: 4098.36066 } } }
+      - { name: FIFO_CTRL,    addr: 0x2E, width: 1, endian: le, access: rw, reset: 0x00 }
+      - { name: FIFO_SRC,     addr: 0x2F, width: 1, endian: le, access: r,  reset: 0x00 }
+
+    # STATUS_REG is one status byte with two addresses (17h and 27h), so each
+    # flag is listed once for each: XLDA = bit 0, GDA = bit 1.
+    data_ready:
+      - { name: accel,        start_register: CTRL_REG6_XL, start_mask: 0xE0, ready_register: STATUS_REG_2, ready_mask: 0x01, conversion_us: 8403, clear_on_read: [OUT_X_XL, OUT_Y_XL, OUT_Z_XL] }
+      - { name: accel_at_17h, start_register: CTRL_REG6_XL, start_mask: 0xE0, ready_register: STATUS_REG,   ready_mask: 0x01, conversion_us: 8403, clear_on_read: [OUT_X_XL, OUT_Y_XL, OUT_Z_XL] }
+      - { name: gyro,         start_register: CTRL_REG1_G,  start_mask: 0xE0, ready_register: STATUS_REG,   ready_mask: 0x02, conversion_us: 8403, clear_on_read: [OUT_X_G, OUT_Y_G, OUT_Z_G] }
+      - { name: gyro_at_27h,  start_register: CTRL_REG1_G,  start_mask: 0xE0, ready_register: STATUS_REG_2, ready_mask: 0x02, conversion_us: 8403, clear_on_read: [OUT_X_G, OUT_Y_G, OUT_Z_G] }
+
+  rules:
+    # A software reset puts the two sensors back into power-down.
+    - on: { write: CTRL_REG8 }
+      when: "written & 0x01"
+      do:
+        - { write: { register: CTRL_REG1_G, value: "0" } }
+        - { write: { register: CTRL_REG6_XL, value: "0" } }
+
+metadata:
+  label: "LSM9DS1 accelerometer and gyroscope"
+  summary: "ST LSM9DS1 accelerometer and gyroscope half over I2C (address 0x6B)."
+  detail: "Motion sensor of the Arduino Nano 33 BLE Sense. Acceleration in g and rotation in degrees per second, scaled by the range the firmware selects. New data at a fixed 119 Hz while ODR is not zero. Temperature, FIFO and interrupts are not modelled."
+  category: i2c
+  config_keys:
+    - name: i2c_address
+      ty: int
+      doc: "7-bit address: 0x6B, or 0x6A with SDO_A/G low. Defaults to 0x6B."
+  inputs:
+    - { key: ax, label: "Accel X", unit: "g", min: -16.0, max: 16.0, default: 0.0 }
+    - { key: ay, label: "Accel Y", unit: "g", min: -16.0, max: 16.0, default: 0.0 }
+    - { key: az, label: "Accel Z", unit: "g", min: -16.0, max: 16.0, default: 1.0 }
+    - { key: gx, label: "Gyro X", unit: "dps", min: -2000.0, max: 2000.0, default: 0.0 }
+    - { key: gy, label: "Gyro Y", unit: "dps", min: -2000.0, max: 2000.0, default: 0.0 }
+    - { key: gz, label: "Gyro Z", unit: "dps", min: -2000.0, max: 2000.0, default: 0.0 }
