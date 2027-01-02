@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { findProblems } from '../viewer/mcp/problems.js';
 import { Session } from '../viewer/mcp/session.js';
+import { NO_CHIP } from '../viewer/src/chips.js';
 
 const ENGINE = new URL('../viewer/public/engine/', import.meta.url);
 const SEVERITY = { error: ['fail', 'high'], warning: ['warning', 'medium'], advice: ['warning', 'low'] };
@@ -46,6 +47,7 @@ export async function circuitChecks(board, firmware) {
       };
     }),
     notChecked: [
+      ...(project.read.chip === NO_CHIP ? [{ check: 'circuit/firmware', why: project.summary?.whyNoProgram ?? 'no runnable chip on this board, so firmware and MCU pin rules were not checked', important: true }] : []),
       ...checks.flatMap((c) => c.not_checked.map((why) => ({ check: nameOf(c.check), why, important: false }))),
       ...(missing.length ? [{ check: 'circuit/parts', why: `${missing.length} fitted ${missing.length > 1 ? 'parts have' : 'part has'} no model, so what ${missing.length > 1 ? 'they do' : 'it does'} is not known: ${missing.map((l) => `${l.ref} ${l.value}`).join(', ')}`, important: false }] : []),
     ],
