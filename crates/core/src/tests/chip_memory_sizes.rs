@@ -227,6 +227,8 @@ const NON_KIB_RAM_PARTS: &[(&str, u64)] = &[
     ("pic16f877a", 368),     // DS39582B: 96 + 80 + 96 + 96 B GPR, 0x70-0x7F shared
     ("pic16f1829", 1024),    // DS40001440E: 1024 B incl. 16 B common RAM
     ("atmega32u4", 2560),    // DS7766 §5.2: 2.5 KB SRAM at 0x0100..0x0AFF
+    ("attiny402", 256),      // DS40002318: 256 B SRAM at 0x3F00..0x3FFF
+    ("attiny816", 512),      // DS40001934: 512 B SRAM at 0x3E00..0x3FFF
 ];
 
 fn ram_geometry_is_valid(chip: &ChipDescriptor) -> bool {

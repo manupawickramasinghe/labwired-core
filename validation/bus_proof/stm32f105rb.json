@@ -1,0 +1,19 @@
+{
+  "id": "stm32f105rb",
+  "in_boards": false,
+  "uart": {
+    "state": "none",
+    "gap": "USART1..3 and UART4..5 reuse the STM32F103 peripheral models; only descriptor/instantiation smoke is tested in crates/core/tests/stm32/stm32f105rb.rs, with no exact-part firmware UART capture yet.",
+    "lane": "none"
+  },
+  "spi": {
+    "state": "none",
+    "gap": "No exact-part firmware SPI transfer is proven for this descriptor.",
+    "lane": "none"
+  },
+  "i2c": {
+    "state": "none",
+    "gap": "No exact-part firmware I2C transaction is proven for this descriptor.",
+    "lane": "none"
+  }
+}

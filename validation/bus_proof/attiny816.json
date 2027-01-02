@@ -1,0 +1,19 @@
+{
+  "id": "attiny816",
+  "in_boards": false,
+  "uart": {
+    "state": "none",
+    "gap": "USART0 uses megaavr_usart; only descriptor/instantiation smoke is tested in crates/core/tests/avr/avr_tinyavr_01.rs, with no exact-part firmware UART capture yet.",
+    "lane": "none"
+  },
+  "spi": {
+    "state": "none",
+    "gap": "No exact-part firmware SPI transfer is proven for this descriptor.",
+    "lane": "none"
+  },
+  "i2c": {
+    "state": "none",
+    "gap": "No exact-part firmware I2C transaction is proven for this descriptor.",
+    "lane": "none"
+  }
+}
