@@ -1,0 +1,54 @@
+name: boardscan
+description: Looks for faults in a KiCad board that KiCad's own checks let through, and shows them in the pull request.
+inputs:
+  board:
+    description: The .kicad_pcb file, or the folder of the project
+    required: true
+  firmware:
+    description: The program, if there is one
+    default: ''
+  settings:
+    description: Another settings file than boardscan.yaml beside the board
+    default: ''
+  image:
+    description: The image to use. "build" makes it here from the source, which takes some minutes
+    default: ghcr.io/manupawickramasinghe/boardscan:edge
+  not-checked:
+    description: What "something important was not checked" does to the job, "fail" or "warn"
+    default: warn
+outputs:
+  verdict:
+    description: '"no fault found", "faults found" or "not checked"'
+    value: ${{ steps.scan.outputs.verdict }}
+  report:
+    description: Folder with report.html, report.json, report.sarif and the pictures
+    value: ${{ steps.scan.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      # what comes from a pull request goes through variables, never into the text of the script
+      env:
+        BOARD: ${{ inputs.board }}
+        FIRMWARE: ${{ inputs.firmware }}
+        SETTINGS: ${{ inputs.settings }}
+        IMAGE: ${{ inputs.image }}
+        STRICT: ${{ inputs.not-checked }}
+        HERE: ${{ github.action_path }}
+      run: |
+        if [ "$IMAGE" != build ]; then docker pull -q "$IMAGE"; else IMAGE=boardscan; docker build -q -f "$HERE/Dockerfile" -t "$IMAGE" "$HERE/.."; fi
+        report=$RUNNER_TEMP/boardscan; mkdir -p "$report"
+        flags=(--report "$report")
+        [ -z "$FIRMWARE" ] || flags+=(--firmware "$FIRMWARE")
+        [ -z "$SETTINGS" ] || flags+=(--settings "$SETTINGS")
+        code=0; BOARDSCAN_IMAGE=$IMAGE "$HERE/in-docker.sh" "$BOARD" "${flags[@]}" > "$report/report.txt" || code=$?
+        cat "$report/report.txt"
+        echo "report=$report" >> "$GITHUB_OUTPUT"
+        if [ -s "$report/report.json" ]; then echo "verdict=$(jq -r .verdict "$report/report.json")" >> "$GITHUB_OUTPUT"; else echo "::error::boardscan could not check the board"; exit 2; fi
+        { echo '```'; head -c 60000 "$report/report.txt"; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        if [ "$code" = 1 ]; then echo "::error::boardscan found faults"; exit 1; fi
+        if [ "$code" != 0 ]; then
+          [ "$STRICT" != fail ] || { echo "::error::something important was not checked"; exit "$code"; }
+          echo "::warning::something important was not checked. This is no pass"
+        fi

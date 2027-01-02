@@ -8,6 +8,38 @@ node scan/boardscan.js ./my-board --firmware build/app.bin --report out/
 
 It needs Node 22, `kicad-cli` from KiCad, and the simulator engine (`npm run fetch-engine` in `viewer/`). It has no packages to install.
 
+### In a container
+
+For boards from strangers, and where KiCad is not installed:
+
+```sh
+scan/in-docker.sh ./my-board --report out/
+```
+
+The first time it gets the image `ghcr.io/manupawickramasinghe/boardscan:edge`: 3.7 GB on the disk, nearly all of it KiCad. [NOTICE.md](NOTICE.md) says what is in it. To build it yourself: `docker build -f scan/Dockerfile -t boardscan .` in the top folder, and `BOARDSCAN_IMAGE=boardscan` before the command.
+
+It has no network, can write to nothing but the report, and stops after 10 minutes (`BOARDSCAN_LIMIT`, in seconds).
+
+### For an agent
+
+- **MCP:** the server in [viewer/mcp](../viewer/mcp/README.md) has the tool `scan_board`.
+- **Skill:** copy [skill/SKILL.md](skill/SKILL.md) to `.claude/skills/boardscan/` in your project, or give its text to another agent.
+
+### In a pull request
+
+```yaml
+- uses: actions/checkout@v4
+- id: boardscan
+  uses: manupawickramasinghe/labwired-core/scan@main
+  with: { board: hardware/my-board }
+- uses: actions/upload-artifact@v4            # the report with its pictures
+  if: always()
+  with: { name: boardscan, path: "${{ steps.boardscan.outputs.report }}" }
+- uses: github/codeql-action/upload-sarif@v3  # shows each fault at its line. Needs "security-events: write"
+  if: always()
+  with: { sarif_file: "${{ steps.boardscan.outputs.report }}/report.sarif" }
+```
+
 | Exit code | Means |
 |---|---|
 | 0 | No fault was found, and everything important was checked |
@@ -101,9 +133,9 @@ From the names of its pins, or from the printed bar in the drawing. The numbers 
 | Name | For |
 |---|---|
 | `KICAD_CLI` | Path of `kicad-cli`, if it is not found by itself |
+| `BOARDSCAN_IMAGE` | Another image for `in-docker.sh` |
+| `BOARDSCAN_FOLDER` | Folder of the board in its repository, if it is called otherwise here. `in-docker.sh` sets it |
 | `BOARDSCAN_SECONDS` | The longest that one check of KiCad may take, 120 if not given |
-
-Boards from strangers: run it where there is no network and nothing to lose. An image for that comes with a later step.
 
 ## Tests
 
