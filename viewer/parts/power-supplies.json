@@ -1,0 +1,735 @@
+[
+  {
+    "id": "lm2596",
+    "names": ["LM2596(?:[A-Z0-9]*?)(?:-(?:3\\.3|5\\.0|5|12|ADJ))?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "buck5_vin_out_gnd_fb_onoff",
+      "package": "TO-?263|D2PAK|TO-?220|LM2596",
+      "roles": {
+        "in": ["1", "VIN", "VI", "IN"],
+        "out": ["2", "OUT", "VOUT", "VO", "SW", "LX", "OUTPUT"],
+        "gnd": ["3", "GND", "VSS", "TAB"]
+      },
+      "optional": {
+        "fb": ["4", "FB", "VFB"],
+        "en": ["5", "ON/OFF", "~ON/OFF", "ONOFF", "EN", "SHDN"]
+      }
+    },
+    "model": {
+      "type": "buck",
+      "builtin": {
+        "5.0": "LM2596-5.0"
+      },
+      "builtin_adj": "LM2596-ADJ",
+      "vout_default": 5.0,
+      "en_active": "low",
+      "en_vt": 1.4,
+      "en_vh": 0.2,
+      "params": {
+        "vref": 1.23,
+        "vdo": 1.16,
+        "ilim": 4.5,
+        "iq": 0.005,
+        "rout": 0.01,
+        "eff": 0.80,
+        "eff_by_vout": {
+          "3.3": 0.73,
+          "5.0": 0.80,
+          "12.0": 0.88
+        }
+      }
+    },
+    "limits": {
+      "input": 40,
+      "vdo": 1.16,
+      "ilim": 4.5,
+      "iq": 0.005,
+      "eff": 0.80
+    },
+    "source": "Texas Instruments LM2596 datasheet SNVS124F, Electrical Characteristics & Pin Functions, pages 4-7 (averaged BUCK model; built-in LM2596-5.0/LM2596-ADJ cards; active-low ON/OFF; omits switching ripple and inductor current)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "bd9g101g",
+    "names": ["BD9G101G(?:-[A-Z0-9]+)?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "buck6_bst_gnd_fb_en_vcc_lx",
+      "package": "SSOP-?6|SOT-?23-?6|TSOT-?23-?6",
+      "roles": {
+        "gnd": ["2", "GND", "VSS"],
+        "in": ["5", "VCC", "VIN", "VI", "IN"],
+        "out": ["6", "LX", "SW", "OUT", "VOUT"]
+      },
+      "optional": {
+        "fb": ["3", "FB", "VFB"],
+        "en": ["4", "EN", "CE", "SHDN"]
+      }
+    },
+    "model": {
+      "type": "buck",
+      "adjustable": true,
+      "en_active": "high",
+      "en_vt": 1.4,
+      "en_vh": 0.4,
+      "params": {
+        "vref": 0.75,
+        "vdo": 0.4,
+        "ilim": 0.75,
+        "iq": 0.0008,
+        "rout": 0.05,
+        "eff": 0.85
+      }
+    },
+    "limits": {
+      "input": 42,
+      "least": 6.0,
+      "vdo": 0.4,
+      "ilim": 0.5,
+      "iq": 0.0008,
+      "eff": 0.85
+    },
+    "source": "ROHM BD9G101G datasheet No. 13E001, Pin Configuration & Electrical Characteristics, pages 1-4 (Vref 0.75 V, 0.5 A, 6-42 V; averaged BUCK model; omits switching ripple and bootstrap dynamics)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "lmr14006",
+    "names": ["LMR14006(?:[A-Z0-9-]+)?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "buck6_cb_gnd_fb_shdn_vin_sw",
+      "package": "TSOT-?23-?6|SOT-?23-?6",
+      "roles": {
+        "gnd": ["2", "GND", "VSS"],
+        "in": ["5", "VIN", "VI", "IN"],
+        "out": ["6", "SW", "LX", "OUT", "VOUT"]
+      },
+      "optional": {
+        "fb": ["3", "FB", "VFB"],
+        "en": ["4", "SHDN", "~SHDN", "EN", "CE"]
+      }
+    },
+    "model": {
+      "type": "buck",
+      "adjustable": true,
+      "en_active": "high",
+      "en_vt": 1.2,
+      "en_vh": 0.2,
+      "params": {
+        "vref": 0.765,
+        "vdo": 0.36,
+        "ilim": 0.9,
+        "iq": 28e-6,
+        "rout": 0.03,
+        "eff": 0.86
+      }
+    },
+    "limits": {
+      "input": 40,
+      "least": 4.0,
+      "vdo": 0.36,
+      "ilim": 0.6,
+      "iq": 28e-6,
+      "eff": 0.86
+    },
+    "source": "Texas Instruments LMR14006 datasheet SNVSAB1D, Pin Configuration & Electrical Characteristics, pages 3-6 (VFB 0.765 V, 0.6 A, Iq 28 uA, 4-40 V; averaged BUCK model; omits switching ripple)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "mt3608",
+    "names": ["MT3608L?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "boost6_sw_gnd_fb_en_in_nc",
+      "package": "SOT-?23-?6|TSOT-?23-?6",
+      "roles": {
+        "out": ["1", "SW", "LX", "OUT", "VOUT"],
+        "gnd": ["2", "GND", "VSS"],
+        "in": ["5", "IN", "VIN", "VI"]
+      },
+      "optional": {
+        "fb": ["3", "FB", "VFB"],
+        "en": ["4", "EN", "CE"]
+      }
+    },
+    "model": {
+      "type": "boost",
+      "vout_default": 5.0,
+      "en_active": "high",
+      "en_vt": 1.0,
+      "en_vh": 0.2,
+      "params": {
+        "vref": 0.6,
+        "vdo": 0.3,
+        "ilim": 2.0,
+        "iq": 100e-6,
+        "rout": 0.15,
+        "eff": 0.88,
+        "vin_min": 2.0,
+        "vin_nom": 3.7,
+        "vmax": 28.0
+      }
+    },
+    "limits": {
+      "input": 24,
+      "least": 2.0,
+      "vdo": 0.3,
+      "ilim": 2.0,
+      "iq": 100e-6,
+      "eff": 0.88
+    },
+    "source": "Aerosemi MT3608 datasheet Rev. 1.2, Pin Configuration & Electrical Characteristics, pages 1-4 (Vref 0.6 V, 2 A, 2-24 V, max Vout 28 V; averaged behavioral boost macro using E/G/F/H/S/D/R/V primitives; fixed nominal input-current ratio; omits switching ripple and off-state Schottky bypass)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "mt3410b",
+    "names": ["MT3410B?L?|MT3410L?B?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "buck5_en_gnd_sw_in_fb",
+      "package": "SOT-?23-?5|TSOT-?23-?5|SOT-?25",
+      "roles": {
+        "gnd": ["2", "GND", "VSS"],
+        "out": ["3", "SW", "LX", "OUT", "VOUT"],
+        "in": ["4", "IN", "VIN", "VCC", "VI"]
+      },
+      "optional": {
+        "en": ["1", "EN", "RUN", "CE"],
+        "fb": ["5", "FB", "VFB"]
+      }
+    },
+    "model": {
+      "type": "buck",
+      "adjustable": true,
+      "en_active": "high",
+      "en_vt": 1.0,
+      "en_vh": 0.2,
+      "params": {
+        "vref": 0.6,
+        "vdo": 0.25,
+        "ilim": 1.5,
+        "iq": 40e-6,
+        "rout": 0.02,
+        "eff": 0.90
+      }
+    },
+    "limits": {
+      "input": 6.0,
+      "least": 2.5,
+      "vdo": 0.25,
+      "ilim": 1.5,
+      "iq": 40e-6,
+      "eff": 0.90
+    },
+    "source": "Aerosemi MT3410B datasheet, Pin Configuration & Electrical Characteristics, pages 1-3 (Vref 0.6 V, 1.5 A, 2.5-5.5 V op / 6 V abs max, Iq 40 uA typ; averaged BUCK model; omits switching ripple)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "sy8113b",
+    "names": ["SY8113B(?:ADC)?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "buck6_bs_gnd_fb_en_in_lx",
+      "package": "TSOT-?23-?6|SOT-?23-?6",
+      "roles": {
+        "gnd": ["2", "GND", "VSS"],
+        "in": ["5", "IN", "VIN", "VI"],
+        "out": ["6", "LX", "SW", "OUT", "VOUT"]
+      },
+      "optional": {
+        "fb": ["3", "FB", "VFB"],
+        "en": ["4", "EN", "CE"]
+      }
+    },
+    "model": {
+      "type": "buck",
+      "adjustable": true,
+      "en_active": "high",
+      "en_vt": 1.0,
+      "en_vh": 0.2,
+      "params": {
+        "vref": 0.6,
+        "vdo": 0.3,
+        "ilim": 3.0,
+        "iq": 100e-6,
+        "rout": 0.015,
+        "eff": 0.90
+      }
+    },
+    "limits": {
+      "input": 18,
+      "least": 4.5,
+      "vdo": 0.3,
+      "ilim": 3.0,
+      "iq": 100e-6,
+      "eff": 0.90
+    },
+    "source": "Silergy SY8113B datasheet Rev. 0.9, Pin Configuration & Electrical Characteristics, pages 1-3 (Vref 0.6 V, 3 A, 4.5-18 V, Iq 100 uA typ; averaged BUCK model; omits switching ripple)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "tps564257",
+    "names": ["TPS564257(?:DRL)?"],
+    "kind": "regulator",
+    "pins": {
+      "scheme": "buck6_gnd_sw_vin_en_vbst_fb",
+      "package": "SOT-?563|SOT-?23-?6|TSOT-?23-?6",
+      "roles": {
+        "gnd": ["1", "GND", "VSS"],
+        "out": ["2", "SW", "LX", "OUT", "VOUT"],
+        "in": ["3", "VIN", "IN", "VI"]
+      },
+      "optional": {
+        "en": ["4", "EN", "CE"],
+        "fb": ["6", "FB", "VFB"]
+      }
+    },
+    "model": {
+      "type": "buck",
+      "adjustable": true,
+      "en_active": "high",
+      "en_vt": 1.2,
+      "en_vh": 0.2,
+      "params": {
+        "vref": 0.6,
+        "vdo": 0.25,
+        "ilim": 4.0,
+        "iq": 100e-6,
+        "rout": 0.01,
+        "eff": 0.92
+      }
+    },
+    "limits": {
+      "input": 17,
+      "least": 3.0,
+      "vdo": 0.25,
+      "ilim": 4.0,
+      "iq": 100e-6,
+      "eff": 0.92
+    },
+    "source": "Texas Instruments TPS564257 datasheet SLVSE54, Pin Functions & Electrical Characteristics, pages 3-6 (Vref 0.6 V, 4 A, 3-17 V; averaged BUCK model; omits switching ripple)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "tps25200",
+    "names": ["TPS25200(?:DRVR|DRVT)?"],
+    "kind": "load_switch",
+    "pins": {
+      "scheme": "wson6_out_ilim_fault_en_gnd_in",
+      "package": "WSON-?6|DRV|SON-?6",
+      "roles": {
+        "out": ["1", "OUT", "VOUT"],
+        "gnd": ["5", "GND", "VSS", "PAD"],
+        "in": ["6", "IN", "VIN"]
+      },
+      "optional": {
+        "en": ["4", "EN", "CE"]
+      }
+    },
+    "model": {
+      "type": "load_switch",
+      "en_active": "high",
+      "en_vt": 1.2,
+      "en_vh": 0.2,
+      "params": {
+        "ron": 0.06,
+        "ilim": 1.5,
+        "iq": 31e-6,
+        "vclamp": 25
+      }
+    },
+    "limits": {
+      "input": 20,
+      "least": 2.5,
+      "ron": 0.06,
+      "ilim": 2.9,
+      "iq": 31e-6
+    },
+    "source": "Texas Instruments TPS25200 datasheet SLVSCD5B, Pin Functions & Electrical Characteristics, pages 3-6 (Ron 60 mOhm typ, programmable Ilim 0.085-2.9 A, 2.5-6.5 V op / 20 V abs max; modeled as reverse-blocking LDO-based switch with default 1.5 A limit; omits R_ILIM scaling, 5.4 V OVP clamp, and FAULT pin)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "mt9700",
+    "names": ["MT9700"],
+    "kind": "load_switch",
+    "pins": {
+      "scheme": "sot23_5_out_gnd_set_en_in",
+      "package": "SOT-?23-?5|TSOT-?23-?5|SOT-?25",
+      "roles": {
+        "out": ["1", "OUT", "VOUT"],
+        "gnd": ["2", "GND", "VSS"],
+        "in": ["5", "IN", "VIN"]
+      },
+      "optional": {
+        "en": ["4", "EN", "CE"]
+      }
+    },
+    "model": {
+      "type": "load_switch",
+      "en_active": "high",
+      "en_vt": 1.2,
+      "en_vh": 0.2,
+      "params": {
+        "ron": 0.08,
+        "ilim": 1.2,
+        "iq": 30e-6,
+        "vclamp": 25
+      }
+    },
+    "limits": {
+      "input": 7.0,
+      "least": 2.4,
+      "ron": 0.08,
+      "ilim": 2.0,
+      "iq": 30e-6
+    },
+    "source": "Aerosemi MT9700 datasheet, Pin Configuration & Electrical Characteristics, pages 1-3 (Ron 80 mOhm typ, 2.4-5.5 V op / 7 V abs max; modeled as reverse-blocking LDO-based switch with default 1.2 A limit; omits R_SET scaling)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "lm66100",
+    "names": ["LM66100(?:DCK|DCKR|DCKT)?"],
+    "kind": "ideal_diode",
+    "pins": {
+      "scheme": "sc70_6_vin_gnd_ce_nc_st_vout",
+      "package": "SC-?70-?6|DCK|SOT-?363",
+      "roles": {
+        "in": ["1", "VIN", "IN"],
+        "gnd": ["2", "GND", "VSS"],
+        "out": ["6", "VOUT", "OUT"]
+      },
+      "optional": {
+        "en": ["3", "~CE", "CE", "EN", "nCE", "/CE"]
+      }
+    },
+    "model": {
+      "type": "ideal_diode",
+      "en_active": "low",
+      "en_vt": 0.8,
+      "en_vh": 0.1,
+      "params": {
+        "ron": 0.079,
+        "ilim": 1.5,
+        "iq": 0.15e-6,
+        "vclamp": 25
+      }
+    },
+    "limits": {
+      "input": 5.5,
+      "least": 1.5,
+      "ron": 0.079,
+      "ilim": 1.5,
+      "iq": 0.15e-6
+    },
+    "source": "Texas Instruments LM66100 datasheet SNVSBD7B, Pin Functions & Electrical Characteristics, pages 3-6 (Ron 79 mOhm typ @ 5 V, 1.5 A, 1.5-5.5 V, Iq 150 nA typ; modeled as reverse-blocking LDO-based ideal diode; omits ~ST pin; ~CE tied to VOUT enables auto-ORing)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "sy6280",
+    "names": ["SY6280(?:A|AAC)?"],
+    "kind": "load_switch",
+    "pins": {
+      "scheme": "sot23_5_out_gnd_iset_en_in",
+      "package": "SOT-?23-?5|TSOT-?23-?5|SOT-?25",
+      "roles": {
+        "out": ["1", "OUT", "VOUT"],
+        "gnd": ["2", "GND", "VSS"],
+        "in": ["5", "IN", "VIN"]
+      },
+      "optional": {
+        "en": ["4", "EN", "CE"]
+      }
+    },
+    "model": {
+      "type": "load_switch",
+      "en_active": "high",
+      "en_vt": 1.2,
+      "en_vh": 0.2,
+      "params": {
+        "ron": 0.065,
+        "ilim": 2.0,
+        "iq": 35e-6,
+        "vclamp": 25
+      }
+    },
+    "limits": {
+      "input": 6.0,
+      "least": 2.4,
+      "ron": 0.065,
+      "ilim": 2.0,
+      "iq": 35e-6
+    },
+    "source": "Silergy SY6280 datasheet Rev. 0.9, Pin Configuration & Electrical Characteristics, pages 1-3 (Ron 63-80 mOhm typ, 2.4-5.5 V op / 6 V abs max, Ilim=6800/Rset; modeled as reverse-blocking LDO-based switch with default 2.0 A limit; omits R_SET scaling and auto-discharge)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "tp4056",
+    "names": ["TP4056"],
+    "kind": "charger",
+    "pins": {
+      "scheme": "sop8_tp4056",
+      "package": "SO(IC)?-?8|ESOP-?8|SOP-?8|TP4056",
+      "roles": {
+        "gnd": ["3", "GND", "VSS"],
+        "in": ["4", "VCC", "VIN", "IN"],
+        "out": ["5", "BAT", "VBAT", "OUT"]
+      },
+      "optional": {
+        "en": ["8", "CE", "EN"]
+      }
+    },
+    "model": {
+      "type": "charger",
+      "en_active": "high",
+      "en_vt": 1.0,
+      "en_vh": 0.2,
+      "params": {
+        "vout": 4.2,
+        "vdo": 0.3,
+        "ilim": 1.0,
+        "iq": 0.0005,
+        "rout": 0.05,
+        "line": 0.001
+      }
+    },
+    "limits": {
+      "input": 8.0,
+      "least": 4.0,
+      "vout": 4.2,
+      "ilim": 1.0,
+      "iq": 0.0005
+    },
+    "source": "NanJing Top Power TP4056 datasheet, Pin Configuration & Electrical Characteristics, pages 1-4 (4.2 V float, up to 1 A CC/CV, 4.0-8.0 V; modeled as reverse-blocking 4.2 V LDO CC/CV stage; omits PROG resistor scaling, C/10 termination, TEMP, CHRG, and STDBY pins)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "bl4054b",
+    "names": ["BL4054B?"],
+    "kind": "charger",
+    "pins": {
+      "scheme": "sot23_5_chrg_gnd_bat_vcc_prog",
+      "package": "SOT-?23-?5|TSOT-?23-?5|SOT-?25",
+      "roles": {
+        "gnd": ["2", "GND", "VSS"],
+        "out": ["3", "BAT", "VBAT", "OUT"],
+        "in": ["4", "VCC", "VIN", "IN"]
+      }
+    },
+    "model": {
+      "type": "charger",
+      "params": {
+        "vout": 4.2,
+        "vdo": 0.3,
+        "ilim": 0.8,
+        "iq": 0.0005,
+        "rout": 0.06,
+        "line": 0.001
+      }
+    },
+    "limits": {
+      "input": 9.0,
+      "least": 4.0,
+      "vout": 4.2,
+      "ilim": 0.8,
+      "iq": 0.0005
+    },
+    "source": "Shanghai Belling BL4054B datasheet, Pin Configuration & Electrical Characteristics, pages 1-4 (4.2 V float, 800 mA max, 4.0-9.0 V; modeled as reverse-blocking 4.2 V LDO CC/CV stage; omits PROG resistor scaling, C/10 termination, and CHRG pin)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "dw01a",
+    "names": ["DW01A?(?:-G)?"],
+    "kind": "battery_protection",
+    "pins": {
+      "scheme": "sot23_6_dw01a",
+      "package": "SOT-?23-?6|TSOT-?23-?6",
+      "roles": {
+        "od": ["1", "OD"],
+        "oc": ["3", "OC"],
+        "vcc": ["5", "VCC", "VDD", "IN"],
+        "gnd": ["6", "GND", "VSS"]
+      },
+      "optional": {
+        "cs": ["2", "CS"],
+        "td": ["4", "TD"]
+      }
+    },
+    "model": {
+      "type": "battery_protection",
+      "params": {
+        "uv_vt": 2.5,
+        "uv_vh": 0.2,
+        "ov_vt": 4.25,
+        "ov_vh": 0.1,
+        "r_drv": 100,
+        "iq": 3e-6
+      }
+    },
+    "limits": {
+      "input": 10,
+      "overcharge": 4.3,
+      "overdischarge": 2.4,
+      "overcurrent_v": 0.15,
+      "iq": 3e-6
+    },
+    "source": "Fortune Semiconductor DW01A datasheet, Pin Configuration & Electrical Characteristics, pages 1-4 (OVP 4.3 V, UVP 2.4 V, Iq ~3 uA; behavioral SW threshold drivers for OD/OC gates; omits CS overcurrent delay timer and TD pin)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "fs8205a",
+    "names": ["FS8205A?"],
+    "kind": "battery_protection",
+    "pins": {
+      "scheme": "tssop8_fs8205a",
+      "package": "TSSOP-?8|SOP-?8|SO(IC)?-?8",
+      "roles": {
+        "d": ["1", "D", "D1", "D2"],
+        "s1": ["2", "S1"],
+        "g1": ["4", "G1"],
+        "g2": ["5", "G2"],
+        "s2": ["6", "S2"]
+      }
+    },
+    "model": {
+      "type": "dual_nmos_common_drain",
+      "name": "FS8205A",
+      "spice": "NMOS(VTO=0.8 KP=25)"
+    },
+    "limits": {
+      "vds": 20,
+      "vgs": 12,
+      "amps": 6.0,
+      "ron": 0.035
+    },
+    "source": "Fortune Semiconductor FS8205A datasheet, Pin Configuration & Electrical Characteristics, pages 1-3 (dual common-drain N-MOS, Vds 20 V, Rds(on) ~25-35 mOhm, Vth ~0.8 V; modeled as two back-to-back NMOS + body diodes)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "li-ion",
+    "names": ["\\b18650\\b", "\\bLI[-_]?ION\\b", "\\bLI[-_]?PO\\b", "\\bLIPO\\b", "\\b21700\\b", "\\b14500\\b"],
+    "kind": "battery",
+    "pins": {
+      "scheme": "two_pin_battery",
+      "package": "Battery|18650|LiPo|Li-?Ion|Cell|JST|Holder|.",
+      "roles": {
+        "plus": ["1", "+", "P", "POS", "BAT+", "B+"],
+        "minus": ["2", "-", "N", "NEG", "BAT-", "B-"]
+      }
+    },
+    "model": {
+      "type": "battery_cell",
+      "params": {
+        "vnom": 3.7,
+        "rint": 0.08
+      }
+    },
+    "limits": {
+      "vnom": 3.7,
+      "vmax": 4.2,
+      "vmin": 2.8,
+      "rint": 0.08
+    },
+    "source": "Generic single-cell Li-ion/18650/LiPo datasheet nominal spec (3.7 V nominal, 4.2 V max, 2.8 V cutoff, 80 mOhm typical DC internal resistance; constant Thevenin voltage source, no state-of-charge integration or thermal model)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "hlk-5m05",
+    "names": ["HLK-?5M05"],
+    "kind": "acdc",
+    "pins": {
+      "scheme": "hlk",
+      "package": "HLK|Converter_ACDC|.",
+      "roles": {
+        "ac1": ["1", "L", "AC1", "AC_L", "LINE"],
+        "ac2": ["2", "N", "AC2", "AC_N", "NEUTRAL"],
+        "minus": ["3", "-VO", "-VOUT", "GND", "0V", "COM"],
+        "plus": ["4", "+VO", "+VOUT", "VOUT", "5V", "+5V"]
+      }
+    },
+    "model": {
+      "type": "isolated_acdc",
+      "params": {
+        "vout": 5.0,
+        "rout": 0.1,
+        "r_ac": 1e5,
+        "ilim": 1.0
+      }
+    },
+    "limits": {
+      "input": 265,
+      "vout": 5.0,
+      "ilim": 1.0,
+      "watts": 5.0,
+      "isolation_vac": 2500
+    },
+    "source": "Hi-Link HLK-5M05 datasheet V1.0, Electrical Characteristics & Pin Definition, pages 1-3 (90-265 VAC in, 5 V / 1 A / 5 W out, 2500 VAC isolation; averaged behavioral DC output mirroring HLK-PM01, always outputs 5 V with 0.1 Ohm source resistance regardless of mains waveform)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  },
+  {
+    "id": "b0505s",
+    "names": ["B0505S(?:-[A-Z0-9]+)?"],
+    "kind": "dcdc",
+    "pins": {
+      "scheme": "sip4_gnd_vin_0v_vo",
+      "package": "SIP-?4|Converter_DCDC|B0505|.",
+      "alt_packages": [
+        {
+          "package": "SIP-?5",
+          "roles": {
+            "in": ["1", "VIN", "VI", "IN", "+VIN"],
+            "gnd": ["2", "GND", "-VIN"],
+            "minus": ["4", "0V", "-VO", "-VOUT"],
+            "plus": ["5", "+VO", "VO", "+VOUT", "VOUT"]
+          }
+        }
+      ],
+      "roles": {
+        "gnd": ["1", "GND", "-VIN", "VSS"],
+        "in": ["2", "VIN", "VI", "IN", "+VIN"],
+        "minus": ["3", "0V", "-VO", "-VOUT", "COM"],
+        "plus": ["4", "+VO", "VO", "+VOUT", "VOUT"]
+      }
+    },
+    "model": {
+      "type": "isolated_dcdc",
+      "params": {
+        "gain": 1.0,
+        "eff": 0.82,
+        "rout": 1.0,
+        "iq": 0.01,
+        "r_iso": 1e9,
+        "vin_nom": 5.0
+      }
+    },
+    "limits": {
+      "input": 5.5,
+      "least": 4.5,
+      "vout": 5.0,
+      "ilim": 0.2,
+      "watts": 1.0,
+      "eff": 0.82,
+      "isolation_vdc": 1500
+    },
+    "source": "Mornsun B0505S-1WR3 datasheet Rev. 2022, Pin Definition & Electrical Characteristics, pages 1-3 (4.5-5.5 V in, 5 V / 200 mA / 1 W unregulated isolated out, 82% eff, 1500 VDC isolation; averaged E/F/R macro with 1 GOhm DC isolation link; omits switching ripple and capacitive barrier)",
+    "licence": "MIT",
+    "confidence": "Modeled"
+  }
+]
