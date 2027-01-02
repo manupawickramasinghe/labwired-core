@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { showPanel } from './helpers.js';
 
 test('a dip restarts the chip and the relay drops out; the slider holds it in reset', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
@@ -17,7 +17,8 @@ test('a dip restarts the chip and the relay drops out; the slider holds it in re
   const press = page.getByRole('button', { name: 'Press the wall button' });
   await expect(page.locator('#dip')).toBeDisabled();
   await page.getByRole('button', { name: 'Run' }).click();
-  await expect(serial).toContainText('relay=0', { timeout: 40_000 });
+  // the program needs 0.3 s of the chip's time to start. A slow computer without a graphics chip takes over 40 s for that
+  await expect(serial).toContainText('relay=0', { timeout: 120_000 });
   await expect(chip).toHaveText('Running.');
   await press.click();
   await expect(relay).toHaveText('On', { timeout: 15_000 });
