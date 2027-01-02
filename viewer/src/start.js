@@ -11,6 +11,7 @@ import { EXPLAIN } from './explain.js';
 import { openFolder, openZip } from './files.js';
 import { icon } from './icons.js';
 import { setUpImport } from './import.js';
+import { readSchematicTree, siblingSchematic } from './kicad-sch.js';
 import { menuBar, menuButton } from './menu.js';
 import { pageState } from './page-state.js';
 import { circuitOfBoard, isBoard, isCircuit, isKiCadOther, newCircuit, openProject, programs } from './programs.js';
@@ -126,13 +127,24 @@ async function open(list) {
     if (zip) return importFiles(openZip(zip));
     if (place === $('start-error')) files.circuit = await importer.board();
     fromBoard = Boolean(files.circuit?.from) && place === $('start-error');
+    const schematics = list.filter((f) => /\.kicad_sch$/i.test(f.name));
+    const hasBoard = list.some((f) => isBoard(f.name));
+    const schByName = new Map(schematics.map((f) => [f.name.toLowerCase(), f]));
+    const findUploadedSch = (path) => schByName.get(path.split('/').at(-1).toLowerCase());
     for (const file of list) {
       name = file.name;
       if (isBoard(name)) {
-        files.circuit = circuitOfBoard(name, await file.text());
+        const expected = siblingSchematic(name);
+        const top = (expected && findUploadedSch(expected)) ?? (schematics.length === 1 && list.filter((f) => isBoard(f.name)).length === 1 ? schematics[0] : undefined);
+        const schematic = top ? await readSchematicTree(top.name, (p) => {
+          const match = findUploadedSch(p);
+          if (!match) throw new Error(`missing schematic ${p}`);
+          return match.text();
+        }) : undefined;
+        files.circuit = circuitOfBoard(name, await file.text(), schematic);
         fromBoard = true;
       } else if (isKiCadOther(name)) {
-        if (list.some((f) => isBoard(f.name))) continue;
+        if (hasBoard) continue;
         throw new Error(/\.kicad_sch$/i.test(name) ? 'This is a KiCad schematic. Open the board file (.kicad_pcb) instead, because it says which pins are connected.' : 'Open the .kicad_pcb file of the project.');
       } else if (isCircuit(name)) files.circuit = { name, text: await file.text() };
       else files.firmware = { name, bytes: new Uint8Array(await file.arrayBuffer()) };
