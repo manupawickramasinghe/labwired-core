@@ -14,6 +14,7 @@ import { drawBoard, toPng, toSvg } from './picture.js';
 import { findProblems } from './problems.js';
 import { RESULTS, heatRows, resultOf } from './results.js';
 import { KEPT_SECONDS, MOST_REAL_MS, readInside } from './session.js';
+import { creepageToolsFor } from './creepage-tools.js';
 import { overrideToolsFor } from './override-tools.js';
 import { spiceToolsFor } from './spice-tools.js';
 
@@ -505,6 +506,7 @@ const listFor = (session) => [
       ], { result: all, tests: results, ...now });
     },
   },
+  ...creepageToolsFor(session),
   ...overrideToolsFor(session),
   ...spiceToolsFor(session),
   // ---- names from before the page and this server used the same words ----
