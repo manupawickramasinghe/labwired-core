@@ -66,9 +66,9 @@ Counted over all tested files, conversions included, and sorted by the number of
 - [ ] Voltage drop and current density over the whole board, with limits. ESPurna, dataloggers, RejsaCAN, laptop power. → F42
 - [ ] Creepage between mains and low voltage. ESPurna (5 versions), dataloggers (3). → F43
 - [ ] Every part's voltage, current and power against its limits. All boards with a circuit. → F34
-- [ ] Impedance, length and matching of fast tracks. vontar-x3-pcb, USB pairs of the S3 devkit, so-dimm-esp32-cm. → F44
+- [ ] Impedance, length and matching of fast tracks. vontar-x3-pcb, USB pairs of the S3 devkit, so-dimm-esp32-cm. In boardscan; colours on the 3D board are open. → F44
 - [ ] Supply impedance and decoupling. vontar-x3-pcb, so-dimm-esp32-cm, lumenpnp mobo. → F45
-- [ ] Tracks that cross a gap in the ground below them. All boards with two layers or more. → F46
+- [ ] Tracks that cross a gap in the ground below them. All boards with two layers or more. For USB, other fast pairs and antenna tracks in boardscan. → F46
 - [ ] Spread of values, worst case, and which value matters most. ESPurna's metering first. → F33
 - [ ] Frequency response. Walkie-talkie's audio path, ESPurna's filters. → F32
 
