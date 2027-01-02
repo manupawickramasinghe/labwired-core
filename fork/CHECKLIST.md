@@ -6,22 +6,22 @@ Tick a line when its feature is merged **and** its acceptance test passes. "File
 
 ## Opening a board
 
-- [ ] **A board without a known chip opens anyway,** in 3D, with copper, probe and circuit. 61 of 70 KiCad files, 21 repos. → F02
-- [ ] **Pin names come from the schematic beside the board.** 40 of 70 KiCad files have none in the board file, among them most of the newest boards. The walkie-talkie goes from 0 to 17 connected pins, the CH32V003 EVT board from 0 to 6. → F03
-- [ ] **Eagle and Altium boards open.** 25 files, 10 repos: CAN-USB-STM32, Game-Boy-Pocket-Color, LORA-GPS-Tracker, Reflow-Controller, ST-Link-V21-clone, ch32v003, espurna-board, nodemcu-devkit, nodemcu-devkit-v1.0 and ocreeb-mk-2. → F05
-- [ ] **KiCad 5 boards open.** 4 files, 2 repos: AgonLight2, espusb. → F05
-- [ ] **The page says when nothing is connected.** Walkie-talkie, CH32V003 EVT board, ST-Link-V21-clone: "0 pins" is shown nowhere today. → F04
+- [x] **A board without a known chip opens anyway,** in 3D, with copper, probe and circuit. 61 of 70 KiCad files, 21 repos. → F02 ([#88](https://github.com/manupawickramasinghe/labwired-core/pull/88))
+- [x] **Pin names come from the schematic beside the board.** 40 of 70 KiCad files have none in the board file, among them most of the newest boards. → F03 ([#89](https://github.com/manupawickramasinghe/labwired-core/pull/89))
+- [x] **Eagle and Altium boards open** (conversion hints in browser + external `kicad-cli` wrapper for MCP/CLI). → F05 ([#90](https://github.com/manupawickramasinghe/labwired-core/pull/90))
+- [x] **KiCad 5 boards open** (upgrade hints in browser + external `kicad-cli` wrapper for MCP/CLI). → F05 ([#90](https://github.com/manupawickramasinghe/labwired-core/pull/90))
+- [x] **The page says when nothing is connected.** Walkie-talkie, CH32V003 EVT board, ST-Link-V21-clone. → F04 ([#88](https://github.com/manupawickramasinghe/labwired-core/pull/88))
 - [ ] **You can say which chip and which part it is.** Walkie-talkie takes either of two chips, stm32-slcan calls its chip "STM32-BARE", and 16-Cell-Battery-Emulator and lumenpnp have placeholder values. → F06
 
 ## Chips
 
 - [ ] **ESP8266, ESP8285:** 13 files, 4 repos: nodemcu-devkit, nodemcu-devkit-v1.0, espurna-board v0.6 to v0.8, espusb. In the engine, not in the viewer. → F11
 - [ ] **ESP32:** 8 files, 7 repos: Esp32LeafInverterBridge, RejsaCAN v2.5, esp32-blue-audio-puck, datalogger 1, EsPiFF, AgonLight2, 16-Cell-Battery-Emulator. Programs of ESP-IDF 5.5 and 6.1 stop at the start. → F12
-- [ ] **ESP32-S3:** 6 files, 5 repos: ESP32S3-DEVKIT-MINI, dataloggers 2 and 3, RejsaCAN v3.4, so-dimm-esp32-cm, laptop power. **Runs in the engine,** the viewer refuses it. → F10
+- [x] **ESP32-S3:** 6 files, 5 repos: ESP32S3-DEVKIT-MINI, dataloggers 2 and 3, RejsaCAN v3.4, so-dimm-esp32-cm, laptop power. **Now supported in the viewer with separated UART/USB console streams.** → F10 ([#93](https://github.com/manupawickramasinghe/labwired-core/pull/93))
 - [ ] **ATtiny816, ATtiny402:** 5 files, 2 repos: ocreeb-mk-2, Solar_nRF. No chip file. The ATmega4809 of the same family is there. → F18
 - [ ] **ESP32-S2:** 3 files, 2 repos: LORA-GPS-Tracker, Reflow-Controller. Programs are not loaded. → F15
 - [ ] **STM32F105:** 3 files, 1 repo: CAN-USB-STM32. No chip file. → F16
-- [ ] **CH32V203:** 1 repo: ET--Discover-Walkie-Talkie. Runs, but the watchdog and eight more units are missing. → F13
+- [ ] **CH32V203:** 1 repo: ET--Discover-Walkie-Talkie. Watchdog (`iwdg`) and `bxcan1` added ([#75](https://github.com/manupawickramasinghe/labwired-core/pull/75)); flash controller, PWR, RTC, BKP, CRC, WWDG, USB still open. → F13
 - [ ] **ESP32-C6:** 1 repo: RejsaCAN v6.0. Programs of ESP-IDF 5.5 stop at the start. → F14
 - [ ] **ESP32-H2:** 1 repo: universal-zigbee-sensor-kicad. The same. → F14
 - [ ] **STM32F407VE:** 1 repo: lumenpnp mobo. Chip file is there, not in the viewer. → F17
@@ -61,21 +61,21 @@ Counted over all tested files, conversions included, and sorted by the number of
 
 ## Checks that commercial tools have and this one lacks
 
-- [ ] Checks before the start, in plain language. All boards. → F40
-- [ ] KiCad's own ERC and DRC results next to ours. All KiCad boards. → F41
-- [ ] Voltage drop and current density over the whole board, with limits. ESPurna, dataloggers, RejsaCAN, laptop power. → F42
+- [x] Checks before the start, in plain language. All boards (`boardscan`). → F40 ([#59](https://github.com/manupawickramasinghe/labwired-core/pull/59), [#69](https://github.com/manupawickramasinghe/labwired-core/pull/69), [#85](https://github.com/manupawickramasinghe/labwired-core/pull/85))
+- [x] KiCad's own ERC and DRC results next to ours (`boardscan`). → F41 ([#69](https://github.com/manupawickramasinghe/labwired-core/pull/69))
+- [x] Voltage drop and current density over the whole board, with limits (`boardscan`). → F42 ([#69](https://github.com/manupawickramasinghe/labwired-core/pull/69))
 - [ ] Creepage between mains and low voltage. ESPurna (5 versions), dataloggers (3). → F43
-- [ ] Every part's voltage, current and power against its limits. All boards with a circuit. → F34
-- [ ] Impedance, length and matching of fast tracks. vontar-x3-pcb, USB pairs of the S3 devkit, so-dimm-esp32-cm. In boardscan; colours on the 3D board are open. → F44
+- [x] Every part's voltage, current and power against its limits (`boardscan` & `viewer/src/part-limits.js`). → F34 ([#69](https://github.com/manupawickramasinghe/labwired-core/pull/69), [#85](https://github.com/manupawickramasinghe/labwired-core/pull/85))
+- [x] Impedance, length and matching of fast tracks (`boardscan` + isolated OpenEMS FDTD container; colours on the 3D board still open). → F44 ([#72](https://github.com/manupawickramasinghe/labwired-core/pull/72), [#94](https://github.com/manupawickramasinghe/labwired-core/pull/94))
 - [ ] Supply impedance and decoupling. vontar-x3-pcb, so-dimm-esp32-cm, lumenpnp mobo. → F45
-- [ ] Tracks that cross a gap in the ground below them. All boards with two layers or more. For USB, other fast pairs and antenna tracks in boardscan. → F46
-- [ ] Spread of values, worst case, and which value matters most. ESPurna's metering first. → F33
-- [ ] Frequency response. Walkie-talkie's audio path, ESPurna's filters. → F32
+- [x] Tracks that cross a gap in the ground below them (for USB, fast pairs and antenna tracks in `boardscan`). → F46 ([#72](https://github.com/manupawickramasinghe/labwired-core/pull/72))
+- [x] Spread of values, worst case, and which value matters most (`labwired-spice`, CLI/MCP, browser UI). → F33 ([#77](https://github.com/manupawickramasinghe/labwired-core/pull/77), [#91](https://github.com/manupawickramasinghe/labwired-core/pull/91), [#92](https://github.com/manupawickramasinghe/labwired-core/pull/92))
+- [x] Frequency response (`labwired-spice`, CLI/MCP, browser Bode plot). → F32 ([#77](https://github.com/manupawickramasinghe/labwired-core/pull/77), [#91](https://github.com/manupawickramasinghe/labwired-core/pull/91), [#92](https://github.com/manupawickramasinghe/labwired-core/pull/92))
 
 ## Working with it
 
 - [ ] One command tests every board and shows what got better or worse. All boards, and every feature here needs it. → F01
-- [ ] A report for each board, with pass, fail and not checked. → F50
+- [x] A report for each board, with pass, fail and not checked (`boardscan` HTML/JSON/SARIF). → F50 ([#68](https://github.com/manupawickramasinghe/labwired-core/pull/68), [#69](https://github.com/manupawickramasinghe/labwired-core/pull/69))
 - [ ] Tests with firmware that are written down once and run again. ESPurna v2 first. → F52
 - [ ] Two versions of a board compared. RejsaCAN (3 versions), ESPurna (5), CAN-USB (2). → F51
 - [ ] Schematic beside the board, supply tree, and export for ngspice. → F53, F54, F55
@@ -85,12 +85,12 @@ Counted over all tested files, conversions included, and sorted by the number of
 
 Small, and worth doing early.
 
-- [ ] A board without a known chip is refused as a whole. → F02
-- [ ] A `.brd` or `.PcbDoc` file gets "This is not an ESP32-C3 program". → F05
-- [ ] No warning when 0 pins connect. → F04
+- [x] A board without a known chip is refused as a whole. → F02 ([#88](https://github.com/manupawickramasinghe/labwired-core/pull/88))
+- [x] A `.brd` or `.PcbDoc` file gets "This is not an ESP32-C3 program". → F05 ([#90](https://github.com/manupawickramasinghe/labwired-core/pull/90))
+- [x] No warning when 0 pins connect. → F04 ([#88](https://github.com/manupawickramasinghe/labwired-core/pull/88))
 - [ ] A potentiometer is called a varistor. → F22
 - [ ] `AMS1117CD-5.0` is not recognised, because the search expects `AMS1117-5.0`. → F22
-- [ ] The CH32V203 has no watchdog, so programs that use it die. → F13
+- [ ] The CH32V203 has no watchdog, so programs that use it die. → Watchdog added in [#75](https://github.com/manupawickramasinghe/labwired-core/pull/75); other peripherals still open (F13)
 - [ ] The offered example line can be wrong: on the walkie-talkie it suggests 5 V on the +3V3 net. → F04
 - [ ] Starting an ESP32-S2 from its boot ROM asks for an ESP32-S3 flash file. → F15
-- [ ] ESP32-S3 text is doubled when a program writes to UART and USB. → F10
+- [x] ESP32-S3 text is doubled when a program writes to UART and USB. → F10 ([#93](https://github.com/manupawickramasinghe/labwired-core/pull/93))

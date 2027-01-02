@@ -14,22 +14,22 @@ So the aim is not to copy a layout program. KiCad draws the board. This fork sho
 
 | Area | Altium Designer | Ansys | Cadence | This fork now | Planned |
 |---|---|---|---|---|---|
-| Firmware with the circuit | - | - | PSpice with Simulink, for models of a controller | **Works** for six chips | F10 to F18 |
-| Circuit over time | Mixed analogue and digital simulation, SPICE 3f5 | - | PSpice | Works, up to 512 unknowns | F30 |
-| Frequency response | AC sweep, impedance, noise | Yes, for the board | PSpice | Missing | F32 |
-| Spread, worst case, sensitivity | Monte Carlo, parameter and temperature sweep | - | PSpice: Monte Carlo, sensitivity, optimiser | Missing | F33, without the optimiser |
-| Stress on parts | - | - | PSpice: Smoke. Allegro X: overload and lifetime | Voltage limits of the ESP32-C3's pins | F34, without lifetime |
-| Voltage drop, current density | Power Analyzer by Keysight | SIwave | Sigrity X | Resistance, losses and arrows for direct current, no limits | F42 |
+| Firmware with the circuit | - | - | PSpice with Simulink, for models of a controller | **Works** for seven chips (incl. ESP32-S3) | F11 to F18 |
+| Circuit over time | Mixed analogue and digital simulation, SPICE 3f5 | - | PSpice | Works, up to 512 unknowns (with regulator reverse-current block & op-amp supply limits) | F30 |
+| Frequency response | AC sweep, impedance, noise | Yes, for the board | PSpice | **Works** (`labwired-spice` CLI/MCP + browser Bode plot) | |
+| Spread, worst case, sensitivity | Monte Carlo, parameter and temperature sweep | - | PSpice: Monte Carlo, sensitivity, optimiser | **Sensitivity & tolerance sweeps** (`labwired-spice` CLI/MCP + browser UI) | Monte Carlo |
+| Stress on parts | - | - | PSpice: Smoke. Allegro X: overload and lifetime | Voltage limits of MCU pins + `boardscan` part limits | Lifetime |
+| Voltage drop, current density | Power Analyzer by Keysight | SIwave | Sigrity X | Resistance, losses, current arrows, and `boardscan` limits | Visual limits on 3D |
 | Supply impedance, decoupling | - | SIwave, with automatic choice of capacitors | Sigrity X | Missing | F45, by hand |
-| Track impedance | Signal Analyzer by Keysight | SIwave | Allegro X, Sigrity X | In boardscan, not yet on the 3D board | F44 |
+| Track impedance | Signal Analyzer by Keysight | SIwave | Allegro X, Sigrity X | In `boardscan`, not yet on the 3D board | F44 |
 | Reflections, crosstalk | Signal Integrity, Signal Analyzer | SIwave, IBIS and IBIS-AMI, DDR | Sigrity X, field solver | Missing | F47, simple cases |
-| Interference | Return-path rule | SIwave: EMI scanner. HFSS: full-wave | Return-path check | Missing | F46, as geometry rules |
-| Full 3D fields, antennas | - | HFSS | - | Missing | [PHYSICS.md](PHYSICS.md) step 7, with openEMS or Palace |
-| Heat | - | Icepak: flowing air, heat of the tracks, over time | Sigrity X with heat | Two estimates in still air, not fed back | F35 |
-| Layout rules | 65 rule types, creepage among them | - | Constraint manager, checks for manufacturing | None of its own | F41 uses KiCad's, F43 adds creepage |
-| Schematic checks | Not looked at | - | Automatic schematic audit | None | F40 |
+| Interference | Return-path rule | SIwave: EMI scanner. HFSS: full-wave | Return-path check | In `boardscan` (antenna keep-out & return-path gaps) | Board-wide F46 |
+| Full 3D fields, antennas | - | HFSS | - | **Isolated OpenEMS FDTD container** (`boardscan` + SVG S11 chart) | Palace, UI integration |
+| Heat | - | Icepak: flowing air, heat of the tracks, over time | Sigrity X with heat | Two estimates in still air + `boardscan` checks, not fed back | F35 |
+| Layout rules | 65 rule types, creepage among them | - | Constraint manager, checks for manufacturing | KiCad ERC/DRC wrapped in `boardscan` + protection rules | F43 creepage |
+| Schematic checks | Not looked at | - | Automatic schematic audit | `boardscan` circuit & pin checks (reads `.kicad_sch` sub-sheets) | More F40 rules |
 | Part models | SPICE, PSpice and many LTspice models | Encrypted 3D parts | Over 35,000 in PSpice | About 20 kinds | F20, and the user's own model files |
-| Input files | Not looked at | ODB++ and others | Not looked at | KiCad 6 and later | F05, through KiCad |
+| Input files | Not looked at | ODB++ and others | Not looked at | KiCad 6+ directly; Eagle, Altium, KiCad 5 via hints / external `kicad-cli` | F05 |
 | Runs in a browser, free, scriptable by an AI agent | - | - | - | **Works** | |
 
 A dash means that it was not found on the pages read. It does not prove that the maker has nothing.
