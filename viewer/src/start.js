@@ -13,7 +13,7 @@ import { icon } from './icons.js';
 import { setUpImport } from './import.js';
 import { menuBar, menuButton } from './menu.js';
 import { pageState } from './page-state.js';
-import { circuitOfBoard, isBoard, isCircuit, newCircuit, openProject, programs } from './programs.js';
+import { circuitOfBoard, isBoard, isCircuit, isKiCadOther, newCircuit, openProject, programs } from './programs.js';
 import { CHOICES } from './result-kinds.js';
 import { setUpSearch } from './search.js';
 import { defaults, readSettings, saveSettings, withRecent } from './settings.js';
@@ -131,6 +131,9 @@ async function open(list) {
       if (isBoard(name)) {
         files.circuit = circuitOfBoard(name, await file.text());
         fromBoard = true;
+      } else if (isKiCadOther(name)) {
+        if (list.some((f) => isBoard(f.name))) continue;
+        throw new Error(/\.kicad_sch$/i.test(name) ? 'This is a KiCad schematic. Open the board file (.kicad_pcb) instead, because it says which pins are connected.' : 'Open the .kicad_pcb file of the project.');
       } else if (isCircuit(name)) files.circuit = { name, text: await file.text() };
       else files.firmware = { name, bytes: new Uint8Array(await file.arrayBuffer()) };
       openProject(files); // so that the message names the right file

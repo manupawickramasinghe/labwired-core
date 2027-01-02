@@ -78,7 +78,8 @@ export function setUpImport(use) {
   }
   const pick = (source, path) => (path ? { path, place: placeOf(source, path), read: source.read } : undefined);
 
-  const options = (files, none) => [...files.map((f) => make('option', { value: f.path, textContent: `${f.path} (${size(f.size)}${f.c3 === false ? ', no ESP32-C3' : ''})` })), make('option', { value: '', textContent: none })];
+  const chipLabel = (f) => (f.chip ? `, ${f.chip}` : f.c3 === false ? ', circuit only (no known chip)' : '');
+  const options = (files, none) => [...files.map((f) => make('option', { value: f.path, textContent: `${f.path} (${size(f.size)}${chipLabel(f)})` })), make('option', { value: '', textContent: none })];
 
   /** Look through the files, then go on if there is nothing to decide */
   async function choose(hw, fw, current, one) {
@@ -88,7 +89,7 @@ export function setUpImport(use) {
     // in one shared repository the link leads to the board, so the program can be anywhere in it
     const path = one && !/\.(bin|elf)$/i.test(fw.path) ? undefined : fw.path;
     const found = firmwareIn(fw.files, path, boards);
-    const [{ good, bad, unchecked }, looked] = await Promise.all([checkFirmware(fw, found), boards.length > 1 ? withC3First(hw, boards) : boards]);
+    const [{ good, bad, unchecked }, looked] = await Promise.all([checkFirmware(fw, found), boards.length > 1 || (boards.length === 1 && good.length === 1) ? withC3First(hw, boards) : boards]);
     if (!current()) return;
     boards = looked;
     // the only board that can run is no choice
@@ -103,7 +104,7 @@ export function setUpImport(use) {
     $('import-found').replaceChildren(...parts.map((s) => make('p', {}, s.place ? link(pageOf(s.place, 'tree'), `${s.name}, commit ${s.place.commit.slice(0, 7)}`) : make('b', { textContent: s.name }), `: ${s.files.length} files`)));
     $('import-notes').replaceChildren(...[
       ...(hw && !boards.length ? ['No KiCad board (.kicad_pcb) was found.'] : []),
-      ...(boards.length && !able.length ? ['None of the boards has an ESP32-C3. The import looks for that chip only for now; files for an STM32 or CH32V can be opened by hand.'] : []),
+      ...(boards.length && !able.length ? ['None of these boards has a chip that can run programs here yet. You can still open any board to simulate its circuit.'] : []),
       ...(good.length ? [] : ['No ready-built ESP32-C3 program was found.']),
       ...(unchecked ? [`Only the ${found.length - unchecked} likeliest of ${found.length} program files were checked. To see others, import a link to their folder.`] : []),
       ...(parts.some((s) => s.cut) ? ['GitHub did not list all files, because there are too many. Import a link to the right folder instead.'] : []),

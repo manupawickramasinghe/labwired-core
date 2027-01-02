@@ -1,4 +1,5 @@
 // Which files of a project can be opened here: boards, ready-built programs, and the source code of programs.
+import { C3, NO_CHIP } from './chips.js';
 import { identify, isAppOnly, merge } from './firmware.js';
 import { circuitFromBoard } from './kicad-parts.js';
 import { readBoard } from './kicad.js';
@@ -42,10 +43,18 @@ export async function withC3First(source, boards) {
   }).slice(0, LOOKED);
   const known = new Map(await Promise.all(order.map(async (f) => {
     const board = await source.read(f.path).then((b) => readBoard(new TextDecoder().decode(b))).catch(() => null);
-    return [f, board ? Boolean(circuitFromBoard(board).chip) : undefined];
+    if (!board) return [f, undefined];
+    try {
+      return [f, circuitFromBoard(board).kind];
+    } catch {
+      return [f, undefined];
+    }
   })));
-  const rank = (f) => ({ true: 0, false: 2 })[f.c3] ?? 1;
-  return boards.map((f) => ({ ...f, c3: known.get(f) })).sort((a, b) => rank(a) - rank(b));
+  const rank = (f) => (f.chip === C3.name ? 0 : f.c3 === true ? 1 : f.c3 === false ? 3 : 2);
+  return boards.map((f) => {
+    const kind = known.get(f);
+    return { ...f, c3: kind === undefined ? undefined : kind !== NO_CHIP, chip: kind === undefined ? undefined : kind === NO_CHIP ? null : kind.name };
+  }).sort((a, b) => rank(a) - rank(b));
 }
 
 const COMMON = new Set(['bin', 'elf', 'board', 'boards', 'pcb', 'kicad', 'hardware', 'firmware', 'esp32', 'esp', 'the', 'main', 'src', 'project', 'projects', 'build']);

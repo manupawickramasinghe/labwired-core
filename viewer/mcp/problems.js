@@ -1,6 +1,6 @@
 // Plain checks of a circuit before it runs. Each finding says what it rests on. Where a figure or a part is not known,
 // a check says nothing about the board, and is listed as not checked instead.
-import { C3, labelOf } from '../src/chips.js';
+import { C3, NO_CHIP, labelOf } from '../src/chips.js';
 import { number, partOf } from '../src/circuit.js';
 import { namesOf, pinByName } from '../src/kicad-chip.js';
 import { isPlug } from '../src/kicad-parts.js';
@@ -188,7 +188,7 @@ function held(c, chip, pad) {
 }
 
 function startPins(c) {
-  if (c.chip !== C3) return { findings: [], skipped: [`the pins that decide how a chip starts are only known for the ESP32-C3, not for the ${c.chip.name}`] };
+  if (c.chip !== C3) return { findings: [], skipped: [c.chip === NO_CHIP ? 'no runnable chip on this board: enable and boot pins were not checked' : `the pins that decide how a chip starts are only known for the ESP32-C3, not for the ${c.chip.name}`] };
   if (!c.parts) return { findings: [], skipped: ['a circuit does not say what the chip has on its enable and boot pins'] };
   const chip = c.parts.find((p) => p.ref === c.made.chip);
   const said = `${chip.value} ${chip.fields.MPN ?? ''} ${chip.footprint}`;
@@ -228,7 +228,7 @@ function startPins(c) {
 }
 
 function tooMuchOnPins(c) {
-  if (c.chip !== C3) return { findings: [], skipped: [`what the pins of the ${c.chip.name} can take is not known here`] };
+  if (c.chip !== C3) return { findings: [], skipped: [c.chip === NO_CHIP ? 'no runnable chip on this board: pin voltage limits were not checked' : `what the pins of the ${c.chip.name} can take is not known here`] };
   const [findings, skipped] = [[], []];
   const add = (node, pin, volts, why, refs = []) => findings.push({
     problem: 'too-much-voltage', severity: 'error', refs, net: c.nameOf(node), pin, says: `${pin} gets ${volt(volts)}: ${why}. It can take ${HIGHEST} V.`,
