@@ -496,6 +496,12 @@ impl AnalogCosimAdapter {
 
         let mut inputs = BTreeMap::new();
         for (input, element) in &cfg.sources {
+            if super::opamp_power::owns_generated_primitive(solver.circuit(), element) {
+                return Err(AnalogError::Config(
+                    "every generated primitive of a supply-qualified OPAMP has one macro owner"
+                        .into(),
+                ));
+            }
             let target = if let Some(index) = solver.voltage_source_index(element) {
                 // A source that carries SIN()/PULSE() is driven by the clock.
                 // Letting a routed input write to it too would give one element

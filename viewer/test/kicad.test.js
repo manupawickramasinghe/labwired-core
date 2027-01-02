@@ -129,3 +129,13 @@ test('the chip may be marked as not fitted; another can be chosen; or there is n
   assert.equal(circuitFromBoard(two, { chip: 'U9' }).chip, 'U9');
   assert.equal(from(part('R1', '1k', 'R', { 1: 'A', 2: 'GND' })).chip, null);
 });
+
+test('MCP6001 emits its datasheet operating supply bounds', () => {
+  const { text, left } = from(
+    chip(),
+    part('U7', 'MCP6001', 'SOT-23-5', { 1: 'OUT', 2: 'GND', 3: 'IN', 4: 'OUT', 5: '+3V3' }),
+  );
+  assert.deepEqual(left, []);
+  assert.ok(text.includes('\nXU7 IN OUT +3V3 0 OUT MCP6001\n'), text);
+  assert.ok(text.includes('\n.model MCP6001 OPAMP(AOL=4e5 GBW=1e6 ROUT=300 VMIN=1.8 VMAX=6)\n'), text);
+});

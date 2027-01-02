@@ -34,6 +34,7 @@ mod analog_netlist;
 mod analog_newton_conditioning;
 mod analog_ngspice_macros;
 mod analog_noise;
+mod analog_opamp_power;
 mod analog_photoresistor;
 mod analog_pin_channel_counts;
 mod analog_pin_load;
