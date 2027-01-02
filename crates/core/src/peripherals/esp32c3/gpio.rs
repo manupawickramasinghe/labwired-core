@@ -2098,7 +2098,6 @@ chip: "../chips/esp32c3.yaml"
             SystemBus::from_config(&chip, &manifest).expect("construct fresh C3 bus");
         let resumed_cpu = crate::system::riscv::configure_riscv(&mut resumed_bus);
         let mut resumed = crate::Machine::new(resumed_cpu, resumed_bus);
-        resumed.bus.write_u32(IO_MUX_GPIO4, 0x1b02).unwrap();
         assert_ne!(
             resumed.bus.read_u32(GPIO_IN).unwrap() & (1 << 9),
             0,
