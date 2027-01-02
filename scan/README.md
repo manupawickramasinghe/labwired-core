@@ -65,6 +65,29 @@ A 0 needs three things: the board with its schematic, the `loads` in `boardscan.
   | `supply/output-capacitor` | A regulator with less capacitance at its output than its datasheet asks for. A warning |
 
   Nets called `LINE`, `NEUTRAL` and the like count as mains, and so do the inputs of a mains supply module. Name others under `mains` in the settings.
+- **Radio modules and antennas**, from the board file alone. Nothing is simulated: the rules ask whether the maker's drawing was kept.
+
+  | Rule | Finds |
+  |---|---|
+  | `radio/copper-under-antenna` | Copper on any layer under the antenna of a module. A fault above 30 % of its area, a warning above 2 % |
+  | `radio/antenna-inside-board` | An antenna with more than 5 mm of board beyond its end. A warning |
+  | `radio/no-plane-under-track` | A track to an antenna without ground on the next copper layer. A warning |
+  | `radio/no-matching-place` | An antenna or its socket without places for matching parts. A warning |
+
+  Known are ESP32-WROOM-32E, ESP32-WROVER-E, ESP32-S2-SOLO, ESP32-S3-WROOM-1 and the MINI-1 modules of S2, S3, C3 and C6, with source and page in `radio-modules.js`. **Any other module is *not checked***, SuperMini boards and ESP-12F among them: no drawing of its maker with the antenna area was found.
+- **Fast tracks:** USB, HDMI, PCI Express and Ethernet pairs, which are found by their names, the tracks to antennas, and whatever the settings name.
+
+  | Rule | Finds |
+  |---|---|
+  | `lines/impedance` | A track whose impedance sends power back: 0.5 dB is a warning, 1 dB a fault |
+  | `lines/pair-length` | Two halves of a pair, or a group, that differ too much in length |
+  | `lines/plane-missing` | A pair without any plane above or below it. A warning |
+  | `lines/plane-gap` | A pair or antenna track across a slot in its plane, if the current has to go more than 10 mm round it. A warning |
+  | `lines/stackup-differs` | Settings and board file that disagree about the layers by more than 10 % |
+
+  Only a net in the settings can get a fault. One that was guessed from its name gets a warning at most, and is listed under *Assumed*.
+
+  Impedances come from a field calculation of the cross-section (`viewer/src/lines/section.js`), and are judged by what they do to the signal: 5 mm of a wrong track do no harm at 480 Mbit/s. **They need the stack-up**: the distance between the layers and its material. If the board file does not state it, several usual ones are calculated. If all give the same answer, that is the answer. If not, the net is *not checked*, and the report says what it depends on.
 - **Current and heat of the loads** that `boardscan.yaml` names. Each load current is followed from its connector through relays, fuses and sensors to where it comes from, and back. No program is needed: a relay on the way counts as on, for a long time.
 
   | Rule | Finds |
@@ -97,6 +120,8 @@ A 0 needs three things: the board with its schematic, the `loads` in `boardscan.
   Whether it does what it should is not known. Chips that can run: ESP32-C3, STM32F103C8, STM32F401CC and CE, CH32V203C8, CH32V003F4. For other chips it is *not checked*.
 - **The rules of this project for the circuit** (`viewer/mcp/problems.js`): parts without a supply, too much voltage on a pin, LEDs without a resistor, pull-ups of the I2C bus, enable and boot pins, values against part numbers. They need a chip that the simulator knows. For any other board they are *not checked*.
 
+**The limits of 30 %, 2 %, 5 mm, 10 mm, 0.5 dB and 1 dB, and the lengths for guessed pairs, are rules of thumb of this project.** No maker states them, and each finding says so.
+
 ## What it writes
 
 The answer comes as text. With `--report FOLDER` there are files as well:
@@ -109,6 +134,8 @@ A report starts with **what was ignored, what was assumed and what was not check
 
 The pictures lie in `images/` too: `3d.png`, drawn by KiCad, and with loads `heat.png`, `current.png` and `current-bottom.png`.
 
+`report.json` lists every fast track with its length and impedance under `lines`. With a stated stack-up there is a Touchstone file for each in `lines/`, such as `RF_ANT.s2p`, which radio programs and network analysers read. It holds the tracks alone, without pads, vias, bends and parts, and is calculated, not measured.
+
 ## Settings: boardscan.yaml
 
 The file lies beside the board, or is named with `--settings`.
@@ -119,6 +146,15 @@ loads:                       # what is plugged in, at its highest
   - {from: "+5V", to: GND, volts_dc: 5, amps: 1, feed: U1}   # feed: the part that the current comes from, if that is not clear
 air_celsius: 40              # 25 if not given
 mains: [LINE, NEUTRAL]
+stackup:                     # what the board maker promises, from the front to the back
+  source: mail of the maker, 3 March
+  gaps_mm: [0.21, 1.065, 0.21]     # between each two copper layers
+  er: [4.4, 4.6, 4.4]              # constant of the material. loss: [...] if it is known
+matched:
+  - {nets: [USB_DP, USB_DM], ohms: 90, max_difference_mm: 2}   # ghz: the highest frequency that matters
+  - {nets: [DQ0, DQ1, DQ2, DQ3], max_difference_mm: 1}         # a group: each track is compared
+radio:
+  - {net: RF_ANT, ohms: 50, ghz: [2.4, 2.48]}
 ignore:
   - rule: kicad/drc/clearance
     parts: [U2]
@@ -126,7 +162,7 @@ ignore:
     reason: Two ends of the current sensor, only millivolts between them
 ```
 
-Each entry needs a reason, and every fault that it hides is shown at the start of the report. `mains` names nets that carry mains. `expect` and `matched` are read, but nothing uses them yet, and the report says so. Anything else is refused.
+Each entry needs a reason, and every fault that it hides is shown at the start of the report. `mains` names nets that carry mains. `expect` is read, but nothing uses it yet, and the report says so. An `antenna` under `radio` is always *not checked*: that needs a field simulation. Anything else is refused.
 
 ## A board cannot hide its faults
 
@@ -137,6 +173,14 @@ Not noticed: a net class that asks for too little distance in the first place. T
 ## Which way round is a diode?
 
 From the names of its pins, or from the printed bar in the drawing. The numbers of the pads are not used: a published board was found where a footprint with the name of KiCad's own has them the other way round. Without names and without a bar the diode is *not checked*.
+
+## What fast tracks do not tell
+
+- **No board was measured.** The calculation was compared with exact formulas (within 1 %) and with two tracks that Antmicro measured (see `viewer/test/fixtures/gerber2ems`).
+- Pads, vias, bends, side branches, parts on the track and crosstalk are not in the impedance. The report counts the vias. Etched tracks are a little narrower at the top, which is not counted either.
+- An impedance that fits does not mean that memory, HDMI or PCI Express will work.
+- Whether an antenna that is drawn on the board is tuned, and how well it sends, is *not checked*. So is every module that is not in the table.
+- Areas that are not filled in the file are *not checked*. Press B in KiCad and save.
 
 ## Variables
 
