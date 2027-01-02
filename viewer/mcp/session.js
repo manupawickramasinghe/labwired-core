@@ -3,7 +3,7 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { devicesOf, idOf, inputsOf, isDisplay } from '../src/board-devices.js';
-import { C3, NO_CHIP, S3, labelOf, listOf, oneOf, pinCalled } from '../src/chips.js';
+import { NO_CHIP, S3, C3, labelOf, listOf, oneOf, pinCalled } from '../src/chips.js';
 import { NOTHING, chipOf, circuitError, connectCircuit, readCircuit } from '../src/circuit.js';
 import { CopperCircuit } from '../src/copper-circuit.js';
 import { NetCopper } from '../src/copper-loss.js';
@@ -17,6 +17,20 @@ import { readBoard } from '../src/kicad.js';
 import { Limits, limitText, peakText } from '../src/limits.js';
 import { Machine } from '../src/machine.js';
 import { idle, summarizeBoard, summaryNote } from '../src/no-chip.js';
+import {
+  applyOverridesSummary,
+  applyOverridesToBoard,
+  applyOverridesToCircuit,
+  bareChipSuggestion,
+  compatibilityHint,
+  compatibleChips,
+  emptyOverrides,
+  hasOverrides,
+  mergeOverrides,
+  overridesFileName,
+  parseOverrides,
+  validateOverrides,
+} from '../src/overrides.js';
 import { partsOf } from '../src/own-board.js';
 import { coloursOf, isStripLed, stripsOf } from '../src/strips.js';
 import { readShape } from '../src/kicad-shape.js';
@@ -65,8 +79,8 @@ export class Session {
     Object.assign(this, { WasmSimulator, root: realpathSync(root) });
   }
 
-  /** board, circuit, firmware: paths. example: a name in EXAMPLES instead. add: lines of a circuit for what is plugged into the board from outside */
-  open({ example, add: more = '', ...paths }) {
+  /** board, circuit, firmware: paths. example: a name in EXAMPLES instead. add: lines of a circuit for what is plugged into the board from outside. overrides: optional <board>.labwired.json object */
+  open({ example, add: more = '', overrides: givenOverrides, ...paths }) {
     const own = EXAMPLES[example];
     if (example && !own) throw new Error(`There is no example "${example}". There are: ${Object.keys(EXAMPLES).join(', ')}.`);
     if (example && (paths.board || paths.circuit)) throw new Error('Give an example, or a board or circuit of your own, not both.');
@@ -76,7 +90,18 @@ export class Session {
     if (board && circuit) throw new Error('Give a board or a circuit, not both. What is plugged into a board goes into "add".');
     if (!board && !circuit) throw new Error('Give the path of a .kicad_pcb file as "board", of a SPICE circuit as "circuit", or an "example". Paths start at the folder that this server may read.');
     const fileOf = (path, isOurs) => (isOurs ? readFileSync(ours(path)) : readInside(this.root, path));
-    const next = { left: [], notes: [], name: example ?? board ?? circuit, kind: own ? 'example' : board ? 'board' : 'circuit', files: [board ?? circuit, firmware].filter(Boolean), title: '' };
+    let overrides = emptyOverrides();
+    if (givenOverrides !== undefined) {
+      const checked = validateOverrides(givenOverrides);
+      if (!checked.ok) throw new Error(`Invalid overrides: ${checked.errors.join(' ')}`);
+      overrides = checked.overrides;
+    } else if (board && !own) {
+      try {
+        overrides = parseOverrides(fileOf(overridesFileName(board), false).toString());
+      } catch { /* no sibling .labwired.json */ }
+    }
+    const openSource = { example, add: more, ...paths };
+    const next = { left: [], notes: [], name: example ?? board ?? circuit, kind: own ? 'example' : board ? 'board' : 'circuit', files: [board ?? circuit, firmware].filter(Boolean), title: '', overrides, openSource };
     let text;
     if (board) {
       const file = fileOf(board, own).toString();
@@ -88,9 +113,9 @@ export class Session {
       }
       const schTree = firstSch !== null ? readSchematicTreeSync(schEntry, (path) => (path === schEntry ? firstSch : fileOf(path, own).toString())) : null;
       const enriched = schTree ? applyPinNames(rawRead, schTree.pins, schTree.files, schTree.skipped) : { board: rawRead, filled: 0, parts: [], sources: [], skipped: [] };
-      const read = enriched.board;
+      const read = hasOverrides(overrides) ? applyOverridesToBoard(enriched.board, overrides) : enriched.board;
       const pinNames = { filled: enriched.filled, from: enriched.sources, skipped: enriched.skipped };
-      const made = circuitFromBoard(read);
+      const made = circuitFromBoard(read, overrides.chip === 'none' ? { chip: false } : undefined);
       const isNoChip = !made.chip;
       const devices = devicesOf(read, made);
       const { lines, left } = made.kind === C3 ? stripsOf(read, { ...made, left: devices.left }) : { lines: [], left: devices.left };
@@ -104,19 +129,34 @@ export class Session {
         known.push('V3V3 3V3 0 3.3');
       }
       const body = made.text.replace(/\.end$/, () => [...known, add].join('\n'));
-      const hasParts = /^[a-z]/im.test(body);
+      const hasParts = /^[a-z]/im.test(body) || hasOverrides(overrides);
       if (!hasParts && !isNoChip) throw new Error(`No part next to the chip ${made.chip} can be simulated${left.length ? `: ${left.slice(0, 20).map((l) => `${l.ref} ${l.value} (${l.why})`).join('; ')}` : ''}. Give at least one line of a circuit in "add", such as "V3V3 3V3 0 3.3".`);
       text = made.text.replace(/\.end$/, () => [...known, add, ...(hasParts ? [] : [NOTHING]), '.end'].join('\n'));
+      if (hasOverrides(overrides)) text = applyOverridesToCircuit(text, overrides, { board: read, made: made.made, nodes: made.nodes });
       const summary = summarizeBoard(read, made, left, { deviceLines: devices.lines, stripLines: lines, supplies });
       if (pinNames.filled) next.notes.push(`Pin names for ${pinNames.filled} ${pinNames.filled === 1 ? 'pad' : 'pads'} came from ${listOf(pinNames.from)}.`);
       if (pinNames.skipped.length) next.notes.push(`Could not read schematic ${listOf(pinNames.skipped.map((s) => s.file))}.`);
+      const suggestion = !made.chip ? bareChipSuggestion(enriched.board) : null;
+      if (suggestion) next.notes.push(suggestion.message);
       const { leds, warm } = partsOf(read, made.made, read.parts);
       Object.assign(next, { file, made, left, leds, warm, parts: read.parts, title: read.title, summary, supplies, pinNames });
-    } else text = [fileOf(circuit, own), add].map(String).map(own?.change ?? String).join('\n');
+    } else {
+      text = [fileOf(circuit, own), add].map(String).map(own?.change ?? String).join('\n');
+      if (hasOverrides(overrides)) text = applyOverridesToCircuit(text, overrides);
+    }
+    if (hasOverrides(overrides)) next.notes.push(`Overrides: ${applyOverridesSummary(overrides).join('; ')}.`);
     const program = firmware && new Uint8Array(fileOf(firmware, own && !paths.firmware));
     const said = chipOf(text);
     if (said === NO_CHIP && program) throw new Error(next.summary?.whyNoProgram ?? 'This circuit says "* chip none", so it cannot run a program.');
-    const found = program && programFor(program, said);
+    let found;
+    try {
+      found = program && programFor(program, said);
+    } catch (error) {
+      let fwChip;
+      try { fwChip = programFor(program)?.chip; } catch { /* not identifiable */ }
+      const hint = compatibilityHint(said, fwChip);
+      throw hint ? new Error(`${error.message} ${hint}`) : error;
+    }
     const chip = said ?? found?.chip ?? C3;
     if (!found && chip !== C3 && chip !== NO_CHIP) throw new Error(`Give a program for the ${chip.name} too, as "firmware": an .elf, .hex or .bin file.`);
     if (chip === NO_CHIP) {
@@ -166,6 +206,31 @@ export class Session {
       [this.#on, this.#sensors] = [on, sensors];
       throw new Error(circuitError(error.message ?? String(error), text) ?? error.message ?? String(error));
     }
+  }
+
+  /** Current overrides and compatible alternate chips for the open project. */
+  getOverrides() {
+    this.#needsProject();
+    const chip = this.project.read.chip;
+    return {
+      chip: chip.name,
+      file_name: overridesFileName(this.project.name),
+      compatible_chips: compatibleChips(chip).map((c) => c.name),
+      overrides: this.project.overrides ?? emptyOverrides(),
+    };
+  }
+
+  /** Merges (or replaces when `reset: true`) overrides on the open project and restarts simulation. */
+  setOverrides(patch, { reset = false } = {}) {
+    this.#needsProject();
+    const base = reset ? emptyOverrides() : (this.project.overrides ?? emptyOverrides());
+    const nextOverrides = mergeOverrides(base, patch);
+    this.open({ ...this.project.openSource, overrides: nextOverrides });
+    return {
+      chip: this.project.read.chip.name,
+      overrides: this.project.overrides,
+      notes: this.project.notes,
+    };
   }
 
   restart() {
