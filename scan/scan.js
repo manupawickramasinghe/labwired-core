@@ -11,6 +11,7 @@ import { kicadChecks, picture3d } from './kicad.js';
 import { limitChecks } from './limits.js';
 import { loadChecks } from './loads.js';
 import { markedPads } from './parts.js';
+import { pdnChecks } from './pdn.js';
 import { programChecks } from './program.js';
 import { protectionChecks } from './protection.js';
 import { reportOf } from './report.js';
@@ -86,10 +87,11 @@ export async function scan(board, { firmware, settings: file, report, folder, ki
   const program = await attempt(['firmware'], () => programChecks(board, text, { firmware: firmware && resolve(firmware), loads: settings.loads, marks: markedPads(text) }));
   const tracks = await attempt(['radio', 'fast-tracks'], () => trackChecks(text, settings));
   const em = await attempt(['radio/openems'], () => emChecks(text, settings));
+  const pdn = await attempt(['pdn'], () => pdnChecks(text, { stackup: settings.stackup, marks: markedPads(text) }));
   [protection.findings, limits.findings] = [together(protection.findings, limits.findings), []];
   const files = [board, board.replace(/pcb$/, 'sch'), board.replace(/pcb$/, 'pro'), board.replace(/pcb$/, 'dru'), own, firmware].filter((f) => f && existsSync(f));
   const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url)));
-  const result = resultOf({ version, board: basename(board), files: files.map((f) => ({ name: basename(f), sha256: createHash('sha256').update(readFileSync(f)).digest('hex') })), kicad: kicad.version, settings, runs: [kicad, protection, creepage, loads, limits, program, tracks, em, circuit] });
+  const result = resultOf({ version, board: basename(board), files: files.map((f) => ({ name: basename(f), sha256: createHash('sha256').update(readFileSync(f)).digest('hex') })), kicad: kicad.version, settings, runs: [kicad, protection, creepage, loads, limits, program, tracks, em, circuit, pdn] });
   if (!report) for (const f of result.findings) f.image = null; // there is none
   if (report) {
     writeLines(report, new Map([...(tracks.files ?? []), ...(em.files ?? [])]));

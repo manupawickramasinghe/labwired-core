@@ -18,6 +18,7 @@ import { analysisToolsFor } from './analysis-tools.js';
 import { creepageToolsFor } from './creepage-tools.js';
 import { overrideToolsFor } from './override-tools.js';
 import { spiceToolsFor } from './spice-tools.js';
+import { pdnThermalToolsFor } from './pdn-thermal-tools.js';
 
 export { verdict };
 
@@ -510,6 +511,7 @@ const listFor = (session) => [
   ...creepageToolsFor(session),
   ...overrideToolsFor(session),
   ...spiceToolsFor(session),
+  ...pdnThermalToolsFor(session),
   ...analysisToolsFor(session),
   // ---- names from before the page and this server used the same words ----
   {
