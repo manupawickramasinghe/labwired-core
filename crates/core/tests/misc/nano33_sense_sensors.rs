@@ -274,7 +274,7 @@ fn the_board_answers_on_the_i2c_controller() {
     let mut bus = labwired_core::bus::SystemBus::from_config(&chip, &board).unwrap();
 
     let mut read_id = |address: u32, register: u32| -> Option<u32> {
-        let mut event = |bus: &mut labwired_core::bus::SystemBus, offset: u64| -> bool {
+        let event = |bus: &mut labwired_core::bus::SystemBus, offset: u64| -> bool {
             for _ in 0..100_000 {
                 if bus.read_u32(TWI0 + 0x124).unwrap() == 1 {
                     return false; // EVENTS_ERROR: nothing answered
@@ -300,7 +300,7 @@ fn the_board_answers_on_the_i2c_controller() {
             return None;
         }
         bus.write_u32(TWI0 + 0x200, SHORT_BB_STOP).unwrap();
-        bus.write_u32(TWI0 + 0x000, 1).unwrap(); // STARTRX
+        bus.write_u32(TWI0, 1).unwrap(); // STARTRX
         assert!(event(&mut bus, 0x108)); // RXDREADY
         let value = bus.read_u32(TWI0 + 0x518).unwrap();
         assert!(event(&mut bus, 0x104)); // STOPPED
