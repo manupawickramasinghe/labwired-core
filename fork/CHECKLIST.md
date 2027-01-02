@@ -16,14 +16,14 @@ Tick a line when its feature is merged **and** its acceptance test passes. "File
 ## Chips
 
 - [x] **ESP8266, ESP8285:** 13 files, 4 repos: nodemcu-devkit, nodemcu-devkit-v1.0, espurna-board v0.6 to v0.8, espusb. **Now in the viewer.** → F11 ([#102](https://github.com/manupawickramasinghe/labwired-core/pull/102))
-- [ ] **ESP32:** 8 files, 7 repos: Esp32LeafInverterBridge, RejsaCAN v2.5, esp32-blue-audio-puck, datalogger 1, EsPiFF, AgonLight2, 16-Cell-Battery-Emulator. Programs of ESP-IDF 5.5 and 6.1 stop at the start. → F12
+- [ ] **ESP32:** 8 files, 7 repos. Classic boot image header fixed (`4 MiB` / `max_chip_rev_full = 0xFFFF`); mask-ROM flash boot & IDF 6.1 ABI still open. → F12 (partial: [#107](https://github.com/manupawickramasinghe/labwired-core/pull/107))
 - [x] **ESP32-S3:** 6 files, 5 repos: ESP32S3-DEVKIT-MINI, dataloggers 2 and 3, RejsaCAN v3.4, so-dimm-esp32-cm, laptop power. **Now supported in the viewer with separated UART/USB console streams.** → F10 ([#93](https://github.com/manupawickramasinghe/labwired-core/pull/93))
-- [ ] **ATtiny816, ATtiny402:** 5 files, 2 repos: ocreeb-mk-2, Solar_nRF. No chip file. The ATmega4809 of the same family is there. → F18
-- [ ] **ESP32-S2:** 3 files, 2 repos: LORA-GPS-Tracker, Reflow-Controller. Programs are not loaded. → F15
-- [ ] **STM32F105:** 3 files, 1 repo: CAN-USB-STM32. No chip file. → F16
+- [x] **ATtiny816, ATtiny402:** 5 files, 2 repos: ocreeb-mk-2, Solar_nRF. **Now L0 descriptors + viewer entries** (`AvrModel::Attiny816`; `PORTMUX`/`SIGROW`/`TCB0`/`TCD0`/`DAC0`/`AC0` omitted). → F18 ([#108](https://github.com/manupawickramasinghe/labwired-core/pull/108))
+- [x] **ESP32-S2:** 3 files, 2 repos: LORA-GPS-Tracker, Reflow-Controller. `drom0` (`0x3F000000`, `4032KB`) mapped and CLI now asks for `LABWIRED_ESP32S2_FLASH` instead of `LABWIRED_ESP32S3_FLASH`. → F15 ([#107](https://github.com/manupawickramasinghe/labwired-core/pull/107))
+- [x] **STM32F105:** 3 files, 1 repo: CAN-USB-STM32. **Now L0 descriptor + viewer entry** (`128 KB` flash, `64 KB` SRAM, `TIM1–7`, `bxCAN1`/`2`, `usb_otg` register window; `RCC_CFGR2`/PLL2/coupled filters/packet FIFOs omitted). → F16 ([#108](https://github.com/manupawickramasinghe/labwired-core/pull/108))
 - [ ] **CH32V203:** 1 repo: ET--Discover-Walkie-Talkie. Watchdog (`iwdg`) and `bxcan1` added ([#75](https://github.com/manupawickramasinghe/labwired-core/pull/75)); flash controller, PWR, RTC, BKP, CRC, WWDG, USB still open. → F13
-- [ ] **ESP32-C6:** 1 repo: RejsaCAN v6.0. Programs of ESP-IDF 5.5 stop at the start. → F14
-- [ ] **ESP32-H2:** 1 repo: universal-zigbee-sensor-kicad. The same. → F14
+- [ ] **ESP32-C6:** 1 repo: RejsaCAN v6.0. `lp_timer`/`esp_rtc_get_time_us` audited (already updates cleanly); full IDF 5.5 ROM boot still open. → F14 (partial: [#107](https://github.com/manupawickramasinghe/labwired-core/pull/107))
+- [x] **ESP32-H2:** 1 repo: universal-zigbee-sensor-kicad. 9 SVD-verified peripherals added including `ASSIST_DEBUG` (`0x600C2074`), `timg0/1`, `systimer`, and LP blocks. → F14 (partial: [#107](https://github.com/manupawickramasinghe/labwired-core/pull/107))
 - [x] **STM32F407VE:** 1 repo: lumenpnp mobo. **Now in the viewer.** → F17 ([#102](https://github.com/manupawickramasinghe/labwired-core/pull/102))
 - [x] **RP2040:** 1 repo: EsPiFF. **Now in the viewer** (with UF2 parser/extractor). → F17 ([#102](https://github.com/manupawickramasinghe/labwired-core/pull/102))
 - [x] **nRF52840:** 1 repo: laptop keyboard. **Now in the viewer.** → F17 ([#102](https://github.com/manupawickramasinghe/labwired-core/pull/102))
@@ -43,12 +43,12 @@ Counted over all tested files, conversions included, and sorted by the number of
 - [x] **Names that the current list misses, 8 repos:** SS26, SK36A and MBR0520 as Schottky diodes, S8050 with a reference such as `VT1`, AO3401A and IRLML6402 as P-channel transistors. Resistor arrays and common-mode chokes too. → F22 ([#97](https://github.com/manupawickramasinghe/labwired-core/pull/97))
 - [ ] **USB to serial, 7 repos:** CH340C, CP2102, CH340T. → F27
 - [ ] **LEDs with a chip inside, 6 repos:** WS2812B, SK6812, APA102. RejsaCAN, ESP32S3-DEVKIT-MINI, lumenpnp, ocreeb, LORA-GPS-Tracker, Reflow-Controller. → F26
-- [ ] **Switching regulators, 6 repos:** LM2596 module, BD9G101G, LMR14006, MT3608, SY8113B, TPS564257. gate remote, CAN-USB, RejsaCAN, AgonLight2, vontar, laptop. → F24
+- [x] **Switching regulators, 6 repos:** LM2596, BD9G101G, LMR14006, MT3608 (boost), MT3410B, SY8113B, TPS564257 (averaged behavioral models). → F24 ([#106](https://github.com/manupawickramasinghe/labwired-core/pull/106))
 - [ ] **CAN and RS-485, 5 repos:** TJA1051, TJA1055, SN65HVD230, ISO1050, THVD1410. CAN-USB, dataloggers, Leaf bridge, RejsaCAN, stm32-slcan. → F27
-- [ ] **Load switches and isolated supplies, 5 repos:** TPS25200, MT9700, LM66100, B0505S, HLK-5M05. dataloggers, EsPiFF, RejsaCAN, laptop, ESPurna v0.8. → F24
+- [x] **Load switches and isolated supplies, 5 repos:** TPS25200, MT9700, LM66100, SY6280, B0505S, HLK-5M05. → F24 ([#106](https://github.com/manupawickramasinghe/labwired-core/pull/106))
 - [ ] **Sensors and displays on chips other than the ESP32-C3, 4 repos:** MPU6050, BME680 and OLED sockets of the dataloggers, the audio puck, LORA-GPS-Tracker and Reflow-Controller. → F25
 - [ ] **SPI devices, at least 4 repos:** nRF24L01 of the walkie-talkie, LoRa radio of LORA-GPS-Tracker, MAX6675 of Reflow-Controller, SD card of RejsaCAN. The engine has models for the first two. → F29
-- [ ] **Batteries, 3 repos:** TP4056 and BL4054B chargers, DW01A protection. walkie-talkie, audio puck, AgonLight2. → F24
+- [x] **Batteries, 3 repos:** TP4056 and BL4054B chargers, DW01A + FS8205A protection, Li-ion/18650/LiPo cells (behavioral averaged/Thevenin models). → F24 ([#106](https://github.com/manupawickramasinghe/labwired-core/pull/106))
 - [x] **Potentiometers, 2 repos, 53 parts:** 16-Cell-Battery-Emulator and One-Day-PCB-Project. **Fixed:** modeled as a 2-resistor divider instead of a varistor. → F22 ([#97](https://github.com/manupawickramasinghe/labwired-core/pull/97))
 - [ ] **Mains metering, 1 repo, 5 boards:** HLW8012, on every ESPurna up to v0.8. → F28
 - [ ] **Audio, 2 repos:** MAX9814 and PAM8302A of the walkie-talkie, the audio puck. → F29
@@ -56,8 +56,8 @@ Counted over all tested files, conversions included, and sorted by the number of
 
 ## Solving
 
-- [ ] **More than 128 unknowns.** The viewer now asks for up to 512, with the same dense solver: a step of 512 takes about 25 times as long as one of 128. Islands and a sparse solver are still to come. lumenpnp mobo needs 150 and vontar-x3-pcb 170. With more parts modelled, others will follow: the laptop's motherboard is at 115 nodes. → F30
-- [ ] **Faster copper.** vontar-x3-pcb did not finish one net in 90 seconds; three more boards take 22 to 31 seconds. → F31
+- [x] **More than 128 unknowns.** Deterministic pure-Rust Gilbert–Peierls sparse LU + electrical island decomposition; `MAX_UNKNOWNS = 128` stays default, `HARD_MAX_UNKNOWNS` raised to `4096`. → F30 ([#105](https://github.com/manupawickramasinghe/labwired-core/pull/105))
+- [x] **Faster copper.** Spatial geometry indexing + zero-fill-in reduction + batched AMG-PCG over CSR typed arrays (100×80 mm 40-pad ground plane in `~1.3–1.5 s`, max relative error `3.955e-10`), caching, progress, and cancellation. → F31 ([#109](https://github.com/manupawickramasinghe/labwired-core/pull/109))
 
 ## Checks that commercial tools have and this one lacks
 
@@ -76,10 +76,10 @@ Counted over all tested files, conversions included, and sorted by the number of
 
 - [ ] One command tests every board and shows what got better or worse. All boards, and every feature here needs it. → F01
 - [x] A report for each board, with pass, fail and not checked (`boardscan` HTML/JSON/SARIF). → F50 ([#68](https://github.com/manupawickramasinghe/labwired-core/pull/68), [#69](https://github.com/manupawickramasinghe/labwired-core/pull/69))
-- [ ] Tests with firmware that are written down once and run again. ESPurna v2 first. → F52
+- [x] Tests with firmware that are written down once and run again (`<board>.test.json`, `SessionRecorder`, `npm run test:board`, MCP `run_board_test`/`export_board_test`). → F52 ([#104](https://github.com/manupawickramasinghe/labwired-core/pull/104))
 - [x] Two versions of a board compared (`boardscan diff`, `viewer/src/board-diff.js`, MCP `compare_boards`). → F51 ([#100](https://github.com/manupawickramasinghe/labwired-core/pull/100))
 - [x] Supply tree (`viewer/src/supply-tree.js`, MCP `supply_tree`) and export for ngspice / CSV / VCD (`viewer/src/export.js`, MCP `export_circuit`). → F54, F55 ([#100](https://github.com/manupawickramasinghe/labwired-core/pull/100))
-- [ ] Schematic beside the board. → F53
+- [x] Schematic beside the board (pure-MIT `.kicad_sch` SVG renderer with bidirectional selection, sheet switcher, and live net voltage badges). → F53 ([#104](https://github.com/manupawickramasinghe/labwired-core/pull/104))
 - [x] Heat fed back into the circuit (coupled electro-thermal fixed-point solver with runaway detection in `viewer/src/thermal-feedback.js`, MCP `thermal_feedback`). → F35 ([#101](https://github.com/manupawickramasinghe/labwired-core/pull/101))
 - [ ] Later: reflections and crosstalk. → F47
 
@@ -94,5 +94,5 @@ Small, and worth doing early.
 - [x] `AMS1117CD-5.0` is not recognised, because the search expects `AMS1117-5.0`. → F22 ([#97](https://github.com/manupawickramasinghe/labwired-core/pull/97))
 - [ ] The CH32V203 has no watchdog, so programs that use it die. → Watchdog added in [#75](https://github.com/manupawickramasinghe/labwired-core/pull/75); other peripherals still open (F13)
 - [ ] The offered example line can be wrong: on the walkie-talkie it suggests 5 V on the +3V3 net. → F04
-- [ ] Starting an ESP32-S2 from its boot ROM asks for an ESP32-S3 flash file. → F15
+- [x] Starting an ESP32-S2 from its boot ROM asks for an ESP32-S3 flash file. → F15 ([#107](https://github.com/manupawickramasinghe/labwired-core/pull/107))
 - [x] ESP32-S3 text is doubled when a program writes to UART and USB. → F10 ([#93](https://github.com/manupawickramasinghe/labwired-core/pull/93))

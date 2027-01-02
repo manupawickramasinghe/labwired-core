@@ -14,8 +14,8 @@ So the aim is not to copy a layout program. KiCad draws the board. This fork sho
 
 | Area | Altium Designer | Ansys | Cadence | This fork now | Planned |
 |---|---|---|---|---|---|
-| Firmware with the circuit | - | - | PSpice with Simulink, for models of a controller | **Works** for twelve chips in the viewer (incl. ESP32-S3, ESP8266, STM32F407VE, RP2040, nRF52840, CH32V003J) | F12, F14–F16, F18 |
-| Circuit over time | Mixed analogue and digital simulation, SPICE 3f5 | - | PSpice | Works, up to 512 unknowns (with regulator reverse-current block & op-amp supply limits) | F30 |
+| Firmware with the circuit | - | - | PSpice with Simulink, for models of a controller | **Works** for **15 chips** in the viewer (incl. ESP32-S3, ESP8266, STM32F407VE, RP2040, nRF52840, CH32V003J, STM32F105RB, ATtiny402, ATtiny816) | Full ESP32/C6/H2 ROM boot, F13 |
+| Circuit over time | Mixed analogue and digital simulation, SPICE 3f5 | - | PSpice | **Works**, deterministic sparse LU + islands up to **4096 unknowns** (regulator reverse-current block & op-amp supply limits) | |
 | Frequency response | AC sweep, impedance, noise | Yes, for the board | PSpice | **Works** (`labwired-spice` CLI/MCP + browser Bode plot) | |
 | Spread, worst case, sensitivity | Monte Carlo, parameter and temperature sweep | - | PSpice: Monte Carlo, sensitivity, optimiser | **Sensitivity & tolerance sweeps** (`labwired-spice` CLI/MCP + browser UI) | Monte Carlo |
 | Stress on parts | - | - | PSpice: Smoke. Allegro X: overload and lifetime | Voltage limits of MCU pins + `boardscan` part limits | Lifetime |
@@ -27,8 +27,8 @@ So the aim is not to copy a layout program. KiCad draws the board. This fork sho
 | Full 3D fields, antennas | - | HFSS | - | **Isolated OpenEMS FDTD container** (`boardscan` + SVG S11 chart) | Palace, UI integration |
 | Heat | - | Icepak: flowing air, heat of the tracks, over time | Sigrity X with heat | Two estimates in still air + `boardscan` checks + **coupled electro-thermal feedback** (`thermal_feedback`) | Enclosure / heatsink |
 | Layout rules | 65 rule types, creepage among them | - | Constraint manager, checks for manufacturing | KiCad ERC/DRC wrapped in `boardscan` + protection rules + **2-layer mains creepage around slots** | |
-| Schematic checks | Not looked at | - | Automatic schematic audit | `boardscan` circuit & pin checks (reads `.kicad_sch` sub-sheets) | More F40 rules |
-| Part models | SPICE, PSpice and many LTspice models | Encrypted 3D parts | Over 35,000 in PSpice | Declarative JSON library (`viewer/parts/*.json`: LDOs, TVS, semiconductors, passives) + custom `.subckt` overrides | F24–F29 |
+| Schematic checks | Not looked at | - | Automatic schematic audit | `boardscan` circuit & pin checks + **linked `.kicad_sch` SVG view** with live net voltages | More F40 rules |
+| Part models | SPICE, PSpice and many LTspice models | Encrypted 3D parts | Over 35,000 in PSpice | Declarative JSON library (`viewer/parts/*.json`: LDOs, TVS, semiconductors, passives, **18 power-supply models**) + custom `.subckt` overrides | F25–F29 |
 | Input files | Not looked at | ODB++ and others | Not looked at | KiCad 6+ directly; Eagle, Altium, KiCad 5 via hints / external `kicad-cli`; `<board>.labwired.json` overrides | |
 | Runs in a browser, free, scriptable by an AI agent | - | - | - | **Works** | |
 
