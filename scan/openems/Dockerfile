@@ -22,10 +22,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libboost-serialization-dev \
     libboost-system-dev \
     libboost-thread-dev \
-    libcgal-dev \
     libhdf5-dev \
     libtinyxml-dev \
-    libvtk9-dev \
     pkg-config \
     python3-dev \
     python3-h5py \
@@ -35,6 +33,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-setuptools \
     python3-setuptools-scm \
     python3-venv \
+    zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Pin official openEMS-Project commit for reproducible builds.
@@ -46,7 +45,7 @@ RUN git init openEMS-Project \
     && git fetch --depth 1 origin "${OPENEMS_COMMIT}" \
     && git checkout --detach FETCH_HEAD \
     && git submodule update --init --recursive --depth 1 \
-    && ./update_openEMS.sh "${INSTALL_DIR}" --njobs=3 --python --python-venv-mode site --disable-GUI
+    && ./update_openEMS.sh "${INSTALL_DIR}" --njobs=3 --python --python-venv-mode site --python-use-network disable --disable-GUI
 
 FROM ubuntu:24.04
 
@@ -64,13 +63,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libboost-system1.83.0 \
     libboost-thread1.83.0 \
     libhdf5-103-1t64 \
+    libhdf5-hl-100t64 \
     libtinyxml2.6.2v5 \
-    libvtk9.1t64 \
     python3 \
     python3-h5py \
     python3-numpy \
     python3-scipy \
     python3-venv \
+    zlib1g \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /opt/openems /opt/openems
@@ -82,5 +82,6 @@ RUN useradd --create-home --uid 10001 runner \
     && chmod a+x /app/simulate.py
 
 USER runner
+RUN /opt/openems/venv/bin/python3 -c "import CSXCAD, openEMS, numpy, h5py; print('CSXCAD', CSXCAD.__version__, 'openEMS', openEMS.__version__)"
 WORKDIR /work
-ENTRYPOINT ["python3", "/app/simulate.py"]
+ENTRYPOINT ["/opt/openems/venv/bin/python3", "/app/simulate.py"]

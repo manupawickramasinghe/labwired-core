@@ -715,7 +715,7 @@ def run_openems_simulation(spec: dict[str, Any], output_dir: Path) -> dict[str, 
         from openEMS import openEMS  # type: ignore[import-not-found]
     except ImportError as exc:
         raise RuntimeError(
-            "openEMS and CSXCAD Python bindings are not available in this environment. "
+            f"openEMS and CSXCAD Python bindings are not available in this environment ({exc}). "
             "Run scan/openems/run-openems.sh (isolated GPL-3.0 container) or pass --spec-only."
         ) from exc
 
