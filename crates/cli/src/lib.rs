@@ -396,7 +396,8 @@ pub struct RunArgs {
     /// Boot from the real ROM reset vector (0x40000400) instead of fast-booting
     /// the ELF. The chip's real boot ROM runs and loads the 2nd-stage bootloader
     /// and app through the SPI-flash controller — the faithful chip-model path.
-    /// Requires LABWIRED_ESP32S3_FLASH (the firmware flash image). The boot ROM is
+    /// Requires LABWIRED_ESP32S3_FLASH on ESP32-S3 (or LABWIRED_ESP32S2_FLASH
+    /// on ESP32-S2 once S2 mask-ROM boot is modelled). The S3 boot ROM is
     /// auto-provisioned from the installed ESP toolchain, or pinned via
     /// LABWIRED_ESP32S3_ROM/_DROM (pre-extracted bins) or LABWIRED_ESP32S3_ROM_ELF.
     #[arg(long)]
@@ -825,6 +826,33 @@ pub(crate) fn emit_error(
     }
 }
 
+/// Which `LABWIRED_ESP32*_FLASH` environment variable supplies the flash image
+/// for `--rom-boot` on `chip`, if that chip belongs to an ESP32 ROM-boot family.
+pub(crate) fn esp32_rom_boot_flash_env(
+    chip: &labwired_config::ChipDescriptor,
+) -> Option<&'static str> {
+    if chip.is_esp32s2() {
+        Some("LABWIRED_ESP32S2_FLASH")
+    } else if chip.is_esp32s3() {
+        Some("LABWIRED_ESP32S3_FLASH")
+    } else if chip.name == "esp32c3" {
+        Some("LABWIRED_ESP32C3_FLASH")
+    } else {
+        None
+    }
+}
+
+/// Clear diagnostic for `--rom-boot` on ESP32-S2. Always names
+/// `LABWIRED_ESP32S2_FLASH` so an S2 invocation never asks for
+/// `LABWIRED_ESP32S3_FLASH`.
+pub(crate) fn esp32s2_rom_boot_error(flash_env_set: bool) -> String {
+    if flash_env_set {
+        "ESP32-S2 ROM boot from LABWIRED_ESP32S2_FLASH is not modelled; this profile supports direct ELF fast boot only".to_string()
+    } else {
+        "--rom-boot needs LABWIRED_ESP32S2_FLASH set (the firmware flash image); ESP32-S2 ROM boot is not modelled yet, this profile supports direct ELF fast boot only".to_string()
+    }
+}
+
 /// Resolve the rom-boot self-key — the chip name and the SHA-256 of the flash
 /// image the faithful boot runs — from whichever `LABWIRED_ESP32*_FLASH` env
 /// pin is set. This is the same firmware the resume snapshot must match; it is
@@ -836,6 +864,8 @@ fn rom_boot_flash_self_key() -> Option<(&'static str, [u8; 32])> {
     use sha2::{Digest, Sha256};
     let (chip, path) = if let Ok(p) = std::env::var("LABWIRED_ESP32C3_FLASH") {
         ("esp32c3", p)
+    } else if let Ok(p) = std::env::var("LABWIRED_ESP32S2_FLASH") {
+        ("esp32s2", p)
     } else if let Ok(p) = std::env::var("LABWIRED_ESP32S3_FLASH") {
         ("esp32s3", p)
     } else {
@@ -3521,6 +3551,45 @@ mod time_mode_cli {
         assert!(
             msg.contains("turbo") || msg.contains("time-mode") || msg.contains("invalid"),
             "unexpected clap error: {msg}"
+        );
+    }
+
+    #[test]
+    fn esp32_rom_boot_flash_env_names_matching_chip_family() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let s2 = labwired_config::ChipDescriptor::from_file(root.join("configs/chips/esp32s2.yaml"))
+            .expect("load esp32s2.yaml");
+        let s2_arduino = labwired_config::ChipDescriptor::from_file(
+            root.join("configs/chips/esp32s2-arduino.yaml"),
+        )
+        .expect("load esp32s2-arduino.yaml");
+        let s3 = labwired_config::ChipDescriptor::from_file(root.join("configs/chips/esp32s3.yaml"))
+            .expect("load esp32s3.yaml");
+        let c3 = labwired_config::ChipDescriptor::from_file(root.join("configs/chips/esp32c3.yaml"))
+            .expect("load esp32c3.yaml");
+        let h2 = labwired_config::ChipDescriptor::from_file(root.join("configs/chips/esp32h2.yaml"))
+            .expect("load esp32h2.yaml");
+
+        assert_eq!(esp32_rom_boot_flash_env(&s2), Some("LABWIRED_ESP32S2_FLASH"));
+        assert_eq!(
+            esp32_rom_boot_flash_env(&s2_arduino),
+            Some("LABWIRED_ESP32S2_FLASH")
+        );
+        assert_eq!(esp32_rom_boot_flash_env(&s3), Some("LABWIRED_ESP32S3_FLASH"));
+        assert_eq!(esp32_rom_boot_flash_env(&c3), Some("LABWIRED_ESP32C3_FLASH"));
+        assert_eq!(esp32_rom_boot_flash_env(&h2), None);
+
+        let unset_msg = esp32s2_rom_boot_error(false);
+        assert!(unset_msg.contains("LABWIRED_ESP32S2_FLASH"), "{unset_msg}");
+        assert!(
+            !unset_msg.contains("LABWIRED_ESP32S3_FLASH"),
+            "S2 error must never ask for S3 env var: {unset_msg}"
+        );
+        let set_msg = esp32s2_rom_boot_error(true);
+        assert!(set_msg.contains("LABWIRED_ESP32S2_FLASH"), "{set_msg}");
+        assert!(
+            !set_msg.contains("LABWIRED_ESP32S3_FLASH"),
+            "S2 error must never ask for S3 env var: {set_msg}"
         );
     }
 }

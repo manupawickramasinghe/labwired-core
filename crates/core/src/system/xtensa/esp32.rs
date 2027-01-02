@@ -225,6 +225,45 @@ pub fn configure_xtensa_esp32_for_system(
     }
 }
 
+/// Minimal valid `esp_image_header_t` (24 bytes) placed at the start of the
+/// classic-ESP32 DROM window (`0x3F40_0000`) when fast-booting an ELF without
+/// a bootloader-mapped flash image header.
+///
+/// Reports DIO mode, 40 MHz / 4 MiB flash (matching `flash_icache` and
+/// `configs/chips/esp32.yaml`), `ESP_CHIP_ID_ESP32` (0), and
+/// `max_chip_rev_full = 0xFFFF` so ESP-IDF >= 5.x `system_early_init` revision
+/// checks accept all classic-ESP32 silicon revisions (matching
+/// `boot::esp32s2::fast_boot`).
+pub(crate) fn classic_esp32_image_header(entry: u32, segment_count: u8) -> [u8; 24] {
+    let entry_bytes = entry.to_le_bytes();
+    [
+        0xE9, // magic
+        segment_count,
+        0x02, // spi_mode = DIO
+        0x20, // spi_speed (40 MHz) | spi_size (4 MB)
+        entry_bytes[0],
+        entry_bytes[1],
+        entry_bytes[2],
+        entry_bytes[3],
+        0xEE, // wp_pin (disabled)
+        0x00,
+        0x00,
+        0x00, // spi_pin_drv[3]
+        0x00,
+        0x00, // chip_id = ESP32 (0)
+        0x00, // min_chip_rev (deprecated)
+        0x00,
+        0x00, // min_chip_rev_full
+        0xFF,
+        0xFF, // max_chip_rev_full (accept all revisions)
+        0x00,
+        0x00,
+        0x00,
+        0x00, // reserved[4]
+        0x00, // hash_appended
+    ]
+}
+
 fn configure_classic_bus(bus: &mut SystemBus, with_psram: bool) -> XtensaLx7 {
     // Same rationale as configure_xtensa_esp32s3: drop the seeded STM32
     // peripherals and disable Cortex-M bit-band — neither applies to Xtensa.
@@ -370,22 +409,8 @@ fn configure_classic_bus(bus: &mut SystemBus, with_psram: bool) -> XtensaLx7 {
     // fields are filled with sane values for faithfulness. The ELF load
     // that follows never touches 0x3F40_0000..0x3F40_001F, so this
     // persists.
-    const ESP32_IMAGE_HEADER: [u8; 24] = [
-        0xE9, // magic
-        0x03, // segment_count
-        0x02, // spi_mode = DIO
-        0x10, // spi_speed (40 MHz) | spi_size (2 MB)
-        0x00, 0x00, 0x00, 0x00, // entry_addr (unused post-BROM)
-        0xEE, // wp_pin (disabled)
-        0x00, 0x00, 0x00, // spi_pin_drv[3]
-        0x00, 0x00, // chip_id = ESP32 (0)
-        0x00, // min_chip_rev (deprecated)
-        0x00, 0x00, // min_chip_rev_full
-        0x00, 0x00, // max_chip_rev_full
-        0x00, 0x00, 0x00, 0x00, // reserved[4]
-        0x00, // hash_appended
-    ];
-    for (i, &b) in ESP32_IMAGE_HEADER.iter().enumerate() {
+    let image_header = classic_esp32_image_header(0, 3);
+    for (i, &b) in image_header.iter().enumerate() {
         let _ = bus.write_u8(0x3F40_0000 + i as u64, b);
     }
 
