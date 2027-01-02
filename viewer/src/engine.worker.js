@@ -12,17 +12,39 @@ let shown = new Map(); // display -> the generation of the picture that the page
 let looked = 0;
 let id; // of the run that the page asked for last; replies carry it, so the page can ignore late ones
 
-async function load(message) {
-  const url = new URL('labwired_wasm.js', message.engineUrl).href;
+async function ensureEngine(engineUrl) {
+  const url = new URL('labwired_wasm.js', engineUrl).href;
   try {
     engine ??= await import(/* @vite-ignore */ url).then(async (e) => (await e.default(), e));
   } catch (error) {
     throw new Error(`the simulator is not installed (${error.message}). See viewer/README.md`);
   }
+  return engine;
+}
+
+async function load(message) {
+  await ensureEngine(message.engineUrl);
   if (message.id !== id) return; // another program was asked for meanwhile
   ({ program, gpios, values } = message);
   measured = new Map((message.measured ?? []).map((m) => [`${m.component} ${m.channel}`, m]));
   restart();
+}
+
+async function handleSpice(data) {
+  const { reqId, op, engineUrl, netlist, node, arg } = data;
+  try {
+    const mod = await ensureEngine(engineUrl);
+    const fnName = op === 'ac' ? 'spice_ac' : op === 'parts' ? 'spice_parts' : op === 'op' ? 'spice_op' : null;
+    if (!fnName) throw new Error(`Unknown spice operation "${op}"`);
+    if (typeof mod[fnName] !== 'function') {
+      postMessage({ type: 'spice', reqId, ok: false, reason: `This WASM engine build does not include ${fnName}. Rebuild the engine to enable AC and sensitivity analysis.` });
+      return;
+    }
+    const raw = op === 'op' ? mod.spice_op(netlist) : mod[fnName](netlist, node, arg);
+    postMessage({ type: 'spice', reqId, ok: true, raw });
+  } catch (error) {
+    postMessage({ type: 'spice', reqId, ok: false, reason: error?.message ?? String(error) });
+  }
 }
 
 function restart() {
@@ -83,6 +105,10 @@ const guarded = (work) => async (...args) => {
 };
 
 onmessage = guarded(async ({ data }) => {
+  if (data.type === 'spice') {
+    await handleSpice(data);
+    return;
+  }
   if (data.id !== undefined) id = data.id;
   if (data.type === 'load') await load(data);
   if (data.type === 'restart') restart();

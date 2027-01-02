@@ -30,6 +30,7 @@ mod playground_repro;
 mod rtt_arch_tests;
 mod softdevice;
 mod source_debug;
+mod spice;
 mod traces;
 mod world;
 // CortexM and XtensaLx7 are used via Box<dyn Cpu>; the concrete types are

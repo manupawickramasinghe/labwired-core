@@ -59,6 +59,7 @@ export function actions(app) {
     { id: 'measure.voltmeter', title: 'Add a voltmeter', group: 'Measure', icon: 'voltmeter', args: { net: 'optional: name of a net' }, enabled: circuit, run: ({ net }) => bench().addVoltmeter({ ...waveOf(net), ...(net === undefined ? {} : { mode: 'dc' }) }) },
     { id: 'measure.ammeter', title: 'Add an ammeter', group: 'Measure', icon: 'ammeter', enabled: circuit, run: () => bench().addAmmeter() },
     { id: 'measure.scope-channel', title: 'Add an oscilloscope channel', group: 'Measure', icon: 'scope', args: { net: 'optional: name of a net' }, enabled: open((b) => (!b.program.circuit ? 'This project has no circuit to measure.' : b.instruments.scope.traces.length < 4 || 'The oscilloscope has four channels.')), run: ({ net }) => bench().addTrace(waveOf(net)) },
+    { id: 'measure.ac-sweep', title: 'AC / Sensitivity', group: 'Measure', icon: 'noise', hint: 'Bode plot and passive part sensitivity for the open circuit', enabled: circuit, run: () => bench().showAcSensitivity() },
     { id: 'measure.clear', title: 'Remove the leads of the probe', group: 'Measure', icon: 'clear', enabled: open((b) => b.probe.on || 'The probe is off.'), run: () => bench().clearProbe() },
 
     view('fit', 'Fit to view', 'F', 'fit', 'See the whole board, from the same side'),

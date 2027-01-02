@@ -157,6 +157,25 @@
 .copper-list tr.small td { font-size: var(--size-xs); color: var(--text-3); text-align: left; padding: 0 0 var(--gap-1); white-space: normal; }
 .copper-list .tick { margin: var(--gap-2) 0; } .copper-list .hint:empty { display: none; }
 
+/* ---- AC / Sensitivity (Bode plot + passive part spread): see spice-panel.js, bode.js, spread.js ---- */
+.spice-panel { padding: var(--gap-2) 0; }
+.spice-form { display: grid; gap: var(--gap-2); font: var(--size-s)/1.4 var(--font); color: var(--text-1); }
+.spice-field { display: grid; gap: 2px; color: var(--text-2); font-size: var(--size-xs); }
+.spice-field :is(input, select) { min-width: 0; width: 100%; font: var(--size-s) var(--mono); color: var(--text-1); }
+.spice-sweep-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-2); }
+.spice-sens-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--gap-2); padding-top: var(--gap-1); border-top: 1px solid var(--rule); }
+.spice-actions { display: flex; gap: var(--gap-2); }
+.spice-summary { margin: 0; font-size: var(--size-xs); color: var(--text-2); }
+.spice-error { color: var(--bad-text); }
+.bode-svg { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: var(--radius); }
+.spread-table { width: 100%; font-size: var(--size-xs); }
+.spread-row.top th { color: var(--text-1); font-weight: 600; }
+.spread-bar-cell { width: 42%; vertical-align: middle; }
+.spread-track { display: block; height: 8px; border-radius: var(--radius); background: var(--surface-3); overflow: hidden; }
+.spread-bar { display: block; height: 100%; border-radius: var(--radius); }
+.spread-bar.pos { background: var(--accent-fill); }
+.spread-bar.neg { background: var(--warning); }
+
 /* ---- a phone: the legend must leave room for the board ---- */
 @media (max-width: 560px) {
   .legend { min-width: 0; height: min(250px, calc(100% - 2 * var(--gap-2))); right: var(--gap-2); padding: var(--gap-1) var(--gap-1) var(--gap-1) var(--gap-2); }

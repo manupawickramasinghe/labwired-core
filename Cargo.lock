@@ -3534,7 +3534,7 @@ dependencies = [
 
 [[package]]
 name = "labwired-spice"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "libm",
  "serde",
@@ -3556,6 +3556,7 @@ dependencies = [
  "labwired-core",
  "labwired-gdbstub",
  "labwired-loader",
+ "labwired-spice",
  "serde",
  "serde-wasm-bindgen",
  "serde_json",
