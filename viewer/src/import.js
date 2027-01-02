@@ -101,9 +101,13 @@ export function setUpImport(use) {
     // in one shared repository the link leads to the board, so the program can be anywhere in it
     const path = one && !/\.(bin|elf)$/i.test(fw.path) ? undefined : fw.path;
     const found = firmwareIn(fw.files, path, boards);
-    const [{ good, bad, unchecked }, looked] = await Promise.all([checkFirmware(fw, found), boards.length > 1 || (boards.length === 1 && good.length === 1) ? withC3First(hw, boards) : boards]);
+    const [{ good, bad, unchecked }, looked] = await Promise.all([
+      checkFirmware(fw, found),
+      boards.length > 1 ? withC3First(hw, boards) : boards,
+    ]);
     if (!current()) return;
-    boards = looked;
+    boards = looked.length === 1 && good.length === 1 && looked[0].c3 === undefined ? await withC3First(hw, looked) : looked;
+    if (!current()) return;
     // the only board that can run is no choice
     const able = boards.every((b) => b.c3 !== undefined) ? boards.filter((b) => b.c3) : boards;
     if (able.length === 1 && good.length === 1) return load(pick(hw, able[0].path), pick(fw, good[0].path), current);
