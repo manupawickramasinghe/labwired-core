@@ -1,0 +1,475 @@
+# LabWired - Firmware Simulation Platform
+# Copyright (C) 2026 Andrii Shylenko
+#
+# This software is released under the MIT License.
+# See the LICENSE file in the project root for full license information.
+#
+# SOURCE OF TRUTH for STM32F105RB geometry and ordering:
+#   ST DS6014 Rev 10, "STM32F105xx / STM32F107xx" connectivity line datasheet:
+#     - Table 2 (device features and peripheral counts)
+#     - Table 5 (LQFP64 pin definitions / package bond-out)
+#     - Table 36/37 (I/O thresholds and output voltage characteristics)
+#
+# SOURCE OF TRUTH for peripheral bases, RCC enable bits, and IRQs:
+#   ST RM0008 Rev 21, Connectivity line memory map (Table 1), RCC (§7.3.6-7.3.8),
+#   and vector table (Table 63).
+#
+# EXACT ORDERABLE GEOMETRY for STM32F105RB in the LQFP64 package:
+#   Flash 128 KB at 0x0800_0000 · SRAM 64 KB at 0x2000_0000
+#   64-pin LQFP64 · 51 GPIOs · 16 regular ADC channels · Cortex-M3 up to 72 MHz
+#
+# KNOWN LIMITATIONS (SIM-DERIVED, no silicon capture):
+#   - RCC uses the F1Rcc model with Connectivity line ENR masks widened to
+#     expose DMA2, OTGFS, TIM5-TIM7, SPI3, UART4/UART5, CAN2, and DAC.
+#     Connectivity-line RCC_CFGR2 (0x2C), PLL2/PLL3, and PREDIV1/2 dividers
+#     are NOT modelled by F1Rcc.
+#   - bxCAN1 (0x40006400) and bxCAN2 (0x40006800) are two independent `bxcan`
+#     instances; on real silicon, bxCAN2 shares the 28 filter banks (FMR/FA1R)
+#     owned by bxCAN1.
+#   - USB OTG FS (0x50000000) uses the register-only `usb_otg` safe window
+#     (GRSTCTL.AHBIDL / GINTSTS / sparse storage) sufficient for init flows;
+#     USB enumeration and packet FIFOs are NOT modelled.
+#   - TIM5-TIM7 reuse the generic `timer` model (TIM6/TIM7 expose basic counter
+#     and update interrupt behavior at their RM0008 bases).
+#   - Debug schemas are reused from `configs/peripherals/stm32f103/` where
+#     register layouts match RM0008. No STM32F105RB-specific silicon capture.
+
+name: "stm32f105rb"
+arch: "arm"
+core: "cortex-m3"
+registers_count: 125
+# DS6014 maximum core clock, 72 MHz.
+cpu_hz: 72_000_000
+# DS6014 I/O digital thresholds (CMOS port, matches F103 Table 36).
+io_voltage_v: 3.3
+gpio_input_thresholds:
+  vil: 0.35
+  vih: 0.65
+
+# Descriptive ordering data. The engine ignores these keys.
+package: "LQFP64"
+pin_count: 64
+gpio_pin_count: 51
+adc_channels: 16
+variant: "xB"
+orderable_suffixes: ["T6", "T6TR", "T7"]
+# DS6014 Output voltage characteristics: 0.4 V max drop at 8 mA = 50 ohm.
+gpio_output_ohms: 50
+# Absolute maximum current sunk or sourced by any I/O and control pin, mA.
+gpio_abs_max_ma: 25
+
+flash:
+  base: 0x08000000
+  size: "128KB"
+ram:
+  base: 0x20000000
+  size: "64KB"
+
+pins:
+  PA0: { gpio: "gpioa", bit: 0 }
+  PA1: { gpio: "gpioa", bit: 1 }
+  PA2: { gpio: "gpioa", bit: 2 }
+  PA3: { gpio: "gpioa", bit: 3 }
+  PA4: { gpio: "gpioa", bit: 4 }
+  PA5: { gpio: "gpioa", bit: 5 }
+  PA6: { gpio: "gpioa", bit: 6 }
+  PA7: { gpio: "gpioa", bit: 7 }
+  PA8: { gpio: "gpioa", bit: 8 }
+  PA9: { gpio: "gpioa", bit: 9 }
+  PA10: { gpio: "gpioa", bit: 10 }
+  PA11: { gpio: "gpioa", bit: 11 }
+  PA12: { gpio: "gpioa", bit: 12 }
+  PA13: { gpio: "gpioa", bit: 13 }
+  PA14: { gpio: "gpioa", bit: 14 }
+  PA15: { gpio: "gpioa", bit: 15 }
+  PB0: { gpio: "gpiob", bit: 0 }
+  PB1: { gpio: "gpiob", bit: 1 }
+  PB2: { gpio: "gpiob", bit: 2 }
+  PB3: { gpio: "gpiob", bit: 3 }
+  PB4: { gpio: "gpiob", bit: 4 }
+  PB5: { gpio: "gpiob", bit: 5 }
+  PB6: { gpio: "gpiob", bit: 6 }
+  PB7: { gpio: "gpiob", bit: 7 }
+  PB8: { gpio: "gpiob", bit: 8 }
+  PB9: { gpio: "gpiob", bit: 9 }
+  PB10: { gpio: "gpiob", bit: 10 }
+  PB11: { gpio: "gpiob", bit: 11 }
+  PB12: { gpio: "gpiob", bit: 12 }
+  PB13: { gpio: "gpiob", bit: 13 }
+  PB14: { gpio: "gpiob", bit: 14 }
+  PB15: { gpio: "gpiob", bit: 15 }
+  PC0: { gpio: "gpioc", bit: 0 }
+  PC1: { gpio: "gpioc", bit: 1 }
+  PC2: { gpio: "gpioc", bit: 2 }
+  PC3: { gpio: "gpioc", bit: 3 }
+  PC4: { gpio: "gpioc", bit: 4 }
+  PC5: { gpio: "gpioc", bit: 5 }
+  PC6: { gpio: "gpioc", bit: 6 }
+  PC7: { gpio: "gpioc", bit: 7 }
+  PC8: { gpio: "gpioc", bit: 8 }
+  PC9: { gpio: "gpioc", bit: 9 }
+  PC10: { gpio: "gpioc", bit: 10 }
+  PC11: { gpio: "gpioc", bit: 11 }
+  PC12: { gpio: "gpioc", bit: 12 }
+  PC13: { gpio: "gpioc", bit: 13 }
+  PC14: { gpio: "gpioc", bit: 14 }
+  PC15: { gpio: "gpioc", bit: 15 }
+  PD0: { gpio: "gpiod", bit: 0 }
+  PD1: { gpio: "gpiod", bit: 1 }
+  PD2: { gpio: "gpiod", bit: 2 }
+
+peripherals:
+  # RM0008 §7.3.6-7.3.8 Connectivity line ENR masks:
+  #   AHBENR:  DMA1(0), DMA2(1), SRAM(2), FLITF(4), CRC(6), OTGFS(12) = 0x1057
+  #   APB2ENR: AFIO(0), IOPA..E(2..6), ADC1(9), ADC2(10), TIM1(11), SPI1(12), USART1(14) = 0x5E7D
+  #   APB1ENR: TIM2..7(0..5), WWDG(11), SPI2..3(14..15), USART2..3/UART4..5(17..20),
+  #            I2C1..2(21..22), CAN1..2(25..26), BKP(27), PWR(28), DAC(29) = 0x3E7EC83F
+  # NOTE: Connectivity-line RCC_CFGR2 (0x2C) and PLL2/PLL3 are not modelled by F1Rcc.
+  - id: "rcc"
+    type: "rcc"
+    base_address: 0x40021000
+    size: "1KB"
+    config:
+      debug_schema: "../peripherals/stm32f103/rcc.yaml"
+      rcc_ahbenr_mask: 0x00001057
+      rcc_apb2enr_mask: 0x00005E7D
+      rcc_apb1enr_mask: 0x3E7EC83F
+  - id: "gpioa"
+    type: "gpio"
+    base_address: 0x40010800
+    size: "1KB"
+    clock: { reg: "apb2enr", bit: 2 }
+    config:
+      debug_schema: "../peripherals/stm32f103/gpioa.yaml"
+      profile: "stm32f1"
+  - id: "gpiob"
+    type: "gpio"
+    base_address: 0x40010C00
+    size: "1KB"
+    clock: { reg: "apb2enr", bit: 3 }
+    config:
+      debug_schema: "../peripherals/stm32f103/gpiob.yaml"
+      profile: "stm32f1"
+  - id: "gpioc"
+    type: "gpio"
+    base_address: 0x40011000
+    size: "1KB"
+    clock: { reg: "apb2enr", bit: 4 }
+    config:
+      debug_schema: "../peripherals/stm32f103/gpioc.yaml"
+      profile: "stm32f1"
+  - id: "gpiod"
+    type: "gpio"
+    base_address: 0x40011400
+    size: "1KB"
+    clock: { reg: "apb2enr", bit: 5 }
+    config:
+      debug_schema: "../peripherals/stm32f103/gpiod.yaml"
+      profile: "stm32f1"
+  - id: "systick"
+    type: "systick"
+    base_address: 0xE000E010
+  - id: "uart1"
+    type: "uart"
+    base_address: 0x40013800
+    size: "1KB"
+    irq: 37
+    clock: { reg: "apb2enr", bit: 14 }
+    config:
+      debug_schema: "../peripherals/stm32f103/usart1.yaml"
+  - id: "uart2"
+    type: "uart"
+    base_address: 0x40004400
+    size: "1KB"
+    irq: 38
+    clock: { reg: "apb1enr", bit: 17 }
+    config:
+      debug_schema: "../peripherals/stm32f103/usart2.yaml"
+  - id: "usart3"
+    type: "uart"
+    base_address: 0x40004800
+    size: "1KB"
+    irq: 39
+    clock: { reg: "apb1enr", bit: 18 }
+    config:
+      debug_schema: "../peripherals/stm32f103/usart3.yaml"
+  - id: "uart4"
+    type: "uart"
+    base_address: 0x40004C00
+    size: "1KB"
+    irq: 52
+    clock: { reg: "apb1enr", bit: 19 }
+    config:
+      debug_schema: "../peripherals/stm32f103/uart4.yaml"
+  - id: "uart5"
+    type: "uart"
+    base_address: 0x40005000
+    size: "1KB"
+    irq: 53
+    clock: { reg: "apb1enr", bit: 20 }
+    config:
+      debug_schema: "../peripherals/stm32f103/uart5.yaml"
+  - id: "i2c1"
+    type: "i2c"
+    base_address: 0x40005400
+    size: "1KB"
+    irq: 31
+    clock: { reg: "apb1enr", bit: 21 }
+    config:
+      debug_schema: "../peripherals/stm32f103/i2c1.yaml"
+      irq_error: 32
+  - id: "i2c2"
+    type: "i2c"
+    base_address: 0x40005800
+    size: "1KB"
+    irq: 33
+    clock: { reg: "apb1enr", bit: 22 }
+    config:
+      debug_schema: "../peripherals/stm32f103/i2c2.yaml"
+      irq_error: 34
+  - id: "spi1"
+    type: "spi"
+    base_address: 0x40013000
+    size: "1KB"
+    irq: 35
+    clock: { reg: "apb2enr", bit: 12 }
+    config:
+      debug_schema: "../peripherals/stm32f103/spi1.yaml"
+  - id: "spi2"
+    type: "spi"
+    base_address: 0x40003800
+    size: "1KB"
+    irq: 36
+    clock: { reg: "apb1enr", bit: 14 }
+    config:
+      debug_schema: "../peripherals/stm32f103/spi2.yaml"
+  - id: "spi3"
+    type: "spi"
+    base_address: 0x40003C00
+    size: "1KB"
+    irq: 51
+    clock: { reg: "apb1enr", bit: 15 }
+    config:
+      debug_schema: "../peripherals/stm32f103/spi3.yaml"
+  - id: "afio"
+    type: "afio"
+    base_address: 0x40010000
+    size: "1KB"
+    clock: { reg: "apb2enr", bit: 0 }
+    config:
+      debug_schema: "../peripherals/stm32f103/afio.yaml"
+  - id: "exti"
+    type: "exti"
+    base_address: 0x40010400
+    size: "1KB"
+    # Connectivity line implements 20 EXTI lines (0-19).
+    config:
+      debug_schema: "../peripherals/stm32f103/exti.yaml"
+      lines: 20
+  - id: "dma1"
+    type: "dma"
+    base_address: 0x40020000
+    size: "1KB"
+    clock: { reg: "ahbenr", bit: 0 }
+    config:
+      debug_schema: "../peripherals/stm32f103/dma1.yaml"
+      requests:
+        spi1_rx: 2
+        spi1_tx: 3
+        spi2_rx: 4
+        spi2_tx: 5
+  - id: "dma2"
+    type: "dma"
+    base_address: 0x40020400
+    size: "1KB"
+    clock: { reg: "ahbenr", bit: 1 }
+    config:
+      debug_schema: "../peripherals/stm32f103/dma2.yaml"
+  - id: "flash_ctrl"
+    type: "flash"
+    base_address: 0x40022000
+    size: "1KB"
+    config:
+      debug_schema: "../peripherals/stm32f103/flash.yaml"
+      profile: "stm32f1"
+      error_flags: true
+  - id: "dbgmcu"
+    type: "dbgmcu"
+    base_address: 0xE0042000
+    size: "1KB"
+    config:
+      debug_schema: "../peripherals/stm32f103/dbg.yaml"
+      idcode: "0x10016418" # STM32F105/107 connectivity line (RM0008 §31.6.1, DEV_ID=0x418)
+  - id: "pwr"
+    type: "pwr"
+    base_address: 0x40007000
+    size: "1KB"
+    config:
+      debug_schema: "../peripherals/stm32f103/pwr.yaml"
+      profile: stm32f1
+  - id: "iwdg"
+    type: "iwdg"
+    base_address: 0x40003000
+    size: "1KB"
+    config:
+      debug_schema: "../peripherals/stm32f103/iwdg.yaml"
+  - id: "wwdg"
+    type: "wwdg"
+    base_address: 0x40002C00
+    size: "1KB"
+    config:
+      debug_schema: "../peripherals/stm32f103/wwdg.yaml"
+  - id: "rtc"
+    type: "rtc_f1"
+    base_address: 0x40002800
+    size: "1KB"
+    irq: 3
+    config:
+      debug_schema: "../peripherals/stm32f103/rtc.yaml"
+      alarm_irq: 41
+  - id: "crc"
+    type: "crc"
+    base_address: 0x40023000
+    size: "1KB"
+    config:
+      debug_schema: "../peripherals/stm32f103/crc.yaml"
+      idr_width: 8
+  # Dual bxCAN (RM0008 §24): CAN1 master at 0x40006400, CAN2 slave at 0x40006800.
+  # NOTE: modelled as two independent `bxcan` instances; shared filter-bank
+  # ownership (CAN1 FMR/FA1R) is not coupled between them.
+  - id: "bxcan1"
+    type: "bxcan"
+    base_address: 0x40006400
+    size: "1KB"
+    irq: 20
+    clock: { reg: "apb1enr", bit: 25 }
+    config:
+      debug_schema: "../peripherals/stm32f103/can.yaml"
+  - id: "bxcan2"
+    type: "bxcan"
+    base_address: 0x40006800
+    size: "1KB"
+    irq: 64
+    clock: { reg: "apb1enr", bit: 26 }
+    config:
+      debug_schema: "../peripherals/stm32f103/can.yaml"
+  # USB OTG FS safe register window (register-only model; no packet FIFO / enumeration).
+  - id: "usb_otg_fs"
+    type: "usb_otg"
+    base_address: 0x50000000
+    size: "28KB"
+    irq: 67
+    clock: { reg: "ahbenr", bit: 12 }
+  # Connectivity line backup domain carries 42 data registers (DR1..DR42).
+  - id: "bkp"
+    type: "bkp_f1"
+    base_address: 0x40006C00
+    size: "1KB"
+    clock: { reg: "apb1enr", bit: 27 }
+    config:
+      data_registers: 42
+  - id: "dac"
+    type: "dac"
+    base_address: 0x40007400
+    size: "1KB"
+    clock: { reg: "apb1enr", bit: 29 }
+    config:
+      debug_schema: "../peripherals/stm32f103/dac.yaml"
+  # TIM1-TIM7 (RM0008 Table 63 Connectivity line IRQs).
+  - id: "tim1"
+    type: "timer"
+    base_address: 0x40012C00
+    size: "1KB"
+    irq: 25
+    clock: { reg: "apb2enr", bit: 11 }
+    config:
+      capture_compare_irq: 27
+      trigger_com_irq: 26
+      break_irq: 24
+      debug_schema: "../peripherals/stm32f103/tim1.yaml"
+      advanced: true
+  - id: "tim2"
+    type: "timer"
+    base_address: 0x40000000
+    size: "1KB"
+    irq: 28
+    clock: { reg: "apb1enr", bit: 0 }
+    config:
+      debug_schema: "../peripherals/stm32f103/tim2.yaml"
+  - id: "tim3"
+    type: "timer"
+    base_address: 0x40000400
+    size: "1KB"
+    irq: 29
+    clock: { reg: "apb1enr", bit: 1 }
+    config:
+      debug_schema: "../peripherals/stm32f103/tim3.yaml"
+  - id: "tim4"
+    type: "timer"
+    base_address: 0x40000800
+    size: "1KB"
+    irq: 30
+    clock: { reg: "apb1enr", bit: 2 }
+    config:
+      debug_schema: "../peripherals/stm32f103/tim4.yaml"
+  - id: "tim5"
+    type: "timer"
+    base_address: 0x40000C00
+    size: "1KB"
+    irq: 50
+    clock: { reg: "apb1enr", bit: 3 }
+    config:
+      debug_schema: "../peripherals/stm32f103/tim5.yaml"
+  - id: "tim6"
+    type: "timer"
+    base_address: 0x40001000
+    size: "1KB"
+    irq: 54
+    clock: { reg: "apb1enr", bit: 4 }
+    config:
+      debug_schema: "../peripherals/stm32f103/tim6.yaml"
+  - id: "tim7"
+    type: "timer"
+    base_address: 0x40001400
+    size: "1KB"
+    irq: 55
+    clock: { reg: "apb1enr", bit: 5 }
+    config:
+      debug_schema: "../peripherals/stm32f103/tim7.yaml"
+  - id: "adc1"
+    type: "adc"
+    base_address: 0x40012400
+    size: "1KB"
+    irq: 18
+    clock: { reg: "apb2enr", bit: 9 }
+    config:
+      debug_schema: "../peripherals/stm32f103/adc1.yaml"
+      profile: "stm32f1"
+  - id: "adc2"
+    type: "adc"
+    base_address: 0x40012800
+    size: "1KB"
+    irq: 18
+    clock: { reg: "apb2enr", bit: 10 }
+    config:
+      debug_schema: "../peripherals/stm32f103/adc2.yaml"
+      profile: "stm32f1"
+
+# Regular ADC inputs by pad on the STM32F105RB LQFP64 package: ADC12_IN0..IN15.
+analog_pins:
+  PA0: { peripheral: "adc1", channel: 0 }
+  PA1: { peripheral: "adc1", channel: 1 }
+  PA2: { peripheral: "adc1", channel: 2 }
+  PA3: { peripheral: "adc1", channel: 3 }
+  PA4: { peripheral: "adc1", channel: 4 }
+  PA5: { peripheral: "adc1", channel: 5 }
+  PA6: { peripheral: "adc1", channel: 6 }
+  PA7: { peripheral: "adc1", channel: 7 }
+  PB0: { peripheral: "adc1", channel: 8 }
+  PB1: { peripheral: "adc1", channel: 9 }
+  PC0: { peripheral: "adc1", channel: 10 }
+  PC1: { peripheral: "adc1", channel: 11 }
+  PC2: { peripheral: "adc1", channel: 12 }
+  PC3: { peripheral: "adc1", channel: 13 }
+  PC4: { peripheral: "adc1", channel: 14 }
+  PC5: { peripheral: "adc1", channel: 15 }

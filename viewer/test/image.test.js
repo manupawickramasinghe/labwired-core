@@ -72,7 +72,7 @@ test('a program for another chip is refused, in words', () => {
   assert.equal(why(large, 'ch32v003f4'), 'This program was built for a CH32V203C8, not for the CH32V003F4 of this circuit.');
   assert.match(why(c3, 'stm32f103c8'), /^This is not a program for the STM32F103C8/);
   assert.equal(why(f103, 'stm32f401cc'), 'accepted', 'it fits in more memory. The pins may still differ');
-  assert.match(why(Uint8Array.from([...vectors(0x20080000), 0, 0])), /needs more memory than the STM32F103C8, STM32F401CC, STM32F401CE, STM32F407VE, nRF52840 and RP2040 have/);
+  assert.match(why(Uint8Array.from([...vectors(0x20080000), 0, 0])), /needs more memory than the STM32F103C8, STM32F401CC, STM32F105RB, STM32F401CE, STM32F407VE, nRF52840 and RP2040 have/);
   assert.match(why(text([line(4, 0, 0x08, 0), line(0, 0, 0x6f, 0, 0, 0, 0, 0, 0, 0), line(1, 0)].join('\n'))), /does not say for which chip it was built/);
   assert.match(why(new Uint8Array()), /empty/);
   assert.match(why(text('hello, this is no program')), /not an ESP32-C3 program/);
