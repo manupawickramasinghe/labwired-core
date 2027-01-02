@@ -14,6 +14,7 @@ import { drawBoard, toPng, toSvg } from './picture.js';
 import { findProblems } from './problems.js';
 import { RESULTS, heatRows, resultOf } from './results.js';
 import { KEPT_SECONDS, MOST_REAL_MS, readInside } from './session.js';
+import { impedanceToolsFor } from './impedance-tools.js';
 import { analysisToolsFor } from './analysis-tools.js';
 import { creepageToolsFor } from './creepage-tools.js';
 import { overrideToolsFor } from './override-tools.js';
@@ -113,6 +114,7 @@ const ROW_TEXT = {
   'current-density': (r) => `${r.net}: ${withUnit(r.a_per_mm2, 'A/mm²')}, ${small(r.amps, 'A')} through ${r.kind === 'track' ? 'a track' : 'an area'} ${r.width_mm.toFixed(2)} mm wide on ${r.layer}${r.near ? ` ${r.near.startsWith('near') ? r.near : `at ${r.near}`}` : ''}`,
   'current-flow': (r) => `${r.net}: ${withUnit(r.amps, 'A')}${r.alternating ? ' alternating' : ''}${r.from.length ? `, from ${flowText(r.from)} to ${flowText(r.to)}` : ''}`,
   'voltage-drop': (r) => `${r.net}: ${small(r.volts, 'V')} lost, ${small(r.watts, 'W')}`,
+  impedance: (r) => `${r.net} (${r.layer}, ${r.mode}): ${r.ohms} Ω [${r.status}]`,
 };
 /** The highest single cell of the calculation is no figure for a designer, and says so */
 const peakOf = (r) => {
@@ -511,6 +513,7 @@ const listFor = (session) => [
   ...creepageToolsFor(session),
   ...overrideToolsFor(session),
   ...spiceToolsFor(session),
+  ...impedanceToolsFor(session),
   ...pdnThermalToolsFor(session),
   ...analysisToolsFor(session),
   // ---- names from before the page and this server used the same words ----

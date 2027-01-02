@@ -33,6 +33,10 @@ export const RESULTS = {
     title: 'Voltage drop', unit: 'V', scale: 'amount', hint: 'Colours the copper by the voltage that is lost on the way',
     about: `The voltage lost in the copper since the highest place of the same net, at 20 °C. ${DROPS} Solder is left out.`,
   },
+  impedance: {
+    title: 'Track impedance', unit: 'Ω', scale: 'amount', hint: 'Colours tracks by estimated Z0 around 50 Ω single-ended / 90 Ω differential',
+    about: 'Estimated characteristic impedance Z0 of each track segment from the stack-up and cross-section field solver. Green is within tolerance of target (50 Ω single-ended, 90 Ω differential), blue is low, orange-red is high, grey has no nearby reference plane. If the board file has no stack-up, a typical one is assumed and noted.',
+  },
 };
 
 /** For lists and menus: [{ name, title, hint }], 'none' first */

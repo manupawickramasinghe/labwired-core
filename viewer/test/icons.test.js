@@ -5,7 +5,7 @@ import { ICONS, icon } from '../src/icons.js';
 const NEEDED = [
   'run', 'pause', 'restart', 'step', 'speed', 'stop',
   'open', 'import', 'save', 'edit', 'file', 'github-link', 'start-page',
-  'result', 'temperature', 'parts-temperature', 'parts-heat', 'heat-flow', 'current-density', 'current-flow', 'voltage-drop', 'none',
+  'result', 'temperature', 'parts-temperature', 'parts-heat', 'heat-flow', 'current-density', 'current-flow', 'voltage-drop', 'impedance', 'none',
   'probe', 'voltmeter', 'ammeter', 'scope', 'clear',
   'fit', 'view-top', 'view-bottom', 'view-three-quarter', 'turn-over', 'pin-names', 'zoom-in', 'zoom-out',
   'explorer', 'inspector', 'console', 'search', 'settings', 'keys', 'help', 'info', 'theme', 'menu', 'more',

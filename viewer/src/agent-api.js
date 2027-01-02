@@ -27,7 +27,7 @@ export const STATE = {
     result: {
       type: 'object', required: ['id'], description: 'What the board shows in colours',
       properties: {
-        id: { type: 'string', enum: ['none', 'temperature', 'heat-flow', 'parts-temperature', 'parts-heat', 'current-density', 'current-flow', 'voltage-drop'] }, title: text('Of the legend'), unit: text('Such as °C'),
+        id: { type: 'string', enum: ['none', 'temperature', 'heat-flow', 'parts-temperature', 'parts-heat', 'current-density', 'current-flow', 'voltage-drop', 'impedance'] }, title: text('Of the legend'), unit: text('Such as °C'),
         range: { type: ['object', 'null'], description: 'null as long as nothing is known', required: ['min', 'max'], properties: { min: { type: 'number' }, max: { type: 'number' } } },
         highest: place, lowest: place, note: text('Such as: Steady state, still air. Estimate'),
       },

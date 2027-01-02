@@ -4,6 +4,7 @@ import { gridOf, heatFlow, warmest } from '../src/board-heat.js';
 import { steadyParts } from '../src/copper-loss.js';
 import { crossSections } from '../src/copper-sections.js';
 import { arrowsOf, lossesOf } from '../src/flow.js';
+import { computeImpedanceOverlay } from '../src/lines/impedance-overlay.js';
 import { isPlug } from '../src/kicad-parts.js';
 import { warmBoard } from '../src/warm-board.js';
 import { KEPT_SECONDS } from './session.js';
@@ -22,6 +23,7 @@ export const RESULTS = {
   'current-density': { title: 'Current density', unit: 'A/mm²', about: 'where the copper is narrow for its current', when: `${COPPER}, RMS, averaged over the whole width of a track or area` },
   'current-flow': { title: 'Current flow', unit: 'A', about: 'which way the current goes, and how much in and out of each part', when: `${COPPER}. Average; alternating current at the moment when it is strongest` },
   'voltage-drop': { title: 'Voltage drop', unit: 'V', about: 'the voltage lost in the copper of each net', when: `${COPPER}. Average; alternating current at the moment when it is strongest` },
+  impedance: { title: 'Track impedance', unit: 'Ω', about: 'the characteristic impedance Z0 of each track segment around 50 Ω / 90 Ω differential', when: 'Stack-up and cross-section field solver' },
 };
 
 const pinsOf = ({ ref, pads }) => `${ref}.${pads.join('/')}`;
@@ -174,6 +176,20 @@ const COPPERS = {
  */
 export function resultOf(session, id, { air = 25, wind = 10 } = {}) {
   const { title, unit, when } = RESULTS[id];
+  if (id === 'impedance') {
+    const file = session.project?.copper?.file;
+    if (!file) throw new Error('Track impedance needs a KiCad board.');
+    const overlay = computeImpedanceOverlay(file);
+    const { stats } = overlay;
+    const rows = overlay.segments.filter((s) => s.ohms !== null).sort((a, b) => Math.abs(b.deviation ?? 0) - Math.abs(a.deviation ?? 0))
+      .map((s) => ({ net: s.net, ohms: s.ohms, target_ohms: s.targetOhms, mode: s.mode, layer: s.layerName, status: s.status }));
+    return {
+      id, title, unit, when: overlay.assumedStackup ? `${when} (${overlay.stackupName}, assumed)` : `${when} (${overlay.stackupName})`,
+      range: stats.minOhms !== null ? { min: stats.minOhms, max: stats.maxOhms } : null,
+      highest: rows[0] ? { value: rows[0].ohms, place: rows[0].net } : null,
+      rows, missing: overlay.missing, not_known: [], paint: {},
+    };
+  }
   if (HEAT[id]) return { id, title, unit, when: wind > 10 ? when.replace('still air', 'a light draught') : when, not_known: [], ...HEAT[id](session, { air, wind }) };
   const { nets, currents, samples, squares, copper } = session.currents();
   const { rows, value, paint } = COPPERS[id]({ nets, squares, moments: currents.moment(samples), last: copper.layers.length - 1 });

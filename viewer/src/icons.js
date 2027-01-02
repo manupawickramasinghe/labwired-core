@@ -29,6 +29,7 @@ export const ICONS = {
   'current-density': '<line x1="2.5" y1="2.5" x2="2.5" y2="13.5"/><line x1="5" y1="2.5" x2="5" y2="13.5"/><line x1="8.5" y1="2.5" x2="8.5" y2="13.5"/><line x1="13.5" y1="2.5" x2="13.5" y2="13.5"/>',
   'current-flow': '<circle cx="3.5" cy="12" r="1.5"/><path d="M4.5 11L7.5 8H13.5"/><path d="M8 5.5L10.5 8L8 10.5"/><path d="M11 5.5L13.5 8L11 10.5"/>',
   'voltage-drop': '<path d="M2 4H5.5V8.5H9V13H13.5"/><line x1="12" y1="2.5" x2="12" y2="8"/><path d="M10 6L12 8L14 6"/>',
+  impedance: '<path d="M2 10H4.5L6 4L8 12L10 4L11.5 10H14"/><line x1="2" y1="13" x2="14" y2="13"/>',
   none: '<circle cx="8" cy="8" r="5.5"/><line x1="4" y1="12" x2="12" y2="4"/>',
 
   // Measure

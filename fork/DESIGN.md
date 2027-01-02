@@ -114,7 +114,7 @@ Names of commands:
 |---|---|
 | `file.` | `open`, `import`, `edit-circuit`, `start-page` |
 | `sim.` | `run` (Space), `restart`, `speed` |
-| `result.` | `none`, `temperature`, `heat-flow`, `parts-temperature`, `parts-heat`, `current-density`, `current-flow`, `voltage-drop` |
+| `result.` | `none`, `temperature`, `heat-flow`, `parts-temperature`, `parts-heat`, `current-density`, `current-flow`, `voltage-drop`, `impedance` |
 | `measure.` | `probe` (P), `voltmeter`, `ammeter`, `scope-channel`, `clear` |
 | `view.` | `fit` (F), `top`, `bottom`, `three-quarter`, `turn-over`, `pin-names`, `explorer`, `inspector`, `console`, `theme` |
 | `select.` | `part`, `net`, `pin`, `nothing` (Escape) |

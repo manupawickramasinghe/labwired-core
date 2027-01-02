@@ -34,7 +34,7 @@ test('every tool has a title, a description, both schemas and an example that is
 
 test('without a project, a tool says how to open one', async () => {
   const closed = Object.create(Session.prototype);
-  for (const tool of toolsFor(closed).filter((t) => !['help', 'open_project', 'scan_board', 'ac_sweep', 'part_sensitivity', 'pdn_impedance', 'thermal_feedback', 'compare_boards', 'supply_tree', 'export_circuit', 'check_creepage'].includes(t.name))) await assert.rejects(tool.handler({}), /No project is open\. Use open_project first, such as \{"example":"blue-pill"\}/, tool.name);
+  for (const tool of toolsFor(closed).filter((t) => !['help', 'open_project', 'scan_board', 'ac_sweep', 'part_sensitivity', 'impedance_map', 'pdn_impedance', 'thermal_feedback', 'compare_boards', 'supply_tree', 'export_circuit', 'check_creepage'].includes(t.name))) await assert.rejects(tool.handler({}), /No project is open\. Use open_project first, such as \{"example":"blue-pill"\}/, tool.name);
   assert.match((await use('help', {}, closed)).text, /The way to work/);
   assert.match((await use('help', { topic: 'circuit' }, closed)).text, /VPLUG VBUS 0 5/);
 });

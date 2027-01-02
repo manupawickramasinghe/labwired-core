@@ -109,7 +109,7 @@ test('a known chip with 0 connected pins warns honestly; blue-pill reports 1 pin
 test('withC3First orders ESP32-C3 first, other known chips next, unread next, chip-less boards last', async () => {
   const text = (value) => `(kicad_pcb (version 20260206) (footprint "x" (property "Reference" "U1") (property "Value" "${value}") (pad "1" smd rect (net "GND"))))`;
   const contents = {
-    'none.kicad_pcb': text('RP2040'),
+    'none.kicad_pcb': text('RP2350'),
     'arm.kicad_pcb': text('STM32F103C8T6'),
     'broken.kicad_pcb': 'not a board',
     'esp.kicad_pcb': text('ESP32-C3-MINI-1'),

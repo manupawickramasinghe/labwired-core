@@ -1,7 +1,16 @@
 // What kind of program file is this, and can this board run it?
-import { C3 as ESP32C3, CHIPS, S3 as ESP32S3, listOf, oneOf } from './chips.js';
+import { C3 as ESP32C3, CHIPS, ESP8266, S3 as ESP32S3, listOf, oneOf } from './chips.js';
 import { convertHint } from './eda-formats.js';
 import { aboutElf, elfOf, readHex, startsLikeArm } from './image.js';
+
+export const UF2_MAGIC0 = 0x0a324655;
+export const UF2_MAGIC1 = 0x9e5d5157;
+export const UF2_MAGIC_END = 0x0ab16f30;
+export const UF2_FLAG_NOT_MAIN_FLASH = 0x00000001;
+export const UF2_FLAG_FAMILY_ID = 0x00002000;
+export const UF2_RP2040_FAMILY = 0xe48bff56;
+const RP2040_FLASH = 0x10000000;
+const isSmallWch = (chip) => chip?.id === 'ch32v003f4' || chip?.id === 'ch32v003j4';
 
 const ESPRESSIF = { 0: 'ESP32', 2: 'ESP32-S2', 5: 'ESP32-C3', 9: 'ESP32-S3', 12: 'ESP32-C2', 13: 'ESP32-C6', 16: 'ESP32-H2', 18: 'ESP32-P4', 23: 'ESP32-C5' };
 const C3 = 5;
@@ -95,11 +104,68 @@ const FLASH = 0x08000000;
 const isHex = (bytes) => bytes[0] === 0x3a && /^:[\da-f]{10}/i.test(new TextDecoder().decode(bytes.subarray(0, 11)));
 const others = (family) => CHIPS.filter((chip) => chip.family === family).sort((a, b) => a.ram - b.ram);
 
+/** True if `bytes` looks like a Microsoft UF2 container (512-byte blocks with UF2 magic start/end words). */
+export function isUf2(bytes) {
+  if (!bytes || bytes.length < 512 || bytes.length % 512 !== 0) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+  return view.getUint32(0, true) === UF2_MAGIC0
+    && view.getUint32(4, true) === UF2_MAGIC1
+    && view.getUint32(508, true) === UF2_MAGIC_END;
+}
+
+/**
+ * Parse a UF2 file into contiguous `{ at, bytes }` flash pieces.
+ * Filters out blocks flagged `not main flash`. When `familyId` is provided, skips blocks belonging to other families.
+ */
+export function readUf2(bytes, { familyId } = {}) {
+  if (!isUf2(bytes)) throw new Error('This file is not a valid UF2 image.');
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+  const blockCount = bytes.length / 512;
+  const raw = [];
+  const families = new Set();
+  for (let i = 0; i < blockCount; i++) {
+    const base = i * 512;
+    if (view.getUint32(base, true) !== UF2_MAGIC0
+      || view.getUint32(base + 4, true) !== UF2_MAGIC1
+      || view.getUint32(base + 508, true) !== UF2_MAGIC_END) {
+      throw new Error(`Block ${i + 1} of this UF2 file is damaged.`);
+    }
+    const flags = view.getUint32(base + 8, true);
+    if (flags & UF2_FLAG_NOT_MAIN_FLASH) continue;
+    const addr = view.getUint32(base + 12, true);
+    const payloadSize = view.getUint32(base + 16, true);
+    if (payloadSize > 476) throw new Error(`Block ${i + 1} of this UF2 file has an invalid payload size (${payloadSize}).`);
+    if (flags & UF2_FLAG_FAMILY_ID) {
+      const fam = view.getUint32(base + 28, true);
+      families.add(fam);
+      if (familyId !== undefined && fam !== familyId) continue;
+    }
+    if (payloadSize > 0) raw.push({ at: addr, bytes: bytes.slice(base + 32, base + 32 + payloadSize) });
+  }
+  if (!raw.length) throw new Error('This UF2 file contains no flash data for the selected chip.');
+  raw.sort((a, b) => a.at - b.at);
+  const joined = [];
+  for (const piece of raw) {
+    const last = joined.at(-1);
+    if (last && last.at + last.size === piece.at) {
+      last.parts.push(piece.bytes);
+      last.size += piece.bytes.length;
+    } else joined.push({ at: piece.at, size: piece.bytes.length, parts: [piece.bytes] });
+  }
+  const pieces = joined.map(({ at, size, parts }) => {
+    const out = new Uint8Array(size);
+    let to = 0;
+    for (const part of parts) { out.set(part, to); to += part.length; }
+    return { at, bytes: out };
+  });
+  return { familyIds: [...families], blocks: blockCount, pieces };
+}
+
 /** The chip of this family that a program was built for: a Cortex-M program says where its RAM ends, and a CH32V003 has a smaller processor */
 function chipFor({ arm, small, stack }) {
-  if (!arm) return others('wch').find((chip) => small === (chip.id === 'ch32v003f4'));
-  const chip = others('arm').find(({ ram }) => stack <= 0x20000000 + ram);
-  if (!chip) throw new Error(`This program needs more memory than the ${listOf(others('arm').map((c) => c.name))} have. Those are the STM32 chips that can run here for now.`);
+  if (!arm) return others('wch').find((chip) => small === isSmallWch(chip));
+  const chip = others('arm').find((c) => stack <= 0x20000000 + (c.mainRam ?? c.ram));
+  if (!chip) throw new Error(`This program needs more memory than the ${listOf(others('arm').map((c) => c.name))} have.`);
   return chip;
 }
 
@@ -112,6 +178,15 @@ export function programFor(bytes, wanted, name) {
   const hint = hintFor(bytes, name);
   if (hint) throw new Error(hint);
   if (bytes.length > MAX_BYTES * 3) throw new Error('This file is too large for a program.');
+  if (isUf2(bytes)) {
+    const uf2 = readUf2(bytes);
+    const isRp2040 = uf2.familyIds.includes(UF2_RP2040_FAMILY) || (!uf2.familyIds.length && uf2.pieces[0].at >= RP2040_FLASH && uf2.pieces[0].at < RP2040_FLASH + MAX_BYTES);
+    if (!isRp2040) throw new Error('This UF2 file is not for an RP2040.');
+    const rp2040 = CHIPS.find((c) => c.id === 'rp2040');
+    if (wanted && wanted !== rp2040) throw new Error(`This UF2 program is for the RP2040, not the ${wanted.name} of this circuit.`);
+    const pieces = uf2.familyIds.includes(UF2_RP2040_FAMILY) ? readUf2(bytes, { familyId: UF2_RP2040_FAMILY }).pieces : uf2.pieces;
+    return { chip: wanted ?? rp2040, kind: 'elf', bytes: elfOf(pieces, true, RP2040_FLASH) };
+  }
   let elf = has(bytes, 0, [0x7f, 0x45, 0x4c, 0x46]) && bytes.length > 52 ? bytes : null;
   let told = true; // does the file say for which chip it is?
   if (!elf) {
@@ -124,10 +199,15 @@ export function programFor(bytes, wanted, name) {
     }
   }
   const about = elf && aboutElf(elf);
-  if (!told && about) about.small = wanted?.id === 'ch32v003f4'; // nobody knows, so the board is right
+  if (!told && about) about.small = isSmallWch(wanted); // nobody knows, so the board is right
   // a WCH chip shows its flash memory at address 0 too, and many of its programs are built for that
   const isOther = about && (about.arm || (elf[18] === RISC_V && (about.first < 0x100000 || Math.floor(about.first / 0x1000000) === 8)));
   if (!isOther) {
+    if (wanted === ESP8266) {
+      if (has(bytes, 0, [0x7f, 0x45, 0x4c, 0x46]) && (bytes[18] | (bytes[19] << 8)) === XTENSA) return { chip: ESP8266, kind: 'elf', bytes };
+      if (bytes[0] === 0xe9 && bytes.length > 8) return { chip: ESP8266, kind: 'flash', bytes };
+      throw new Error('This is not an ESP8266 program. Open its .elf or .bin file.');
+    }
     if (wanted && wanted !== ESP32C3 && wanted !== ESP32S3) throw new Error(`This is not a program for the ${wanted.name} of this circuit. Open its .elf, .hex or .bin file.`);
     const chip = wanted ?? espChipOf(bytes) ?? ESP32C3;
     return { chip, kind: identify(bytes, chip, name), bytes };
@@ -135,6 +215,6 @@ export function programFor(bytes, wanted, name) {
   const family = about.arm ? 'arm' : 'wch';
   if (wanted && wanted.family !== family) throw new Error(`This program is for ${about.arm ? 'an STM32 or another chip with an Arm processor' : 'a CH32V'}, but this circuit has ${oneOf(wanted)}.`);
   const fits = chipFor(about);
-  if (wanted && (about.arm ? fits.ram > wanted.ram : about.small !== (wanted.id === 'ch32v003f4'))) throw new Error(`This program was built for ${oneOf(fits)}, not for the ${wanted.name} of this circuit.`);
+  if (wanted && (about.arm ? (fits.mainRam ?? fits.ram) > (wanted.mainRam ?? wanted.ram) : about.small !== isSmallWch(wanted))) throw new Error(`This program was built for ${oneOf(fits)}, not for the ${wanted.name} of this circuit.`);
   return { chip: wanted ?? fits, kind: 'elf', bytes: elf };
 }
