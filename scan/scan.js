@@ -14,6 +14,7 @@ import { protectionChecks } from './protection.js';
 import { reportOf } from './report.js';
 import { resultOf, sarifOf, together } from './result.js';
 import { readSettings } from './settings.js';
+import { trackChecks, writeLines } from './tracks.js';
 
 const REPORTS = ['report.json', 'report.sarif', 'report.html'];
 const PICTURES = ['3d', 'heat', 'current', 'current-bottom'].map((name) => `images/${name}.png`); // see loads.js
@@ -59,6 +60,7 @@ function protectionOf(text, mains) {
 export function clear(report) {
   mkdirSync(report, { recursive: true });
   for (const name of [...REPORTS, ...PICTURES]) rmSync(join(report, name), { force: true });
+  writeLines(report);
 }
 
 /**
@@ -69,7 +71,7 @@ export function clear(report) {
 export async function scan(board, { firmware, settings: file, report, folder, kicad: tool = {} } = {}) {
   const own = file ?? join(dirname(board), 'boardscan.yaml');
   if (file && !existsSync(own)) throw new Error(`There is no settings file ${own}.`);
-  let settings = { ignore: [], mains: [], loads: [], air: 25, later: [] };
+  let settings = { ignore: [], mains: [], loads: [], air: 25, stackup: null, matched: [], radio: [], later: [] };
   if (existsSync(own)) try { settings = readSettings(readFileSync(own, 'utf8')); } catch (error) { throw new Error(`${own}: ${error.message}`); }
 
   const kicad = await kicadChecks(board, tool);
@@ -79,12 +81,14 @@ export async function scan(board, { firmware, settings: file, report, folder, ki
   const loads = await attempt(['current', 'heat'], () => loadChecks(text, { ...settings, marks: markedPads(text) }));
   const limits = await attempt(['part-limits'], () => limitChecks(text, { ...settings, marks: markedPads(text) }));
   const program = await attempt(['firmware'], () => programChecks(board, text, { firmware: firmware && resolve(firmware), loads: settings.loads, marks: markedPads(text) }));
+  const tracks = await attempt(['radio', 'fast-tracks'], () => trackChecks(text, settings));
   [protection.findings, limits.findings] = [together(protection.findings, limits.findings), []];
   const files = [board, board.replace(/pcb$/, 'sch'), board.replace(/pcb$/, 'pro'), board.replace(/pcb$/, 'dru'), own, firmware].filter((f) => f && existsSync(f));
   const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url)));
-  const result = resultOf({ version, board: basename(board), files: files.map((f) => ({ name: basename(f), sha256: createHash('sha256').update(readFileSync(f)).digest('hex') })), kicad: kicad.version, settings, runs: [kicad, protection, loads, limits, program, circuit] });
+  const result = resultOf({ version, board: basename(board), files: files.map((f) => ({ name: basename(f), sha256: createHash('sha256').update(readFileSync(f)).digest('hex') })), kicad: kicad.version, settings, runs: [kicad, protection, loads, limits, program, tracks, circuit] });
   if (!report) for (const f of result.findings) f.image = null; // there is none
   if (report) {
+    writeLines(report, tracks.files);
     const three = await picture3d(board, tool);
     const pictures = new Map([...(three ? [['3d', three]] : []), ...[...loads.pictures ?? []].map(([name, draw]) => [name, draw()])]);
     if (pictures.size) mkdirSync(join(report, 'images'), { recursive: true });
