@@ -15,8 +15,9 @@ arch: "xtensa-lx7"
 cpu_hz: 240_000_000
 
 # 8 MiB flash on the selected N8R2 module. This maps its instruction-cache
-# window for direct ELF fast boot; SPI flash commands and cache/MMU are not
-# included in this profile.
+# window (`0x40080000`) and data-cache window (`0x3F000000` in
+# `memory_regions` below) for direct ELF fast boot; SPI flash commands and
+# cache/MMU are not included in this profile.
 flash:
   base: 0x40080000
   size: "8192KB"
@@ -25,11 +26,19 @@ ram:
   size: "320KB"
 
 # S2 IRAM and DRAM are executable/data aliases of the same 320 KiB SRAM.
+# DROM0 is the data-bus external-flash cache window (`SOC_DROM0_ADDRESS_LOW..
+# SOC_DROM0_ADDRESS_HIGH`, `0x3F000000..0x3F3F0000` = 4032 KiB per ESP-IDF
+# `ext_mem_defs.h`), so ESP-IDF ELFs with `.rodata` at `0x3F000020` load
+# cleanly during direct ELF fast boot. `attach_esp32s2_flash` removes this
+# linear window when installing the MMU-translated flash view.
 memory_regions:
   - name: "iram"
     base: 0x40020000
     size: "320KB"
     alias_of: 0x3FFB0000
+  - name: "drom0"
+    base: 0x3F000000
+    size: "4032KB"
 
 # Official ESP32-S2-DevKitC-1 user guide (checked 2026-11-17):
 #   https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s2/esp32-s2-devkitc-1/user_guide.html

@@ -60,6 +60,17 @@ pub fn attach_esp32s2_flash(bus: &mut SystemBus, flash_size: usize) -> Esp32s2Fl
             .iter()
             .any(|&(b, s)| p.base < b.saturating_add(s) && b < end)
     });
+    // `SystemBus` probes `extra_mem` before `peripherals` on the fast path, so
+    // any descriptor `memory_regions` entry overlapping a cache window (such
+    // as `drom0` at 0x3F00_0000 in `configs/chips/esp32s2.yaml`) must also be
+    // dropped here. Shrinking `extra_mem` automatically invalidates
+    // `extra_mem_gap`.
+    bus.extra_mem.retain(|m| {
+        let end = m.base_addr.saturating_add(m.data.len() as u64);
+        !windows
+            .iter()
+            .any(|&(b, s)| m.base_addr < b.saturating_add(s) && b < end)
+    });
 
     // The descriptor's `flash:` region is the bus's primary linear flash,
     // which the bus reads before any peripheral window. Empty it so the

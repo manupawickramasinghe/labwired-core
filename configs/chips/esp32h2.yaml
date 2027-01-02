@@ -102,6 +102,69 @@ peripherals:
   # ETS_APB_ADC_INTR_SOURCE = 48. Register reset seeds are the C3 capture.
   # No PCR clock gate: the PCR window above ends before SARADC_CONF (+0x80),
   # so the converter is always clocked here (documented gap).
+  # Timer groups, SYSTIMER, LP always-on/clock-reset/PMU/WDT/timer and
+  # ASSIST_DEBUG blocks from Espressif's vendored `esp32h2.svd`.
+  #
+  # TIMG0/TIMG1 and SYSTIMER share offset-identical register maps with the C6
+  # (`same_off=True, diff_names=0` against `esp32c6.svd`); only bases, IRQs,
+  # and SYSTIMER's CPU clock (96 MHz) differ. No `clock:` gates are attached
+  # because the H2 `pcr` window above covers UART0 only (offsets 0x00..0x0B).
+  - id: "timg0"
+    type: "esp32c6_mwdt"
+    irq: 41 # TG0_T0_LEVEL (esp32h2.svd)
+    base_address: 0x60009000
+    size: "4KB"
+
+  - id: "timg1"
+    type: "esp32c6_mwdt"
+    irq: 43 # TG1_T0_LEVEL (esp32h2.svd)
+    base_address: 0x6000A000
+    size: "4KB"
+
+  - id: "systimer"
+    type: "esp32c6_systimer"
+    irq: 45 # SYSTIMER_TARGET0 (esp32h2.svd)
+    base_address: 0x6000B000
+    size: "4KB"
+    config:
+      cpu_clock_hz: 96000000
+
+  # LP domain blocks (RAZ/WI stubs where the H2 register map differs from C6,
+  # plus the shared LP_TIMER main-counter snapshot engine).
+  - id: "pmu"
+    type: "stub"
+    base_address: 0x600B0000
+    size: "1KB"
+
+  - id: "lp_clkrst"
+    type: "stub"
+    base_address: 0x600B0400
+    size: "1KB"
+
+  - id: "lp_timer"
+    type: "esp32c6_lp_rtc"
+    irq: 2 # LP_RTC_TIMER (esp32h2.svd)
+    base_address: 0x600B0C00
+    size: "1KB"
+
+  - id: "lp_aon"
+    type: "stub"
+    base_address: 0x600B1000
+    size: "1KB"
+
+  - id: "lp_wdt"
+    type: "stub"
+    base_address: 0x600B1C00
+    size: "1KB"
+
+  # ASSIST_DEBUG (esp32h2.svd base 0x600C2000, IRQ 11). ESP-IDF startup reads
+  # `C0RE_0_DEBUG_MODE` at +0x74 (`0x600C2074`) early in bring-up; without this
+  # window startup faults with an unmapped access.
+  - id: "assist_debug"
+    type: "stub"
+    base_address: 0x600C2000
+    size: "4KB"
+
   - id: "apb_saradc"
     type: "esp32c3_apb_saradc"
     irq: 48
