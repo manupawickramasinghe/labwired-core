@@ -15,6 +15,7 @@ import { findProblems } from './problems.js';
 import { RESULTS, heatRows, resultOf } from './results.js';
 import { KEPT_SECONDS, MOST_REAL_MS, readInside } from './session.js';
 import { spiceToolsFor } from './spice-tools.js';
+import { pdnThermalToolsFor } from './pdn-thermal-tools.js';
 
 export { verdict };
 
@@ -505,6 +506,7 @@ const listFor = (session) => [
     },
   },
   ...spiceToolsFor(session),
+  ...pdnThermalToolsFor(session),
   // ---- names from before the page and this server used the same words ----
   {
     name: 'copper', hidden: true,
