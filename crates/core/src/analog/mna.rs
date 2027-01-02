@@ -7,15 +7,19 @@
 //! One `Solver` owns a parsed [`Circuit`] plus the state that carries across
 //! steps (node voltages, branch currents, capacitor voltages and currents,
 //! inductor currents and voltages). Each call to [`Solver::advance`] stamps one
-//! linear system for one internal step `h` and solves it with dense LU.
+//! linear system for one internal step `h` and solves it with electrical
+//! island decomposition: small islands (at most [`SPARSE_THRESHOLD`] unknowns)
+//! use dense LU, and larger islands use the deterministic pure-Rust sparse LU
+//! solver in [`super::sparse`].
 //!
 //! ## Unknowns
 //!
 //! `N` node voltages (ground is not an unknown) followed by `M` branch
 //! currents: one per voltage source in netlist order, then one per inductor in
 //! netlist order. `N + M` defaults to [`MAX_UNKNOWNS`] and can be explicitly
-//! bounded up to [`HARD_MAX_UNKNOWNS`]; the matrix is dense
-//! and the browser is the target, so a circuit that wants more wants ngspice.
+//! bounded up to [`HARD_MAX_UNKNOWNS`]. Single islands above
+//! [`SPARSE_THRESHOLD`] and multi-island circuits never allocate a global
+//! `dim * dim` dense matrix.
 //!
 //! ## Companion models
 //!
@@ -72,23 +76,19 @@ use super::netlist::{
     BLOCKED_OUTPUT_OHMS, MACRO_GAIN_RESISTANCE, POWER_SINK_VMIN,
 };
 use super::opamp_power::{OpAmpPowerState, Primitive as OpAmpPrimitive};
+use super::sparse::{
+    SparseError, SparseLu, PIVOT_MIN, RUNAWAY_PIVOT_PRODUCT, RUNAWAY_SIEMENS, SPARSE_THRESHOLD,
+};
 
 /// Default limit for `N` nodes + `M` branch currents. Existing callers retain
 /// this bound unless they explicitly select a larger bounded limit.
 pub const MAX_UNKNOWNS: usize = 128;
 
-/// A conductance into one node above this, siemens, is no part's: 1 fΩ. Only a
-/// junction driven by an ideal source with no series resistance gets there,
-/// and its `exp` conductance then costs the matrix its pivot.
-const RUNAWAY_SIEMENS: f64 = 1e15;
-
-/// Smallest `pivot · g` that a lost pivot of about `1/g` gives. A floating
-/// node's pivot is zero or rounding and stays far under this.
-const RUNAWAY_PIVOT_PRODUCT: f64 = 1e-3;
-/// Absolute limit for an explicitly configured MNA system. Two dense matrix
-/// buffers use at most 16 MiB; LU factorization remains `O(n³)`. Larger circuits
-/// belong on the ngspice adapter. Checked before any dense allocation.
-pub const HARD_MAX_UNKNOWNS: usize = 1024;
+/// Absolute limit for an explicitly configured MNA system. Electrical island
+/// decomposition and sparse LU avoid allocating a global `dim * dim` dense
+/// matrix above [`SPARSE_THRESHOLD`], keeping 4096-unknown sparse circuits
+/// practical in both native and `wasm32` builds.
+pub const HARD_MAX_UNKNOWNS: usize = 4096;
 
 /// How often one step is solved again because a regulator output changed
 /// between giving current and being blocked.
@@ -428,6 +428,12 @@ pub struct Solver {
     // solver's RHS floating-point operation order exactly.
     factors: Vec<f64>,
     pivots: Vec<usize>,
+    /// Populated only when there is a single electrical island larger than
+    /// [`SPARSE_THRESHOLD`]; avoids allocating `dim * dim` dense buffers.
+    sparse: Option<SparseLu>,
+    /// Populated only when the circuit decomposes into multiple independent
+    /// electrical islands (ground node `0` does not join islands).
+    islands: Option<IslandDecomposition>,
     cached_stamp: Option<Stamp>,
     settled: bool,
     /// The stamp of the last nonlinear step, which `settled` speaks for.
@@ -525,6 +531,19 @@ impl Solver {
 
         let nodes = circuit.node_count();
         let branches = circuit.branch_count();
+        let islands = IslandDecomposition::build(&circuit, nodes, branches);
+        let use_fast_dense = islands.is_none() && unknowns <= SPARSE_THRESHOLD;
+        let sparse = if islands.is_none() && unknowns > SPARSE_THRESHOLD {
+            Some(SparseLu::new(unknowns))
+        } else {
+            None
+        };
+        let dense_len = if use_fast_dense {
+            unknowns * unknowns
+        } else {
+            0
+        };
+        let pivot_len = if use_fast_dense { unknowns } else { 0 };
         let voltage_source_values = circuit.voltage_sources.iter().map(|s| s.dc).collect();
         let opamp_power = OpAmpPowerState::new(&circuit);
         let current_source_values = circuit.current_sources.iter().map(|s| s.dc).collect();
@@ -627,14 +646,16 @@ impl Solver {
             has_waveforms,
             time: 0.0,
             step_index: 0,
-            matrix: vec![0.0; unknowns * unknowns],
+            matrix: vec![0.0; dense_len],
             rhs: vec![0.0; unknowns],
             solution: vec![0.0; unknowns],
             previous: vec![0.0; unknowns],
             newton_origin: vec![0.0; unknowns],
             centered_newton: false,
-            factors: vec![0.0; unknowns * unknowns],
-            pivots: vec![0; unknowns],
+            factors: vec![0.0; dense_len],
+            pivots: vec![0; pivot_len],
+            sparse,
+            islands,
             cached_stamp: None,
             settled: false,
             settled_stamp: None,
@@ -1661,64 +1682,68 @@ impl Solver {
 
     fn build(&mut self, stamp: Stamp) {
         let dim = self.dim();
-        self.matrix.iter_mut().for_each(|cell| *cell = 0.0);
-        self.rhs.iter_mut().for_each(|cell| *cell = 0.0);
+        let mut sparse = self.sparse.take();
+        let mut islands = self.islands.take();
+        let mut matrix = core::mem::take(&mut self.matrix);
+        let mut rhs = core::mem::take(&mut self.rhs);
+        {
+            let mut sink = if let Some(decomp) = islands.as_mut() {
+                for island in &mut decomp.islands {
+                    island.clear();
+                }
+                MatrixSink::Islands {
+                    global_to_island: &decomp.global_to_island,
+                    global_to_local: &decomp.global_to_local,
+                    islands: &mut decomp.islands,
+                }
+            } else if let Some(lu) = sparse.as_mut() {
+                lu.clear();
+                MatrixSink::Sparse(lu)
+            } else {
+                matrix.fill(0.0);
+                MatrixSink::Dense {
+                    matrix: &mut matrix,
+                    dim,
+                }
+            };
+            self.build_into(&mut sink, &mut rhs, stamp);
+        }
+        self.sparse = sparse;
+        self.islands = islands;
+        self.matrix = matrix;
+        self.rhs = rhs;
+    }
+
+    fn build_into(&self, sink: &mut MatrixSink<'_>, rhs: &mut [f64], stamp: Stamp) {
+        rhs.fill(0.0);
 
         for (index, resistor) in self.circuit.resistors.iter().enumerate() {
             if !self.opamp_power.active(OpAmpPrimitive::Resistor, index) {
                 continue;
             }
-            conductance(
-                &mut self.matrix,
-                dim,
-                resistor.a,
-                resistor.b,
-                1.0 / resistor.resistance_ohms(),
-            );
+            sink.conductance(resistor.a, resistor.b, 1.0 / resistor.resistance_ohms());
         }
         for bjt in &self.circuit.bjts {
             if bjt.model.rb > 0.0 && !device::bjt_has_bias_dependent_base_resistance(bjt.model) {
-                conductance(
-                    &mut self.matrix,
-                    dim,
-                    bjt.b,
-                    bjt.junction_b,
-                    1.0 / bjt.model.rb,
-                );
+                sink.conductance(bjt.b, bjt.junction_b, 1.0 / bjt.model.rb);
             }
             if bjt.model.rc > 0.0 {
-                conductance(
-                    &mut self.matrix,
-                    dim,
-                    bjt.c,
-                    bjt.junction_c,
-                    1.0 / bjt.model.rc,
-                );
+                sink.conductance(bjt.c, bjt.junction_c, 1.0 / bjt.model.rc);
             }
             if bjt.model.re > 0.0 {
-                conductance(
-                    &mut self.matrix,
-                    dim,
-                    bjt.e,
-                    bjt.junction_e,
-                    1.0 / bjt.model.re,
-                );
+                sink.conductance(bjt.e, bjt.junction_e, 1.0 / bjt.model.re);
             }
         }
         for mosfet in &self.circuit.mosfets {
             if mosfet.drain_resistance_ohms > 0.0 {
-                conductance(
-                    &mut self.matrix,
-                    dim,
+                sink.conductance(
                     mosfet.d,
                     mosfet.junction_d,
                     1.0 / mosfet.drain_resistance_ohms,
                 );
             }
             if mosfet.source_resistance_ohms > 0.0 {
-                conductance(
-                    &mut self.matrix,
-                    dim,
+                sink.conductance(
                     mosfet.junction_s,
                     mosfet.s,
                     1.0 / mosfet.source_resistance_ohms,
@@ -1727,22 +1752,10 @@ impl Solver {
         }
         for jfet in &self.circuit.jfets {
             if jfet.model.rd > 0.0 {
-                conductance(
-                    &mut self.matrix,
-                    dim,
-                    jfet.d,
-                    jfet.junction_d,
-                    1.0 / jfet.model.rd,
-                );
+                sink.conductance(jfet.d, jfet.junction_d, 1.0 / jfet.model.rd);
             }
             if jfet.model.rs > 0.0 {
-                conductance(
-                    &mut self.matrix,
-                    dim,
-                    jfet.junction_s,
-                    jfet.s,
-                    1.0 / jfet.model.rs,
-                );
+                sink.conductance(jfet.junction_s, jfet.s, 1.0 / jfet.model.rs);
             }
         }
         for (index, switch) in self.circuit.switches.iter().enumerate() {
@@ -1751,7 +1764,7 @@ impl Solver {
             } else {
                 switch.roff
             };
-            conductance(&mut self.matrix, dim, switch.a, switch.b, 1.0 / ohms);
+            sink.conductance(switch.a, switch.b, 1.0 / ohms);
         }
         for (index, source) in self.circuit.current_sources.iter().enumerate() {
             if !self.opamp_power.active(OpAmpPrimitive::Current, index) {
@@ -1760,38 +1773,38 @@ impl Solver {
             // SPICE: positive current flows from n+ through the source to n-,
             // so n+ is a sink and n- a supply.
             let amps = self.current_source_values[index];
-            inject(&mut self.rhs, source.p, -amps);
-            inject(&mut self.rhs, source.n, amps);
+            inject(rhs, source.p, -amps);
+            inject(rhs, source.n, amps);
         }
         for (index, source) in self.circuit.voltage_sources.iter().enumerate() {
             let row = self.nodes + index;
-            add(&mut self.matrix, dim, Some(row), source.p, 1.0);
-            add(&mut self.matrix, dim, Some(row), source.n, -1.0);
-            add(&mut self.matrix, dim, source.p, Some(row), 1.0);
-            add(&mut self.matrix, dim, source.n, Some(row), -1.0);
-            self.rhs[row] = self.voltage_source_values[index];
+            sink.add(Some(row), source.p, 1.0);
+            sink.add(Some(row), source.n, -1.0);
+            sink.add(source.p, Some(row), 1.0);
+            sink.add(source.n, Some(row), -1.0);
+            rhs[row] = self.voltage_source_values[index];
         }
         for (index, inductor) in self.circuit.inductors.iter().enumerate() {
             let row = self.nodes + self.circuit.voltage_sources.len() + index;
-            add(&mut self.matrix, dim, Some(row), inductor.a, 1.0);
-            add(&mut self.matrix, dim, Some(row), inductor.b, -1.0);
-            add(&mut self.matrix, dim, inductor.a, Some(row), 1.0);
-            add(&mut self.matrix, dim, inductor.b, Some(row), -1.0);
+            sink.add(Some(row), inductor.a, 1.0);
+            sink.add(Some(row), inductor.b, -1.0);
+            sink.add(inductor.a, Some(row), 1.0);
+            sink.add(inductor.b, Some(row), -1.0);
             match stamp {
                 Stamp::OperatingPoint => {
                     // A shorted inductor: v_a - v_b = 0.
-                    self.rhs[row] = 0.0;
+                    rhs[row] = 0.0;
                 }
                 Stamp::Transient(h, rule) => match rule {
                     Integration::BackwardEuler => {
                         let req = inductor.henries / h;
-                        self.matrix[row * dim + row] -= req;
-                        self.rhs[row] = -req * self.ind_i[index];
+                        sink.add_diag(row, -req);
+                        rhs[row] = -req * self.ind_i[index];
                     }
                     Integration::Trapezoidal => {
                         let req = 2.0 * inductor.henries / h;
-                        self.matrix[row * dim + row] -= req;
-                        self.rhs[row] = -req * self.ind_i[index] - self.ind_v[index];
+                        sink.add_diag(row, -req);
+                        rhs[row] = -req * self.ind_i[index] - self.ind_v[index];
                     }
                 },
             }
@@ -1806,10 +1819,10 @@ impl Solver {
                 let first = branch_base + mutual.first;
                 let second = branch_base + mutual.second;
                 let coefficient = -scale * mutual.mutual_henries;
-                self.matrix[first * dim + second] += coefficient;
-                self.matrix[second * dim + first] += coefficient;
-                self.rhs[first] -= scale * mutual.mutual_henries * self.ind_i[mutual.second];
-                self.rhs[second] -= scale * mutual.mutual_henries * self.ind_i[mutual.first];
+                sink.add(Some(first), Some(second), coefficient);
+                sink.add(Some(second), Some(first), coefficient);
+                rhs[first] -= scale * mutual.mutual_henries * self.ind_i[mutual.second];
+                rhs[second] -= scale * mutual.mutual_henries * self.ind_i[mutual.first];
             }
         }
         if let Stamp::Transient(h, rule) = stamp {
@@ -1824,22 +1837,22 @@ impl Solver {
                         (geq, geq * self.cap_v[index] + self.cap_i[index])
                     }
                 };
-                conductance(&mut self.matrix, dim, capacitor.a, capacitor.b, geq);
-                inject(&mut self.rhs, capacitor.a, ieq);
-                inject(&mut self.rhs, capacitor.b, -ieq);
+                sink.conductance(capacitor.a, capacitor.b, geq);
+                inject(rhs, capacitor.a, ieq);
+                inject(rhs, capacitor.b, -ieq);
             }
         }
-        self.stamp_dependent_sources();
+        self.stamp_dependent_sources_into(sink);
         if self.centered_newton {
-            self.center_linear_rhs(stamp);
+            self.center_linear_rhs_into(rhs, stamp);
         }
-        self.stamp_devices(stamp);
+        self.stamp_devices_into(sink, rhs, stamp);
         if self.node_shunt != 0.0 {
             for node in 0..self.nodes {
-                self.matrix[node * dim + node] += self.node_shunt;
+                sink.add_diag(node, self.node_shunt);
             }
         }
-        self.reduce_diode_series_rows();
+        self.reduce_diode_series_rows_into(sink, rhs);
     }
 
     /// Eliminate each series resistor from its two KCL rows without 1/RS.
@@ -1850,32 +1863,31 @@ impl Solver {
     /// This invertible row operation preserves every other stamp, including
     /// charge, dependent-source branch currents and gmin. It avoids subtracting
     /// ampere-scale conductance terms to recover picoampere leakage currents.
-    fn reduce_diode_series_rows(&mut self) {
-        let dim = self.dim();
+    fn reduce_diode_series_rows_into(&self, sink: &mut MatrixSink<'_>, rhs: &mut [f64]) {
+        if self.diode_series_order.is_empty() {
+            return;
+        }
+        sink.finalize_rows();
         for &index in &self.diode_series_order {
             let diode = &self.circuit.diodes[index];
             let junction = diode
                 .junction_anode
                 .expect("series reduction owns a junction row");
             if let Some(anode) = diode.anode {
-                for column in 0..dim {
-                    self.matrix[anode * dim + column] += self.matrix[junction * dim + column];
-                }
-                self.rhs[anode] += self.rhs[junction];
+                sink.add_row_into(anode, junction);
+                rhs[anode] += rhs[junction];
             }
             let scale = diode.model.rs.min(1.0);
-            for column in 0..dim {
-                self.matrix[junction * dim + column] *= scale;
-            }
-            self.rhs[junction] *= scale;
+            sink.scale_row(junction, scale);
+            rhs[junction] *= scale;
             let coefficient = scale / diode.model.rs;
             if self.centered_newton {
-                self.rhs[junction] -=
+                rhs[junction] -=
                     coefficient * node_diff(&self.newton_origin, Some(junction), diode.anode);
             }
-            self.matrix[junction * dim + junction] += coefficient;
+            sink.add_row_entry(junction, junction, coefficient);
             if let Some(anode) = diode.anode {
-                self.matrix[junction * dim + anode] -= coefficient;
+                sink.add_row_entry(junction, anode, -coefficient);
             }
         }
     }
@@ -1914,9 +1926,7 @@ impl Solver {
     ///
     /// Nothing here runs for a netlist without one — four empty loops — so the
     /// floating-point order of every existing circuit is unchanged.
-    fn stamp_dependent_sources(&mut self) {
-        let dim = self.dim();
-        let matrix = &mut self.matrix;
+    fn stamp_dependent_sources_into(&self, sink: &mut MatrixSink<'_>) {
         let circuit = &self.circuit;
         let vcvs_base = self.nodes + circuit.voltage_sources.len() + circuit.inductors.len();
         let ccvs_base = vcvs_base + circuit.vcvs.len();
@@ -1925,38 +1935,38 @@ impl Solver {
         // current flowing n+ → n− through the source like a V element's.
         for (index, source) in circuit.vcvs.iter().enumerate() {
             let row = Some(vcvs_base + index);
-            add(matrix, dim, row, source.p, 1.0);
-            add(matrix, dim, row, source.n, -1.0);
-            add(matrix, dim, row, source.cp, -source.gain);
-            add(matrix, dim, row, source.cn, source.gain);
-            add(matrix, dim, source.p, row, 1.0);
-            add(matrix, dim, source.n, row, -1.0);
+            sink.add(row, source.p, 1.0);
+            sink.add(row, source.n, -1.0);
+            sink.add(row, source.cp, -source.gain);
+            sink.add(row, source.cn, source.gain);
+            sink.add(source.p, row, 1.0);
+            sink.add(source.n, row, -1.0);
         }
         // G: gm·(v(nc+) − v(nc−)) leaves n+ and enters n−.
         for (index, source) in circuit.vccs.iter().enumerate() {
             if !self.opamp_power.active(OpAmpPrimitive::Vccs, index) {
                 continue;
             }
-            add(matrix, dim, source.p, source.cp, source.gm);
-            add(matrix, dim, source.p, source.cn, -source.gm);
-            add(matrix, dim, source.n, source.cp, -source.gm);
-            add(matrix, dim, source.n, source.cn, source.gm);
+            sink.add(source.p, source.cp, source.gm);
+            sink.add(source.p, source.cn, -source.gm);
+            sink.add(source.n, source.cp, -source.gm);
+            sink.add(source.n, source.cn, source.gm);
         }
         // F: gain·i(control) leaves n+ and enters n−.
         for source in &circuit.cccs {
             let control = Some(self.nodes + source.control_branch);
-            add(matrix, dim, source.p, control, source.gain);
-            add(matrix, dim, source.n, control, -source.gain);
+            sink.add(source.p, control, source.gain);
+            sink.add(source.n, control, -source.gain);
         }
         // H: v(n+) − v(n−) − r·i(control) = 0.
         for (index, source) in circuit.ccvs.iter().enumerate() {
             let row = Some(ccvs_base + index);
             let control = Some(self.nodes + source.control_branch);
-            add(matrix, dim, row, source.p, 1.0);
-            add(matrix, dim, row, source.n, -1.0);
-            add(matrix, dim, row, control, -source.ohms);
-            add(matrix, dim, source.p, row, 1.0);
-            add(matrix, dim, source.n, row, -1.0);
+            sink.add(row, source.p, 1.0);
+            sink.add(row, source.n, -1.0);
+            sink.add(row, control, -source.ohms);
+            sink.add(source.p, row, 1.0);
+            sink.add(source.n, row, -1.0);
         }
     }
 
@@ -1965,10 +1975,9 @@ impl Solver {
     /// Subtract terminal voltages and histories before multiplying by their
     /// conductance. Forming b - A*x after assembly loses picoampere terms to
     /// cancellation of large common-mode voltage/conductance products.
-    fn center_linear_rhs(&mut self, stamp: Stamp) {
+    fn center_linear_rhs_into(&self, rhs: &mut [f64], stamp: Stamp) {
         let origin = &self.newton_origin;
         let circuit = &self.circuit;
-        let rhs = &mut self.rhs;
         rhs.fill(0.0);
         let current = |rhs: &mut [f64], p: NodeRef, n: NodeRef, value: f64| {
             inject(rhs, p, -value);
@@ -2146,93 +2155,59 @@ impl Solver {
         }
     }
 
-    /// Dense LU with partial pivoting, in place over the scratch matrix. Own
-    /// implementation on purpose: the systems are at most 512×512, and a linear
-    /// algebra dependency would have to compile to WASM and stay deterministic
-    /// across hosts to buy nothing at this size.
+    /// Factorize the active linear system (single dense island, single sparse
+    /// island, or independent electrical islands).
     fn factorize(&mut self) -> Result<(), AnalogError> {
-        let dim = self.dim();
-        // The largest conductance into one node, read before elimination
-        // reorders the rows, so a lost pivot can name its likely cause.
-        let (runaway_node, runaway_siemens) = (0..self.nodes)
-            .map(|node| (node, self.matrix[node * dim + node].abs()))
-            .fold(
-                (0, 0.0),
-                |worst, next| if next.1 > worst.1 { next } else { worst },
-            );
-        let matrix = &mut self.matrix;
-        self.factors.fill(0.0);
-
-        for column in 0..dim {
-            let mut pivot_row = column;
-            let mut pivot_magnitude = matrix[column * dim + column].abs();
-            for row in (column + 1)..dim {
-                let magnitude = matrix[row * dim + column].abs();
-                if magnitude > pivot_magnitude {
-                    pivot_magnitude = magnitude;
-                    pivot_row = row;
-                }
+        if let Some(decomp) = self.islands.as_mut() {
+            for island in &mut decomp.islands {
+                island.factorize().map_err(|err| {
+                    sparse_error_to_analog(err, &self.circuit, Some(&island.global_indices))
+                })?;
             }
-            if pivot_magnitude < 1e-30 {
-                // A runaway junction conductance `g` leaves a pivot of about
-                // `1/g` on the source branch that holds the node: the matrix
-                // is not singular, the circuit has no finite operating point.
-                // A real floating node loses its pivot to zero or rounding,
-                // so `pivot · g` near zero still reports `Singular` even when
-                // a large conductance sits elsewhere in the circuit.
-                if runaway_siemens > RUNAWAY_SIEMENS
-                    && pivot_magnitude * runaway_siemens > RUNAWAY_PIVOT_PRODUCT
-                {
-                    return Err(AnalogError::RunawayConductance {
-                        node: self.circuit.node_name(runaway_node).to_string(),
-                        siemens: runaway_siemens,
-                    });
-                }
-                return Err(AnalogError::Singular { row: column });
-            }
-            self.pivots[column] = pivot_row;
-            if pivot_row != column {
-                for index in 0..dim {
-                    matrix.swap(pivot_row * dim + index, column * dim + index);
-                }
-            }
-            let pivot = matrix[column * dim + column];
-            for row in (column + 1)..dim {
-                let factor = matrix[row * dim + column] / pivot;
-                if factor == 0.0 {
-                    continue;
-                }
-                self.factors[column * dim + row] = factor;
-                matrix[row * dim + column] = 0.0;
-                for index in (column + 1)..dim {
-                    matrix[row * dim + index] -= factor * matrix[column * dim + index];
-                }
-            }
+            return Ok(());
         }
-
-        Ok(())
+        if let Some(lu) = self.sparse.as_mut() {
+            return lu
+                .factorize(self.nodes)
+                .map_err(|err| sparse_error_to_analog(err, &self.circuit, None));
+        }
+        let dim = self.dim();
+        dense_factorize(
+            &mut self.matrix,
+            &mut self.factors,
+            &mut self.pivots,
+            dim,
+            self.nodes,
+        )
+        .map_err(|err| sparse_error_to_analog(err, &self.circuit, None))
     }
 
     fn solve(&mut self) {
-        let dim = self.dim();
-        let matrix = &self.matrix;
-        let rhs = &mut self.rhs;
-        for column in 0..dim {
-            rhs.swap(self.pivots[column], column);
-            for row in (column + 1)..dim {
-                let factor = self.factors[column * dim + row];
-                if factor != 0.0 {
-                    rhs[row] -= factor * rhs[column];
+        if let Some(decomp) = self.islands.as_mut() {
+            for island in &mut decomp.islands {
+                for (local, &global) in island.global_indices.iter().enumerate() {
+                    island.rhs[local] = self.rhs[global];
+                }
+                island.solve();
+                for (local, &global) in island.global_indices.iter().enumerate() {
+                    self.solution[global] = island.solution[local];
                 }
             }
+            return;
         }
-        for row in (0..dim).rev() {
-            let mut accumulator = rhs[row];
-            for index in (row + 1)..dim {
-                accumulator -= matrix[row * dim + index] * self.solution[index];
-            }
-            self.solution[row] = accumulator / matrix[row * dim + row];
+        if let Some(lu) = self.sparse.as_ref() {
+            lu.solve(&self.rhs, &mut self.solution);
+            return;
         }
+        let dim = self.dim();
+        dense_solve(
+            &self.matrix,
+            &self.factors,
+            &self.pivots,
+            &mut self.rhs,
+            &mut self.solution,
+            dim,
+        );
     }
 }
 
@@ -2624,10 +2599,7 @@ impl Solver {
     /// Nothing here runs for a circuit with no such device: all four vectors
     /// are empty, so a linear netlist takes the same floating-point operations
     /// in the same order it took before this existed.
-    fn stamp_devices(&mut self, stamp: Stamp) {
-        let dim = self.dim();
-        let matrix = &mut self.matrix;
-        let rhs = &mut self.rhs;
+    fn stamp_devices_into(&self, sink: &mut MatrixSink<'_>, rhs: &mut [f64], stamp: Stamp) {
         let center = if self.centered_newton {
             &self.newton_origin[..]
         } else {
@@ -2642,8 +2614,7 @@ impl Solver {
                 conductance_centered(
                     center,
                     rhs,
-                    matrix,
-                    dim,
+                    sink,
                     diode.anode,
                     diode.junction_anode,
                     1.0 / diode.model.rs,
@@ -2652,20 +2623,11 @@ impl Solver {
             let vj = self.diode_vj[index];
             let op = diode_model_op(vj, diode.model, diode.breakdown);
             let control = [(op.gd, diode.junction_anode, diode.cathode, vj)];
+            stamp_linearised(center, sink, rhs, diode.junction_anode, op.id, &control);
             stamp_linearised(
                 center,
-                matrix,
+                sink,
                 rhs,
-                dim,
-                diode.junction_anode,
-                op.id,
-                &control,
-            );
-            stamp_linearised(
-                center,
-                matrix,
-                rhs,
-                dim,
                 diode.cathode,
                 -op.id,
                 &negate(&control),
@@ -2686,18 +2648,16 @@ impl Solver {
                     let charge_control = [(geq, diode.junction_anode, diode.cathode, vj)];
                     stamp_linearised(
                         center,
-                        matrix,
+                        sink,
                         rhs,
-                        dim,
                         diode.junction_anode,
                         current,
                         &charge_control,
                     );
                     stamp_linearised(
                         center,
-                        matrix,
+                        sink,
                         rhs,
-                        dim,
                         diode.cathode,
                         -current,
                         &negate(&charge_control),
@@ -2723,18 +2683,16 @@ impl Solver {
                     )];
                     stamp_linearised(
                         center,
-                        matrix,
+                        sink,
                         rhs,
-                        dim,
                         diode.junction_anode,
                         recovery.current,
                         &recovery_control,
                     );
                     stamp_linearised(
                         center,
-                        matrix,
+                        sink,
                         rhs,
-                        dim,
                         diode.cathode,
                         -recovery.current,
                         &negate(&recovery_control),
@@ -2757,39 +2715,15 @@ impl Solver {
             // conductance stamp. Fixed RB remains in the linear build path.
             if device::bjt_has_bias_dependent_base_resistance(model) {
                 let resistance = device::bjt_base_resistance(model, op.ib);
-                conductance_centered(
-                    center,
-                    rhs,
-                    matrix,
-                    dim,
-                    bjt.b,
-                    bjt.junction_b,
-                    1.0 / resistance,
-                );
+                conductance_centered(center, rhs, sink, bjt.b, bjt.junction_b, 1.0 / resistance);
             }
 
             // GMIN across both junctions. Without it a transistor that is fully
             // off leaves its base and collector tied to the rest of the circuit
             // by nothing at all, and the matrix is singular on a netlist the
             // user can see is connected.
-            conductance_centered(
-                center,
-                rhs,
-                matrix,
-                dim,
-                bjt.junction_b,
-                bjt.junction_e,
-                device::GMIN,
-            );
-            conductance_centered(
-                center,
-                rhs,
-                matrix,
-                dim,
-                bjt.junction_b,
-                bjt.junction_c,
-                device::GMIN,
-            );
+            conductance_centered(center, rhs, sink, bjt.junction_b, bjt.junction_e, device::GMIN);
+            conductance_centered(center, rhs, sink, bjt.junction_b, bjt.junction_c, device::GMIN);
 
             // Controlling voltages in circuit coordinates: u1 = v(b) − v(e),
             // u2 = v(b) − v(c). The device sees sign·u1 and sign·u2.
@@ -2807,29 +2741,12 @@ impl Solver {
                 (-op.gif - op.gpi, bjt.junction_b, bjt.junction_e, u1),
                 (op.gir, bjt.junction_b, bjt.junction_c, u2),
             ];
+            stamp_linearised(center, sink, rhs, bjt.junction_c, sign * op.ic, &collector);
+            stamp_linearised(center, sink, rhs, bjt.junction_b, sign * op.ib, &base);
             stamp_linearised(
                 center,
-                matrix,
+                sink,
                 rhs,
-                dim,
-                bjt.junction_c,
-                sign * op.ic,
-                &collector,
-            );
-            stamp_linearised(
-                center,
-                matrix,
-                rhs,
-                dim,
-                bjt.junction_b,
-                sign * op.ib,
-                &base,
-            );
-            stamp_linearised(
-                center,
-                matrix,
-                rhs,
-                dim,
                 bjt.junction_e,
                 -sign * (op.ic + op.ib),
                 &emitter,
@@ -2873,12 +2790,11 @@ impl Solver {
                             u2,
                         ),
                     ];
-                    stamp_linearised(center, matrix, rhs, dim, positive, sign * current, &control);
+                    stamp_linearised(center, sink, rhs, positive, sign * current, &control);
                     stamp_linearised(
                         center,
-                        matrix,
+                        sink,
                         rhs,
-                        dim,
                         negative,
                         -sign * current,
                         &negate(&control),
@@ -2898,8 +2814,7 @@ impl Solver {
             conductance_centered(
                 center,
                 rhs,
-                matrix,
-                dim,
+                sink,
                 mosfet.junction_d,
                 mosfet.junction_s,
                 device::GMIN,
@@ -2944,12 +2859,11 @@ impl Solver {
                 (op.gds, drain, source, u2),
                 (op.gmb, mosfet.bulk, source, u3),
             ];
-            stamp_linearised(center, matrix, rhs, dim, drain, sign * op.id, &drain_terms);
+            stamp_linearised(center, sink, rhs, drain, sign * op.id, &drain_terms);
             stamp_linearised(
                 center,
-                matrix,
+                sink,
                 rhs,
-                dim,
                 source,
                 -sign * op.id,
                 &negate(&drain_terms),
@@ -2982,16 +2896,8 @@ impl Solver {
                         ),
                     };
                     let control = [(geq, positive, negative, voltage)];
-                    stamp_linearised(center, matrix, rhs, dim, positive, current, &control);
-                    stamp_linearised(
-                        center,
-                        matrix,
-                        rhs,
-                        dim,
-                        negative,
-                        -current,
-                        &negate(&control),
-                    );
+                    stamp_linearised(center, sink, rhs, positive, current, &control);
+                    stamp_linearised(center, sink, rhs, negative, -current, &negate(&control));
                 }
 
                 if model.channel_charge_model == MosChannelChargeModel::WardDutton {
@@ -3033,7 +2939,7 @@ impl Solver {
                                     voltages[control],
                                 )
                             });
-                        stamp_linearised(center, matrix, rhs, dim, node, current, &control);
+                        stamp_linearised(center, sink, rhs, node, current, &control);
                     }
                 } else {
                     let channel_caps = mos_channel_capacitance_halves(
@@ -3067,16 +2973,8 @@ impl Solver {
                             }
                         };
                         let control = [(geq, positive, negative, voltage)];
-                        stamp_linearised(center, matrix, rhs, dim, positive, current, &control);
-                        stamp_linearised(
-                            center,
-                            matrix,
-                            rhs,
-                            dim,
-                            negative,
-                            -current,
-                            &negate(&control),
-                        );
+                        stamp_linearised(center, sink, rhs, positive, current, &control);
+                        stamp_linearised(center, sink, rhs, negative, -current, &negate(&control));
                     }
                 }
             }
@@ -3091,20 +2989,11 @@ impl Solver {
                 mosfet.junction_d,
                 sign * self.mos_vbd[index],
             )];
+            stamp_linearised(center, sink, rhs, mosfet.bulk, sign * bd.id, &bd_terms);
             stamp_linearised(
                 center,
-                matrix,
+                sink,
                 rhs,
-                dim,
-                mosfet.bulk,
-                sign * bd.id,
-                &bd_terms,
-            );
-            stamp_linearised(
-                center,
-                matrix,
-                rhs,
-                dim,
                 mosfet.junction_d,
                 -sign * bd.id,
                 &negate(&bd_terms),
@@ -3117,20 +3006,11 @@ impl Solver {
                 mosfet.junction_s,
                 sign * self.mos_vbs[index],
             )];
+            stamp_linearised(center, sink, rhs, mosfet.bulk, sign * bs.id, &bs_terms);
             stamp_linearised(
                 center,
-                matrix,
+                sink,
                 rhs,
-                dim,
-                mosfet.bulk,
-                sign * bs.id,
-                &bs_terms,
-            );
-            stamp_linearised(
-                center,
-                matrix,
-                rhs,
-                dim,
                 mosfet.junction_s,
                 -sign * bs.id,
                 &negate(&bs_terms),
@@ -3163,18 +3043,16 @@ impl Solver {
                     let charge_terms = [(geq, mosfet.bulk, junction, sign * voltage)];
                     stamp_linearised(
                         center,
-                        matrix,
+                        sink,
                         rhs,
-                        dim,
                         mosfet.bulk,
                         sign * current,
                         &charge_terms,
                     );
                     stamp_linearised(
                         center,
-                        matrix,
+                        sink,
                         rhs,
-                        dim,
                         junction,
                         -sign * current,
                         &negate(&charge_terms),
@@ -3211,8 +3089,7 @@ impl Solver {
             conductance_centered(
                 center,
                 rhs,
-                matrix,
-                dim,
+                sink,
                 jfet.junction_d,
                 jfet.junction_s,
                 device::GMIN,
@@ -3222,20 +3099,11 @@ impl Solver {
                 (op.gm, jfet.g, source, sign * vgs),
                 (op.gds, drain, source, sign * vds),
             ];
+            stamp_linearised(center, sink, rhs, drain, sign * op.id, &channel_terms);
             stamp_linearised(
                 center,
-                matrix,
+                sink,
                 rhs,
-                dim,
-                drain,
-                sign * op.id,
-                &channel_terms,
-            );
-            stamp_linearised(
-                center,
-                matrix,
-                rhs,
-                dim,
                 source,
                 -sign * op.id,
                 &negate(&channel_terms),
@@ -3251,20 +3119,11 @@ impl Solver {
                 let gate = device::diode_op(voltage, jfet.model.is, 1.0);
                 let gate_voltage = sign * voltage;
                 let gate_terms = [(gate.gd, jfet.g, cathode, gate_voltage)];
+                stamp_linearised(center, sink, rhs, jfet.g, sign * gate.id, &gate_terms);
                 stamp_linearised(
                     center,
-                    matrix,
+                    sink,
                     rhs,
-                    dim,
-                    jfet.g,
-                    sign * gate.id,
-                    &gate_terms,
-                );
-                stamp_linearised(
-                    center,
-                    matrix,
-                    rhs,
-                    dim,
                     cathode,
                     -sign * gate.id,
                     &negate(&gate_terms),
@@ -3290,20 +3149,11 @@ impl Solver {
                             ),
                         };
                         let charge_terms = [(geq, jfet.g, cathode, sign * voltage)];
+                        stamp_linearised(center, sink, rhs, jfet.g, sign * current, &charge_terms);
                         stamp_linearised(
                             center,
-                            matrix,
+                            sink,
                             rhs,
-                            dim,
-                            jfet.g,
-                            sign * current,
-                            &charge_terms,
-                        );
-                        stamp_linearised(
-                            center,
-                            matrix,
-                            rhs,
-                            dim,
                             cathode,
                             -sign * current,
                             &negate(&charge_terms),
@@ -3317,30 +3167,30 @@ impl Solver {
         // flowing p → n through the element. Linearised in (vin, vo, ib):
         // the branch current is an unknown like a node voltage, so its term
         // goes into the branch column directly.
-        for (index, sink) in self.circuit.power_sinks.iter().enumerate() {
+        for (index, sink_el) in self.circuit.power_sinks.iter().enumerate() {
             let [vin, vo, ib] = self.sink_point[index];
             let floored = vin < POWER_SINK_VMIN;
             let d = if floored { POWER_SINK_VMIN } else { vin };
-            let k = 1.0 / (sink.eff * d);
+            let k = 1.0 / (sink_el.eff * d);
             let current = -vo * ib * k;
             let g_vo = -ib * k;
             let g_ib = -vo * k;
             let g_vin = if floored { 0.0 } else { vo * ib * k / d };
-            let column = Some(self.nodes + sink.control_branch);
-            for (terminal, sign) in [(sink.p, 1.0), (sink.n, -1.0)] {
+            let column = Some(self.nodes + sink_el.control_branch);
+            for (terminal, sign) in [(sink_el.p, 1.0), (sink_el.n, -1.0)] {
                 let Some(row) = terminal else { continue };
-                add(matrix, dim, Some(row), sink.p, sign * g_vin);
-                add(matrix, dim, Some(row), sink.n, -sign * g_vin);
-                add(matrix, dim, Some(row), sink.op, sign * g_vo);
-                add(matrix, dim, Some(row), sink.on, -sign * g_vo);
-                add(matrix, dim, Some(row), column, sign * g_ib);
+                sink.add(Some(row), sink_el.p, sign * g_vin);
+                sink.add(Some(row), sink_el.n, -sign * g_vin);
+                sink.add(Some(row), sink_el.op, sign * g_vo);
+                sink.add(Some(row), sink_el.on, -sign * g_vo);
+                sink.add(Some(row), column, sign * g_ib);
                 let (vin_center, vo_center, ib_center) = if center.is_empty() {
                     (0.0, 0.0, 0.0)
                 } else {
                     (
-                        node_diff(center, sink.p, sink.n),
-                        node_diff(center, sink.op, sink.on),
-                        center[self.nodes + sink.control_branch],
+                        node_diff(center, sink_el.p, sink_el.n),
+                        node_diff(center, sink_el.op, sink_el.on),
+                        center[self.nodes + sink_el.control_branch],
                     )
                 };
                 let equivalent = current
@@ -3368,7 +3218,7 @@ impl Solver {
                 0.0
             };
             let control = [(-conductance, limit.drive, limit.output, delta)];
-            stamp_linearised(center, matrix, rhs, dim, limit.output, -current, &control);
+            stamp_linearised(center, sink, rhs, limit.output, -current, &control);
         }
 
         // A finite SR limits only the gain-node capacitor current. The Rg
@@ -3431,17 +3281,589 @@ impl Solver {
                     node_diff(nodes, source.p, source.n),
                 ),
             ];
-            stamp_linearised(center, matrix, rhs, dim, source.p, current, &control);
-            stamp_linearised(
-                center,
-                matrix,
-                rhs,
-                dim,
-                source.n,
-                -current,
-                &negate(&control),
-            );
+            stamp_linearised(center, sink, rhs, source.p, current, &control);
+            stamp_linearised(center, sink, rhs, source.n, -current, &negate(&control));
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Electrical island decomposition and matrix dispatch
+// ---------------------------------------------------------------------------
+
+struct UnionFind {
+    parent: Vec<usize>,
+}
+
+impl UnionFind {
+    fn new(len: usize) -> Self {
+        Self {
+            parent: (0..len).collect(),
+        }
+    }
+
+    fn find(&mut self, mut x: usize) -> usize {
+        while self.parent[x] != x {
+            let p = self.parent[x];
+            self.parent[x] = self.parent[p];
+            x = p;
+        }
+        x
+    }
+
+    fn union(&mut self, a: usize, b: usize) {
+        let ra = self.find(a);
+        let rb = self.find(b);
+        if ra == rb {
+            return;
+        }
+        // Smaller root always wins so parent structure is completely deterministic.
+        if ra < rb {
+            self.parent[rb] = ra;
+        } else {
+            self.parent[ra] = rb;
+        }
+    }
+
+    fn union_refs(&mut self, a: NodeRef, b: NodeRef) {
+        if let (Some(a), Some(b)) = (a, b) {
+            self.union(a, b);
+        }
+    }
+
+    fn union_all(&mut self, refs: &[NodeRef]) {
+        let mut first = None;
+        for &node in refs {
+            if let Some(index) = node {
+                match first {
+                    None => first = Some(index),
+                    Some(anchor) => self.union(anchor, index),
+                }
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+enum IslandBackend {
+    Dense {
+        dim: usize,
+        matrix: Vec<f64>,
+        factors: Vec<f64>,
+        pivots: Vec<usize>,
+    },
+    Sparse(SparseLu),
+}
+
+#[derive(Debug, Clone)]
+struct IslandSystem {
+    global_indices: Vec<usize>,
+    node_count: usize,
+    backend: IslandBackend,
+    rhs: Vec<f64>,
+    solution: Vec<f64>,
+}
+
+impl IslandSystem {
+    fn new(global_indices: Vec<usize>, node_count: usize) -> Self {
+        let dim = global_indices.len();
+        let backend = if dim <= SPARSE_THRESHOLD {
+            IslandBackend::Dense {
+                dim,
+                matrix: vec![0.0; dim * dim],
+                factors: vec![0.0; dim * dim],
+                pivots: vec![0; dim],
+            }
+        } else {
+            IslandBackend::Sparse(SparseLu::new(dim))
+        };
+        Self {
+            global_indices,
+            node_count,
+            backend,
+            rhs: vec![0.0; dim],
+            solution: vec![0.0; dim],
+        }
+    }
+
+    fn clear(&mut self) {
+        match &mut self.backend {
+            IslandBackend::Dense { matrix, .. } => matrix.fill(0.0),
+            IslandBackend::Sparse(lu) => lu.clear(),
+        }
+    }
+
+    #[inline]
+    fn add(&mut self, row: usize, col: usize, value: f64) {
+        match &mut self.backend {
+            IslandBackend::Dense { dim, matrix, .. } => {
+                matrix[row * *dim + col] += value;
+            }
+            IslandBackend::Sparse(lu) => {
+                lu.push_triplet(row, col, value);
+            }
+        }
+    }
+
+    fn finalize_rows(&mut self) {
+        if let IslandBackend::Sparse(lu) = &mut self.backend {
+            lu.finalize_rows();
+        }
+    }
+
+    fn add_row_into(&mut self, target: usize, source: usize) {
+        match &mut self.backend {
+            IslandBackend::Dense { dim, matrix, .. } => {
+                for column in 0..*dim {
+                    let value = matrix[source * *dim + column];
+                    matrix[target * *dim + column] += value;
+                }
+            }
+            IslandBackend::Sparse(lu) => {
+                lu.add_row_into(target, source);
+            }
+        }
+    }
+
+    fn scale_row(&mut self, row: usize, scale: f64) {
+        match &mut self.backend {
+            IslandBackend::Dense { dim, matrix, .. } => {
+                let start = row * *dim;
+                for cell in &mut matrix[start..start + *dim] {
+                    *cell *= scale;
+                }
+            }
+            IslandBackend::Sparse(lu) => {
+                lu.scale_row(row, scale);
+            }
+        }
+    }
+
+    fn add_row_entry(&mut self, row: usize, col: usize, delta: f64) {
+        match &mut self.backend {
+            IslandBackend::Dense { dim, matrix, .. } => {
+                matrix[row * *dim + col] += delta;
+            }
+            IslandBackend::Sparse(lu) => {
+                lu.add_row_entry(row, col, delta);
+            }
+        }
+    }
+
+    fn factorize(&mut self) -> Result<(), SparseError> {
+        match &mut self.backend {
+            IslandBackend::Dense {
+                dim,
+                matrix,
+                factors,
+                pivots,
+            } => dense_factorize(matrix, factors, pivots, *dim, self.node_count),
+            IslandBackend::Sparse(lu) => lu.factorize(self.node_count),
+        }
+    }
+
+    fn solve(&mut self) {
+        match &self.backend {
+            IslandBackend::Dense {
+                dim,
+                matrix,
+                factors,
+                pivots,
+            } => dense_solve(
+                matrix,
+                factors,
+                pivots,
+                &mut self.rhs,
+                &mut self.solution,
+                *dim,
+            ),
+            IslandBackend::Sparse(lu) => lu.solve(&self.rhs, &mut self.solution),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+struct IslandDecomposition {
+    global_to_island: Vec<usize>,
+    global_to_local: Vec<usize>,
+    islands: Vec<IslandSystem>,
+}
+
+impl IslandDecomposition {
+    /// Partition all `nodes + branches` unknowns into electrically coupled
+    /// components. Ground node `0` (`None`) never joins islands. Returns
+    /// `None` when every unknown lies in a single island.
+    fn build(circuit: &Circuit, nodes: usize, branches: usize) -> Option<Self> {
+        let dim = nodes + branches;
+        if dim <= 1 {
+            return None;
+        }
+        let mut uf = UnionFind::new(dim);
+
+        for resistor in &circuit.resistors {
+            uf.union_refs(resistor.a, resistor.b);
+        }
+        for capacitor in &circuit.capacitors {
+            uf.union_refs(capacitor.a, capacitor.b);
+        }
+        let inductor_base = nodes + circuit.voltage_sources.len();
+        for (index, inductor) in circuit.inductors.iter().enumerate() {
+            let branch = Some(inductor_base + index);
+            uf.union_all(&[branch, inductor.a, inductor.b]);
+        }
+        for mutual in &circuit.mutual_inductors {
+            uf.union(inductor_base + mutual.first, inductor_base + mutual.second);
+        }
+        for (index, source) in circuit.voltage_sources.iter().enumerate() {
+            let branch = Some(nodes + index);
+            uf.union_all(&[branch, source.p, source.n]);
+        }
+        for source in &circuit.current_sources {
+            uf.union_refs(source.p, source.n);
+        }
+        // Voltage-controlled switches read prior-step voltages/currents rather
+        // than stamping matrix couplings between control and contact terminals.
+        for switch in &circuit.switches {
+            uf.union_refs(switch.a, switch.b);
+        }
+        // `one_way_outputs` only mutate existing entries of `circuit.resistors`.
+        for diode in &circuit.diodes {
+            uf.union_all(&[diode.anode, diode.junction_anode, diode.cathode]);
+        }
+        for bjt in &circuit.bjts {
+            uf.union_all(&[
+                bjt.c,
+                bjt.junction_c,
+                bjt.b,
+                bjt.junction_b,
+                bjt.e,
+                bjt.junction_e,
+            ]);
+        }
+        for mosfet in &circuit.mosfets {
+            uf.union_all(&[
+                mosfet.d,
+                mosfet.junction_d,
+                mosfet.g,
+                mosfet.s,
+                mosfet.junction_s,
+                mosfet.bulk,
+            ]);
+        }
+        for jfet in &circuit.jfets {
+            uf.union_all(&[jfet.d, jfet.junction_d, jfet.g, jfet.s, jfet.junction_s]);
+        }
+        let vcvs_base = inductor_base + circuit.inductors.len();
+        for (index, source) in circuit.vcvs.iter().enumerate() {
+            let branch = Some(vcvs_base + index);
+            uf.union_all(&[branch, source.p, source.n, source.cp, source.cn]);
+        }
+        for source in &circuit.vccs {
+            uf.union_all(&[source.p, source.n, source.cp, source.cn]);
+        }
+        for source in &circuit.cccs {
+            let control = Some(nodes + source.control_branch);
+            uf.union_all(&[control, source.p, source.n]);
+        }
+        let ccvs_base = vcvs_base + circuit.vcvs.len();
+        for (index, source) in circuit.ccvs.iter().enumerate() {
+            let branch = Some(ccvs_base + index);
+            let control = Some(nodes + source.control_branch);
+            uf.union_all(&[branch, control, source.p, source.n]);
+        }
+        for sink in &circuit.power_sinks {
+            let control = Some(nodes + sink.control_branch);
+            uf.union_all(&[control, sink.p, sink.n, sink.op, sink.on]);
+        }
+        for limit in &circuit.output_current_limits {
+            uf.union_refs(limit.drive, limit.output);
+        }
+        for source in &circuit.slew_limited_vccs {
+            uf.union_all(&[
+                source.p,
+                source.n,
+                source.input_plus,
+                source.input_minus,
+                source.vcc,
+                source.vee,
+            ]);
+        }
+
+        let mut root_to_island = vec![usize::MAX; dim];
+        let mut groups: Vec<(Vec<usize>, usize)> = Vec::new();
+        let mut global_to_island = vec![0usize; dim];
+        let mut global_to_local = vec![0usize; dim];
+        // Visiting global unknowns in ascending order keeps each island's node
+        // unknowns contiguous before its branch unknowns and strictly sorted.
+        for u in 0..dim {
+            let root = uf.find(u);
+            let island_idx = if root_to_island[root] == usize::MAX {
+                let idx = groups.len();
+                root_to_island[root] = idx;
+                groups.push((Vec::new(), 0));
+                idx
+            } else {
+                root_to_island[root]
+            };
+            let (indices, node_count) = &mut groups[island_idx];
+            let local_idx = indices.len();
+            indices.push(u);
+            if u < nodes {
+                *node_count += 1;
+            }
+            global_to_island[u] = island_idx;
+            global_to_local[u] = local_idx;
+        }
+
+        if groups.len() <= 1 {
+            return None;
+        }
+
+        let islands = groups
+            .into_iter()
+            .map(|(global_indices, node_count)| IslandSystem::new(global_indices, node_count))
+            .collect();
+        Some(Self {
+            global_to_island,
+            global_to_local,
+            islands,
+        })
+    }
+}
+
+enum MatrixSink<'a> {
+    Dense {
+        matrix: &'a mut [f64],
+        dim: usize,
+    },
+    Sparse(&'a mut SparseLu),
+    Islands {
+        global_to_island: &'a [usize],
+        global_to_local: &'a [usize],
+        islands: &'a mut [IslandSystem],
+    },
+}
+
+impl MatrixSink<'_> {
+    #[inline]
+    fn add(&mut self, row: NodeRef, col: NodeRef, value: f64) {
+        let (Some(row), Some(col)) = (row, col) else {
+            return;
+        };
+        match self {
+            Self::Dense { matrix, dim } => {
+                matrix[row * *dim + col] += value;
+            }
+            Self::Sparse(lu) => {
+                lu.push_triplet(row, col, value);
+            }
+            Self::Islands {
+                global_to_island,
+                global_to_local,
+                islands,
+            } => {
+                let island = global_to_island[row];
+                debug_assert_eq!(island, global_to_island[col]);
+                islands[island].add(global_to_local[row], global_to_local[col], value);
+            }
+        }
+    }
+
+    #[inline]
+    fn conductance(&mut self, a: NodeRef, b: NodeRef, g: f64) {
+        self.add(a, a, g);
+        self.add(b, b, g);
+        self.add(a, b, -g);
+        self.add(b, a, -g);
+    }
+
+    #[inline]
+    fn add_diag(&mut self, index: usize, value: f64) {
+        self.add(Some(index), Some(index), value);
+    }
+
+    fn finalize_rows(&mut self) {
+        match self {
+            Self::Dense { .. } => {}
+            Self::Sparse(lu) => lu.finalize_rows(),
+            Self::Islands { islands, .. } => {
+                for island in islands.iter_mut() {
+                    island.finalize_rows();
+                }
+            }
+        }
+    }
+
+    fn add_row_into(&mut self, target: usize, source: usize) {
+        match self {
+            Self::Dense { matrix, dim } => {
+                for column in 0..*dim {
+                    let value = matrix[source * *dim + column];
+                    matrix[target * *dim + column] += value;
+                }
+            }
+            Self::Sparse(lu) => lu.add_row_into(target, source),
+            Self::Islands {
+                global_to_island,
+                global_to_local,
+                islands,
+            } => {
+                let island = global_to_island[target];
+                debug_assert_eq!(island, global_to_island[source]);
+                islands[island].add_row_into(global_to_local[target], global_to_local[source]);
+            }
+        }
+    }
+
+    fn scale_row(&mut self, row: usize, scale: f64) {
+        match self {
+            Self::Dense { matrix, dim } => {
+                let start = row * *dim;
+                for cell in &mut matrix[start..start + *dim] {
+                    *cell *= scale;
+                }
+            }
+            Self::Sparse(lu) => lu.scale_row(row, scale),
+            Self::Islands {
+                global_to_island,
+                global_to_local,
+                islands,
+            } => {
+                let island = global_to_island[row];
+                islands[island].scale_row(global_to_local[row], scale);
+            }
+        }
+    }
+
+    fn add_row_entry(&mut self, row: usize, col: usize, delta: f64) {
+        match self {
+            Self::Dense { matrix, dim } => {
+                matrix[row * *dim + col] += delta;
+            }
+            Self::Sparse(lu) => lu.add_row_entry(row, col, delta),
+            Self::Islands {
+                global_to_island,
+                global_to_local,
+                islands,
+            } => {
+                let island = global_to_island[row];
+                debug_assert_eq!(island, global_to_island[col]);
+                islands[island].add_row_entry(global_to_local[row], global_to_local[col], delta);
+            }
+        }
+    }
+}
+
+/// Dense LU with partial pivoting, in place over the scratch matrix. Preserves
+/// the exact floating-point operation order of the original single-matrix path.
+fn dense_factorize(
+    matrix: &mut [f64],
+    factors: &mut [f64],
+    pivots: &mut [usize],
+    dim: usize,
+    node_count: usize,
+) -> Result<(), SparseError> {
+    // The largest conductance into one node, read before elimination reorders
+    // the rows, so a lost pivot can name its likely cause.
+    let (runaway_node, runaway_siemens) = (0..node_count)
+        .map(|node| (node, matrix[node * dim + node].abs()))
+        .fold(
+            (0, 0.0),
+            |worst, next| if next.1 > worst.1 { next } else { worst },
+        );
+    factors.fill(0.0);
+
+    for column in 0..dim {
+        let mut pivot_row = column;
+        let mut pivot_magnitude = matrix[column * dim + column].abs();
+        for row in (column + 1)..dim {
+            let magnitude = matrix[row * dim + column].abs();
+            if magnitude > pivot_magnitude {
+                pivot_magnitude = magnitude;
+                pivot_row = row;
+            }
+        }
+        if pivot_magnitude < PIVOT_MIN {
+            // A runaway junction conductance `g` leaves a pivot of about `1/g`
+            // on the source branch that holds the node: the matrix is not
+            // singular, the circuit has no finite operating point. A real
+            // floating node loses its pivot to zero or rounding, so `pivot · g`
+            // near zero still reports `Singular` even when a large conductance
+            // sits elsewhere in the circuit.
+            if runaway_siemens > RUNAWAY_SIEMENS
+                && pivot_magnitude * runaway_siemens > RUNAWAY_PIVOT_PRODUCT
+            {
+                return Err(SparseError::RunawayConductance {
+                    node: runaway_node,
+                    siemens: runaway_siemens,
+                });
+            }
+            return Err(SparseError::Singular { row: column });
+        }
+        pivots[column] = pivot_row;
+        if pivot_row != column {
+            for index in 0..dim {
+                matrix.swap(pivot_row * dim + index, column * dim + index);
+            }
+        }
+        let pivot = matrix[column * dim + column];
+        for row in (column + 1)..dim {
+            let factor = matrix[row * dim + column] / pivot;
+            if factor == 0.0 {
+                continue;
+            }
+            factors[column * dim + row] = factor;
+            matrix[row * dim + column] = 0.0;
+            for index in (column + 1)..dim {
+                matrix[row * dim + index] -= factor * matrix[column * dim + index];
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn dense_solve(
+    matrix: &[f64],
+    factors: &[f64],
+    pivots: &[usize],
+    rhs: &mut [f64],
+    solution: &mut [f64],
+    dim: usize,
+) {
+    for column in 0..dim {
+        rhs.swap(pivots[column], column);
+        for row in (column + 1)..dim {
+            let factor = factors[column * dim + row];
+            if factor != 0.0 {
+                rhs[row] -= factor * rhs[column];
+            }
+        }
+    }
+    for row in (0..dim).rev() {
+        let mut accumulator = rhs[row];
+        for index in (row + 1)..dim {
+            accumulator -= matrix[row * dim + index] * solution[index];
+        }
+        solution[row] = accumulator / matrix[row * dim + row];
+    }
+}
+
+fn sparse_error_to_analog(
+    error: SparseError,
+    circuit: &Circuit,
+    global_indices: Option<&[usize]>,
+) -> AnalogError {
+    let map = |local: usize| match global_indices {
+        Some(indices) => indices[local],
+        None => local,
+    };
+    match error {
+        SparseError::Singular { row } => AnalogError::Singular { row: map(row) },
+        SparseError::RunawayConductance { node, siemens } => AnalogError::RunawayConductance {
+            node: circuit.node_name(map(node)).to_string(),
+            siemens,
+        },
     }
 }
 
@@ -3456,9 +3878,8 @@ impl Solver {
 /// This retains the limited tangent even when its point differs from center.
 fn stamp_linearised(
     center: &[f64],
-    matrix: &mut [f64],
+    sink: &mut MatrixSink<'_>,
     rhs: &mut [f64],
-    dim: usize,
     terminal: NodeRef,
     current: f64,
     control: &[(f64, NodeRef, NodeRef, f64)],
@@ -3469,8 +3890,8 @@ fn stamp_linearised(
     };
     let mut equivalent = current;
     for (g, p, n, u) in control {
-        add(matrix, dim, Some(row), *p, *g);
-        add(matrix, dim, Some(row), *n, -*g);
+        sink.add(Some(row), *p, *g);
+        sink.add(Some(row), *n, -*g);
         let offset = if center.is_empty() {
             0.0
         } else {
@@ -3495,31 +3916,17 @@ fn node_diff(node_v: &[f64], a: NodeRef, b: NodeRef) -> f64 {
     va - vb
 }
 
-fn add(matrix: &mut [f64], dim: usize, row: NodeRef, column: NodeRef, value: f64) {
-    if let (Some(row), Some(column)) = (row, column) {
-        matrix[row * dim + column] += value;
-    }
-}
-
-fn conductance(matrix: &mut [f64], dim: usize, a: NodeRef, b: NodeRef, g: f64) {
-    add(matrix, dim, a, a, g);
-    add(matrix, dim, b, b, g);
-    add(matrix, dim, a, b, -g);
-    add(matrix, dim, b, a, -g);
-}
-
 /// A linear conductance inside a nonlinear device also needs its centered
 /// residual; this includes junction gmin and bias-dependent base resistance.
 fn conductance_centered(
     center: &[f64],
     rhs: &mut [f64],
-    matrix: &mut [f64],
-    dim: usize,
+    sink: &mut MatrixSink<'_>,
     a: NodeRef,
     b: NodeRef,
     g: f64,
 ) {
-    conductance(matrix, dim, a, b, g);
+    sink.conductance(a, b, g);
     if !center.is_empty() {
         let current = g * node_diff(center, a, b);
         inject(rhs, a, -current);
@@ -3706,5 +4113,326 @@ mod newton_reference_tests {
                 .abs()
                 < 1e-9
         );
+    }
+}
+
+#[cfg(test)]
+mod sparse_and_island_tests {
+    use super::*;
+    use crate::analog::parse_netlist;
+
+    fn reset_state_for_op(solver: &mut Solver) {
+        solver.node_v.fill(0.0);
+        solver.branch_i.fill(0.0);
+        solver.solution.fill(0.0);
+        solver.previous.fill(0.0);
+        solver.newton_origin.fill(0.0);
+        solver.diode_vj.fill(0.0);
+        solver.bjt_vbe.fill(0.0);
+        solver.bjt_vbc.fill(0.0);
+        solver.mos_vgs.fill(0.0);
+        solver.mos_vds.fill(0.0);
+        solver.mos_vbd.fill(0.0);
+        solver.mos_vbs.fill(0.0);
+        solver.jfet_vgs.fill(0.0);
+        solver.jfet_vgd.fill(0.0);
+        solver.jfet_vds.fill(0.0);
+        solver.sink_point.fill([0.0; 3]);
+        solver.output_limit_point.fill(0.0);
+        solver.slew_limit_point.fill(0.0);
+        solver.cached_stamp = None;
+        solver.settled = false;
+        solver.settled_stamp = None;
+        solver.node_shunt = 0.0;
+    }
+
+    fn force_sparse(mut solver: Solver) -> Solver {
+        let dim = solver.dim();
+        solver.islands = None;
+        solver.sparse = Some(SparseLu::new(dim));
+        solver.matrix = Vec::new();
+        solver.factors = Vec::new();
+        solver.pivots = Vec::new();
+        reset_state_for_op(&mut solver);
+        solver.solve_operating_point().unwrap();
+        solver
+    }
+
+    fn force_dense(mut solver: Solver) -> Solver {
+        let dim = solver.dim();
+        solver.islands = None;
+        solver.sparse = None;
+        solver.matrix = vec![0.0; dim * dim];
+        solver.factors = vec![0.0; dim * dim];
+        solver.pivots = vec![0; dim];
+        reset_state_for_op(&mut solver);
+        solver.solve_operating_point().unwrap();
+        solver
+    }
+
+    fn assert_solvers_close(lhs: &Solver, rhs: &Solver, tol: f64, label: &str) {
+        for (i, (&a, &b)) in lhs.node_v.iter().zip(&rhs.node_v).enumerate() {
+            assert!(
+                (a - b).abs() < tol,
+                "{label} node {} ({i}): {a:.15e} vs {b:.15e}",
+                lhs.circuit.node_name(i)
+            );
+        }
+        for (i, (&a, &b)) in lhs.branch_i.iter().zip(&rhs.branch_i).enumerate() {
+            assert!(
+                (a - b).abs() < tol,
+                "{label} branch {} ({i}): {a:.15e} vs {b:.15e}",
+                lhs.circuit.branch_name(i)
+            );
+        }
+    }
+
+    #[test]
+    fn sparse_matches_dense_across_linear_and_nonlinear_circuits() {
+        let cases = [
+            (
+                "linear_rlc_dep",
+                "V1 in 0 dc 5\n\
+                 R1 in mid 100\n\
+                 L1 mid a 1m\n\
+                 Ra a 0 100\n\
+                 L2 b 0 1m\n\
+                 K1 L1 L2 0.8\n\
+                 R2 b 0 50\n\
+                 C1 mid 0 1u\n\
+                 E1 eo 0 mid 0 2\n\
+                 Re eo 0 1k\n\
+                 G1 go 0 mid 0 1m\n\
+                 Rg go 0 1k\n\
+                 F1 fo 0 V1 0.5\n\
+                 Rf fo 0 1k\n\
+                 H1 ho 0 V1 10\n\
+                 Rh ho 0 1k\n",
+            ),
+            (
+                "diode_with_rs_and_charge",
+                "V1 in 0 dc 5\n\
+                 R1 in a 470\n\
+                 D1 a 0 DMOD\n\
+                 C1 a 0 100n\n\
+                 .model DMOD D(IS=2n N=1.7 RS=1.5 CJO=10p TT=5n)\n",
+            ),
+            (
+                "bjt_common_emitter",
+                "Vcc vcc 0 dc 12\n\
+                 Vin in 0 dc 1.8\n\
+                 Rb in b 10k\n\
+                 Rc vcc c 2k\n\
+                 Re e 0 470\n\
+                 Q1 c b e QMOD\n\
+                 .model QMOD NPN(IS=1e-14 BF=120 RB=50 RC=5 RE=1)\n",
+            ),
+            (
+                "nmos_stage",
+                "Vdd vdd 0 dc 5\n\
+                 Vg g 0 dc 2.5\n\
+                 Rd vdd d 1k\n\
+                 Rs s 0 100\n\
+                 M1 d g s 0 MMOD W=10u L=1u\n\
+                 .model MMOD NMOS(VTO=0.8 KP=200u LAMBDA=0.02 RD=10 RS=5)\n",
+            ),
+            (
+                "ldo_regulator",
+                "Vin in 0 dc 9\n\
+                 Rl out 0 33\n\
+                 XU1 in out 0 AMS1117-3.3\n",
+            ),
+        ];
+
+        for (label, netlist) in cases {
+            for rule in [Integration::BackwardEuler, Integration::Trapezoidal] {
+                let circuit = parse_netlist(netlist).unwrap();
+                let mut dense = force_dense(Solver::new(circuit.clone(), rule).unwrap());
+                let mut sparse = force_sparse(Solver::new(circuit, rule).unwrap());
+                assert!(sparse.sparse.is_some());
+                assert!(sparse.matrix.is_empty());
+                assert!(sparse.factors.is_empty());
+                assert_solvers_close(&sparse, &dense, 1e-10, &format!("{label} OP {rule:?}"));
+
+                for step in 0..5 {
+                    dense.advance(1e-6).unwrap();
+                    sparse.advance(1e-6).unwrap();
+                    assert_solvers_close(
+                        &sparse,
+                        &dense,
+                        1e-10,
+                        &format!("{label} step {step} {rule:?}"),
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn multi_island_decomposition_matches_unpartitioned_dense() {
+        let netlist = "\
+            V1 a 0 dc 5\n\
+            R1 a b 1k\n\
+            R2 b 0 2k\n\
+            C1 b 0 1u\n\
+            V2 d_in 0 dc 3.3\n\
+            R3 d_in d_a 330\n\
+            D1 d_a 0 DMOD\n\
+            .model DMOD D(IS=1e-12 N=1.2 RS=2.0)\n\
+            V3 m_in 0 dc 4\n\
+            R4 m_in m_a 10\n\
+            L1 m_a 0 1m\n\
+            L2 m_b 0 1m\n\
+            K1 L1 L2 0.8\n\
+            R5 m_b 0 50\n\
+            V4 e_in 0 dc 2\n\
+            E1 e_out 0 e_in 0 3\n\
+            R6 e_out 0 1k\n";
+
+        let circuit = parse_netlist(netlist).unwrap();
+        let mut partitioned = Solver::new(circuit.clone(), Integration::Trapezoidal).unwrap();
+        let decomp = partitioned
+            .islands
+            .as_ref()
+            .expect("expected multiple islands");
+        assert_eq!(decomp.islands.len(), 4);
+        assert!(partitioned.matrix.is_empty());
+        assert!(partitioned.factors.is_empty());
+
+        let mut unpartitioned = force_dense(Solver::new(circuit, Integration::Trapezoidal).unwrap());
+        assert_solvers_close(&partitioned, &unpartitioned, 1e-12, "multi_island OP");
+
+        for step in 0..8 {
+            partitioned.advance(1e-6).unwrap();
+            unpartitioned.advance(1e-6).unwrap();
+            assert_solvers_close(
+                &partitioned,
+                &unpartitioned,
+                1e-12,
+                &format!("multi_island step {step}"),
+            );
+        }
+    }
+
+    #[test]
+    fn thousand_unknown_diode_resistor_ladder_converges_accurately_and_deterministically() {
+        let stages = 999usize;
+        let r_step = 10.0_f64;
+        let v_src = 5.0_f64;
+        let is = 1e-12_f64;
+        let n_ideality = 1.0_f64;
+
+        let mut deck = format!("V1 n0 0 dc {v_src}\n");
+        for i in 0..(stages - 1) {
+            deck.push_str(&format!("R{i} n{i} n{} {r_step}\n", i + 1));
+        }
+        deck.push_str(&format!(
+            "D1 n{} 0 DMOD\n.model DMOD D(IS={is:e} N={n_ideality})\n",
+            stages - 1
+        ));
+
+        let circuit = parse_netlist(&deck).unwrap();
+        assert_eq!(circuit.unknowns(), 1000);
+
+        let solver_a =
+            Solver::new_with_max_unknowns(circuit.clone(), Integration::BackwardEuler, 2048)
+                .unwrap();
+        let solver_b =
+            Solver::new_with_max_unknowns(circuit, Integration::BackwardEuler, 2048).unwrap();
+
+        assert!(solver_a.islands.is_none());
+        assert!(solver_a.sparse.is_some());
+        assert!(solver_a.matrix.is_empty());
+        assert!(solver_a.factors.is_empty());
+
+        // Determinism: bit-identical across runs.
+        for (a, b) in solver_a.node_v.iter().zip(&solver_b.node_v) {
+            assert_eq!(a.to_bits(), b.to_bits());
+        }
+        for (a, b) in solver_a.branch_i.iter().zip(&solver_b.branch_i) {
+            assert_eq!(a.to_bits(), b.to_bits());
+        }
+
+        // Exact 1D scalar reference for I_d(V_d) = (V_s - V_d) / R_total.
+        let r_total = r_step * (stages - 1) as f64;
+        let vt = n_ideality * device::THERMAL_VOLTAGE;
+        let mut lo = 0.0_f64;
+        let mut hi = v_src;
+        for _ in 0..80 {
+            let mid = 0.5 * (lo + hi);
+            let diode_i = is * ((mid / vt).exp() - 1.0) + device::GMIN * mid;
+            let supply_i = (v_src - mid) / r_total;
+            if diode_i < supply_i {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        let vd_ref = 0.5 * (lo + hi);
+
+        for i in 0..stages {
+            let node = solver_a.circuit().node(&format!("n{i}")).unwrap();
+            let actual = solver_a.node_voltage(node);
+            let expected = v_src - (i as f64 / (stages - 1) as f64) * (v_src - vd_ref);
+            let rel_err = (actual - expected).abs() / expected.max(1e-6);
+            assert!(
+                rel_err < 1e-3,
+                "node n{i}: actual={actual:.12e} expected={expected:.12e} rel_err={rel_err:.3e}"
+            );
+        }
+    }
+
+    #[test]
+    fn hard_max_unknowns_accepts_4096_without_dense_allocation() {
+        assert_eq!(MAX_UNKNOWNS, 128);
+        assert_eq!(HARD_MAX_UNKNOWNS, 4096);
+        assert_eq!(SPARSE_THRESHOLD, 64);
+
+        let nodes = HARD_MAX_UNKNOWNS - 1;
+        let mut deck = String::from("V1 n0 0 dc 10\n");
+        for i in 0..(nodes - 1) {
+            deck.push_str(&format!("R{i} n{i} n{} 1\n", i + 1));
+        }
+        deck.push_str(&format!("Rload n{} 0 1\n", nodes - 1));
+
+        let circuit = parse_netlist(&deck).unwrap();
+        assert_eq!(circuit.unknowns(), HARD_MAX_UNKNOWNS);
+        let solver =
+            Solver::new_with_max_unknowns(circuit, Integration::BackwardEuler, HARD_MAX_UNKNOWNS)
+                .unwrap();
+        assert!(solver.sparse.is_some());
+        assert!(solver.matrix.is_empty());
+        assert!(solver.factors.is_empty());
+
+        let tail = solver
+            .circuit()
+            .node(&format!("n{}", nodes - 1))
+            .unwrap();
+        let expected_tail = 10.0 / nodes as f64;
+        assert!((solver.node_voltage(tail) - expected_tail).abs() < 1e-9);
+    }
+
+    #[test]
+    fn multi_island_maps_singular_row_to_global_index() {
+        let circuit = parse_netlist("V1 a 0 dc 5\nR1 a 0 1k\nR2 b c 1k\n").unwrap();
+        let b_idx = match circuit.node("b").unwrap() {
+            Some(i) => i,
+            None => panic!("expected non-ground node b"),
+        };
+        let c_idx = match circuit.node("c").unwrap() {
+            Some(i) => i,
+            None => panic!("expected non-ground node c"),
+        };
+        assert!(circuit.node("a").is_some());
+        let err = Solver::new(circuit, Integration::BackwardEuler).unwrap_err();
+        match err {
+            AnalogError::Singular { row } => {
+                assert!(
+                    row == b_idx || row == c_idx,
+                    "expected global floating node index ({b_idx} or {c_idx}), got {row}"
+                );
+            }
+            other => panic!("expected Singular, got {other:?}"),
+        }
     }
 }
