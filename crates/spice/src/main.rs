@@ -13,16 +13,17 @@ use std::fmt::Write as _;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-labwired-spice [--json] op    <circuit.cir>
+labwired-spice op    <circuit.cir> [--json]
     the voltage of every node at rest
-labwired-spice [--json] ac    <circuit.cir> <node> <hertz>...
-labwired-spice [--json] ac    <circuit.cir> <node> --sweep dec|oct|lin <start_hz> <stop_hz> <points>
+labwired-spice ac    <circuit.cir> <node> <hertz>... [--json]
+labwired-spice ac    <circuit.cir> <node> --sweep dec|oct|lin <start_hz> <stop_hz> <points> [--json]
     size and phase of a node at each frequency (sources with an AC value drive it)
-labwired-spice [--json] parts <circuit.cir> <node> <dc|hertz>
+labwired-spice parts <circuit.cir> <node> <dc|hertz> [--json]
     how far one per cent more of each resistor, capacitor and inductor moves the node
-labwired-spice [--json] run   <circuit.cir> <step> <stop> <node>...
+labwired-spice run   <circuit.cir> <step> <stop> <node>... [--json]
     the lowest, highest and last voltage of each node over time (seconds). It
-    stops at every edge of a source, and halves the step until the answer holds";
+    stops at every edge of a source, and halves the step until the answer holds
+    (pass --json anywhere for structured JSON output)";
 
 const MAX_SWEEP_POINTS: usize = 10_000;
 const MAX_SWEEP_FREQS: usize = 100_000;
