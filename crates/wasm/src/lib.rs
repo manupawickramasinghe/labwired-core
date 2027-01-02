@@ -4501,9 +4501,9 @@ mod native_usb_console_tap_order_tests {
             for &b in b"ROM\nUSB_ONLY\n" {
                 bus.write_u32(usb_base + OFF_EP1, b as u32)
                     .expect("EP1 write");
-                bus.write_u32(usb_base + OFF_EP1_CONF, EP1_CONF_WR_DONE)
-                    .expect("EP1_CONF WR_DONE");
             }
+            bus.write_u32(usb_base + OFF_EP1_CONF, EP1_CONF_WR_DONE)
+                .expect("EP1_CONF WR_DONE");
         }
         let uart = sim.drain_uart_output();
         let usb = sim.drain_usb_output().expect("drain_usb_output");
