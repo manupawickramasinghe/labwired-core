@@ -723,6 +723,7 @@ fn h735_and_nrf52840_voltage_routes_cross_gpio_thresholds() {
 fn nrf52840_board_systems_resolve_their_supply_overlays() {
     for (system, supply_v) in [
         ("configs/systems/arduino-nano-33-ble.yaml", 3.3),
+        ("configs/systems/arduino-nano-33-ble-sense.yaml", 3.3),
         ("configs/systems/seeed-xiao-nrf52840-sense.yaml", 3.3),
         ("configs/systems/nrf52840-dk.yaml", 3.0),
     ] {

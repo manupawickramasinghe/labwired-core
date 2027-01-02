@@ -14,7 +14,7 @@
 # (P1.00), so a sketch that forgets them still finds its sensors here; the
 # sensors' interrupt pins; the PDM microphone; the radio's BLE stack.
 name: arduino-nano-33-ble-sense
-chip: ../chips/nrf52840.yaml
+chip: ../chips/boards/nrf52840-arduino-nano-33ble.yaml
 memory_overrides:
   reset_vector_offset: "0x10000"
 external_devices:
