@@ -43,13 +43,13 @@ export function steadyParts(squares) {
   return parts;
 }
 
-/** One net, ready to be asked. board: from readCopper(). joins: see terminalsOf() */
+/** One net, ready to be asked. board: from readCopper(). joins: see terminalsOf(). options: { onProgress, signal } */
 export class NetCopper {
-  constructor(net, board, joins) {
+  constructor(net, board, joins, options) {
     Object.assign(this, { net, board });
     this.terminals = terminalsOf(net, joins);
     this.network = networkOf(net, board, this.terminals);
-    Object.assign(this, solve(this.network));
+    Object.assign(this, solve(this.network, options));
   }
 
   /** The current through every link for each of the steady parts */

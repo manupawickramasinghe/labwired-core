@@ -15,9 +15,17 @@ let things; // for the probe, made when it is first used
 let text;
 let joins; // see joinsOf() in kicad-parts.js
 let warm; // for the heat of the board, made when it is first used: { shape, grid, before }
+const cancelled = new Set();
+
+const signalFor = (id) => ({ get aborted() { return cancelled.has(id); } });
 
 onmessage = ({ data }) => {
   const { type, id } = data;
+  if (type === 'cancel') {
+    cancelled.add(id);
+    return;
+  }
+  const signal = signalFor(id);
   try {
     if (type === 'open') {
       board = readCopper(data.text);
@@ -25,7 +33,28 @@ onmessage = ({ data }) => {
       text = data.text;
       joins = data.joins;
       last = board.layers.length - 1;
-      nets = new Map(board.nets.filter((net) => net.pads.length > 1).map((net) => [net.name, new NetCopper(net, board, (ref) => data.joins[ref])]));
+      const todo = board.nets.filter((net) => net.pads.length > 1);
+      const built = new Map();
+      for (let i = 0; i < todo.length; i++) {
+        if (signal.aborted) {
+          cancelled.delete(id);
+          postMessage({ type: 'cancelled', id });
+          return;
+        }
+        const net = todo[i];
+        postMessage({ type: 'progress', id, phase: 'solve', net: net.name, done: i, total: todo.length });
+        built.set(net.name, new NetCopper(net, board, (ref) => data.joins[ref], {
+          signal,
+          onProgress: (info) => postMessage({ type: 'progress', id, net: net.name, done: i, total: todo.length, ...info }),
+        }));
+      }
+      if (signal.aborted) {
+        cancelled.delete(id);
+        postMessage({ type: 'cancelled', id });
+        return;
+      }
+      nets = built;
+      postMessage({ type: 'progress', id, phase: 'done', done: todo.length, total: todo.length });
       postMessage({ type: 'nets', id, assumed: board.assumed, nets: [...nets.values()].map((net) => net.summary) });
     } else if (type === 'find') {
       const layer = data.side === 'back' ? last : 0;
@@ -63,6 +92,11 @@ onmessage = ({ data }) => {
       const lines = [];
       let top = null; // the densest cross-section of all nets
       for (const [name, squares] of data.squares) {
+        if (signal.aborted) {
+          cancelled.delete(id);
+          postMessage({ type: 'cancelled', id });
+          return;
+        }
         const { lines: own = [], ...loss } = nets.get(name).under(squares, data.lines);
         losses.set(name, loss);
         const [best] = data.lines && data.shows !== 'lost' ? crossSections(nets.get(name), steadyParts(squares)) : [];
@@ -80,6 +114,11 @@ onmessage = ({ data }) => {
       postMessage({ type: 'losses', id, shows: data.shows, losses, top, lines: data.lines ? Float32Array.from(shown) : null, arrows: data.shows === 'flow' ? strong(arrows, densest) : null });
     }
   } catch (error) {
+    if (error?.name === 'AbortError' || signal.aborted) {
+      cancelled.delete(id);
+      postMessage({ type: 'cancelled', id });
+      return;
+    }
     postMessage({ type: 'error', id, message: error.message });
   }
 };
