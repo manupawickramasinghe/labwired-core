@@ -317,7 +317,8 @@ def _collect_anchors(spec: dict[str, Any]) -> tuple[list[float], list[float], li
         x1, y1, x2, y2 = d["xy_bounds_mm"]
         xs.extend([x1, x2])
         ys.extend([y1, y2])
-        zs.extend([d["z_min_mm"], d["z_max_mm"]])
+        z_min, z_max = d["z_min_mm"], d["z_max_mm"]
+        zs.extend(z_min + k * (z_max - z_min) / 4.0 for k in range(5))
     for item in spec["copper"]:
         if item["kind"] == "box":
             x1, y1, x2, y2 = item["bounds_mm"]
@@ -351,8 +352,11 @@ def _smooth_axis_lines(anchors: list[float], max_res: float, edge_res: float, ra
         span = b - a
         if span <= 1e-6:
             continue
-        if span <= max_res:
-            steps = max(1, math.ceil(span / edge_res)) if span <= edge_res * 2.5 else 1
+        if span <= edge_res * 1.25:
+            out.append(b)
+            continue
+        if span <= edge_res * 2.2:
+            steps = max(2, round(span / edge_res))
             for k in range(1, steps + 1):
                 out.append(a + span * (k / steps))
             continue
@@ -584,8 +588,8 @@ def build_microstrip_50ohm_spec() -> dict[str, Any]:
                 "number": 1,
                 "kind": "msl",
                 "ohms": 50.0,
-                "start_mm": [-half_len, -w / 2.0, 0.0],
-                "stop_mm": [-half_len + 6.0, w / 2.0, h],
+                "start_mm": [-half_len, -w / 2.0, h],
+                "stop_mm": [-half_len + 6.0, w / 2.0, 0.0],
                 "prop_dir": "x",
                 "exc_dir": "z",
                 "excite": 1.0,
@@ -595,8 +599,8 @@ def build_microstrip_50ohm_spec() -> dict[str, Any]:
                 "number": 2,
                 "kind": "msl",
                 "ohms": 50.0,
-                "start_mm": [half_len, -w / 2.0, 0.0],
-                "stop_mm": [half_len - 6.0, w / 2.0, h],
+                "start_mm": [half_len, -w / 2.0, h],
+                "stop_mm": [half_len - 6.0, w / 2.0, 0.0],
                 "prop_dir": "x",
                 "exc_dir": "z",
                 "excite": 0.0,
@@ -682,8 +686,8 @@ def build_quarterwave_stub_spec() -> dict[str, Any]:
                 "number": 1,
                 "kind": "msl",
                 "ohms": 50.0,
-                "start_mm": [-half_len, -w / 2.0, 0.0],
-                "stop_mm": [-half_len + 6.0, w / 2.0, h],
+                "start_mm": [-half_len, -w / 2.0, h],
+                "stop_mm": [-half_len + 6.0, w / 2.0, 0.0],
                 "prop_dir": "x",
                 "exc_dir": "z",
                 "excite": 1.0,
@@ -693,8 +697,8 @@ def build_quarterwave_stub_spec() -> dict[str, Any]:
                 "number": 2,
                 "kind": "msl",
                 "ohms": 50.0,
-                "start_mm": [half_len, -w / 2.0, 0.0],
-                "stop_mm": [half_len - 6.0, w / 2.0, h],
+                "start_mm": [half_len, -w / 2.0, h],
+                "stop_mm": [half_len - 6.0, w / 2.0, 0.0],
                 "prop_dir": "x",
                 "exc_dir": "z",
                 "excite": 0.0,
@@ -712,6 +716,7 @@ def run_openems_simulation(spec: dict[str, Any], output_dir: Path) -> dict[str, 
     try:
         import CSXCAD  # type: ignore[import-not-found]
         import numpy as np  # type: ignore[import-not-found]
+        import openEMS as openems_pkg  # type: ignore[import-not-found]
         from openEMS import openEMS  # type: ignore[import-not-found]
     except ImportError as exc:
         raise RuntimeError(
@@ -842,7 +847,7 @@ def run_openems_simulation(spec: dict[str, Any], output_dir: Path) -> dict[str, 
     finally:
         shutil.rmtree(sim_work, ignore_errors=True)
 
-    solver_version = getattr(openEMS, "__version__", None) or os.environ.get("OPENEMS_VERSION") or "unknown"
+    solver_version = getattr(openems_pkg, "__version__", None) or os.environ.get("OPENEMS_VERSION") or "unknown"
     safe_name = sanitize_name(spec["name"])
     ext = ".s2p" if len(port_objs) == 2 else ".s1p"
     ts_name = f"{safe_name}{ext}"

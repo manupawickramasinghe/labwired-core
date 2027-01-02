@@ -119,6 +119,12 @@ class SimulateHelpersTest(unittest.TestCase):
         self.assertGreater(mesh["nz"], 5)
         self.assertEqual(mesh["cells"], mesh["nx"] * mesh["ny"] * mesh["nz"])
         self.assertLessEqual(mesh["cells"], spec["mesh"]["max_cells"])
+        full = simulate.compute_mesh_lines(spec)
+        sub_z = [z for z in full["z"] if 0.0 - 1e-6 <= z <= 0.8 + 1e-6]
+        self.assertGreaterEqual(len(sub_z), 5, f"expected >=4 substrate z-cells, got {sub_z}")
+        for port in spec["ports"]:
+            self.assertEqual(port["start_mm"][2], 0.8)
+            self.assertEqual(port["stop_mm"][2], 0.0)
 
     def test_quarterwave_stub_benchmark_length_near_2g45(self):
         spec = json.loads((HERE / "benchmarks" / "quarterwave-stub-2g45.json").read_text(encoding="utf-8"))
